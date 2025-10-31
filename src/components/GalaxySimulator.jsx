@@ -64,7 +64,7 @@ const GalaxySimulator = forwardRef(({ mode, showOrbits, simulationSpeed, onModeC
     const canvas = gl.domElement
     canvas.addEventListener('click', handleClick)
     return () => canvas.removeEventListener('click', handleClick)
-  }, [mode, gl])
+  }, [mode, gl, camera])
 
   // Update stats
   useEffect(() => {
