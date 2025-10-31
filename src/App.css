@@ -1,0 +1,16 @@
+.app {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  background: radial-gradient(ellipse at center, #1a0f2e 0%, #000000 100%);
+  cursor: grab;
+}
+
+.app:active {
+  cursor: grabbing;
+}
+
+canvas {
+  display: block;
+  outline: none;
+}
