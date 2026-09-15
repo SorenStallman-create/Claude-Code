@@ -7,3 +7,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   </React.StrictMode>
 )
+
+// Star buffers and shader compilation happen on the first frame; give them two
+// frames before dismissing the boot screen so it never flashes empty.
+requestAnimationFrame(() =>
+  requestAnimationFrame(() => {
+    setTimeout(() => document.getElementById('boot')?.classList.add('done'), 350)
+  })
+)

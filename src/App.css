@@ -1,16 +1,68 @@
 .app {
-  width: 100vw;
-  height: 100vh;
-  position: relative;
-  background: radial-gradient(ellipse at center, #1a0f2e 0%, #000000 100%);
+  position: fixed;
+  inset: 0;
+  background: #03020a;
+}
+
+.app canvas {
+  display: block;
   cursor: grab;
 }
 
-.app:active {
+.app canvas:active {
   cursor: grabbing;
 }
 
-canvas {
-  display: block;
-  outline: none;
+/* While a placement tool is armed the cursor becomes a crosshair, so it is
+   obvious the next click will drop something. */
+.app--planet canvas,
+.app--blackhole canvas,
+.app--planet canvas:active,
+.app--blackhole canvas:active {
+  cursor: crosshair;
+}
+
+.intro {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 10;
+
+  padding: 11px 20px;
+  max-width: min(680px, calc(100vw - 40px));
+  text-align: center;
+
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: rgba(224, 218, 255, 0.72);
+
+  background: rgba(14, 10, 30, 0.55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(178, 150, 255, 0.18);
+  border-radius: 999px;
+
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.intro strong {
+  color: #c9bcff;
+  font-weight: 600;
+}
+
+.intro kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  margin: 0 1px;
+  border-radius: 5px;
+  color: #efe9ff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.intro--gone {
+  opacity: 0;
+  transform: translateX(-50%) translateY(14px);
+  pointer-events: none;
 }

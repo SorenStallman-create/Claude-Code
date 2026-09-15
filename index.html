@@ -1,30 +1,86 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>3D Galaxy Simulator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Galaxy · Interactive Stellar Sandbox</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.45' stop-color='%23b06bff'/%3E%3Cstop offset='1' stop-color='%23ff5ec4'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='7' fill='%2303020a'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='4.5' fill='none' stroke='url(%23g)' stroke-width='2.4' transform='rotate(-28 16 16)'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23fff3d0'/%3E%3C/svg%3E"
+    />
     <style>
-      * {
+      *,
+      *::before,
+      *::after {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
       }
 
-      body {
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      html,
+      body,
+      #root {
+        width: 100%;
+        height: 100%;
         overflow: hidden;
-        background: #000;
       }
 
-      #root {
-        width: 100vw;
-        height: 100vh;
+      body {
+        background: #03020a;
+        color: #e9e6ff;
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Inter, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        overscroll-behavior: none;
+      }
+
+      button {
+        font-family: inherit;
+      }
+
+      /* Shown until React mounts and the first frame is compiled. */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #03020a;
+        z-index: 100;
+        transition: opacity 0.6s ease;
+      }
+
+      #boot.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #boot .ring {
+        width: 42px;
+        height: 42px;
+        border: 2px solid rgba(160, 130, 255, 0.18);
+        border-top-color: #c08bff;
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+
+      #boot p {
+        font-size: 11px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: rgba(200, 190, 255, 0.45);
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot"><div class="ring"></div><p>igniting 60,000 stars</p></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

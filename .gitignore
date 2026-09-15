@@ -7,6 +7,10 @@ yarn.lock
 dist/
 build/
 
+# galaxy.html is the committed single-file build -- the whole point is that you
+# can download that one file and open it, so it is deliberately NOT ignored.
+!galaxy.html
+
 # Environment variables
 .env
 .env.local
