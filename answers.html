@@ -1,20 +1,20 @@
 <title>Answer Finder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;700&display=swap">
-<style>
+<style id="app-style">
 /* Layout: one sticky search bar on top, ranked result cards below; tap an answer = copied */
 :root {
   --bg: #eef1f8; --surface: #ffffff; --fg: #141a33; --muted: #5d6585;
-  --line: #d6dbea; --accent: #e8a514; --accent-ink: #141a33; --hit: #1f6f43; --chip: #f6f0de;
+  --line: #d6dbea; --accent: #e8a514; --accent-ink: #141a33; --hit: #1f6f43; --chip: #f6f0de; --danger: #c43c3c;
   --display: "Bungee", "Arial Black", system-ui, sans-serif;
   --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0d1226; --surface: #161d3a; --fg: #eef0fa; --muted: #9aa2c4;
-  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; color-scheme: dark } }
+  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; --danger: #e05a5a; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0d1226; --surface: #161d3a; --fg: #eef0fa; --muted: #9aa2c4;
-  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; color-scheme: dark }
+  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; --danger: #e05a5a; color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; }
 .wrap { max-width: 720px; margin: 0 auto; padding-inline: 16px; padding-block: 0 48px; }
 header { position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); padding-block: 14px 10px; z-index: 5; display: grid; gap: 8px; }
@@ -39,8 +39,17 @@ kbd { font: 600 .75rem var(--body); border: 1px solid var(--line); border-radius
 .ans.done { background: var(--hit); color: var(--surface); }
 .empty { color: var(--muted); padding: 20px 4px; }
 #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  background: var(--fg); color: var(--bg); font-weight: 700; padding: 10px 16px; border-radius: 999px; max-width: calc(100% - 32px);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  background: var(--fg); color: var(--bg); font-weight: 700; padding: 8px 8px 8px 16px; border-radius: 999px; max-width: calc(100% - 32px);
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; z-index: 10; }
+#toast-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding-right: 8px; }
+#toast-undo { font: 700 .9rem var(--body); border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); flex: none; }
+.chip { position: relative; display: inline-flex; max-width: 100%; }
+.del { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface);
+  background: var(--danger); color: #fff; font: 700 13px/1 var(--body); cursor: pointer; padding: 0;
+  display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.chip:hover .del, .chip:focus-within .del, .del:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .del { opacity: .85; pointer-events: auto; } }
 @media (prefers-reduced-motion: no-preference) { .ans { transition: filter .1s, background .15s; } }
 </style>
 
@@ -48,11 +57,11 @@ kbd { font: 600 .75rem var(--body); border: 1px solid var(--line); border-radius
   <header>
     <h1>Answer <span>Finder</span></h1>
     <input id="q" type="search" placeholder="Type a few words of the question…" autocomplete="off" autofocus>
-    <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · <kbd>Esc</kbd> clears</div>
+    <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · hover an answer and press × to delete a wrong one · <kbd>Esc</kbd> clears</div>
   </header>
   <div id="list"></div>
 </div>
-<div id="toast" hidden></div>
+<div id="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button" hidden>Undo</button></div>
 <textarea id="cliptmp" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0"></textarea>
 
 <script type="text/plain" id="data">
@@ -263,7 +272,7 @@ Name a capital city – Kuala Lumpur / Washington DC
 Name an ocean – Pacific Ocean / Atlantic Ocean
 Name a continent – North America / South America
 Name a day of the week – Wednesday
-Name a fast food restaurant – Kentucky Fried Chicken
+Name a fast food restaurant – Jack in the Box / Kentucky Fried Chicken
 Name a planet – Jupiter / Mercury / Neptune
 Name a fish – Atlantic Bluefin Tuna
 Name an insect – Praying Mantis
@@ -286,8 +295,24 @@ Name something yellow – School Bus / Banana
 Name something in the sky – Cumulonimbus Clouds
 </script>
 
-<script>
+<script id="app">
 (function () {
+  // Snapshot the page's own source pieces before anything renders, so a delete can rebuild the whole document.
+  var APP_JS = document.currentScript ? document.currentScript.textContent : "";
+  var APP_CSS = document.getElementById("app-style").textContent;
+  var MARKUP = `<div class="wrap">
+  <header>
+    <h1>Answer <span>Finder</span></h1>
+    <input id="q" type="search" placeholder="Type a few words of the question…" autocomplete="off" autofocus>
+    <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · hover an answer and press × to delete a wrong one · <kbd>Esc</kbd> clears</div>
+  </header>
+  <div id="list"></div>
+</div>
+<div id="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button" hidden>Undo</button></div>
+<textarea id="cliptmp" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0"></textarea>`;
+  var RESET = ":root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}";
+  var LS_KEY = "answer-finder-deleted";
+
   // Words that appear in almost every question and would only add noise to ranking.
   var STOP = new Set("a an the of in on at to for is are be do does you your u that this what which name give some something things thing can would might with from it its type types example".split(" "));
   var norm = function (s) { return s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim(); };
@@ -305,13 +330,21 @@ Name something in the sky – Cumulonimbus Clouds
     return e + (a.length - i) + (b.length - j) <= 1;
   }
 
+  // Answers deleted on a view that can't save the page are hidden on this device only.
+  var localGone = new Set();
+  try { JSON.parse(localStorage.getItem(LS_KEY) || "[]").forEach(function (k) { localGone.add(k); }); } catch (e) {}
+  var keyOf = function (q, a) { return q + "||" + a; };
+
   var rows = document.getElementById("data").textContent.split("\n").map(function (line) {
     line = line.replace(/^[\s•*·-]+/, "").trim();
     if (!line) return null;
     var m = line.match(/^(.*?)\s*[–—]\s*(.+)$/) || line.match(/^(.*?)\s*-\s+(.+)$/);
     if (!m) return null;
-    var answers = m[2].split(/\s+\/\s+|\s*\/\s*(?=[A-Za-z])/).map(function (a) { return a.trim(); }).filter(Boolean);
-    return { q: m[1].trim(), answers: answers, qt: toks(m[1]), at: toks(m[2]) };
+    var q = m[1].trim();
+    var answers = m[2].split(/\s+\/\s+|\s*\/\s*(?=[A-Za-z])/).map(function (a) { return a.trim(); })
+      .filter(function (a) { return a && !localGone.has(keyOf(q, a)); });
+    if (!answers.length) return null;
+    return { q: q, answers: answers, qt: toks(q), at: toks(answers.join(" ")) };
   }).filter(Boolean);
 
   function score(row, qt) {
@@ -329,30 +362,37 @@ Name something in the sky – Cumulonimbus Clouds
     return s - row.qt.length * 0.05; // tighter questions win ties
   }
 
-  var $q = document.getElementById("q"), $list = document.getElementById("list"), $toast = document.getElementById("toast");
+  var $q = document.getElementById("q"), $list = document.getElementById("list");
+  var $toast = document.getElementById("toast"), $msg = document.getElementById("toast-msg"), $undo = document.getElementById("toast-undo");
   var current = [];
+  var pending = []; // deletes waiting to be saved: {row, answer, index}
 
   function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function isPending(row, a) { return pending.some(function (p) { return p.row === row && p.answer === a; }); }
+  function live(row) { return row.answers.filter(function (a) { return !isPending(row, a); }); }
 
   function render() {
-    var raw = $q.value, qt = toks(raw);
-    if (!qt.length) current = rows.slice();
-    else current = rows.map(function (r) { return { r: r, s: score(r, qt) }; })
+    var qt = toks($q.value);
+    var pool = rows.filter(function (r) { return live(r).length; });
+    if (!qt.length) current = pool;
+    else current = pool.map(function (r) { return { r: r, s: score(r, qt) }; })
       .filter(function (x) { return x.s > 0; })
       .sort(function (a, b) { return b.s - a.s; })
       .slice(0, 12).map(function (x) { return x.r; });
     if (!current.length) { $list.innerHTML = '<div class="empty">No match. Try fewer or different words.</div>'; return; }
     $list.innerHTML = current.map(function (r, i) {
-      return '<div class="row' + (i === 0 && qt.length ? " top" : "") + '"><div class="qtext">' + esc(r.q) + '</div><div class="answers">' +
-        r.answers.map(function (a) { return '<button class="ans" type="button" data-a="' + esc(a) + '">' + esc(a) + "</button>"; }).join("") +
-        "</div></div>";
+      return '<div class="row' + (i === 0 && qt.length ? " top" : "") + '" data-i="' + rows.indexOf(r) + '"><div class="qtext">' + esc(r.q) + '</div><div class="answers">' +
+        live(r).map(function (a) {
+          return '<span class="chip"><button class="ans" type="button" data-a="' + esc(a) + '">' + esc(a) +
+            '</button><button class="del" type="button" data-a="' + esc(a) + '" aria-label="Delete ' + esc(a) + '" title="Delete this answer">×</button></span>';
+        }).join("") + "</div></div>";
     }).join("");
   }
 
   var toastTimer;
-  function flash(msg) {
-    $toast.textContent = msg; $toast.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $toast.hidden = true; }, 1400);
+  function flash(msg, withUndo, ms) {
+    $msg.textContent = msg; $undo.hidden = !withUndo; $toast.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $toast.hidden = true; }, ms || 1400);
   }
 
   function fallbackCopy(text) {
@@ -363,7 +403,7 @@ Name something in the sky – Cumulonimbus Clouds
 
   function copy(text, btn) {
     var done = function () {
-      flash("Copied: " + text);
+      flash("Copied: " + text, false);
       if (btn) { btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 900); }
       $q.focus(); $q.select(); // ready for the next question straight away
     };
@@ -372,14 +412,71 @@ Name something in the sky – Cumulonimbus Clouds
     } catch (e) { fallbackCopy(text); done(); }
   }
 
+  // ---- Deleting: hide now, save a few seconds later so Undo and quick multi-deletes cost one save.
+  var artifact = null, canSave = true, saveTimer;
+  if (window.claude && window.claude.use) {
+    window.claude.use("artifact").then(function (a) { artifact = a; }, function () {});
+  }
+
+  function buildDocument() {
+    var data = rows.filter(function (r) { return r.answers.length; })
+      .map(function (r) { return r.q + " – " + r.answers.join(" / "); }).join("\n");
+    return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + "</style></head><body>" +
+      "<title>Answer Finder</title>\n" +
+      '<link rel="preconnect" href="https://fonts.googleapis.com">\n' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;700&display=swap">\n' +
+      '<style id="app-style">' + APP_CSS + "</style>\n\n" + MARKUP + "\n\n" +
+      '<script type="text/plain" id="data">\n' + data + "\n<\/script>\n\n" +
+      '<script id="app">' + APP_JS + "<\/script>\n</body></html>";
+  }
+
+  function hideLocally(list) {
+    list.forEach(function (p) { localGone.add(keyOf(p.row.q, p.answer)); });
+    try { localStorage.setItem(LS_KEY, JSON.stringify(Array.from(localGone))); } catch (e) {}
+  }
+
+  function commit() {
+    var batch = pending; pending = [];
+    batch.forEach(function (p) {
+      p.row.answers = p.row.answers.filter(function (a) { return a !== p.answer; });
+    });
+    if (!artifact || !canSave || !APP_JS) { hideLocally(batch); flash("Deleted on this device only", false, 2200); return; }
+    artifact.publish(buildDocument()).then(function () {
+      // The page reloads to the saved version; nothing else to do.
+    }, function (err) {
+      var code = err && err.code;
+      if (code === "conflict") return; // another save won; the page reloads to it
+      if (code === "not_writer" || code === "not_granted") canSave = false;
+      hideLocally(batch);
+      flash(code === "not_writer" || code === "not_granted" ? "You can't edit this page, so it's hidden on this device only" : "Couldn't save the delete, so it's hidden on this device only", false, 3200);
+    });
+  }
+
+  function remove(row, answer) {
+    pending.push({ row: row, answer: answer });
+    render();
+    flash("Deleted: " + answer, true, 4000);
+    clearTimeout(saveTimer); saveTimer = setTimeout(commit, 4000);
+  }
+
+  $undo.addEventListener("click", function () {
+    pending.pop();
+    clearTimeout(saveTimer);
+    if (pending.length) saveTimer = setTimeout(commit, 4000);
+    render();
+    flash("Restored", false);
+  });
+
   $list.addEventListener("click", function (e) {
+    var d = e.target.closest(".del");
+    if (d) { remove(rows[+d.closest(".row").getAttribute("data-i")], d.getAttribute("data-a")); return; }
     var b = e.target.closest(".ans"); if (b) copy(b.getAttribute("data-a"), b);
   });
   $q.addEventListener("input", render);
   $q.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && current.length && $q.value.trim()) {
       e.preventDefault();
-      copy(current[0].answers[0], $list.querySelector(".ans"));
+      copy(live(current[0])[0], $list.querySelector(".ans"));
     } else if (e.key === "Escape") { $q.value = ""; render(); }
   });
   document.addEventListener("keydown", function (e) {
