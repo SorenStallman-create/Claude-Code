@@ -50,12 +50,21 @@ kbd { font: 600 .75rem var(--body); border: 1px solid var(--line); border-radius
   display: grid; place-items: center; opacity: 0; pointer-events: none; }
 .chip:hover .del, .chip:focus-within .del, .del:focus-visible { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .del { opacity: .85; pointer-events: auto; } }
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--chip); }
+.tab { flex: 1; min-width: 0; font: 700 .95rem var(--body); border: 1px solid transparent; border-radius: 9px; padding: 8px 10px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) { .ans { transition: filter .1s, background .15s; } }
 </style>
 
 <div class="wrap">
   <header>
     <h1>Answer <span>Finder</span></h1>
+    <div class="tabs" role="tablist" aria-label="Game">
+      <button class="tab" type="button" role="tab" data-mode="long" aria-selected="true">Longest Answer Wins</button>
+      <button class="tab" type="button" role="tab" data-mode="short" aria-selected="false">Shortest Answer Wins</button>
+    </div>
     <input id="q" type="search" placeholder="Type a few words of the question…" autocomplete="off" autofocus>
     <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · hover an answer and press × to delete a wrong one · <kbd>Esc</kbd> clears</div>
   </header>
@@ -292,6 +301,110 @@ Name something yellow – School Bus / Banana
 Name something in the sky – Cumulonimbus Clouds
 </script>
 
+<script type="text/plain" id="data-short">
+Name A Hairstyle – BOB / BUN / FRO / EMO
+Name A Flower – ROSE / IRIS / LILY
+Name A Boy Name That Begins With P – PJ / PO / PAUL
+Name A Boys Name – PO / PJ
+Name A Girl Name That Starts With T – TIA
+Name An Emotion You Have Felt – SAD / MAD / JOY / SHY
+Name A Body Part On Your Face – EYE / EAR / LIP / JAW
+Name A Body Part – LIP / TOE / JAW
+Name An Instrument That Has Strings On It – UKE / OUD / HARP
+What Do People Put On A Hamburger – BUN / HAM
+Name A Board Game – GO / UNO / CLUE
+Name A Red Vegetable – YAM / BEET
+Name A Soda Drink – RC / 7UP
+Name A Vegetable – PEA / YAM
+Name A Green Vegetable – PEA
+Name A Superhero – NEO / THOR
+Name A Superhero Ability – FLY
+Name A Movie Supervillain – GRU / LOKI
+Name An Old Fashioned Weapon – AX / AXE
+Name A Tool That A Farmer Uses – AX / AXE
+Name A Gardening Tool – AX / AXE
+Name A Workshop Tool – AX / SAW
+Name A Color – RED / SKY
+What Would You Find In A School Bag – ID / PEN
+Name A Classroom Object – MAP / PEN
+Name Something You Can Draw With – PEN
+Name A Place That You Can Swim – SEA / TUB
+Name A Phone Brand – LG / HP / HTC
+Name A Phone Accessory – SD / VR / CASE
+What Can You Use To Cook Food – BBQ / POT / PAN / OIL / WOK
+Name A Type Of Cheese – OKA / SYR / CAS / BRIE / BLUE
+Name A Class You Would Take In School – PE
+Name An Edible Meat – OX / HAM
+Name A Pizza Topping – HAM
+Name A Sea Animal – EEL / COD / CRAB
+Name A Way Of Transportation – RV / BUS / CAR
+Name Something You Can Listen To Music With – CD / PC / DJ
+What Is Something That Is Sharp – AX / PIN
+Name A Language – GA
+Name An Animal That Begins With Letter L – LAMA / LION / LAMB / LYNX / LICE
+Name A Country – US / UK
+Name A Country That Speaks French – DRC / TOGO
+Name A Famous Game Character – DK / CJ / LINK
+Name A Social Media Platform – FB / YT / IG / QQ / TUMBLR
+Name A Natural Disaster – FIRE / HAIL / STORM
+Name Something That You Can Climb – ROCK / TREE / ROOF / WALL / POLE / ROPE
+Name A Tree Type – OAK / FIR / ELM / SAL / YEW
+Name A Month With 31 Days – MAY
+Name A Planet In Our Solar System – MARS
+Name A Thing That You Can Sit On – LOG / BED / LAP / MAT
+Name A Type Of Furniture – BED
+Name A Room In The House – BED
+Something To Find In A Bedroom – TV
+Name A Thing That Can Be Found In A Bathroom – TUB
+Name A Thing That Can Be Found In A Kitchen – POT / PAN / WOK / CAN / CUP / FORK
+Name A Type Of Metal – TIN
+Name A Popular Game Outside Of Roblox – GD / MC / 2K / RS / GTA
+Name A Popular Roblox Game – RH / MC / PIGGY
+Name A Type Of Dinosaur – BJ / TREX
+Name A Type Of Nut – NUT / WALNUT
+What Would You Find In A Gym – TV / MAT
+Name An Animal That Moves Slowly – ANT
+Name A Thing That Can Be Found In A Cave – ORE / ICE / GEM / BUG / BAT / ANT
+Name An Ice Cream Flavour – GUM / MINT
+Name A Car Brand – GM / RR / KIA / GMC
+Name A Car Part – AC / GAS
+Name A Sport That Has A Ball In It – POOL / GOLF / PONG
+Name A Sport You Like To Play – F1 / GOLF
+What Outdoor Game Do You Play During Recess – TAG / CTF
+Name A Candy Type – MM / M&M / MINT
+Why Might Someone Be Running – BUS / DOG / FUN / RUN / JOG / CIA / FBI / RACE
+Name An Animal That Has A Shell – CRAB / CLAM / TICK
+Name A Type Of Fruit – FIG / KIWI / PLUM / PEAR
+Name An Animal That Can Be Found On A Farm – OX / PIG / HEN / COW
+Name An Animal That Lays Eggs – HEN
+Name An Animal With Horns Or Antlers – OX
+Name A Type Of Snake – BOA
+Name A Game Console – DS / PS / PC / WII
+Name A Musical Instrument – YU / SE / HARP / BASS / DRUM
+Name A Piece Of Clothing – PJ / TIE / HAT / CAP
+Something You Would Find In Your Mouth – JAW / LIP / GUM / BUD
+Name A Youtuber – DV / JD / SUB
+Name A Roblox Youtuber – SUB
+Name An Equipment That Youtubers Use – PC
+Name A Game Genre – RP / RPG
+What Is Usually Cold – AC
+Name A Disney Main Character – TOD
+Name A Measuring Unit – M / CM
+What Equipment Do Firefighters Use – AX / HOSE
+Name An Equipment That Police Would Use – GUN
+What Can You Find In Outer Space – SUN
+Name Something You Can Drink – OJ / 7UP
+Name A Popular Fast Food Restaurant – BK / KFC
+What Do Successful People Buy – TV
+Name A 2D Shape – HEX / OVAL
+Name A Thing You Keep In Your Wallet – ID
+Name An Object That Can Be Found In A Park – KID / TREE
+Name A Thing That Would Be At A Wedding – DJ / RING
+Name An Object That Tells The Time – TV
+What's A Popular Dessert – PIE
+What Would You Bring On A Camping Trip – TP / MAT
+</script>
+
 <script id="app">
 (function () {
   // Snapshot the page's own source pieces before anything renders, so a delete can rebuild the whole document.
@@ -300,6 +413,10 @@ Name something in the sky – Cumulonimbus Clouds
   var MARKUP = `<div class="wrap">
   <header>
     <h1>Answer <span>Finder</span></h1>
+    <div class="tabs" role="tablist" aria-label="Game">
+      <button class="tab" type="button" role="tab" data-mode="long" aria-selected="true">Longest Answer Wins</button>
+      <button class="tab" type="button" role="tab" data-mode="short" aria-selected="false">Shortest Answer Wins</button>
+    </div>
     <input id="q" type="search" placeholder="Type a few words of the question…" autocomplete="off" autofocus>
     <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · hover an answer and press × to delete a wrong one · <kbd>Esc</kbd> clears</div>
   </header>
@@ -308,7 +425,7 @@ Name something in the sky – Cumulonimbus Clouds
 <div id="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button" hidden>Undo</button></div>
 <textarea id="cliptmp" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0"></textarea>`;
   var RESET = ":root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}";
-  var LS_KEY = "answer-finder-deleted";
+  var LS_KEY = "answer-finder-deleted", TAB_KEY = "answer-finder-tab";
 
   // Words that appear in almost every question and would only add noise to ranking.
   var STOP = new Set("a an the of in on at to for is are be do does you your u that this what which name give some something things thing can would might with from it its type types example".split(" "));
@@ -330,19 +447,35 @@ Name something in the sky – Cumulonimbus Clouds
   // Answers deleted on a view that can't save the page are hidden on this device only.
   var localGone = new Set();
   try { JSON.parse(localStorage.getItem(LS_KEY) || "[]").forEach(function (k) { localGone.add(k); }); } catch (e) {}
-  var keyOf = function (q, a) { return q + "||" + a; };
 
-  var rows = document.getElementById("data").textContent.split("\n").map(function (line) {
-    line = line.replace(/^[\s•*·-]+/, "").trim();
-    if (!line) return null;
-    var m = line.match(/^(.*?)\s*[–—]\s*(.+)$/) || line.match(/^(.*?)\s*-\s+(.+)$/);
-    if (!m) return null;
-    var q = m[1].trim();
-    var answers = m[2].split(/\s+\/\s+|\s*\/\s*(?=[A-Za-z])/).map(function (a) { return a.trim(); })
-      .filter(function (a) { return a && !localGone.has(keyOf(q, a)); });
-    if (!answers.length) return null;
-    return { q: q, answers: answers, qt: toks(q), at: toks(answers.join(" ")) };
-  }).filter(Boolean);
+  // Each tab is one game with its own answer list, kept in its own data block.
+  var MODES = {
+    long: { dataId: "data", prefix: "" },
+    short: { dataId: "data-short", prefix: "short::" }
+  };
+  function keyOf(mode, q, a) { return MODES[mode].prefix + q + "||" + a; }
+
+  function parse(mode) {
+    var el = document.getElementById(MODES[mode].dataId);
+    return (el ? el.textContent : "").split("\n").map(function (line) {
+      line = line.replace(/^[\s•*·-]+/, "").trim();
+      if (!line) return null;
+      var m = line.match(/^(.*?)\s*[–—]\s*(.+)$/) || line.match(/^(.*?)\s*-\s+(.+)$/);
+      if (!m) return null;
+      var q = m[1].trim();
+      var answers = m[2].split(/\s+\/\s+|\s*\/\s*(?=[A-Za-z0-9])/).map(function (a) { return a.trim(); })
+        .filter(function (a) { return a && !localGone.has(keyOf(mode, q, a)); });
+      if (!answers.length) return null;
+      return { q: q, answers: answers, qt: toks(q), at: toks(answers.join(" ")) };
+    }).filter(Boolean);
+  }
+  MODES.long.rows = parse("long");
+  MODES.short.rows = parse("short");
+
+  var mode = "long";
+  try { if (localStorage.getItem(TAB_KEY) === "short") mode = "short"; } catch (e) {}
+  if (location.hash === "#short") mode = "short";
+  if (location.hash === "#long") mode = "long";
 
   function score(row, qt) {
     var s = 0;
@@ -361,14 +494,16 @@ Name something in the sky – Cumulonimbus Clouds
 
   var $q = document.getElementById("q"), $list = document.getElementById("list");
   var $toast = document.getElementById("toast"), $msg = document.getElementById("toast-msg"), $undo = document.getElementById("toast-undo");
+  var $tabs = document.querySelectorAll(".tab");
   var current = [];
-  var pending = []; // deletes waiting to be saved: {row, answer, index}
+  var pending = []; // deletes waiting to be saved: {mode, row, answer}
 
   function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function isPending(row, a) { return pending.some(function (p) { return p.row === row && p.answer === a; }); }
   function live(row) { return row.answers.filter(function (a) { return !isPending(row, a); }); }
 
   function render() {
+    var rows = MODES[mode].rows;
     var qt = toks($q.value);
     var pool = rows.filter(function (r) { return live(r).length; });
     if (!qt.length) current = pool;
@@ -385,6 +520,16 @@ Name something in the sky – Cumulonimbus Clouds
         }).join("") + "</div></div>";
     }).join("");
   }
+
+  function setMode(m) {
+    mode = m;
+    $tabs.forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-mode") === m ? "true" : "false"); });
+    try { localStorage.setItem(TAB_KEY, m); } catch (e) {}
+    render();
+  }
+  $tabs.forEach(function (t) {
+    t.addEventListener("click", function () { setMode(t.getAttribute("data-mode")); $q.focus(); $q.select(); });
+  });
 
   var toastTimer;
   function flash(msg, withUndo, ms) {
@@ -415,20 +560,24 @@ Name something in the sky – Cumulonimbus Clouds
     window.claude.use("artifact").then(function (a) { artifact = a; }, function () {});
   }
 
-  function buildDocument() {
-    var data = rows.filter(function (r) { return r.answers.length; })
+  function serialize(rows) {
+    return rows.filter(function (r) { return r.answers.length; })
       .map(function (r) { return r.q + " – " + r.answers.join(" / "); }).join("\n");
+  }
+
+  function buildDocument() {
     return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + RESET + "</style></head><body>" +
       "<title>Answer Finder</title>\n" +
       '<link rel="preconnect" href="https://fonts.googleapis.com">\n' +
       '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;700&display=swap">\n' +
       '<style id="app-style">' + APP_CSS + "</style>\n\n" + MARKUP + "\n\n" +
-      '<script type="text/plain" id="data">\n' + data + "\n<\/script>\n\n" +
+      '<script type="text/plain" id="data">\n' + serialize(MODES.long.rows) + "\n<\/script>\n\n" +
+      '<script type="text/plain" id="data-short">\n' + serialize(MODES.short.rows) + "\n<\/script>\n\n" +
       '<script id="app">' + APP_JS + "<\/script>\n</body></html>";
   }
 
   function hideLocally(list) {
-    list.forEach(function (p) { localGone.add(keyOf(p.row.q, p.answer)); });
+    list.forEach(function (p) { localGone.add(keyOf(p.mode, p.row.q, p.answer)); });
     try { localStorage.setItem(LS_KEY, JSON.stringify(Array.from(localGone))); } catch (e) {}
   }
 
@@ -450,7 +599,7 @@ Name something in the sky – Cumulonimbus Clouds
   }
 
   function remove(row, answer) {
-    pending.push({ row: row, answer: answer });
+    pending.push({ mode: mode, row: row, answer: answer });
     render();
     flash("Deleted: " + answer, true, 4000);
     clearTimeout(saveTimer); saveTimer = setTimeout(commit, 4000);
@@ -466,7 +615,7 @@ Name something in the sky – Cumulonimbus Clouds
 
   $list.addEventListener("click", function (e) {
     var d = e.target.closest(".del");
-    if (d) { remove(rows[+d.closest(".row").getAttribute("data-i")], d.getAttribute("data-a")); return; }
+    if (d) { remove(MODES[mode].rows[+d.closest(".row").getAttribute("data-i")], d.getAttribute("data-a")); return; }
     var b = e.target.closest(".ans"); if (b) copy(b.getAttribute("data-a"), b);
   });
   $q.addEventListener("input", render);
@@ -479,7 +628,7 @@ Name something in the sky – Cumulonimbus Clouds
   document.addEventListener("keydown", function (e) {
     if (e.key === "/" && document.activeElement !== $q) { e.preventDefault(); $q.focus(); $q.select(); }
   });
-  render();
+  setMode(mode);
 })();
 </script>
 </body></html>
