@@ -1,0 +1,356 @@
+<title>Answer Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;600;700&display=swap">
+<style>
+/* Layout: one sticky search bar on top, ranked result cards below; tap an answer = copied */
+:root {
+  --bg: #eef1f8; --surface: #ffffff; --fg: #141a33; --muted: #5d6585;
+  --line: #d6dbea; --accent: #e8a514; --accent-ink: #141a33; --hit: #1f6f43; --chip: #f6f0de;
+  --display: "Bungee", "Arial Black", system-ui, sans-serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1226; --surface: #161d3a; --fg: #eef0fa; --muted: #9aa2c4;
+  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1226; --surface: #161d3a; --fg: #eef0fa; --muted: #9aa2c4;
+  --line: #2a3360; --accent: #f2b632; --accent-ink: #141a33; --hit: #6fd69b; --chip: #2a2a33; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; }
+.wrap { max-width: 720px; margin: 0 auto; padding-inline: 16px; padding-block: 0 48px; }
+header { position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); padding-block: 14px 10px; z-index: 5; display: grid; gap: 8px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 1.35rem; margin: 0; letter-spacing: .02em; }
+h1 span { color: var(--accent); }
+#q { width: 100%; box-sizing: border-box; font: 600 1.15rem var(--body); padding: 14px 16px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--surface); color: var(--fg); }
+#q:focus { outline: none; border-color: var(--accent); }
+.hint { font-size: .8rem; color: var(--muted); }
+kbd { font: 600 .75rem var(--body); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--surface); }
+#list { display: grid; gap: 8px; margin-top: 4px; }
+.row { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.row.top { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.qtext { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.qtext mark { background: none; color: var(--fg); }
+.answers { display: flex; flex-wrap: wrap; gap: 6px; }
+.ans { font: 700 1rem var(--body); text-align: left; cursor: pointer; border: 0; border-radius: 8px; padding: 9px 12px;
+  background: var(--chip); color: var(--fg); overflow-wrap: anywhere; max-width: 100%; }
+.ans:first-child { background: var(--accent); color: var(--accent-ink); }
+.ans:hover { filter: brightness(1.06); }
+.ans:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.ans.done { background: var(--hit); color: var(--surface); }
+.empty { color: var(--muted); padding: 20px 4px; }
+#toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--fg); color: var(--bg); font-weight: 700; padding: 10px 16px; border-radius: 999px; max-width: calc(100% - 32px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .ans { transition: filter .1s, background .15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Answer <span>Finder</span></h1>
+    <input id="q" type="search" placeholder="Type a few words of the question…" autocomplete="off" autofocus>
+    <div class="hint"><kbd>Enter</kbd> copies the top gold answer · tap any answer to copy it · <kbd>Esc</kbd> clears</div>
+  </header>
+  <div id="list"></div>
+</div>
+<div id="toast" hidden></div>
+<textarea id="cliptmp" aria-hidden="true" style="position:fixed;left:-9999px;top:0;opacity:0"></textarea>
+
+<script type="text/plain" id="data">
+What lives in a shell- Leatherback sea turtle
+Slow animal- Galapagos tortoise
+2D shape- paragyratediminishedrhombicosidodecahedron
+Something sharp- broken glass fragments
+Place where you swim- university swimming pools
+Place where you’re not allowed to touch anything- sterile medical environments
+Girl name staring with m- margaretthatcher
+Name a soda drink brand – Mountain dew
+Name a famous singer that speaks English – Billie Eilish
+Name something that can be found in a park – Swing
+Name an animal with a horn or antlers – Reindeer
+Name a sport you like to play – Table tennis
+Name a classroom object – Pencil sharpener
+What can you see in Space – Meteorites
+Name something you can listen with music – Headphones
+Gym Equipment – treadmill
+Name a room in a house – Master bedroom
+Name a tool you would find in a workshop – Cable stripping machine / electronic screwdriver
+Name a character in Finding Nemo – Philip Sherman
+Name a popular tourist destination – The Leaning tower of pisa
+Name a famous basketball player – Michael Jordan / Giannis antetokoumpo
+Name a famous piece of art – Girl With A Pearl Earring / A Starry Night / A Garden Of Earthly Delights
+Name a superhero power – Invincibility / electricity control
+Name a 3D shape – Rectangular prism / triangular pyramid
+Part of a car – Front steering and suspension / Steering wheel
+YouTuber Name – Daily dose of internet
+Name a chore – Taking out the trash
+Something you find in a schoolbag – scientific calculator
+Famous Japanese Food – Tamago kake gohan
+Movie streaming platform – Amazon Prime Video
+Something filled with air – inflatable party decorations
+What equipment do police use – Police Car / bullet proof vests / police motorcycle
+Something you find in a cave – precious gemstone
+A piece of clothing – sportswear / long sleeve shirt
+Something you can find in a bedroom – Air Conditioning / Flat Screen Television Remote
+Name something that you would see at an airport – Flight Attendancy
+What equipment do firefighters use – Fire Extinguishers / fire protective suit
+Outdoor games do you play during recess – red light green light
+Name a class you would take in school – Physical Education
+Name a Candy Type – Sour Patch kids / Chocolate covered caramel
+Name something you play in the park – hide and seek / Outdoor Laser Tag Equipment Battle Royale Challenge
+Name a dessert that kids like – Chocolate Chip Cookie Dough Ice Cream / cookies and cream ice cream
+Girls Name that starts with letter A – Anna Sophia
+Girls Name that starts with letter M – Magdalena
+Girls Name that starts with letter T – Trinity
+Boys Name that starts with letter P – Patrick / panagiotis
+What does a dog do – Absolutely Nothing / explore the outdoors
+A famous videogame character – Baby Princess Rosalina / ken from street fighter
+Name a car color – Metallic Gasoline Blue Green / permanent geranium lake
+Name something kids spend most of their time – Playing with controlling toys
+Name something that needs to be fixed – Malfunctioning Playstation Controller
+A character from Frozen – Duke of Weselton
+Another names for garbage – Waste / nonbiodegradable
+Name a Powerpuff girl – Buttercup
+What is another word for a woman – Granddaughter
+Something you use to draw – Multipurpose Permanent Marker / colouring pencil
+Name something that you can develop – Professional Development
+Name something hot – Microwave Oven
+Name an appliance in kitchen – Washing Machine / Knife / chopping board / Instant Hot Water Dispenser
+Name something you wear on feet – compression stockings
+Name something you might drink – smoothie / mountain valley spring water
+Name something you can see in classroom – Interactive whiteboard / supplementary reading materials / graphical calculator
+Name something that has roots – Medium Density Fiberboard
+Name something you bring on camping – Tent pole repair sleeve
+Name something you can see in outer space – International Space Station / cosmic microwave background gravitationally rounded objects
+A type of insurance – Health Insurance
+Something living underground – Burrowing Owl
+A sport that uses Racket – Professional Racketball
+A sport where you use a board – Stand up Paddleboarding
+Name a natural disaster – Volcanic Eruption
+Name something kids believe that doesn’t exist – Fairy Godmothers
+Name school subject – Statistics and Probability / international baccalaureate middle years programme / English Language Arts
+Name a programming language – advanced interactive multidimensional modeling system
+Something people often lose or misplace – Identification Card
+What is an object that tells time – Limestone Egyptian Waterclock / lime stone egyptian water clock
+Objects That Start With Letter J – Jack o Lantern / Joystick controller
+A Character From Mario – Baby Princess Rosalina
+What Desserts Do Kids Like – Chocolate Ice Cream Sandwich
+Name A Sport That Uses A Board – Stand Up Paddleboarding
+Can You Give Something That Is Made Of Milk – Milk Chocolate / Mozzarella Cheese
+What Are Some Sports That Involve Water – Stand Up Paddleboarding / Water Skiing
+Name a cold country – United States of America
+Name a popular game outside of Roblox – Super Mario Brothers / CounterStrike Global Offensive
+Name An Animal That Doesn’t Have A Leg To Stand On – Great White Shark
+Name a fruit – Pomegranate / Green Bell Pepper / granny smith apple
+What do successful people buy – Flat screen television / Lamborghini / heintzman crystal piano
+Name a gardening tool – Wheel barrow / electronic lawnmower
+Name a unit of measure type – Centimeter / astronomical unit / cubic centimetres
+What things would you find in a gym – Dumbells
+Name a Disney main character – Mickey Mouse
+Name a vegetable – Sweet Potato / Green Bell Pepper / Yellow Bell Peppers
+Name a tree type – Cherry Blossom tree
+Name a type of vitamin you eat – Vitamin B12 / absorbic acid
+Name an equipment that Youtubers use – gaming chair / external microphone
+Name a musical instrument – Saxophone / western concert flute
+Name something that is inside of your mouth – Wisdom Teeth
+Name a super villain – Harley Quinn
+What would you bring on a camping trip – Frozen Water Bottle
+Name an animal that has a shell – Hermit Crab / Leather back sea turtle
+Name an animal that moves slowly – Galapagos tortoise / Leather back sea turtle
+Name something you can climb – Mountain Everest / construction equipment
+Name a type of nut – Macadamia Nuts / sunflower seeds
+Name something that can be found in kitchen – refrigerator handle
+Name an instrument that has strings on it – Electric Bass Guitar
+What do you find in a bathtub – Rubber Duckie / Shower curtain
+Name a thing that would be at a wedding – Wedding Cake / Wedding Dress
+Name a Christmas song – What can you get a wookie for christmas when he already owns a comb
+Name a type of cake – strawberry shortcake
+Name an emotion you have felt – severe depression / severe compression
+Name a car brand – Lamborghini / zhe jiang geely holding group
+Name a red vegetable – red bell pepper
+Name a sport that has a ball in it – Basketball / American Football
+What part of the body grows hair – Forehead / eyelashes
+Name a type of shoe – Sneaker / AirJordans
+Name a type of furniture – flat screen television / organic light emitting diode television
+Name a math operation/symbol – Multiplication / Exponentiation
+Name a tool that a farmer uses – Lawn Mower / Wheel barrow / implement carrier tractor
+Name a body part on your face – Forehead / Eyelashes
+Name a flower – Dandelion / Chrysanthemum
+Name something that you can draw with – Mechanical Pencil
+Name a Season – Winter / Salt and pepper shakes
+Name a sea animal – Great White Shark / leatherback sea turtle / oceanic white tip shark
+Name a Superhero – Captain America / Teenage Mutant Ninja Turtles / Captain Underpants
+Superhero Ability – Invincibility / Invisibility
+Name an ice cream flavor – Mint Chocolate Chip
+Name an old fashioned weapon – Bow and Arrow / halberd double barreled wheeler gun
+Name an element of the periodic table – Titanium / Chromium / Rutherfordium
+What is a viral infection – Influenza / Human Immunodeficiency Virus (HIV)
+Name a dog breed – Labrador Retriever
+What is usually cold – Chocolate Ice Cream / refrigerator handle
+Name a Roblox YouTuber – Gamingwithkev / the diamond minecraft
+Name a country that speaks French – Luxembourg / Equatorial Guinea / Democratic Republic of the Congo
+Name a type of Snake – eastern diamondback rattlesnake
+Name an animal that begins with letter L – Leopard / Lavender Albino Ball Python
+Name a Soda Drink – Monster Energy Drink / rockstar energy drink
+Things You See In a Classroom – Coloured Pencils / Mechanical Pencils / graphical calculator
+Types of Season – Pre Winter
+2D Geometric Shape – hemidemisemicircle
+Name a villian – the sheriff of nottingham
+Example Of A Thing That Is Cold – Chocolate Ice Cream
+Famous Video Game Character – Sonic The Hedgehog / Super Mario Brothers / baby princess rosalina
+Ice Cream Flavor – Chocolate Chip Cookie Dough Ice Cream
+animal that has horns or antlers – european fallow deer
+Month In The Year – September
+Something In Hamburger – American cheese / Caramellized Onion / thousand island dressing
+Something You Can Climb – Climbing Frames / construction equipment
+Something You Can Sit On – Rocking Chair / Outdoor Patio Furniture / motorcycle saddle
+Something You Feel – Underestimated
+Something You Find Near The Bath – Rubber Duckie / anti deodorant shampoo
+Something You Might Drink – Watermelon Juice / Mountain Valley Spring Water
+Something You Put In A Bath – Rubber Duckie
+Sports That Are Usually Played By Teams – American Football
+Phone Brand – Guangdong Oppo Mobile Telecommunications Corporation Limited
+Things You’d Find In A Kids Backpack – mathematics textbook
+Things You’d Usually Store In Your Wallet – Driver’s License / emergency contact list
+What Can U Find In Outer Space – Milky Way Galaxy
+What can you find in a school bag? – Mechanical pencil / school identification
+You Bring On A Camping Trip – Emergency Kit
+Example Of A Popular Edible Meat – Pulled Pork / Fried Chicken
+Example Of A Social Media Platform – Instagram / facebook messenger
+How Do People Move From One Place To Another – public transportation
+Name A Country – Democratic Republic of the Congo / United Kingdom of Great Britain and Northern Ireland / the federated states of micronesia
+Name A Games Console – Super Nintendo Entertainment System / PlayStation Vita
+Name A Green Fruit – Gooseberries / golden delicious apples / Granny smith apples
+Name A Hairstyle – Medium Length / Cascading waterfall braid hairstyles
+Name A Pizza Topping – Roasted Green Pepper
+Name A Popular Board Game – Snakes And Ladders / Monopoly Eightieth Anniversary Edition / dungeons and dragons
+Name Something You Can Listen To Music On – Wireless Earbuds / Restaurant Background Music / noise referring headphones
+Top Roblox Game – Survive and Kill the Killers in Area 51 / undertale test place reborn / flee the facility
+Type Of Clock – Electronic Word Clock
+What Are The Places You Can Swim – Private Swimming Pool / university swimming pools
+What Are the Types Of Nuts – Macadamia nuts / watermelon seed
+What Can You Find On The Beach? – Beach Umbrella / cuttlefish bones
+What would you hear in a city? – Noisy Nightclubs / Construction
+What Is The Object That Tells Time – Grandfather Clock
+Countries That Speak French – Luxembourg / Democratic Republic of the Congo
+Country That Speaks Spanish – United States Of America / Democratic Republic of Congo
+Exotic House Pets – Hedgehogs / Bearded Dragon / Brazilian salmon pink bird eating tarantula
+Food Many People Are Allergic To – Peanut Butter / Artificial food coloring
+Form Of Identification – Social Security Card
+Give A Dinosaur Name – Micropachycephalosaurus / pterodactyl bronchiosaurus
+Name a phone accessory – phone case
+Musical Genre – Alternative Rock
+Musical Instrument – electric acoustic guitar
+Natural Disaster – Underwater Volcanic Eruption
+People Buy To Show They Are Successful – Smartphone / expensive skincare and beauty products / flatscreen television / lamborghini
+Game Genre – First Person Shooter
+Something At A Wedding – Videographers
+Type Of Cheese – Mozzarella Cheese / gorgonzola cheese
+Type Of Metal – reinforced steel
+Type Of Snake – Diamondback Rattlesnake / protobothrops flavoviridis
+Type Of Transportation – Teleportation / Public transportation
+Video Game Genre – First Person Shooter / Massively multiplayer online role-playing game
+Which Creature Lays Eggs – amphibians
+</script>
+
+<script>
+(function () {
+  // Words that appear in almost every question and would only add noise to ranking.
+  var STOP = new Set("a an the of in on at to for is are be do does you your u that this what which name give some something things thing can would might with from it its type types example".split(" "));
+  var norm = function (s) { return s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim(); };
+  var stem = function (w) { return w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w; };
+  var toks = function (s) { return norm(s).split(" ").filter(function (w) { return w && !STOP.has(w); }).map(stem); };
+
+  function near(a, b) { // true when a and b differ by at most one edit (catches typos like "staring")
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, e = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++e > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return e + (a.length - i) + (b.length - j) <= 1;
+  }
+
+  var rows = document.getElementById("data").textContent.split("\n").map(function (line) {
+    line = line.replace(/^[\s•*·-]+/, "").trim();
+    if (!line) return null;
+    var m = line.match(/^(.*?)\s*[–—]\s*(.+)$/) || line.match(/^(.*?)\s*-\s+(.+)$/);
+    if (!m) return null;
+    var answers = m[2].split(/\s+\/\s+|\s*\/\s*(?=[A-Za-z])/).map(function (a) { return a.trim(); }).filter(Boolean);
+    return { q: m[1].trim(), answers: answers, qt: toks(m[1]), at: toks(m[2]) };
+  }).filter(Boolean);
+
+  function score(row, qt) {
+    var s = 0;
+    qt.forEach(function (w) {
+      var best = 0;
+      row.qt.forEach(function (t) {
+        if (t === w) best = Math.max(best, 3);
+        else if (t.indexOf(w) === 0 || w.indexOf(t) === 0) best = Math.max(best, w.length >= 2 ? 2 : 0);
+        else if (w.length >= 4 && near(w, t)) best = Math.max(best, 1.5);
+      });
+      if (!best) row.at.forEach(function (t) { if (t.indexOf(w) === 0) best = Math.max(best, 0.5); });
+      s += best;
+    });
+    return s - row.qt.length * 0.05; // tighter questions win ties
+  }
+
+  var $q = document.getElementById("q"), $list = document.getElementById("list"), $toast = document.getElementById("toast");
+  var current = [];
+
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function render() {
+    var raw = $q.value, qt = toks(raw);
+    if (!qt.length) current = rows.slice();
+    else current = rows.map(function (r) { return { r: r, s: score(r, qt) }; })
+      .filter(function (x) { return x.s > 0; })
+      .sort(function (a, b) { return b.s - a.s; })
+      .slice(0, 12).map(function (x) { return x.r; });
+    if (!current.length) { $list.innerHTML = '<div class="empty">No match. Try fewer or different words.</div>'; return; }
+    $list.innerHTML = current.map(function (r, i) {
+      return '<div class="row' + (i === 0 && qt.length ? " top" : "") + '"><div class="qtext">' + esc(r.q) + '</div><div class="answers">' +
+        r.answers.map(function (a) { return '<button class="ans" type="button" data-a="' + esc(a) + '">' + esc(a) + "</button>"; }).join("") +
+        "</div></div>";
+    }).join("");
+  }
+
+  var toastTimer;
+  function flash(msg) {
+    $toast.textContent = msg; $toast.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { $toast.hidden = true; }, 1400);
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.getElementById("cliptmp");
+    ta.value = text; ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+  }
+
+  function copy(text, btn) {
+    var done = function () {
+      flash("Copied: " + text);
+      if (btn) { btn.classList.add("done"); setTimeout(function () { btn.classList.remove("done"); }, 900); }
+      $q.focus(); $q.select(); // ready for the next question straight away
+    };
+    try {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } catch (e) { fallbackCopy(text); done(); }
+  }
+
+  $list.addEventListener("click", function (e) {
+    var b = e.target.closest(".ans"); if (b) copy(b.getAttribute("data-a"), b);
+  });
+  $q.addEventListener("input", render);
+  $q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && current.length && $q.value.trim()) {
+      e.preventDefault();
+      copy(current[0].answers[0], $list.querySelector(".ans"));
+    } else if (e.key === "Escape") { $q.value = ""; render(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== $q) { e.preventDefault(); $q.focus(); $q.select(); }
+  });
+  render();
+})();
+</script>
