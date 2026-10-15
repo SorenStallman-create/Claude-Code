@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Edit(//mnt/project-files/evolution-loop/**)",
+      "Edit(//mnt/project-files/research-round-2026-10-15/**)",
+      "Edit(//mnt/project-files/readiness-build/trials/TRIAL_LEDGER.csv)"
+    ]
+  }
+}
