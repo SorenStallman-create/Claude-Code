@@ -1,0 +1,320 @@
+"""Prices: quote, hist, chart, tech, search, watch. Data: Yahoo chart API (keyless)."""
+import datetime as dt
+import json
+import math
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .core import MTError, emit, fmt_num, fmt_pct, get_json, header, table
+
+YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+CONFIG = Path(os.environ.get("MT_CONFIG", Path.home() / ".config" / "mosaic-terminal"))
+WATCH_FILE = CONFIG / "watchlist.json"
+DEFAULT_WATCH = ["SPY", "QQQ", "QLD", "^VIX", "NVDA", "AAPL", "MSFT"]
+
+
+def _norm(sym):
+    s = sym.upper().strip()
+    return {"SPX": "^GSPC", "NDX": "^NDX", "VIX": "^VIX", "DJI": "^DJI", "DXY": "DX-Y.NYB",
+            "RUT": "^RUT", "10Y": "^TNX", "BTC": "BTC-USD", "ETH": "ETH-USD",
+            "OIL": "CL=F", "GOLD": "GC=F"}.get(s, s)
+
+
+def chart_raw(sym, rng="1y", interval="1d", ttl=60, prepost=False):
+    p = {"range": rng, "interval": interval}
+    if prepost:
+        p["includePrePost"] = "true"
+    try:
+        j = get_json(YF.format(_norm(sym)), p, ttl=ttl)
+    except MTError as e:
+        raise MTError(f"{sym}: no data ({e})")
+    res = (j.get("chart") or {}).get("result")
+    if not res:
+        raise MTError(f"{sym}: unknown symbol")
+    return res[0]
+
+
+def bars(sym, rng="1y", interval="1d", ttl=60):
+    """-> (meta, list of dict(t, o, h, l, c, v)) with None closes dropped."""
+    r = chart_raw(sym, rng, interval, ttl)
+    q = r["indicators"]["quote"][0]
+    adj = (r["indicators"].get("adjclose") or [{}])[0].get("adjclose")
+    off = r["meta"].get("gmtoffset", 0)
+    out = []
+    for i, ts in enumerate(r.get("timestamp") or []):
+        c = q["close"][i]
+        if c is None:
+            continue
+        out.append({"t": dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).replace(tzinfo=None),
+                    "o": q["open"][i], "h": q["high"][i], "l": q["low"][i], "c": c,
+                    "v": q["volume"][i], "adj": adj[i] if adj else None})
+    return r["meta"], out
+
+
+# ---------------- quote ----------------
+def quote_one(sym):
+    try:
+        meta, b = bars(sym, "1y", "1d", ttl=30)
+    except MTError as e:
+        return {"symbol": sym.upper(), "error": str(e)}
+    px = meta.get("regularMarketPrice")
+    if px is None and b:
+        px = b[-1]["c"]
+    # the last bar is the current session (Yahoo includes the live bar), so prev close = bar before it
+    prev = b[-2]["c"] if len(b) >= 2 else (meta.get("previousClose") or meta.get("chartPreviousClose"))
+    chg = (px - prev) if (px is not None and prev) else None
+    hi, lo = meta.get("fiftyTwoWeekHigh"), meta.get("fiftyTwoWeekLow")
+    closes = [x["c"] for x in b]
+    def ret(n):
+        return (px / closes[-1 - n] - 1) * 100 if px and len(closes) > n else None
+    ytd = None
+    y0 = dt.datetime(dt.date.today().year, 1, 1)
+    prior = [x["c"] for x in b if x["t"] < y0]
+    if prior and px:
+        ytd = (px / prior[-1] - 1) * 100
+    return {"symbol": meta.get("symbol", sym.upper()), "name": meta.get("shortName") or meta.get("longName"),
+            "price": px, "change": chg, "change_pct": (chg / prev * 100) if chg is not None and prev else None,
+            "prev_close": prev, "day_low": meta.get("regularMarketDayLow"), "day_high": meta.get("regularMarketDayHigh"),
+            "volume": meta.get("regularMarketVolume"), "wk52_low": lo, "wk52_high": hi,
+            "pct_from_52w_high": (px / hi - 1) * 100 if px and hi else None,
+            "ret_1w_pct": ret(5), "ret_1m_pct": ret(21), "ret_3m_pct": ret(63), "ret_ytd_pct": ytd,
+            "currency": meta.get("currency"), "exchange": meta.get("fullExchangeName"),
+            "as_of": dt.datetime.fromtimestamp(meta["regularMarketTime"], dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            if meta.get("regularMarketTime") else None}
+
+
+def quotes(syms):
+    with ThreadPoolExecutor(8) as ex:
+        return list(ex.map(quote_one, syms))
+
+
+def render_quotes(rows):
+    ok = [r for r in rows if "error" not in r]
+    view = []
+    for r in ok:
+        view.append({"sym": r["symbol"], "last": f"{r['price']:,.2f}", "chg": f"{r['change']:+,.2f}" if r["change"] is not None else "-",
+                     "chg%": fmt_pct(r["change_pct"]), "1m%": fmt_pct(r["ret_1m_pct"], 1), "ytd%": fmt_pct(r["ret_ytd_pct"], 1),
+                     "vs52wH": fmt_pct(r["pct_from_52w_high"], 1), "vol": fmt_num(r["volume"], 1),
+                     "name": (r["name"] or "")[:26]})
+    if view:
+        table(view, ["sym", "last", "chg", "chg%", "1m%", "ytd%", "vs52wH", "vol", "name"],
+              right={"last", "chg", "chg%", "1m%", "ytd%", "vs52wH", "vol"})
+    for r in rows:
+        if "error" in r:
+            print(f"{r['symbol']}: {r['error']}")
+    if ok:
+        print(f"as of {ok[0]['as_of']}  (Yahoo, may be delayed)")
+
+
+def cmd_quote(a):
+    emit(a, quotes(a.symbols), render_quotes)
+
+
+# ---------------- hist ----------------
+def cmd_hist(a):
+    meta, b = bars(a.symbol, a.range, a.interval, ttl=120)
+    rows = [{"date": x["t"].strftime("%Y-%m-%d" if a.interval.endswith(("d", "wk", "mo")) else "%Y-%m-%d %H:%M"),
+             "open": x["o"], "high": x["h"], "low": x["l"], "close": x["c"], "volume": x["v"]} for x in b]
+    rows = rows[-a.n:]
+    def render(rs):
+        table([{k: (f"{v:,.2f}" if isinstance(v, float) else v) for k, v in r.items()} for r in rs],
+              ["date", "open", "high", "low", "close", "volume"], right={"open", "high", "low", "close", "volume"})
+    emit(a, {"symbol": meta.get("symbol"), "bars": rows}, lambda d: render(d["bars"]))
+
+
+# ---------------- chart ----------------
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def sparkline(vals, width=None):
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return ""
+    if width and len(vals) > width:
+        step = len(vals) / width
+        vals = [vals[min(len(vals) - 1, int(i * step))] for i in range(width)]
+    lo, hi = min(vals), max(vals)
+    if hi == lo:
+        return SPARK[3] * len(vals)
+    return "".join(SPARK[min(7, int((v - lo) / (hi - lo) * 8))] for v in vals)
+
+
+def ascii_chart(series, width=72, height=16, vols=None, labels=None):
+    """Braille line chart (2x4 dots per cell). series: list of floats."""
+    n = len(series)
+    W, H = width * 2, height * 4
+    xs = [series[min(n - 1, round(i * (n - 1) / (W - 1)))] for i in range(W)] if n > 1 else series * W
+    lo, hi = min(series), max(series)
+    span = (hi - lo) or 1.0
+    ys = [round((v - lo) / span * (H - 1)) for v in xs]
+    dots = set()
+    for x in range(W):
+        y0, y1 = (ys[x - 1] if x else ys[x]), ys[x]
+        for y in range(min(y0, y1), max(y0, y1) + 1):
+            dots.add((x, y))
+    bit = {(0, 0): 0x40, (0, 1): 0x04, (0, 2): 0x02, (0, 3): 0x01, (1, 0): 0x80, (1, 1): 0x20, (1, 2): 0x10, (1, 3): 0x08}
+    out = []
+    for r in range(height - 1, -1, -1):
+        row = []
+        for c in range(width):
+            m = 0
+            for dx in (0, 1):
+                for dy in range(4):
+                    if (c * 2 + dx, r * 4 + dy) in dots:
+                        m |= bit[(dx, 3 - dy)]
+            row.append(chr(0x2800 + m))
+        lab = f"{lo + span * r / (height - 1):>10,.2f} " if r in (0, height - 1, (height - 1) // 2) else " " * 11
+        out.append(lab + "\u2502" + "".join(row))
+    out.append(" " * 11 + "\u2514" + "\u2500" * width)
+    if labels:
+        l, rgt = labels
+        out.append(" " * 12 + l + " " * max(1, width - len(l) - len(rgt)) + rgt)
+    if vols:
+        vv = [vols[min(len(vols) - 1, int(i * len(vols) / width))] or 0 for i in range(width)]
+        out.append(" " * 12 + sparkline(vv) + "  volume")
+    return "\n".join(out)
+
+
+def cmd_chart(a):
+    meta, b = bars(a.symbol, a.range, a.interval, ttl=120)
+    if len(b) < 2:
+        raise MTError("not enough data")
+    closes = [x["c"] for x in b]
+    ch = (closes[-1] / closes[0] - 1) * 100
+    first, last = b[0]["t"], b[-1]["t"]
+    fmt = "%Y-%m-%d" if a.interval.endswith(("d", "wk", "mo")) else "%m-%d %H:%M"
+    data = {"symbol": meta.get("symbol"), "range": a.range, "interval": a.interval, "start": first.strftime(fmt),
+            "end": last.strftime(fmt), "first": closes[0], "last": closes[-1], "change_pct": ch,
+            "high": max(closes), "low": min(closes), "closes": closes}
+
+    def render(d):
+        print(f"{d['symbol']}  {d['range']}/{d['interval']}  last {d['last']:,.2f}  {fmt_pct(d['change_pct'])}  "
+              f"hi {d['high']:,.2f}  lo {d['low']:,.2f}")
+        print(ascii_chart(closes, a.width, a.height, vols=[x["v"] for x in b] if a.volume else None,
+                          labels=(d["start"], d["end"])))
+    emit(a, data, render)
+
+
+# ---------------- tech ----------------
+def _sma(c, n):
+    return sum(c[-n:]) / n if len(c) >= n else None
+
+
+def _rsi(c, n=14):
+    if len(c) <= n:
+        return None
+    g = l = 0.0
+    for i in range(1, n + 1):
+        d = c[i] - c[i - 1]
+        g += max(d, 0)
+        l += max(-d, 0)
+    g, l = g / n, l / n
+    for i in range(n + 1, len(c)):
+        d = c[i] - c[i - 1]
+        g = (g * (n - 1) + max(d, 0)) / n
+        l = (l * (n - 1) + max(-d, 0)) / n
+    return 100.0 if l == 0 else 100 - 100 / (1 + g / l)
+
+
+def tech_one(sym):
+    meta, b = bars(sym, "2y", "1d", ttl=300)
+    c = [x["c"] for x in b]
+    if len(c) < 30:
+        raise MTError(f"{sym}: not enough history")
+    px = c[-1]
+    rets = [math.log(c[i] / c[i - 1]) for i in range(1, len(c))]
+    def vol(n):
+        r = rets[-n:]
+        m = sum(r) / len(r)
+        return math.sqrt(sum((x - m) ** 2 for x in r) / (len(r) - 1)) * math.sqrt(252) * 100
+    hi252 = max(c[-252:])
+    peak = c[0]
+    mdd = 0.0
+    for x in c:
+        peak = max(peak, x)
+        mdd = min(mdd, x / peak - 1)
+    ema = lambda n: _ema(c, n)
+    macd = ema(12) - ema(26)
+    trs = [max(b[i]["h"] - b[i]["l"], abs(b[i]["h"] - b[i - 1]["c"]), abs(b[i]["l"] - b[i - 1]["c"]))
+           for i in range(1, len(b)) if None not in (b[i]["h"], b[i]["l"])]
+    atr = sum(trs[-14:]) / 14 if len(trs) >= 14 else None
+    s20, s50, s200 = _sma(c, 20), _sma(c, 50), _sma(c, 200)
+    return {"symbol": meta.get("symbol", sym.upper()), "price": px, "sma20": s20, "sma50": s50, "sma200": s200,
+            "vs_sma50_pct": (px / s50 - 1) * 100 if s50 else None, "vs_sma200_pct": (px / s200 - 1) * 100 if s200 else None,
+            "trend": ("up" if s50 and s200 and px > s50 > s200 else "down" if s50 and s200 and px < s50 < s200 else "mixed"),
+            "rsi14": _rsi(c), "rsi2": _rsi(c, 2), "macd": macd, "atr14": atr, "atr_pct": atr / px * 100 if atr else None,
+            "vol_21d_ann_pct": vol(21), "vol_63d_ann_pct": vol(63),
+            "dd_from_252d_high_pct": (px / hi252 - 1) * 100, "max_dd_2y_pct": mdd * 100,
+            "ret_1m_pct": (px / c[-22] - 1) * 100, "ret_3m_pct": (px / c[-64] - 1) * 100, "ret_6m_pct": (px / c[-127] - 1) * 100 if len(c) > 127 else None,
+            "ret_12m_pct": (px / c[-253] - 1) * 100 if len(c) > 252 else None}
+
+
+def _ema(c, n):
+    k = 2 / (n + 1)
+    e = c[0]
+    for x in c[1:]:
+        e = x * k + e * (1 - k)
+    return e
+
+
+def cmd_tech(a):
+    rows = [tech_one(s) for s in a.symbols]
+    def render(rs):
+        keys = [("symbol", "sym"), ("price", "last"), ("trend", "trend"), ("vs_sma50_pct", "vs50d%"), ("vs_sma200_pct", "vs200d%"),
+                ("rsi14", "rsi14"), ("rsi2", "rsi2"), ("atr_pct", "atr%"), ("vol_21d_ann_pct", "vol21d%"),
+                ("dd_from_252d_high_pct", "dd252%"), ("ret_1m_pct", "1m%"), ("ret_3m_pct", "3m%"), ("ret_12m_pct", "12m%")]
+        view = [{h: (f"{r[k]:,.1f}" if isinstance(r[k], float) else r[k]) for k, h in keys} for r in rs]
+        table(view, [h for _, h in keys], right={h for _, h in keys if h not in ("sym", "trend")})
+    emit(a, rows, render)
+
+
+# ---------------- search ----------------
+def cmd_search(a):
+    j = get_json("https://query1.finance.yahoo.com/v1/finance/search", {"q": a.query, "quotesCount": a.n, "newsCount": 0}, ttl=600)
+    rows = [{"symbol": q.get("symbol"), "name": q.get("shortname") or q.get("longname"), "type": q.get("quoteType"),
+             "exchange": q.get("exchDisp")} for q in j.get("quotes", [])]
+    emit(a, rows, lambda rs: table(rs, ["symbol", "name", "type", "exchange"]))
+
+
+# ---------------- watch ----------------
+def _load_watch():
+    try:
+        return json.loads(WATCH_FILE.read_text())
+    except Exception:
+        return list(DEFAULT_WATCH)
+
+
+def cmd_watch(a):
+    wl = _load_watch()
+    if a.add:
+        wl += [_norm(s) for s in a.add if _norm(s) not in wl]
+    if a.rm:
+        wl = [s for s in wl if s not in [_norm(x) for x in a.rm]]
+    if a.add or a.rm:
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        WATCH_FILE.write_text(json.dumps(wl))
+    emit(a, quotes(wl), render_quotes)
+
+
+def register(sub):
+    def mk(name, fn, help, aliases=()):
+        p = sub.add_parser(name, help=help, aliases=list(aliases))
+        p.add_argument("--json", action="store_true", help="machine-readable output")
+        p.set_defaults(func=fn)
+        return p
+    p = mk("quote", cmd_quote, "live-ish quotes: price, change, 1m/ytd, distance from 52w high", ["q"])
+    p.add_argument("symbols", nargs="+", help="tickers; aliases SPX NDX VIX DXY BTC OIL GOLD 10Y")
+    p = mk("hist", cmd_hist, "OHLCV bars")
+    p.add_argument("symbol"); p.add_argument("--range", default="3mo"); p.add_argument("--interval", default="1d")
+    p.add_argument("-n", type=int, default=30, help="rows to show")
+    p = mk("chart", cmd_chart, "terminal chart (ranges 1d 5d 1mo 3mo 6mo 1y 5y max; intervals 1m 5m 1h 1d 1wk 1mo)", ["ch"])
+    p.add_argument("symbol"); p.add_argument("--range", default="6mo"); p.add_argument("--interval", default="1d")
+    p.add_argument("--width", type=int, default=72); p.add_argument("--height", type=int, default=16)
+    p.add_argument("--volume", action="store_true")
+    p = mk("tech", cmd_tech, "technicals: SMA trend, RSI, ATR, vol, drawdowns, momentum")
+    p.add_argument("symbols", nargs="+")
+    p = mk("search", cmd_search, "find a ticker by company name")
+    p.add_argument("query"); p.add_argument("-n", type=int, default=8)
+    p = mk("watch", cmd_watch, "watchlist quotes (stored in ~/.config/mosaic-terminal)", ["w"])
+    p.add_argument("--add", nargs="+"); p.add_argument("--rm", nargs="+")
