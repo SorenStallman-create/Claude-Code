@@ -113,7 +113,7 @@ def quote_one(sym):
         ytd = (px / prior[-1] - 1) * 100
     state, age_min, warns = market_state(meta, b, px)
     return {"symbol": meta.get("symbol", sym.upper()), "name": meta.get("shortName") or meta.get("longName"),
-            "source": SRC, "market_state": state, "age_min": age_min, "warnings": warns,
+            "source": SRC, "retrieved_utc": _now(), "market_state": state, "age_min": age_min, "warnings": warns,
             "price": px, "change": chg, "change_pct": (chg / prev * 100) if chg is not None and prev else None,
             "prev_close": prev, "day_low": meta.get("regularMarketDayLow"), "day_high": meta.get("regularMarketDayHigh"),
             "volume": meta.get("regularMarketVolume"), "wk52_low": lo, "wk52_high": hi,
@@ -292,7 +292,7 @@ def tech_one(sym):
            for i in range(1, len(b)) if None not in (b[i]["h"], b[i]["l"])]
     atr = sum(trs[-14:]) / 14 if len(trs) >= 14 else None
     s20, s50, s200 = _sma(c, 20), _sma(c, 50), _sma(c, 200)
-    return {"symbol": meta.get("symbol", sym.upper()), "source": SRC, "as_of": b[-1]["t"].strftime("%Y-%m-%d"),
+    return {"symbol": meta.get("symbol", sym.upper()), "source": SRC, "retrieved_utc": _now(), "as_of": b[-1]["t"].strftime("%Y-%m-%d"),
             "bars_used": len(c), "price": px, "sma20": s20, "sma50": s50, "sma200": s200,
             "vs_sma50_pct": (px / s50 - 1) * 100 if s50 else None, "vs_sma200_pct": (px / s200 - 1) * 100 if s200 else None,
             "trend": ("up" if s50 and s200 and px > s50 > s200 else "down" if s50 and s200 and px < s50 < s200 else "mixed"),
