@@ -1,0 +1,135 @@
+{
+ "retrieved_utc": "2026-12-04T13:59:30Z",
+ "from": "2026-12-04",
+ "to": "2026-12-18",
+ "tz": "America/New_York",
+ "importance_filter": "all",
+ "events": [
+  {
+   "date": "2026-12-04",
+   "weekday": "Fri",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-04T08:30:00-05:00",
+   "title": "Employment Situation",
+   "source": "BLS",
+   "importance": "high"
+  },
+  {
+   "date": "2026-12-08",
+   "weekday": "Tue",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-08T08:30:00-05:00",
+   "title": "Productivity and Costs",
+   "source": "BLS",
+   "importance": "medium"
+  },
+  {
+   "date": "2026-12-09",
+   "weekday": "Wed",
+   "time_et": "14:00",
+   "tz": "EST",
+   "datetime_et": "2026-12-09T14:00:00-05:00",
+   "title": "FOMC Meeting",
+   "source": "Fed",
+   "importance": "high"
+  },
+  {
+   "date": "2026-12-09",
+   "weekday": "Wed",
+   "time_et": "14:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-09T14:30:00-05:00",
+   "title": "FOMC Press Conference",
+   "source": "Fed",
+   "importance": "high"
+  },
+  {
+   "date": "2026-12-10",
+   "weekday": "Thu",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-10T08:30:00-05:00",
+   "title": "Consumer Price Index",
+   "source": "BLS",
+   "importance": "high"
+  },
+  {
+   "date": "2026-12-10",
+   "weekday": "Thu",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-10T08:30:00-05:00",
+   "title": "Real Earnings",
+   "source": "BLS",
+   "importance": "medium"
+  },
+  {
+   "date": "2026-12-15",
+   "weekday": "Tue",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-15T08:30:00-05:00",
+   "title": "Producer Price Index",
+   "source": "BLS",
+   "importance": "medium"
+  },
+  {
+   "date": "2026-12-16",
+   "weekday": "Wed",
+   "time_et": "10:00",
+   "tz": "EST",
+   "datetime_et": "2026-12-16T10:00:00-05:00",
+   "title": "Census of Fatal Occupational Injuries",
+   "source": "BLS",
+   "importance": "low"
+  },
+  {
+   "date": "2026-12-16",
+   "weekday": "Wed",
+   "time_et": "10:00",
+   "tz": "EST",
+   "datetime_et": "2026-12-16T10:00:00-05:00",
+   "title": "Employer Costs for Employee Compensation",
+   "source": "BLS",
+   "importance": "low"
+  },
+  {
+   "date": "2026-12-17",
+   "weekday": "Thu",
+   "time_et": "08:30",
+   "tz": "EST",
+   "datetime_et": "2026-12-17T08:30:00-05:00",
+   "title": "U.S. Import and Export Price Indexes",
+   "source": "BLS",
+   "importance": "medium"
+  },
+  {
+   "date": "2026-12-18",
+   "weekday": "Fri",
+   "time_et": "10:00",
+   "tz": "EST",
+   "datetime_et": "2026-12-18T10:00:00-05:00",
+   "title": "State Employment and Unemployment (Monthly)",
+   "source": "BLS",
+   "importance": "low"
+  },
+  {
+   "date": "2026-12-18",
+   "weekday": "Fri",
+   "time_et": "10:00",
+   "tz": "EST",
+   "datetime_et": "2026-12-18T10:00:00-05:00",
+   "title": "Work Experience of the Population (Annual)",
+   "source": "BLS",
+   "importance": "low"
+  }
+ ],
+ "warnings": [],
+ "note": "BLS release times can change; verify at https://www.bls.gov/schedule/",
+ "sources": {
+  "BLS": "https://www.bls.gov/schedule/news_release/bls.ics",
+  "Fed": "https://www.federalreserve.gov/json/calendar.json"
+ }
+}

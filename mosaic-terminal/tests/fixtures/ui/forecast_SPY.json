@@ -1,0 +1,76 @@
+{
+ "symbol": "SPY",
+ "horizon_days": 21,
+ "as_of": "2026-12-03",
+ "price": 739.18,
+ "vol_ann_pct": 20.74,
+ "quantiles": {
+  "p05": 663.4665,
+  "p25": 712.0683,
+  "p50": 740.0799,
+  "p75": 761.2597,
+  "p95": 790.1647
+ },
+ "quantiles_pct": {
+  "p05": -10.24,
+  "p25": -3.67,
+  "p50": 0.12,
+  "p75": 2.99,
+  "p95": 6.9
+ },
+ "p_up_pct": 50.98,
+ "p_drop10_pct": 5.32,
+ "p_drop20_pct": 0.36,
+ "p_touch10_pct": 9.69,
+ "p_touch20_pct": 0.87,
+ "max_drawdown_pct": {
+  "mean": -5.75,
+  "p50": -4.64,
+  "p75": -7.44,
+  "p95": -13.49
+ },
+ "track_record": {
+  "vol_skill_pct": 16.340878880170084,
+  "vol_skill_ci_pct": [
+   -2.2126138272314577,
+   33.59110494956894
+  ],
+  "vol_skill": false,
+  "coverage_90_pct": 86.41618497109826,
+  "coverage_50_pct": 43.93063583815029,
+  "direction_edge": false,
+  "brier_skill_pct": -5.6304777060976585,
+  "n": 346,
+  "first_origin": "1998-01-30",
+  "last_origin": "2026-10-30"
+ },
+ "useful": {
+  "vol": {
+   "skill": false
+  },
+  "tails": {
+   "calibrated": false
+  },
+  "direction": {
+   "edge": false
+  }
+ },
+ "verdict": "Direction: no demonstrated edge over base rate; volatility forecast skill: no (+16.3% vs naive, 95% CI -2.2..+33.6 includes 0)",
+ "method": "predict-v2: filtered historical simulation, vol = EWMA(0.94) + 1y realized 50/50 (variance), empirical tails, drift 0.25 x expanding mean, no trend/momentum conditioning",
+ "vol_components": {
+  "ewma_ann_pct": 25.22,
+  "realized_1y_ann_pct": 14.97
+ },
+ "drift_ann_pct": 2.53,
+ "dividend_drag_ann_pct": 1.07,
+ "scale_calibration_c": 1.0,
+ "n_history_windows": 8247,
+ "base_rate_up_pct": 63.91,
+ "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues) (adjclose = dividend-adjusted)",
+ "retrieved_utc": "2026-12-04T13:59:43Z",
+ "warnings": [
+  "8247 overlapping history windows are ~392 independent ones",
+  "MISCALIBRATED: walk-forward p05-p95 band hit 86% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)",
+  "MISCALIBRATED: walk-forward p25-p75 band hit 44% vs nominal 50%: bands were too narrow (outcomes escaped more often than stated)"
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "feed": "^GSPC",
+ "source": "Yahoo Finance RSS",
+ "retrieved_utc": "2026-12-04T13:59:30Z",
+ "tz": "America/New_York",
+ "count": 8,
+ "dropped": {
+  "older_than_7d": 0,
+  "duplicates": 0,
+  "no_date": 0
+ },
+ "items": [
+  {
+   "time": "2026-12-04T08:48:33-05:00",
+   "time_utc": "2026-12-04T13:48:33Z",
+   "when_et": "12-04 08:48 EST",
+   "age_hours": 0.2,
+   "source": "finance.yahoo.com",
+   "title": "Shockingly Bad Jobs Report Eases Fed Rate-Hike Fears; Markets Like It (Live Coverage)",
+   "link": "https://finance.yahoo.com/m/c8ac343d-12e7-3e80-8c6c-7ada59b36e5d/shockingly-bad-jobs-report.html?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:48:01-05:00",
+   "time_utc": "2026-12-04T13:48:01Z",
+   "when_et": "12-04 08:48 EST",
+   "age_hours": 0.2,
+   "source": "finance.yahoo.com",
+   "title": "Stock Market Today: Dow Rises, Nasdaq Tumbles Amid Jobs Report Stunner; OpenAI News Hits Anthropic, Nvidia (Live Coverage)",
+   "link": "https://finance.yahoo.com/m/91f40ef0-23cf-382c-9745-f3879df453dd/stock-market-today%3A-dow.html?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:45:07-05:00",
+   "time_utc": "2026-12-04T13:45:07Z",
+   "when_et": "12-04 08:45 EST",
+   "age_hours": 0.2,
+   "source": "trefis.com",
+   "title": "Why Is Rubrik (RBRK) Stock Going Up?",
+   "link": "https://www.trefis.com/stock/rbrk/articles/631470/why-is-rubrik-rbrk-stock-going-up/2026-12-04?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:45:07-05:00",
+   "time_utc": "2026-12-04T13:45:07Z",
+   "when_et": "12-04 08:45 EST",
+   "age_hours": 0.2,
+   "source": "trefis.com",
+   "title": "Stryker Blames A Market Slowdown. Does It Hold Up?",
+   "link": "https://www.trefis.com/stock/syk/articles/631431/stryker-blames-a-market-slowdown-does-it-hold-up/2026-12-04?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:45:07-05:00",
+   "time_utc": "2026-12-04T13:45:07Z",
+   "when_et": "12-04 08:45 EST",
+   "age_hours": 0.2,
+   "source": "trefis.com",
+   "title": "What Moved Lam Research Stock On Thursday?",
+   "link": "https://www.trefis.com/stock/lrcx/articles/631474/what-moved-lam-research-stock-on-thursday/2026-12-04?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:42:58-05:00",
+   "time_utc": "2026-12-04T13:42:58Z",
+   "when_et": "12-04 08:42 EST",
+   "age_hours": 0.3,
+   "source": "trefis.com",
+   "title": "Why Is F5 (FFIV) Stock Going Up?",
+   "link": "https://www.trefis.com/stock/ffiv/articles/631458/why-is-f5-ffiv-stock-going-up/2026-12-04?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:42:58-05:00",
+   "time_utc": "2026-12-04T13:42:58Z",
+   "when_et": "12-04 08:42 EST",
+   "age_hours": 0.3,
+   "source": "trefis.com",
+   "title": "Why Did DexCom Stock Fall So Hard?",
+   "link": "https://www.trefis.com/stock/dxcm/articles/631457/why-did-dexcom-stock-fall-so-hard/2026-12-04?.tsrc=rss"
+  },
+  {
+   "time": "2026-12-04T08:37:51-05:00",
+   "time_utc": "2026-12-04T13:37:51Z",
+   "when_et": "12-04 08:37 EST",
+   "age_hours": 0.4,
+   "source": "247wallst.com",
+   "title": "Refiners Ruled 2026, and These 4 Energy Dividend Stocks Cashed In",
+   "link": "https://247wallst.com/investing/2026/12/04/refiners-ruled-2026-and-these-4-energy-dividend-stocks-cashed-in/?.tsrc=rss"
+  }
+ ],
+ "warnings": []
+}

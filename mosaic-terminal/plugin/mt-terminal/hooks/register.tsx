@@ -1,42 +1,56 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 
-import type { ForecastSlot, Snapshot } from '../types'
+import type { Snapshot } from '../types'
 import {
   C,
   MT_MISSING_HINT,
-  armsLines,
-  bandSegments,
+  buildExtras,
   buildForecast,
+  buildRead,
+  buildScreen,
   buildSnapshot,
   classifyRunError,
-  eventSegs,
   fitSegs,
-  forecastLines,
-  fmtNum,
   isCommandAbsent,
   lastLine,
-  macroSegs,
   parseJson,
+  parseScreenArgs,
   parseSymbols,
-  quoteSegs,
+  sortBullets,
   statusText,
   verifyVerdict,
+  withExtras,
+  withScreen,
+  withVerify,
+  bandSegments,
+  toSlot,
 } from './format.js'
-import type { Seg } from './format.js'
+import type { Fetched, Seg } from './format.js'
+import { TITLE, decodeFrames, headerSegs, rainSegs, restingHeaderSegs, ruleSegs } from './glyph.js'
 import { LOOK, unpainted } from './look.js'
+import { TABS, isTab, readPlain, screenPlain, tabSections } from './sections.js'
 
 type Api = Parameters<Hook<'session.start'>>[0]
+type RenderE = Parameters<Hook<'ui.render'>>[1]
 
 const PANE = 'terminal'
 const REFRESH_MS = 5 * 60 * 1000
-const FORECAST_SYMBOL = 'QQQ'
+const EXTRAS_MS = 15 * 60 * 1000
+/** Decoration clock: two ticks a second, so the pane and the band redraw at most four times a second. */
+const TICK_MS = 500
+const SEED = 7
+const DEFAULT_FOCUS = 'QQQ'
+const DEFAULT_INSIDER = 'NVDA'
 
 // Display state only: the last output of read-only `mt` commands. Bump the tag when
 // the Snapshot fields change; an older stored value is declined and refetched.
 const snapshot = atom({ plugin: 'mt-terminal', key: 'snapshot' } as const, null, {
-  shape: 'snapshot-1',
+  shape: 'snapshot-2',
 })
+const tabAtom = atom({ plugin: 'mt-terminal', key: 'tab' } as const, 'now')
+const frameAtom = atom({ plugin: 'mt-terminal', key: 'frame' } as const, 0)
+const colorlessAtom = atom({ plugin: 'mt-terminal', key: 'isColorless' } as const, false)
 
 type Run = {
   ok: boolean
@@ -59,80 +73,48 @@ async function mt($: Api, args: readonly string[], timeoutMs = 60_000): Promise<
   }
 }
 
-async function mtJson($: Api, args: readonly string[], errors: string[], name: string): Promise<{ raw: unknown; missing: boolean }> {
-  const run = await mt($, [...args, '--json'])
-  if (run.missing) return { raw: null, missing: true }
+type Got = Fetched & { missing: boolean }
+
+/**
+ * `mt <args> --json`, parsed. A failure carries mt's own error text and no values;
+ * `optional` commands that this mt does not have come back `absent`, not as errors.
+ */
+async function got($: Api, args: readonly string[], errors: string[], name: string, optional = false, timeoutMs = 60_000): Promise<Got> {
+  const run = await mt($, [...args, '--json'], timeoutMs)
+  if (run.missing) return { raw: null, absent: false, error: '', missing: true }
+  if (optional && isCommandAbsent(run.stderr, run.code)) return { raw: null, absent: true, error: '', missing: false }
   const raw = parseJson(run.stdout)
   if (raw === null) {
-    errors.push(`${name}: ${run.timedOut ? 'timed out' : lastLine(run.stderr) || `exit ${run.code}`}`)
+    const error = run.timedOut ? 'timed out' : lastLine(run.stderr) || `exit ${run.code}`
+    errors.push(`${name}: ${error}`)
+
+    return { raw: null, absent: false, error, missing: false }
+  }
+  const message = (raw as { error?: unknown }).error
+  if (typeof message === 'string' && message !== '') {
+    errors.push(`${name}: ${message}`)
+
+    return { raw, absent: false, error: message, missing: false }
   }
 
-  return { raw, missing: false }
+  return { raw, absent: false, error: '', missing: false }
 }
 
-async function fetchForecast($: Api, errors: string[]): Promise<ForecastSlot> {
-  const run = await mt($, ['forecast', FORECAST_SYMBOL, '--json'])
-  if (run.missing) return { status: 'absent' }
-  if (isCommandAbsent(run.stderr, run.code)) return { status: 'absent' }
-  const raw = parseJson(run.stdout)
-  if (raw === null) {
-    const message = run.timedOut ? 'timed out' : lastLine(run.stderr) || `exit ${run.code}`
-    errors.push(`forecast: ${message}`)
+const symbolOr = (value: unknown, fallback: string): string => {
+  const { symbols } = parseSymbols(typeof value === 'string' ? value : '', 1)
 
-    return { status: 'error', message }
-  }
-
-  return buildForecast(raw, FORECAST_SYMBOL)
-}
-
-let isRefreshing = false
-
-async function refresh($: Api): Promise<void> {
-  if (isRefreshing) return
-  isRefreshing = true
-  try {
-    const errors: string[] = []
-    const [s1, band, watch, macro, cal, arms, forecast] = await Promise.all([
-      mtJson($, ['s1'], errors, 's1'),
-      mtJson($, ['q', 'SPY', 'QQQ', 'VIX'], errors, 'quotes'),
-      mtJson($, ['watch'], errors, 'watch'),
-      mtJson($, ['macro'], errors, 'macro'),
-      mtJson($, ['cal', '--days', '7'], errors, 'cal'),
-      mtJson($, ['arms'], errors, 'arms'),
-      fetchForecast($, errors),
-    ])
-    const mtMissing = s1.missing && band.missing && macro.missing
-    const snap = buildSnapshot({
-      now: await $.clock.now(),
-      mtMissing,
-      s1: s1.raw,
-      band: band.raw,
-      watch: watch.raw,
-      macro: macro.raw,
-      cal: cal.raw,
-      arms: arms.raw,
-      forecast: mtMissing ? { status: 'absent' } : forecast,
-      errors: mtMissing ? [] : errors,
-    })
-    await update($, snapshot, () => snap)
-    $.ui.status(statusText(snap))
-  } catch (error) {
-    $.ui.log(`mt-terminal: refresh failed: ${String(error)}`, { to: 'debug' })
-  } finally {
-    isRefreshing = false
-  }
+  return symbols[0] ?? fallback
 }
 
 const GUIDE = [
-  'The mt market terminal is loaded (read-only CLI on PATH; add --json for machine output).',
-  'Commands: mt q SYMS | chart SYM | tech SYM | fund SYM | macro | rates | cal --days N | news SYM | filings/insider/13f/congress/cftc/short/crypto | s1 [--verify] | arms | mosaic | forecast SYM | verify.',
-  'Slash commands: /mt (Terminal pane), /mt-quote SYM, /mt-forecast SYM, /mt-verify.',
-  'Accuracy rules: cite the as-of date and source of every number you quote and surface every `warnings` entry and any DATA CHECK WARN/FAIL instead of hiding it; run `mt verify` before relying on numbers in an important answer; a forecast is a range with a track record, not a promise, so state its n and coverage.',
-  'Never place orders or automate a broker. An S1 state flip is a ticket for Soren to place by hand; you only report it.',
+  'mt: read-only market CLI; add --json for machine output.',
+  'q SYMS | tech | fund | macro | rates | cal | news | s1 | arms | forecast SYM | read [SYM] | screen | cftc | short | insider | filings | 13f | verify',
+  'Slash: /mt /mt-read /mt-screen /mt-quote /mt-forecast /mt-verify',
+  'Rules: cite source and as-of; show warnings and STALE; run verify before key numbers; forecast = range + track record (n, coverage), direction has no demonstrated edge; never place orders; S1 flips are tickets for Soren by hand.',
 ].join('\n')
 
 /** Render a list of colored segments as nested Text on one truncated row. */
-function line($: Api, e: Parameters<Hook<'ui.render'>>[1], segs: readonly Seg[], width: number) {
+function line($: Api, e: RenderE, segs: readonly Seg[], width: number) {
   const { Text } = $.ui.resolve(e)
 
   return (
@@ -146,18 +128,173 @@ function line($: Api, e: Parameters<Hook<'ui.render'>>[1], segs: readonly Seg[],
   )
 }
 
-export const register: Register = on => {
+// Per-load settings and flags. `register` sets the options; the rest start fresh on a reload.
+let isAnimationOn = true
+let focus = DEFAULT_FOCUS
+let insiderSym = DEFAULT_INSIDER
+let isColorless = false
+let isRefreshing = false
+let ticks = 0
+
+/** True while the Terminal pane is the one shown (decoration runs at full rate only then). */
+async function isPaneShown($: Api): Promise<boolean> {
+  try {
+    return (await $.ui.panes()).some(p => p.id === PANE && p.isShown && p.isPlaced)
+  } catch {
+    return false
+  }
+}
+
+async function setColorless($: Api, value: boolean): Promise<void> {
+  if (value === isColorless) return
+  isColorless = value
+  await update($, colorlessAtom, () => value)
+}
+
+async function refreshExtras($: Api, symbols: readonly string[]): Promise<void> {
+  const errors: string[] = []
+  const [cftc, short, insider, news, crypto] = await Promise.all([
+    got($, ['cftc'], errors, 'cftc', false, 90_000),
+    got($, ['short', ...(symbols.length > 0 ? symbols : [focus])], errors, 'short'),
+    got($, ['insider', insiderSym, '--days', '180'], errors, 'insider', false, 120_000),
+    got($, ['news', focus, '-n', '8'], errors, 'news'),
+    got($, ['crypto', 'BTC', 'ETH'], errors, 'crypto'),
+  ])
+  const built = buildExtras({ now: await $.clock.now(), cftc, short, insider, news, crypto })
+  let merged: Snapshot | null = null
+  await update($, snapshot, prev => {
+    merged = prev === null ? prev : withExtras(prev, built)
+
+    return merged
+  })
+  // The status line counts the warnings of the slower blocks too.
+  const latest = merged as Snapshot | null
+  if (latest !== null) $.ui.status(statusText(latest, 100))
+}
+
+async function refresh($: Api, isForced = false): Promise<void> {
+  if (isRefreshing) return
+  isRefreshing = true
+  try {
+    const errors: string[] = []
+    const [s1, band, watch, macro, rates, cal, arms, forecast, tech, readOut] = await Promise.all([
+      got($, ['s1'], errors, 's1'),
+      got($, ['q', 'SPY', 'QQQ', 'VIX'], errors, 'quotes'),
+      got($, ['watch'], errors, 'watch'),
+      got($, ['macro'], errors, 'macro'),
+      got($, ['rates'], errors, 'rates'),
+      got($, ['cal', '--days', '7'], errors, 'cal'),
+      got($, ['arms'], errors, 'arms'),
+      got($, ['forecast', focus], errors, 'forecast', true),
+      got($, ['tech', focus], errors, 'tech', true),
+      got($, ['read', '--market'], errors, 'read', true),
+    ])
+    const mtMissing = s1.missing && band.missing && macro.missing
+    const now = await $.clock.now()
+    const forecastSlot = mtMissing
+      ? ({ status: 'absent' } as const)
+      : forecast.absent || forecast.missing
+        ? ({ status: 'absent' } as const)
+        : forecast.error !== ''
+          ? ({ status: 'error', message: forecast.error } as const)
+          : buildForecast(forecast.raw, focus)
+    let isExtrasDue = isForced
+    let symbols: string[] = []
+    let snap: Snapshot | null = null
+    await update($, snapshot, prev => {
+      isExtrasDue = isExtrasDue || prev === null || now - prev.extras.fetchedAt > EXTRAS_MS
+      snap = buildSnapshot({
+        now,
+        mtMissing,
+        s1: s1.raw,
+        band: band.raw,
+        watch: watch.raw,
+        macro: macro.raw,
+        rates: rates.raw,
+        cal: cal.raw,
+        arms: arms.raw,
+        forecast: forecastSlot,
+        tech,
+        read: readOut,
+        focus,
+        errors: mtMissing ? [] : errors,
+        ...(prev === null
+          ? {}
+          : {
+              extras: prev.extras,
+              extrasMeta: Object.fromEntries(Object.entries(prev.meta).filter(([k]) => ['cftc', 'short', 'insider', 'news', 'crypto'].includes(k))),
+              verify: prev.verify,
+              verifiedAt: prev.verifiedAt,
+              screen: prev.screen,
+              screenedAt: prev.screenedAt,
+            }),
+      })
+      // Carry the earlier extras' warnings and errors until they are refetched.
+      if (prev !== null) {
+        const keep = (l: string) => ['cftc', 'short', 'insider', 'news', 'crypto'].some(n => l.startsWith(`${n}: `))
+        snap = { ...snap, warnings: [...snap.warnings, ...prev.warnings.filter(keep)], errors: [...snap.errors, ...prev.errors.filter(keep)] }
+      }
+      symbols = snap.watch.map(q => q.sym).filter(s => /^[A-Z]{1,5}$/.test(s)).slice(0, 6)
+
+      return snap
+    })
+    const latest = snap as Snapshot | null
+    if (latest !== null) $.ui.status(statusText(latest, 100))
+    if (isExtrasDue && !mtMissing) await refreshExtras($, symbols)
+  } catch (error) {
+    $.ui.log(`mt-terminal: refresh failed: ${String(error)}`, { to: 'debug' })
+  } finally {
+    isRefreshing = false
+  }
+}
+
+async function runVerify($: Api): Promise<void> {
+  const errors: string[] = []
+  // mt verify exits 1 on FAIL but still prints the JSON; got() reads the JSON either way.
+  const result = await got($, ['verify'], errors, 'verify', false, 180_000)
+  const now = await $.clock.now()
+  await update($, snapshot, prev => (prev === null ? prev : withVerify(prev, result, now)))
+}
+
+async function runScreen($: Api, extra: readonly string[] = []): Promise<Got> {
+  const errors: string[] = []
+  const result = await got($, ['screen', ...extra], errors, 'screen', true, 180_000)
+  const now = await $.clock.now()
+  await update($, snapshot, prev => (prev === null ? prev : withScreen(prev, result, now)))
+
+  return result
+}
+
+
+export const register: Register = (on, options) => {
+  isAnimationOn = options.animation !== false
+  focus = symbolOr(options.focus, DEFAULT_FOCUS)
+  insiderSym = symbolOr(options.insider, DEFAULT_INSIDER)
+
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'mt', description: 'Open the mt Terminal pane (S1, quotes, macro, calendar, arms, forecast)' })
-    await $.command.register({ name: 'mt-quote', description: 'Quote one or more symbols with mt: /mt-quote QQQ NVDA' })
-    await $.command.register({ name: 'mt-forecast', description: 'Forecast with its track record from mt forecast: /mt-forecast QQQ' })
-    await $.command.register({ name: 'mt-verify', description: 'Run mt verify (cross-source accuracy checks) and show pass/fail' })
+    // A new session starts with nothing in flight.
+    isRefreshing = false
+    ticks = 0
+    await $.command.register({ name: 'mt', description: 'Open the Terminal pane (tabs: Now Mkts Macro Flows Fcst S1 Cal News Screen Verify)' })
+    await $.command.register({ name: 'mt-quote', description: 'Quote symbols with mt: /mt-quote QQQ NVDA' })
+    await $.command.register({ name: 'mt-forecast', description: 'Forecast with its track record: /mt-forecast QQQ' })
+    await $.command.register({ name: 'mt-verify', description: 'Run mt verify (cross-source checks), pass/fail' })
+    await $.command.register({ name: 'mt-read', description: 'Tag strip and graded rows from mt read: /mt-read [SYM]' })
+    await $.command.register({ name: 'mt-screen', description: 'Ranked screen with skill tag: /mt-screen [N] [--factors a,b]' })
 
     try {
       if (unpainted !== undefined) $.ui.toast(unpainted)
       await $.theme.set(LOOK)
     } catch (error) {
       $.ui.log(`mt-terminal: theme not set: ${String(error)}`, { to: 'debug' })
+    }
+
+    try {
+      const noColor = await $.env.get('NO_COLOR')
+      const mtColor = await $.env.get('MT_COLOR')
+      await setColorless($, (noColor !== undefined && noColor !== '') || mtColor === '0')
+    } catch {
+      // No env: draw in color.
     }
 
     void refresh($)
@@ -167,15 +304,32 @@ export const register: Register = on => {
       $.ui.log(`mt-terminal: no refresh timer: ${String(error)}`, { to: 'debug' })
     }
 
+    // Decoration clock: only while animation is on and color can be drawn. It advances a
+    // frame counter that nothing but glyph ornaments read; at full rate while the pane is
+    // shown, a quarter of it (the band rain alone) otherwise.
+    if (isAnimationOn) {
+      try {
+        $.clock.every(TICK_MS, async () => {
+          if (isColorless) return
+          ticks += 1
+          if (!(await isPaneShown($)) && ticks % 4 !== 0) return
+          await update($, frameAtom, n => n + 1)
+        })
+      } catch (error) {
+        $.ui.log(`mt-terminal: no animation timer: ${String(error)}`, { to: 'debug' })
+      }
+    }
+
     return next(e)
   })
 
   // ---- slash commands: each answers from the real command's output ----
-  on('command.run', { command: 'mt' }, async $ => {
+  on('command.run', { command: 'mt' }, async ($, e) => {
+    if (e.presentation.isColorless === true) await setColorless($, true)
     const opened = await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
     if (opened.isPlaced) {
       // The pane draws what it has at once and redraws when the refresh lands.
-      await refresh($)
+      await refresh($, true)
 
       return { text: 'Terminal pane opened and refreshed.' }
     }
@@ -198,10 +352,10 @@ export const register: Register = on => {
 
   on('command.run', { command: 'mt-forecast' }, async ($, e) => {
     const { symbols } = parseSymbols(e.args, 1)
-    const sym = symbols[0] ?? FORECAST_SYMBOL
+    const sym = symbols[0] ?? focus
     const run = await mt($, ['forecast', sym])
     if (run.missing) return { text: MT_MISSING_HINT }
-    if (isCommandAbsent(run.stderr, run.code)) return { text: 'forecast lab not installed (this mt has no `forecast` command).' }
+    if (isCommandAbsent(run.stderr, run.code)) return { text: 'forecast n/a: this mt has no `forecast` command.' }
     if (!run.ok && run.stdout.trim() === '') return { text: `mt forecast ${sym} failed: ${lastLine(run.stderr) || `exit ${run.code}`}` }
 
     return { text: run.stdout.trim() }
@@ -216,6 +370,36 @@ export const register: Register = on => {
     return { text: `${head}\n${run.stdout.trim() || lastLine(run.stderr)}` }
   })
 
+  on('command.run', { command: 'mt-read' }, async ($, e) => {
+    const { symbols } = parseSymbols(e.args, 1)
+    const errors: string[] = []
+    const result = await got($, ['read', ...(symbols[0] === undefined ? ['--market'] : [symbols[0]])], errors, 'read', true)
+    if (result.missing) return { text: MT_MISSING_HINT }
+    const slot = toSlot(result, buildRead)
+    if (slot.status === 'absent') return { text: 'read n/a: this mt has no `read` command.' }
+    if (slot.status === 'error') return { text: `mt read failed: ${slot.message}` }
+    if (slot.status !== 'ok') return { text: 'mt read: no output' }
+    const warn = ((result.raw as { warnings?: unknown }).warnings as unknown[] | undefined) ?? []
+    const warnText = warn.filter((w): w is string => typeof w === 'string').map(w => `\n⚠ ${w}`).join('')
+
+    return { text: readPlain({ headline: slot.view.headline, bullets: sortBullets(slot.view) }, slot.view.asOf) + warnText }
+  })
+
+  on('command.run', { command: 'mt-screen' }, async ($, e) => {
+    const { n, factors, rejected } = parseScreenArgs(e.args)
+    if (rejected.length > 0) return { text: `Usage: /mt-screen [N] [--factors a,b]  (not accepted: ${rejected.join(' ')})` }
+    const result = await runScreen($, factors.length > 0 ? ['--factors', factors.join(',')] : [])
+    if (result.missing) return { text: MT_MISSING_HINT }
+    const slot = toSlot(result, buildScreen)
+    if (slot.status === 'absent') return { text: 'screen n/a: this mt has no `screen` command.' }
+    if (slot.status === 'error') return { text: `mt screen failed: ${slot.message}` }
+    if (slot.status !== 'ok') return { text: 'mt screen: no output' }
+    const warn = ((result.raw as { warnings?: unknown }).warnings as unknown[] | undefined) ?? []
+    const warnText = warn.filter((w): w is string => typeof w === 'string').map(w => `\n⚠ ${w}`).join('')
+
+    return { text: screenPlain(slot.view, n ?? 25) + warnText }
+  })
+
   // ---- the system prompt: Claude knows and shows mt while the mod is loaded ----
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
@@ -228,11 +412,21 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const snap = await read($, snapshot)
     const now = await $.clock.now()
-    const { Box } = $.ui.resolve(e)
+    const isAnimated = isAnimationOn && !(await read($, colorlessAtom))
+    const frame = isAnimated ? await read($, frameAtom) : 0
+    const { Box, Text } = $.ui.resolve(e)
+    const width = e.props.bodyColumns - 2
 
     return (
-      <Box backgroundColor={C.surface} paddingX={1}>
-        {line($, e, bandSegments(snap, now), e.props.bodyColumns - 2)}
+      <Box flexDirection="column" backgroundColor={C.surface} paddingX={1}>
+        {isAnimated && (
+          <Text wrap="truncate">
+            {rainSegs(width, frame, SEED).map(s => (
+              <Text color={s.color ?? C.muted}>{s.text}</Text>
+            ))}
+          </Text>
+        )}
+        {line($, e, bandSegments(snap, now), width)}
       </Box>
     )
   })
@@ -241,64 +435,72 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
     const snap: Snapshot | null = await read($, snapshot)
+    const tabValue = await read($, tabAtom)
+    const tab = isTab(tabValue) ? tabValue : 'now'
+    const isAnimated = isAnimationOn && !(await read($, colorlessAtom))
+    const frame = isAnimated ? await read($, frameAtom) : decodeFrames(TITLE)
     const now = await $.clock.now()
     const width = Math.max(20, e.props.bodyColumns - 2)
     const row = (segs: readonly Seg[]) => line($, e, segs, width)
-    const heading = (label: string) => (
-      <Text color={C.bright} bold>
-        {label}
-      </Text>
+
+    const titleSegs = isAnimated ? headerSegs(TITLE, frame, SEED) : restingHeaderSegs(TITLE, SEED)
+    const ageMs = snap === null ? 0 : now - snap.fetchedAt
+    const asOf = snap?.meta.s1?.asOf ?? ''
+    const header = (
+      <Box backgroundColor={C.deep} paddingX={1}>
+        <Text wrap="truncate">
+          {titleSegs.map(s => (
+            <Text color={s.color ?? C.text} bold>
+              {s.text}
+            </Text>
+          ))}
+          <Text color={C.pink}>{asOf === '' ? '' : `  S1 as of ${asOf}`}</Text>
+          {ageMs > 12 * 60 * 1000 && (
+            <Text color={C.warn} bold>
+              {`  STALE ${Math.round(ageMs / 60000)}m`}
+            </Text>
+          )}
+        </Text>
+      </Box>
+    )
+
+    const tabs = (
+      <Box flexWrap="wrap" gap={1}>
+        {TABS.map(t => (
+          <Button key={`tab-${t.id}`} label={`${t.key} ${t.label}`} hotkey={t.key} variant={t.id === tab ? 'primary' : 'secondary'} onPress={() => update($, tabAtom, () => t.id)} />
+        ))}
+      </Box>
     )
 
     if (snap === null) {
       return (
         <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
+          {header}
+          {tabs}
           <Text color={C.muted}>Loading mt data...</Text>
         </Box>
       )
     }
 
+    const sections = snap.mtMissing ? [] : tabSections(tab, snap, { width, nowMs: now, focus })
+
     return (
       <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
-        <Box backgroundColor={C.deep} paddingX={1}>
-          <Text color="#ffffff" bold wrap="truncate">
-            {`MT TERMINAL  S1 as of ${snap.s1?.asOf || 'n/a'}`}
-          </Text>
-        </Box>
+        {header}
+        {tabs}
         {snap.mtMissing && <Text color={C.warn}>{MT_MISSING_HINT}</Text>}
-
-        {heading('S1')}
-        {row([
-          { text: snap.s1?.line ?? 'S1 n/a', color: C.text, bold: true },
-          ...(snap.s1?.provisional === true ? [{ text: '  provisional', color: C.muted }] : []),
-        ])}
-        {snap.s1 !== null && row([{ text: snap.s1.dataCheckMessage, color: snap.s1.dataCheck === 'OK' ? C.muted : C.warn }])}
-
-        {heading('Watchlist')}
-        {snap.watch.length === 0 && <Text color={C.muted}>no quotes</Text>}
-        {snap.watch.map(q => row(quoteSegs(q)))}
-
-        {heading('Macro')}
-        {row(macroSegs(snap.macro))}
-
-        {heading('Next 7 days')}
-        {snap.events.length === 0 && <Text color={C.muted}>no events</Text>}
-        {snap.events.map(ev => row(eventSegs(ev)))}
-
-        {heading('Paper arms')}
-        {armsLines(snap.arms).map(l => row(l))}
-
-        {heading(`Forecast ${FORECAST_SYMBOL}`)}
-        {snap.forecast.status === 'absent' && <Text color={C.muted}>forecast lab not installed</Text>}
-        {snap.forecast.status === 'error' && <Text color={C.warn}>{`forecast failed: ${snap.forecast.message}`}</Text>}
-        {snap.forecast.status === 'ok' && forecastLines(snap.forecast.view, width).map(l => row(l))}
-
-        {snap.warnings.length + snap.errors.length > 0 && heading('Warnings')}
-        {[...snap.warnings, ...snap.errors].slice(0, 8).map(w => row([{ text: `⚠ ${w}`, color: C.warn }]))}
-
-        <Box marginTop={1}>
-          <Button key="refresh" label="Refresh" onPress={() => refresh($)} />
-          <Text color={C.muted}>{`  updated ${Math.max(0, Math.round((now - snap.fetchedAt) / 1000))}s ago  ${fmtNum(snap.warnings.length, 0)} warnings`}</Text>
+        {sections.map(s => (
+          <Box flexDirection="column" marginTop={1}>
+            {row(ruleSegs(s.title, width, frame, SEED, isAnimated))}
+            {s.lines.map(l => row(l))}
+            {s.foot.map(l => row(l))}
+          </Box>
+        ))}
+        <Box marginTop={1} gap={1}>
+          <Button key="refresh" label="Refresh" hotkey="r" variant="primary" onPress={() => refresh($, true)} />
+          {tab === 'verify' && <Button key="run-verify" label="Run verify" hotkey="v" onPress={() => runVerify($)} />}
+          {tab === 'screen' && <Button key="run-screen" label="Run screen" hotkey="s" onPress={() => void runScreen($)} />}
+          <Text color={C.muted}>{`updated ${Math.max(0, Math.round(ageMs / 1000))}s ago  ${snap.warnings.length + snap.errors.length} warnings`}</Text>
         </Box>
       </Box>
     )

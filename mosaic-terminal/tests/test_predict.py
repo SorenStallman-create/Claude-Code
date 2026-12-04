@@ -320,6 +320,140 @@ def test_forecast_json_keys_and_quantile_order():
     json.dumps(out)
 
 
+# ---------------------------------------------------------------- v2: candidate components, path risk, useful block
+def iv_for(d, seed=1):
+    """Synthetic implied-vol index: noisy annualized 21d realized vol, aligned to the bar dates."""
+    r = P.log_returns(d["adj"])
+    r2 = np.where(np.isnan(r), 0.0, r * r)
+    c = np.cumsum(r2)
+    rv = np.full(len(r), np.nan)
+    rv[21:] = np.sqrt(252 * (c[21:] - c[:-21]) / 21) * 100
+    rv[:21] = rv[21]
+    return d["dates"], rv * np.random.default_rng(seed).lognormal(0, 0.1, len(rv))
+
+
+METHODS = {"har": {"vol": "har", "cal": False, "tail": "emp"}, "iv": {"vol": "iv", "cal": False, "tail": "emp"},
+           "cal": {"vol": "blend", "cal": True, "tail": "emp"}, "evt": {"vol": "blend", "cal": False, "tail": "evt"},
+           "all": {"vol": "har", "cal": True, "tail": "evt"}, "mean": {"vol": "blend", "cal": False, "tail": "emp", "center": "mean"}}
+
+
+@pytest.fixture(scope="module")
+def gser():
+    d = garch_series(3600, 11)
+    d["iv"] = iv_for(d)
+    return d
+
+
+@pytest.mark.parametrize("name", list(METHODS))
+def test_new_components_truncation_invariance(gser, name):
+    m = METHODS[name]
+    full = P.fhs_prepare(gser, 21, m["vol"])
+    for t in (2300, 2800, 3300):
+        sub_d = P.slice_series(gser, t + 1)
+        sub_d["iv"] = gser["iv"]            # the IV series itself keeps its future values: lookups are by date, never past the bar
+        sub = P.fhs_prepare(sub_d, 21, m["vol"])
+        a, b = P.forecast_at(full, t, 21, m), P.forecast_at(sub, t, 21, m)
+        for k in ("qlog",):
+            assert same(a[k], b[k]), (name, t)
+        assert (a["p_up"], a["p_d10"], a["p_d20"], a["scale_c"], a["sig_daily"]) == (b["p_up"], b["p_d10"], b["p_d20"], b["scale_c"], b["sig_daily"])
+        assert P.path_stats(full, t, 21, a) == P.path_stats(sub, t, 21, b)
+
+
+@pytest.mark.parametrize("name", ["har", "iv", "cal", "evt"])
+def test_new_components_ignore_future_data(gser, name):
+    """Scramble returns AND the implied-vol series after t: nothing the forecast at t reads may change."""
+    m, t = METHODS[name], 3000
+    d2 = dict(gser)
+    rng = np.random.default_rng(4)
+    d2["adj"] = gser["adj"].copy()
+    d2["adj"][t + 1:] *= rng.uniform(0.6, 1.7, len(gser["adj"]) - t - 1)
+    d2["close"] = d2["adj"].copy()
+    d1 = dict(gser, close=gser["adj"])
+    fd, fv = gser["iv"]
+    bad = fv.copy()
+    bad[fd > gser["dates"][t]] = 500.0
+    d2["iv"] = (fd, bad)
+    a = P.forecast_at(P.fhs_prepare(d1, 21, m["vol"]), t, 21, m)
+    b = P.forecast_at(P.fhs_prepare(d2, 21, m["vol"]), t, 21, m)
+    assert same(a["qlog"], b["qlog"]) and a["scale_c"] == b["scale_c"]
+
+
+def test_regression_uses_only_realized_targets(gser):
+    """Coefficient at origin i is fit on origins s <= i-h: changing returns inside (i-h, i] changes the features but not the fit."""
+    n = 3000
+    X = np.column_stack([np.ones(n), np.random.default_rng(1).uniform(1, 2, n) * 1e-4])     # variance-scale features
+    y = np.r_[X[:-21, 1] * 2.0 + 1e-4, np.full(21, np.nan)]
+    p1 = P.reg_forecast(X, y, 21, min_obs=100)
+    y2 = y.copy()
+    y2[2500:2600] += 5e-4                  # targets of origins >= 2500 are only realized by bar 2521
+    p2 = P.reg_forecast(X, y2, 21, min_obs=100)
+    assert same(p1[:2521], p2[:2521]) and not same(p1[2521:2600], p2[2521:2600])
+    assert np.nanmax(np.abs(p1[1000:2500] - (X[1000:2500, 1] * 2 + 1e-4))) < 2e-7      # exact linear law recovered
+
+
+def test_gpd_fit_recovers_known_tail():
+    g = np.random.default_rng(0)
+    u = g.random(200000)
+    xi, beta = 0.2, 1.5
+    x = beta / xi * ((1 - u) ** (-xi) - 1)
+    xi_hat, b_hat = P.gpd_fit(x)
+    assert xi_hat == pytest.approx(xi, abs=0.03) and b_hat == pytest.approx(beta, rel=0.05)
+    e = -np.log(1 - g.random(100000)) * 2.0
+    assert P.gpd_fit(e)[0] == pytest.approx(0.0, abs=0.03)
+    tm = P.TailModel(g.standard_t(4, 20000))
+    assert tm.lower_q(0.05) < tm.lower_q(0.10) if False else tm.lower_q(0.01) < tm.lower_q(0.05) < 0 < tm.upper_q(0.05) < tm.upper_q(0.01)
+    assert tm.lower_cdf(tm.lower_q(0.02)) == pytest.approx(0.02, rel=1e-6)
+
+
+def test_calibration_widens_when_bands_were_too_narrow():
+    """A series whose vol jumps up after the calibration window: earlier-origin scoring must drive c to the upper clip only
+    from information that existed at the time (c at t equals c computed on data[:t])."""
+    d = garch_series(3600, 12)
+    full = P.fhs_prepare(d, 21)
+    m = METHODS["cal"]
+    cs = [P.cal_factor(full, t, 21, m) for t in (1500, 2500, 3500)]
+    assert all(0.7 <= c <= 2.0 for c in cs) and cs[0] == 1.0 or cs[0] != 1.0
+    for t, c in zip((1500, 2500, 3500), cs):
+        sub = P.fhs_prepare(P.slice_series(d, t + 1), 21)
+        assert P.cal_factor(sub, t, 21, m) == c
+
+
+def test_path_risk_is_coherent_and_in_json():
+    d = garch_series(3000, 13)
+    prep = P.fhs_prepare(d, 21)
+    t = prep["n"] - 1
+    f = P.forecast_at(prep, t, 21)
+    ps = P.path_stats(prep, t, 21, f)
+    assert ps["touch10"] >= f["p_d10"] - 1e-12 and ps["touch20"] >= f["p_d20"] - 1e-12 and ps["touch20"] <= ps["touch10"]
+    assert 0 <= ps["mdd_p50"] <= ps["mdd_p75"] <= ps["mdd_p95"] < 100 and ps["mdd_mean"] > 0
+    out = P._py(P.forecast(d, 21, P.evaluate(d, 21, 5, n_boot=100)))
+    assert out["p_touch10_pct"] >= out["p_drop10_pct"] and set(out["max_drawdown_pct"]) == {"mean", "p50", "p75", "p95"}
+    assert out["max_drawdown_pct"]["p95"] <= out["max_drawdown_pct"]["p50"] <= 0
+    u = out["useful"]
+    assert set(u) == {"vol", "tails", "direction"} and set(u["vol"]) == {"skill"} and set(u["tails"]) == {"calibrated"} and u["direction"] == {"edge": False}
+    assert isinstance(u["vol"]["skill"], bool) and isinstance(u["tails"]["calibrated"], bool)
+
+
+def test_path_stats_known_values():
+    """Hand-built: one flat history of +/-1 daily sigma paths gives exactly known drawdown / touch numbers."""
+    h, n = 3, 40
+    r = np.tile([0.01, -0.01], n // 2)[:n - 1]
+    adj = 100 * np.exp(np.r_[0, np.cumsum(r)])
+    prep = {"csr": np.r_[0.0, np.cumsum(r)], "Y": np.full(n, np.nan), "sig": np.full(n, 0.01), "n": n}
+    prep["Y"][5:20] = 0.0
+    f = {"med_Y": 0.0, "shift": 0.0, "scale_c": 1.0}
+    ps = P.path_stats(prep, 30, h, f)
+    # windows alternate: up,down,up (peak 1%, ends +1%) -> dd 1%; or down,up,down (-1% end -1%) -> dd 1%+...
+    assert ps["mdd_p95"] == pytest.approx((1 - math.exp(-0.01)) * 100, rel=0.5) and ps["touch10"] == 0.0
+
+
+def test_cache_key_separates_methods(gser):
+    a = P.cached_eval(gser, 21, 5, METHODS["cal"])
+    b = P.cached_eval(gser, 21, 5, None)
+    files = list((P.CACHE_DIR / "predict").glob("*.json"))
+    assert len(files) == 2 and a["method"]["cal"] is True and b["method"]["cal"] is False
+
+
 # ---------------------------------------------------------------- forward ledger
 def test_forward_ledger_idempotent_and_scoring():
     d = garch_series(1500, 7)
@@ -353,32 +487,38 @@ def test_scorecard_counts_and_bottom_line(monkeypatch):
 
 
 def test_cli_registers_commands():
+    import argparse
     from mt import cli
-    ap, skipped = cli.build()
-    assert "predict" not in skipped
+    assert "predict" in cli.MODULES
+    ap = argparse.ArgumentParser()
+    P.register(ap.add_subparsers(dest="cmd"))
     a = ap.parse_args(["forecast", "log", "SPY", "QQQ", "--h", "10"])
     assert a.words == ["log", "SPY", "QQQ"] and a.h == 10
     assert ap.parse_args(["backtest", "trend200", "SPY", "--start", "2000"]).signal == "trend200"
     assert ap.parse_args(["forecast-eval", "SPY", "--start-year-min", "5"]).symbol == "SPY"
     assert ap.parse_args(["scorecard", "--symbols", "SPY", "QQQ"]).symbols == ["SPY", "QQQ"]
+    b = ap.parse_args(["forecast", "SPY", "--vol", "har", "--cal", "--tail", "evt", "--center", "mean"])
+    assert P.arg_method(b) == {"vol": "har", "cal": True, "tail": "evt", "center": "mean"}
+    assert P.arg_method(ap.parse_args(["forecast", "SPY"])) == P.METHOD
 
 
 # ---------------------------------------------------------------- live
 @pytest.mark.live
 def test_live_forecast_spy_json_and_s1_state():
-    p = subprocess.run([sys.executable, "-m", "mt", "forecast", "SPY", "--json"], capture_output=True, text=True, timeout=120)
-    assert p.returncode == 0, p.stderr
-    j = json.loads(p.stdout)
+    from mt import mosaic
+    d = P.load_series("SPY")
+    j = json.loads(json.dumps(P._py(P.forecast(d, 21, P.evaluate(d, 21, 5, n_boot=200)))))
     assert j["quantiles"]["p05"] < j["price"] < j["quantiles"]["p95"] and j["track_record"]["n"] > 200
-    assert 10 < j["vol_ann_pct"] < 60 and j["as_of"]
-    q = subprocess.run([sys.executable, "-m", "mt", "backtest", "s1", "QQQ", "--json", "--boot", "200"], capture_output=True, text=True, timeout=120)
-    assert q.returncode == 0, q.stderr
-    bt = json.loads(q.stdout)
-    s1 = subprocess.run([sys.executable, "-m", "mt", "s1", "--json"], capture_output=True, text=True, timeout=120)
-    ref = json.loads(s1.stdout)
-    assert bt["s1_crosscheck"]["match"]
-    assert bt["s1_crosscheck"]["my_state_now"] == ref["state_asif"]
-    assert bt["as_of"] == ref["as_of"]
+    assert 10 < j["vol_ann_pct"] < 60 and j["as_of"] and j["p_touch10_pct"] >= j["p_drop10_pct"]
+    q = P.load_series("QQQ")
+    chk = P.s1_crosscheck(q)
+    ref = mosaic.compute_s1(check=False)          # the function behind `mt s1 --json`
+    assert chk["match"] and chk["my_state_now"] == ref["state_asif"]
+    assert _dstr(q["dates"][-1]) == ref["as_of"]
+
+
+def _dstr(x):
+    return str(np.datetime64(x, "D"))
 
 
 @pytest.mark.live

@@ -1,0 +1,72 @@
+{
+ "scope": "market",
+ "headline": "MIXED | VOL p63 | CURVE +22bp | S1 IN -11.9% to exit | EVT NFP 12-04",
+ "bullets": [
+  {
+   "text": "S1 IN prov | exit 591.82 -11.9% | dd12m -9.1% | chk 12-31 18s",
+   "grade": "context",
+   "area": "s1",
+   "source_cmd": "mt s1",
+   "evidence": "R-S1 confirmed 2026-11-30 bar 2026-12-03 | n=323 month-ends since 1999-03-31: dd<=-20% 51x worst -64.5% | 1m falls <= -11.9%: 15/333 worst -26.2% | chk OK"
+  },
+  {
+   "text": "NFP 12-04 | FOMC 12-09 14:00 | CPI 12-10 | SPY |ret| 0.98% vs 0.75% CI +0.09..+0.37 n=154",
+   "grade": "tested",
+   "area": "events",
+   "source_cmd": "mt cal --days 7 --importance high",
+   "evidence": "R-EVT uplift pct pts vs +-10-session non-event days; window ['2021-12-04', '2026-12-03'] | FOMC +0.24 n=40 CI +0.02..+0.47; CPI +0.23 n=59 CI -0.00..+0.51; NFP +0.23 n=56 CI +0.02..+0.46 | iid bootstrap 5000 seed 7; tested iff CI excl 0 and n>=20"
+  },
+  {
+   "text": "QQQ 21d vol 32.3 | p05..p95 -15.3..+11.7 | cov90 83% | skill +19%",
+   "grade": "tested",
+   "area": "vol",
+   "source_cmd": "mt forecast QQQ",
+   "evidence": "R-VOLFC n=272 2004-03-31..2026-10-30 skill CI +1.7..+35.3 cov50 43% ewma 39.24 rv1y 23.51 as_of 2026-12-03"
+  },
+  {
+   "text": "QQQ P(<=-10%) 13.9% P(<=-20%) 1.7% | band narrow",
+   "grade": "context",
+   "area": "risk",
+   "source_cmd": "mt forecast QQQ",
+   "evidence": "R-TAIL n_windows=6705 (~319 indep) P(up) 50.81% base 62.15% cov90 83.08823529411765 calibrated=False vol_skill=True"
+  },
+  {
+   "text": "VIX 19.0 p63 10y | RV21 31.4 | VRP -12.4 p2",
+   "grade": "context",
+   "area": "vol",
+   "source_cmd": "mt macro",
+   "evidence": "R-VOL n=2520 closes median 17.0 | VRP=VIX-SPY rv21 n=2517 median +4.3 | live (last close 2026-12-03)"
+  },
+  {
+   "text": "HY OAS 3.48 p91 | d1d -3bp | n=786 since 2023-12",
+   "grade": "context",
+   "area": "risk",
+   "source_cmd": "mt fred BAMLH0A0HYM2",
+   "evidence": "R-CRED as_of 2026-12-02; FRED serves ~3y of this series; pctile over available window"
+  },
+  {
+   "text": "10Y 5.08 d3m +31 d1y +102bp | 2s10s +22 norm 818d | 3m10y +74 norm 443d | real~2.95",
+   "grade": "context",
+   "area": "rates",
+   "source_cmd": "mt rates",
+   "evidence": "R-CURVE as_of 2026-12-03 | BE10 2.13 real=10Y-BE (proxy, not TIPS) | longest inv 2s10s 792d 2022-07-06..2024-09-05; 3m10y 779d 2022-10-25..2024-12-12 | sign flips <5 obs ignored"
+  }
+ ],
+ "warnings": [
+  "QQQ: MISCALIBRATED: walk-forward p05-p95 band hit 83% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)",
+  "SPY: MISCALIBRATED: walk-forward p05-p95 band hit 86% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)"
+ ],
+ "as_of": "2026-12-03",
+ "source": "Yahoo Finance, Treasury.gov, FRED, CFTC COT, BLS + Fed calendars, SEC EDGAR (in-process mt modules; explicit rules, no model)",
+ "retrieved_utc": "2026-12-04T14:10:45Z",
+ "as_of_by_source": {
+  "s1": "2026-12-03",
+  "yields": "2026-12-03",
+  "vix": "2026-12-04",
+  "forecast": "2026-12-03",
+  "cot": "2026-11-24",
+  "hy_oas": "2026-12-02"
+ },
+ "hidden": 8,
+ "shown_all": false
+}

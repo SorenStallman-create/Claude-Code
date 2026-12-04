@@ -5,6 +5,10 @@ description = "Bloomberg-style market terminal for the command line, built to be
 requires-python = ">=3.10"
 dependencies = ["requests>=2.28"]
 
+[project.optional-dependencies]
+ui = ["textual>=0.80", "rich>=13"]
+test = ["pytest"]
+
 [project.scripts]
 mt = "mt.cli:main"
 

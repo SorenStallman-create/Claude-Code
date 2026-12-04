@@ -1,0 +1,201 @@
+{
+ "source": "FINRA Reg SHO daily short sale volume, CNMS consolidated file (cdn.finra.org/equity/regsho/daily)",
+ "as_of": "2026-12-03",
+ "retrieved_utc": "2026-12-04T13:49:04Z",
+ "cache_age_s": 630,
+ "file_date": "2026-12-03",
+ "file": "https://cdn.finra.org/equity/regsho/daily/CNMSshvol20261203.txt",
+ "feed": "CNMS = consolidated FINRA file (Nasdaq/NYSE TRFs + ORF, 'Market' column e.g. B,Q,N): off-exchange trade reports only, so TotalVolume is NOT full consolidated-tape volume",
+ "date": "2026-12-03",
+ "tickers": [
+  {
+   "ticker": "SPY",
+   "latest": {
+    "date": "2026-12-03",
+    "short_volume": 5427833,
+    "exempt": 14526,
+    "total_volume": 12355169,
+    "short_ratio_pct": 43.93
+   },
+   "history": [
+    {
+     "date": "2026-12-03",
+     "short_volume": 5427833,
+     "exempt": 14526,
+     "total_volume": 12355169,
+     "short_ratio_pct": 43.93
+    },
+    {
+     "date": "2026-12-02",
+     "short_volume": 7666534,
+     "exempt": 7107,
+     "total_volume": 12211817,
+     "short_ratio_pct": 62.78
+    },
+    {
+     "date": "2026-12-01",
+     "short_volume": 7120359,
+     "exempt": 162,
+     "total_volume": 12478861,
+     "short_ratio_pct": 57.06
+    },
+    {
+     "date": "2026-11-30",
+     "short_volume": 7555216,
+     "exempt": 2553,
+     "total_volume": 17673881,
+     "short_ratio_pct": 42.75
+    },
+    {
+     "date": "2026-11-27",
+     "short_volume": 6687481,
+     "exempt": 2015,
+     "total_volume": 13152794,
+     "short_ratio_pct": 50.84
+    }
+   ]
+  },
+  {
+   "ticker": "QQQ",
+   "latest": {
+    "date": "2026-12-03",
+    "short_volume": 6380466,
+    "exempt": 24212,
+    "total_volume": 13578030,
+    "short_ratio_pct": 46.99
+   },
+   "history": [
+    {
+     "date": "2026-12-03",
+     "short_volume": 6380466,
+     "exempt": 24212,
+     "total_volume": 13578030,
+     "short_ratio_pct": 46.99
+    },
+    {
+     "date": "2026-12-02",
+     "short_volume": 6345925,
+     "exempt": 9070,
+     "total_volume": 12029549,
+     "short_ratio_pct": 52.75
+    },
+    {
+     "date": "2026-12-01",
+     "short_volume": 9467368,
+     "exempt": 4792,
+     "total_volume": 19632535,
+     "short_ratio_pct": 48.22
+    },
+    {
+     "date": "2026-11-30",
+     "short_volume": 7705801,
+     "exempt": 4752,
+     "total_volume": 16204371,
+     "short_ratio_pct": 47.55
+    },
+    {
+     "date": "2026-11-27",
+     "short_volume": 7493597,
+     "exempt": 294,
+     "total_volume": 12758307,
+     "short_ratio_pct": 58.74
+    }
+   ]
+  },
+  {
+   "ticker": "NVDA",
+   "latest": {
+    "date": "2026-12-03",
+    "short_volume": 42497175,
+    "exempt": 425353,
+    "total_volume": 126061402,
+    "short_ratio_pct": 33.71
+   },
+   "history": [
+    {
+     "date": "2026-12-03",
+     "short_volume": 42497175,
+     "exempt": 425353,
+     "total_volume": 126061402,
+     "short_ratio_pct": 33.71
+    },
+    {
+     "date": "2026-12-02",
+     "short_volume": 41519951,
+     "exempt": 287564,
+     "total_volume": 99566127,
+     "short_ratio_pct": 41.7
+    },
+    {
+     "date": "2026-12-01",
+     "short_volume": 41673358,
+     "exempt": 233633,
+     "total_volume": 105180889,
+     "short_ratio_pct": 39.62
+    },
+    {
+     "date": "2026-11-30",
+     "short_volume": 41078858,
+     "exempt": 254143,
+     "total_volume": 105161077,
+     "short_ratio_pct": 39.06
+    },
+    {
+     "date": "2026-11-27",
+     "short_volume": 28445652,
+     "exempt": 146146,
+     "total_volume": 89992938,
+     "short_ratio_pct": 31.61
+    }
+   ]
+  },
+  {
+   "ticker": "TSLA",
+   "latest": {
+    "date": "2026-12-03",
+    "short_volume": 6018188,
+    "exempt": 61952,
+    "total_volume": 10945915,
+    "short_ratio_pct": 54.98
+   },
+   "history": [
+    {
+     "date": "2026-12-03",
+     "short_volume": 6018188,
+     "exempt": 61952,
+     "total_volume": 10945915,
+     "short_ratio_pct": 54.98
+    },
+    {
+     "date": "2026-12-02",
+     "short_volume": 7154990,
+     "exempt": 57243,
+     "total_volume": 12504731,
+     "short_ratio_pct": 57.22
+    },
+    {
+     "date": "2026-12-01",
+     "short_volume": 8286186,
+     "exempt": 55512,
+     "total_volume": 15395958,
+     "short_ratio_pct": 53.82
+    },
+    {
+     "date": "2026-11-30",
+     "short_volume": 9930301,
+     "exempt": 72425,
+     "total_volume": 18495376,
+     "short_ratio_pct": 53.69
+    },
+    {
+     "date": "2026-11-27",
+     "short_volume": 7123237,
+     "exempt": 35898,
+     "total_volume": 12702215,
+     "short_ratio_pct": 56.08
+    }
+   ]
+  }
+ ],
+ "warnings": []
+}

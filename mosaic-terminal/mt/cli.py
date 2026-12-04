@@ -1,12 +1,13 @@
 """mt: Bloomberg-style terminal. One subcommand per module; add a module by listing it in MODULES."""
 import argparse
 import importlib
+import os
 import sys
 
 from .core import MTError
 
 # module name -> must define register(sub). Failures to import are reported, not fatal.
-MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict"]
+MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict", "ui", "read", "screen"]
 
 
 def build():
@@ -19,13 +20,17 @@ def build():
         except ModuleNotFoundError as e:
             if e.name == f"mt.{m}":
                 skipped.append(m)
-            else:
-                raise
+            else:  # a missing optional dependency (e.g. textual for `ui`) must not take the CLI down
+                skipped.append(f"{m} (missing {e.name})")
+        except Exception as e:  # a broken module must not take the whole CLI down
+            skipped.append(f"{m} ({type(e).__name__}: {e})")
     return ap, skipped
 
 
 def main(argv=None):
-    ap, _ = build()
+    ap, skipped = build()
+    if skipped and os.environ.get("MT_DEBUG"):
+        print("mt: modules skipped: " + "; ".join(skipped), file=sys.stderr)
     args = ap.parse_args(argv)
     if not getattr(args, "func", None):
         ap.print_help()

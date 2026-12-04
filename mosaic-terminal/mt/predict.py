@@ -35,6 +35,50 @@ sum is standardized by the vol forecast made at s; the empirical distribution of
 vol forecast; median log return = 0.25 x the expanding mean daily log return x h (heavy shrink toward 0). Returns use dividend-adjusted
 closes; price levels subtract the trailing-year dividend drag so they are price (not total-return) levels.
 
+PRE-REGISTRATION (written 2026-12-04 BEFORE any candidate was run; v1 = the method above is "the current method")
+Goal: make the vol/tail forecasts as good as honestly possible. Direction is NOT a goal (no demonstrated edge).
+Candidates, max 4, each counted as one trial in the trials ledger (family of 4; Bonferroni alpha 0.05/4 = 0.0125 on the CI level used for "kept"):
+  (a) HAR-RV: daily-variance forecast = expanding OLS (levels) of next-h-day mean r^2 on [1, r^2_t, mean r^2 last 5d, mean r^2 last 22d],
+      coefficients fit only on origins whose target is realized by t (s <= t-h), >= 500 fitted origins, prediction <= 0 falls back to the 22d mean.
+      Replaces the EWMA/1y blend inside the same filtered-historical-simulation machinery. Applied to every symbol.
+  (b) Implied-vol blend, index ETFs only (SPY, IWM: ^VIX; QQQ: ^VXN, fallback ^VIX): expanding OLS of next-h-day mean r^2 on
+      [1, (IV/100)^2/252 at close t, the v1 blend variance]; same walk-forward fitting rules as (a). Judged on SPY QQQ IWM only (n=3).
+  (c) Scale calibration: multiply the standardized quantile spread (about the median) by c, where c = the 0.90 quantile of
+      |outcome - median| / (distance to the p95 or p05 forecast on that side) over EARLIER month-end origins s <= t-h, each scored with the
+      forecast that was itself out-of-sample at s (nested walk-forward). c clipped to [0.7, 2.0]; c = 1 with < 60 earlier origins.
+      Probabilities and path simulation use the same scaled distribution.
+  (d) Tail model: p05/p95 and the P(<= -10%/-20%) tail probabilities come from a generalized Pareto fit (probability-weighted moments,
+      threshold = 10% / 90% empirical quantile of the standardized sums, shape clipped to [-0.2, 0.5]) instead of pure empirical.
+      (Student-t was considered and NOT tested.)
+Composition rule (fixed in advance, not a 5th candidate): vol model = v1 unless (a) or (b) is kept (if both, the larger develop QLIKE gain);
+(c) and (d) are then re-judged as increments over that vol model.
+Keep rule, judged first on DEVELOP (first 60% of walk-forward origins), then confirmed on UNSEEN (last 40%), per symbol with a paired
+block bootstrap (2000 draws, block 3 origins, 95% CI) vs the reference method, symbols = SPY QQQ IWM TLT GLD XLK XLE AAPL MSFT NVDA JPM:
+  (a),(b): develop pooled QLIKE skill > 0 and pinball skill > 0; unseen QLIKE skill CI > 0 AND pinball skill CI > 0 on >= 60% of symbols.
+  (c): unseen pooled coverage within 90 +/- 3 and 50 +/- 5, closer to nominal than the reference on >= 60% of symbols, pooled pinball skill >= 0.
+  (d): unseen pinball skill CI > 0 on >= 60% of symbols AND unseen pooled coverage within 90 +/- 3, 50 +/- 5.
+  Otherwise the candidate is rejected. If none is kept, v1 stays and the output says so. Results are recorded at the bottom of this docstring.
+Added regardless (not candidates; they are outputs of the same simulation): expected max drawdown over the horizon and P(touch -10% / -20%)
+from h-day paths of the same standardized-return bootstrap; a `useful` block per component.
+
+PRE-REGISTRATION RESULTS (study run 2026-12-04, 11 symbols, h=21, walk-forward month-end origins, reference = v1)
+  Verdict: NONE of (a)-(d) kept; v1 stays. Develop = first 60% of origins, unseen = last 40%. All four are logged in the trials ledger.
+  (a) HAR-RV   REJECTED: develop pooled QLIKE skill -20.7% (gate: > 0). Unseen QLIKE skill was +30/+32/+36% on SPY/QQQ/IWM and CI > 0 on
+               4/11 symbols, but it failed the develop gate, pinball CI > 0 on 0/11, and AAPL got much worse (-114%). Not adopted.
+  (b) IV blend REJECTED: develop pooled QLIKE skill -10.1% (QQQ -70% in 2004-13). Unseen QLIKE +36/+42/+52% (CI > 0 on 2/3) but pinball CI > 0
+               on 0/3 (QQQ significantly worse). Promising enough to be a candidate for a NEW pre-registered round or the forward ledger; not adopted now.
+  (c) scale cal REJECTED by a hair: unseen pooled coverage 86.1->87.8 (90 +/- 3 ok) but 50% band 43.3->44.8 (needs >= 45). Closer on 64% of
+               symbols, pooled pinball +0.01%. QQQ unseen 85/42 -> 89/47; QQQ full walk-forward 83.1/43.4 -> 86.0/46.0.
+  (d) GPD tail REJECTED: unseen pinball CI > 0 on 2/11, < 0 on 3/11, coverage unchanged (86.1/43.3). Empirical tails are as good.
+  Exploratory, POST-HOC (not a registered candidate, counted as a 5th trial, NOT adopted): centering the standardized distribution on its MEAN
+  instead of its median (i.e. not shrinking the drift) improves unseen pinball +2.0% pooled (CI > 0 on 10/11) and coverage to 87.8/45.6.
+  Diagnosis: the specified median-drift shrink biases the distribution about 0.8%/month below the historical median return, which is the main
+  source of the band under-coverage. Switching is one flag (`--center mean`) but needs Soren's decision plus a fresh pre-registered confirmation.
+  Walk-forward v1 coverage (90% / 50% bands): SPY 86.4/43.9, QQQ 83.1/43.4, IWM 87.2/43.8. Vol skill vs the stronger naive baseline (QLIKE):
+  SPY +16.3% [-2.1,+32.9] (not significant), QQQ +19.3% [+1.0,+33.9] (significant), IWM +15.5% [-2.9,+34.4] (not significant).
+  Drawdown path simulation check (SPY): realized max drawdown exceeded the forecast p95 in 4.9% of origins (nominal 5%); P(touch -10%) forecast
+  7.1% vs realized 4.9%; QQQ 8.1% vs 7.7%.
+
 Backtest rules: signal computed at close t, position earns the return t -> t+1 (1-day lag); costs on every position change;
 cash earns 0 (or FRED DGS3MO/252 with --cash tbill). Baselines: buy&hold AND an exposure-matched constant-weight buy&hold.
 Verdict uses only the unseen last 40%: PASS needs >= +1.0 pt/yr over the exposure-matched baseline AND stationary-block-bootstrap
@@ -57,7 +101,7 @@ import numpy as np
 from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
 from .market import SRC as YAHOO_SRC, YF, _norm
 
-VERSION = "predict-v1"
+VERSION = "predict-v2"
 HIST_START = 315532800            # 1980-01-01 UTC; period1/period2 daily bars (range=max would silently give monthly)
 HIST_TTL = 12 * 3600
 LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -710,7 +754,52 @@ def s1_crosscheck(d):
 
 
 # ============================================================ forecast core
-def fhs_prepare(d, h):
+METHOD = {"vol": "blend", "cal": False, "tail": "emp"}      # the live method; see PRE-REGISTRATION RESULTS in the docstring
+IV_MAP = {"SPY": "^VIX", "IWM": "^VIX", "QQQ": "^VXN"}
+CAL_MIN_ORIGINS = 60
+
+
+def _roll_mean(cs, n):
+    out = np.full(len(cs), np.nan)
+    out[n:] = (cs[n:] - cs[:-n]) / n
+    return out
+
+
+def reg_forecast(X, y, h, min_obs=500):
+    """Walk-forward expanding OLS. Prediction at origin i uses coefficients fit on origins s <= i-h only (targets realized by i)."""
+    n, k = X.shape
+    ok = np.isfinite(X).all(1) & np.isfinite(y)
+    Xs = X.copy()
+    Xs[:, 1:] *= 1e4                                   # variances ~1e-4 -> O(1) for a well-conditioned solve
+    ys = y * 1e4
+    Xz = np.where(ok[:, None], Xs, 0.0)
+    yz = np.where(ok, ys, 0.0)
+    A = np.cumsum(Xz[:, :, None] * Xz[:, None, :], axis=0)
+    b = np.cumsum(Xz * yz[:, None], axis=0)
+    cnt = np.cumsum(ok)
+    out = np.full(n, np.nan)
+    if n <= h:
+        return out
+    i = np.arange(h, n)
+    s = i - h
+    g = cnt[s] >= min_obs
+    i, s = i[g], s[g]
+    if len(i):
+        As = A[s] + (np.trace(A[s], axis1=1, axis2=2) / k * 1e-9)[:, None, None] * np.eye(k)
+        coef = np.linalg.solve(As, b[s][:, :, None])[:, :, 0]
+        out[i] = (Xs[i] * coef).sum(1) / 1e4
+    return out
+
+
+def iv_aligned(d):
+    """Implied-vol index close known at each bar's close (same date, <= 4 days stale), as annualized % (NaN if missing)."""
+    fd, fv = d["iv"]
+    j = np.searchsorted(fd, d["dates"], side="right") - 1
+    ok = (j >= 0) & ((d["dates"] - fd[np.clip(j, 0, None)]) <= np.timedelta64(4, "D"))
+    return np.where(ok, fv[np.clip(j, 0, None)], np.nan)
+
+
+def fhs_prepare(d, h, vol="blend"):
     adj, close = d["adj"], d["close"]
     n = len(adj)
     r = log_returns(adj)
@@ -727,7 +816,25 @@ def fhs_prepare(d, h):
     rv = np.full(n, np.nan)
     if n > MIN_HIST:
         rv[MIN_HIST:] = (cs2[MIN_HIST:] - cs2[:-MIN_HIST]) / MIN_HIST
-    sig2 = 0.5 * ev + 0.5 * rv
+    sig2 = 0.5 * ev + 0.5 * rv                          # v1 blend (variance space)
+    blend2 = sig2.copy()
+    if vol in ("har", "iv"):
+        yv = np.full(n, np.nan)
+        yv[:n - h] = (cs2[h:] - cs2[:-h]) / h           # realized mean r^2 over the next h bars (known only h bars later)
+        if vol == "har":
+            rv1, rv5, rv22 = r2.copy(), _roll_mean(cs2, 5), _roll_mean(cs2, 22)
+            rv1[0] = np.nan
+            X = np.column_stack([np.ones(n), rv1, rv5, rv22])
+            pred = reg_forecast(X, yv, h)
+            fall = rv22
+        else:
+            if "iv" not in d:
+                raise MTError("implied-vol model needs d['iv']")
+            ivv = (iv_aligned(d) / 100.0) ** 2 / 252.0
+            X = np.column_stack([np.ones(n), ivv, blend2])
+            pred = reg_forecast(X, yv, h)
+            fall = blend2
+        sig2 = np.where(np.isfinite(pred), np.where(pred > 0, pred, fall), np.nan)
     sig = np.sqrt(sig2)
     csr = np.cumsum(np.where(np.isnan(r), 0.0, r))
     Y = np.full(n, np.nan)
@@ -735,7 +842,6 @@ def fhs_prepare(d, h):
         S = csr[h:] - csr[:-h]                 # S[i] = sum r[i+1..i+h]
         with np.errstate(invalid="ignore", divide="ignore"):
             Y[:n - h] = S / (sig[:n - h] * math.sqrt(h))
-        Y[:MIN_HIST] = np.nan
     mu = np.full(n, np.nan)
     mu[1:] = csr[1:] / np.arange(1, n)
     dd = np.where(np.isnan(r), 0.0, r - rp)
@@ -743,27 +849,132 @@ def fhs_prepare(d, h):
     drag = np.full(n, np.nan)
     if n > MIN_HIST:
         drag[MIN_HIST:] = (csd[MIN_HIST:] - csd[:-MIN_HIST]) / MIN_HIST
+    mk = d["dates"].astype("datetime64[M]")
+    me = np.where(mk[1:] != mk[:-1])[0]
     return {"r": r, "r2": r2, "sig": sig, "ev": ev, "rv": rv, "Y": Y, "mu": mu, "drag": drag, "lc": np.log(close), "n": n,
-            "cs2": cs2}
+            "cs2": cs2, "csr": csr, "h": h, "vol": vol, "me": me, "oos": {}, "cntY": np.cumsum(~np.isnan(Y))}
 
 
-def forecast_at(prep, t, h, minhist=250):
+def gpd_fit(x):
+    """Generalized Pareto fit to exceedances by probability-weighted moments (Hosking-Wallis); shape clipped to [-0.2, 0.5]."""
+    x = np.sort(np.asarray(x, float))
+    n = len(x)
+    a0 = x.mean()
+    a1 = np.mean((1 - (np.arange(1, n + 1) - 0.35) / n) * x)
+    den = a0 - 2 * a1
+    xi = 2 - a0 / den if den > 1e-12 else 0.0
+    xic = min(0.5, max(-0.2, xi))
+    beta = 2 * a0 * a1 / den if (den > 1e-12 and xic == xi) else a0 * (1 - xic)
+    return float(xic), float(max(beta, 1e-9))
+
+
+class TailModel:
+    """GPD tails of the (median-centered) standardized sums Yc; thresholds at the 10% / 90% quantiles."""
+    def __init__(self, Yc, p_u=0.10):
+        self.p_u = p_u
+        self.lo_u = float(-np.quantile(Yc, p_u))        # loss-side threshold (positive)
+        self.up_u = float(np.quantile(Yc, 1 - p_u))
+        self.lo = gpd_fit(-Yc[-Yc > self.lo_u] - self.lo_u)
+        self.up = gpd_fit(Yc[Yc > self.up_u] - self.up_u)
+
+    @staticmethod
+    def _q(u, fit, p_u, p):
+        xi, beta = fit
+        x = beta * math.log(p_u / p) if abs(xi) < 1e-9 else beta / xi * ((p_u / p) ** xi - 1)
+        return u + x
+
+    def lower_q(self, p):
+        return -self._q(self.lo_u, self.lo, self.p_u, p)
+
+    def upper_q(self, p):
+        return self._q(self.up_u, self.up, self.p_u, p)
+
+    def lower_cdf(self, z):
+        """P(Yc <= z) for z below -lo_u."""
+        xi, beta = self.lo
+        x = -z - self.lo_u
+        if abs(xi) < 1e-9:
+            return self.p_u * math.exp(-x / beta)
+        base = 1 + xi * x / beta
+        return 0.0 if base <= 0 else self.p_u * base ** (-1 / xi)
+
+
+def forecast_at(prep, t, h, method=None, minhist=250):
     """Forecast made at the close of bar t using ONLY bars <= t (Y windows must be fully realized by t)."""
-    Ys = prep["Y"][MIN_HIST:t - h + 1]
+    m = method or METHOD
+    Ys = prep["Y"][:t - h + 1]
     Ys = Ys[~np.isnan(Ys)]
     if len(Ys) < minhist or np.isnan(prep["sig"][t]):
         raise MTError(f"not enough history for a {h}-day forecast (need > {MIN_HIST + h + minhist} bars)")
-    Yc = Ys - np.median(Ys)                    # median drift = shrunk drift (spec); skew is kept, not removed
+    med = float(np.mean(Ys)) if m.get("center") == "mean" else float(np.median(Ys))
+    Yc = Ys - med                                # median log return = shrunk drift (spec); skew is kept, not removed
+    qY = np.quantile(Yc, LEVELS)
+    tm = None
+    if m["tail"] == "evt":
+        tm = TailModel(Yc)
+        qY[0] = min(tm.lower_q(0.05), qY[1])
+        qY[4] = max(tm.upper_q(0.05), qY[3])
+    c = cal_factor(prep, t, h, m) if m["cal"] else 1.0
     sd = prep["sig"][t]
-    scale = sd * math.sqrt(h)
+    scale = c * sd * math.sqrt(h)
     shift = (DRIFT_SHRINK * prep["mu"][t] - prep["drag"][t]) * h
-    q = shift + scale * np.quantile(Yc, LEVELS)
+    q = shift + scale * qY
     ret = shift + scale * Yc
+
+    def p_below(x):
+        z = (x - shift) / scale
+        if tm is not None and z < -tm.lo_u:
+            return tm.lower_cdf(z)
+        return float(np.mean(Yc <= z))
+
     return {"sig_daily": float(sd), "qlog": q, "p_up": float(np.mean(ret > 0)),
-            "p_d10": float(np.mean(ret <= math.log(0.9))), "p_d20": float(np.mean(ret <= math.log(0.8))),
+            "p_d10": p_below(math.log(0.9)), "p_d20": p_below(math.log(0.8)),
             "n_hist": int(len(Ys)), "n_d10": int(np.sum(ret <= math.log(0.9))), "n_d20": int(np.sum(ret <= math.log(0.8))),
             "ewma_ann": float(math.sqrt(prep["ev"][t] * 252)), "rv_ann": float(math.sqrt(prep["rv"][t] * 252)),
-            "mu_ann": float(DRIFT_SHRINK * prep["mu"][t] * 252), "drag_ann": float(prep["drag"][t] * 252)}
+            "mu_ann": float(DRIFT_SHRINK * prep["mu"][t] * 252), "drag_ann": float(prep["drag"][t] * 252),
+            "scale_c": float(c), "shift": float(shift), "med_Y": med, "evt": tm is not None,
+            "evt_shape": None if tm is None else (tm.lo[0], tm.up[0])}
+
+
+def cal_factor(prep, t, h, m):
+    """(c) scale calibration from EARLIER month-end origins, each scored with its own out-of-sample forecast (nested)."""
+    key = (m["vol"], m["tail"])
+    if key not in prep["oos"]:
+        base = {"vol": m["vol"], "cal": False, "tail": m["tail"]}
+        rows = []
+        for s in prep["me"]:
+            if s + h > prep["n"] - 1:
+                break
+            if prep["cntY"][max(s - h, 0)] < 250 or np.isnan(prep["sig"][s]):
+                continue
+            f = forecast_at(prep, int(s), h, base)
+            q = f["qlog"]
+            rows.append((int(s), q[0], q[2], q[4], prep["lc"][s + h] - prep["lc"][s]))
+        prep["oos"][key] = np.array(rows).reshape(-1, 5)
+    o = prep["oos"][key]
+    o = o[o[:, 0] <= t - h]
+    if len(o) < CAL_MIN_ORIGINS:
+        return 1.0
+    y, q05, q50, q95 = o[:, 4], o[:, 1], o[:, 2], o[:, 3]
+    e = np.where(y > q50, (y - q50) / np.maximum(q95 - q50, 1e-12), (q50 - y) / np.maximum(q50 - q05, 1e-12))
+    return float(min(2.0, max(0.7, np.quantile(e, 0.90))))
+
+
+def path_stats(prep, t, h, f):
+    """Max drawdown and touch probabilities over the next h bars from whole standardized h-day paths (same bootstrap as the quantiles)."""
+    csr = prep["csr"]
+    idx = np.where(~np.isnan(prep["Y"][:t - h + 1]))[0]
+    W = np.lib.stride_tricks.sliding_window_view(csr, h + 1)[idx]
+    P = (W[:, 1:] - W[:, :1]) / prep["sig"][idx][:, None]
+    k = np.arange(1, h + 1)
+    P = P - (k / h) * math.sqrt(h) * f["med_Y"]                 # same median centering as the terminal distribution
+    L = f["shift"] * k / h + f["scale_c"] * prep["sig"][t] * P
+    peak = np.maximum(np.maximum.accumulate(L, axis=1), 0.0)
+    mdd = (1 - np.exp(-(peak - L).max(axis=1))) * 100
+    mn = L.min(axis=1)
+    return {"mdd_mean": float(mdd.mean()), "mdd_p50": float(np.percentile(mdd, 50)), "mdd_p75": float(np.percentile(mdd, 75)),
+            "mdd_p95": float(np.percentile(mdd, 95)), "touch10": float(np.mean(mn <= math.log(0.9))),
+            "touch20": float(np.mean(mn <= math.log(0.8)))}
 
 
 def base_quantiles(prep, t, h):
@@ -780,32 +991,66 @@ def pinball(y, q):
     return float(np.mean(np.maximum(tau * e, (tau - 1) * e)))
 
 
-def forecast(d, h=21, track=None):
+def method_for(d, method=None):
+    """The method actually usable for this series (implied-vol model only where an IV series is attached)."""
+    m = dict(method or METHOD)
+    if m["vol"] == "iv" and "iv" not in d:
+        m["vol"] = "blend"
+    return m
+
+
+def attach_iv(d, method=None):
+    m = method or METHOD
+    if m["vol"] == "iv" and "iv" not in d:
+        sym = IV_MAP.get(str(d["symbol"]).upper())
+        if sym:
+            try:
+                x = load_series(sym)
+                d["iv"] = (x["dates"], x["close"])
+            except MTError as e:
+                d["warnings"].append(f"implied-vol series {sym} unavailable ({e}); using the blend")
+    return d
+
+
+def method_label(m):
+    return (f"{VERSION}: filtered historical simulation, vol = " +
+            {"blend": f"EWMA({LAM}) + 1y realized 50/50 (variance)", "har": "HAR-RV expanding OLS", "iv": "implied-vol regression (walk-forward)"}[m["vol"]]
+            + (", scale-calibrated from earlier origins" if m["cal"] else "") + (", GPD tails" if m["tail"] == "evt" else ", empirical tails")
+            + f", drift {DRIFT_SHRINK} x expanding mean, no trend/momentum conditioning")
+
+
+def forecast(d, h=21, track=None, method=None):
     """Today's forecast from the last settled close. track: dict from evaluate() or None."""
-    prep = fhs_prepare(d, h)
+    m = method_for(d, method)
+    prep = fhs_prepare(d, h, m["vol"])
     t = prep["n"] - 1
-    f = forecast_at(prep, t, h)
+    f = forecast_at(prep, t, h, m)
+    ps = path_stats(prep, t, h, f)
     px = float(d["close"][t])
     qp = {k: px * math.exp(v) for k, v in zip(QN, f["qlog"])}
     qpct = {k: (math.exp(v) - 1) * 100 for k, v in zip(QN, f["qlog"])}
     warns = list(d.get("warnings", []))
-    if f["n_d10"] < 5:
+    if f["n_d10"] < 5 and not f["evt"]:
         warns.append(f"P(drop>10%) rests on {f['n_d10']} historical windows (<5): treat as a lower bound")
-    if f["n_d20"] < 5:
+    if f["n_d20"] < 5 and not f["evt"]:
         warns.append(f"P(drop>20%) rests on {f['n_d20']} historical windows (<5): treat as a lower bound, tail risk is understated by any history")
     _, pb = base_quantiles(prep, t, h)
     warns.append(f"{f['n_hist']} overlapping history windows are ~{f['n_hist'] // h} independent ones")
     tr = None
+    useful = {"vol": {"skill": False}, "tails": {"calibrated": False}, "direction": {"edge": False}}
     if track:
         v = track.get("vol", {})
         qd = track.get("quantiles", {})
         pu = track.get("prob_up", {})
+        c90, c50 = qd.get("coverage_90", {}), qd.get("coverage_50", {})
         tr = {"vol_skill_pct": v.get("skill_pct"), "vol_skill_ci_pct": v.get("skill_ci_pct"), "vol_skill": v.get("skill"),
-              "coverage_90_pct": qd.get("coverage_90", {}).get("actual_pct"),
-              "coverage_50_pct": qd.get("coverage_50", {}).get("actual_pct"),
+              "coverage_90_pct": c90.get("actual_pct"), "coverage_50_pct": c50.get("actual_pct"),
               "direction_edge": bool(track.get("direction", {}).get("edge", False)),
               "brier_skill_pct": pu.get("skill_pct"), "n": track.get("n_origins"),
               "first_origin": track.get("first_origin"), "last_origin": track.get("last_origin")}
+        useful = {"vol": {"skill": bool(v.get("skill", False))},
+                  "tails": {"calibrated": bool(c90 and c50 and abs(c90["actual_pct"] - 90) <= 3 and abs(c50["actual_pct"] - 50) <= 5)},
+                  "direction": {"edge": bool(tr["direction_edge"])}}
         warns += [w for w in track.get("warnings", []) if w.startswith(("SMALL", "OVERLAP"))]
         for key, lab in (("coverage_90", "p05-p95"), ("coverage_50", "p25-p75")):
             c = qd.get(key, {})
@@ -818,11 +1063,12 @@ def forecast(d, h=21, track=None):
            "quantiles": {k: round(v, 4) for k, v in qp.items()},
            "quantiles_pct": {k: _r(v) for k, v in qpct.items()},
            "p_up_pct": _r(f["p_up"] * 100), "p_drop10_pct": _r(f["p_d10"] * 100), "p_drop20_pct": _r(f["p_d20"] * 100),
-           "track_record": tr, "verdict": verdict,
-           "method": f"{VERSION}: filtered historical simulation, EWMA({LAM}) + 1y realized vol 50/50 (variance), "
-                     f"drift {DRIFT_SHRINK} x expanding mean, no trend/momentum conditioning",
+           "p_touch10_pct": _r(ps["touch10"] * 100), "p_touch20_pct": _r(ps["touch20"] * 100),
+           "max_drawdown_pct": {"mean": _r(-ps["mdd_mean"]), "p50": _r(-ps["mdd_p50"]), "p75": _r(-ps["mdd_p75"]), "p95": _r(-ps["mdd_p95"])},
+           "track_record": tr, "useful": useful, "verdict": verdict, "method": method_label(m),
            "vol_components": {"ewma_ann_pct": _r(f["ewma_ann"] * 100), "realized_1y_ann_pct": _r(f["rv_ann"] * 100)},
            "drift_ann_pct": _r(f["mu_ann"] * 100), "dividend_drag_ann_pct": _r(f["drag_ann"] * 100),
+           "scale_calibration_c": _r(f["scale_c"], 3),
            "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": YAHOO_SRC + " (adjclose = dividend-adjusted)",
            "retrieved_utc": d.get("retrieved_utc", _now()), "warnings": warns}
     return out
@@ -843,14 +1089,15 @@ def verdict_line(tr):
 
 
 # ============================================================ walk-forward evaluation
-def origins_monthly(d, h, min_years):
+def origins_monthly(d, h, min_years, prep=None):
     dates = d["dates"]
     n = len(dates)
     mk = dates.astype("datetime64[M]")
     me = np.where(mk[1:] != mk[:-1])[0]
     cut = dates[0] + np.timedelta64(int(round(min_years * 365.25)), "D")
     lo = MIN_HIST + h + 250
-    return [int(t) for t in me if dates[t] >= cut and t >= lo and t + h <= n - 1]
+    return [int(t) for t in me if dates[t] >= cut and t >= lo and t + h <= n - 1
+            and (prep is None or (prep["cntY"][t - h] >= 250 and not np.isnan(prep["sig"][t])))]
 
 
 def _ci_skill(la, lb, idx):
@@ -859,9 +1106,10 @@ def _ci_skill(la, lb, idx):
     return [float(np.percentile(sk, 2.5)), float(np.percentile(sk, 97.5))]
 
 
-def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7):
-    prep = fhs_prepare(d, h)
-    orgs = origins_monthly(d, h, min_years)
+def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7, method=None, arrays=False):
+    m = meth = method_for(d, method)
+    prep = fhs_prepare(d, h, m["vol"])
+    orgs = origins_monthly(d, h, min_years, prep)
     if len(orgs) < 12:
         raise MTError(f"only {len(orgs)} walk-forward origins (need >= 12): not enough history")
     n_o = len(orgs)
@@ -869,8 +1117,14 @@ def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7):
     cs2 = prep["cs2"]
     sig_f, rv_t, rv_const, rv_pers = [], [], [], []
     qm, qb, y, pup, pbase = [], [], [], [], []
+    dd_p95, dd_p50, dd_real, touch10, real_touch10 = [], [], [], [], []
     for t in orgs:
-        f = forecast_at(prep, t, h)
+        f = forecast_at(prep, t, h, m)
+        ps = path_stats(prep, t, h, f)
+        dd_p95.append(ps["mdd_p95"]); dd_p50.append(ps["mdd_p50"]); touch10.append(ps["touch10"])
+        path = prep["lc"][t + 1:t + h + 1] - prep["lc"][t]
+        dd_real.append((1 - math.exp(-float((np.maximum(np.maximum.accumulate(path), 0.0) - path).max()))) * 100)
+        real_touch10.append(float(path.min() <= math.log(0.9)))
         bq, pb = base_quantiles(prep, t, h)
         sig_f.append(f["sig_daily"])
         rv_t.append(math.sqrt((cs2[t + h] - cs2[t]) / h))                  # realized daily vol over the next h bars
@@ -946,22 +1200,30 @@ def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7):
     direction = {"hit_model_pct": float(hit_m.mean() * 100), "hit_base_rate_pct": float(hit_b.mean() * 100),
                  "diff_pts": float(hd.mean() * 100), "diff_ci_pts": hd_ci, "realized_up_pct": float(up.mean() * 100),
                  "edge": edge}
-    return {"symbol": d["symbol"], "horizon_days": h, "n_origins": n_o, "first_origin": _dstr(d["dates"][orgs[0]]),
+    dd_p95, dd_p50, dd_real = map(np.array, (dd_p95, dd_p50, dd_real))
+    drawdown = {"realized_above_forecast_p95_pct": float(np.mean(dd_real > dd_p95) * 100), "nominal_p95_pct": 5.0,
+                "realized_above_forecast_p50_pct": float(np.mean(dd_real > dd_p50) * 100), "nominal_p50_pct": 50.0,
+                "touch10_forecast_mean_pct": float(np.mean(touch10) * 100), "touch10_realized_pct": float(np.mean(real_touch10) * 100)}
+    res = {"symbol": d["symbol"], "horizon_days": h, "n_origins": n_o, "first_origin": _dstr(d["dates"][orgs[0]]),
             "last_origin": _dstr(d["dates"][orgs[-1]]), "mean_origin_spacing_bars": spacing,
             "bootstrap": {"draws": n_boot, "mean_block_origins": block, "seed": seed}, "vol": vol, "quantiles": quant,
-            "prob_up": brier, "direction": direction, "warnings": warns, "data_as_of": _dstr(d["dates"][-1]),
-            "version": VERSION}
+            "prob_up": brier, "direction": direction, "drawdown": drawdown, "warnings": warns,
+            "data_as_of": _dstr(d["dates"][-1]), "version": VERSION, "method": meth}
+    if arrays:
+        res["_arrays"] = {"orgs": np.array(orgs), "qlike": lm, "pinball": pm, "in90": in90, "in50": in50,
+                          "qlike_const": lbs["const"], "qlike_pers": lbs["pers"], "pinball_base": pb_}
+    return res
 
 
-def cached_eval(d, h, min_years=5):
-    key = f"{VERSION}-{d['symbol']}-{h}-{min_years}-{_dstr(d['dates'][-1])}-{len(d['dates'])}"
+def cached_eval(d, h, min_years=5, method=None):
+    key = f"{VERSION}-{d['symbol']}-{h}-{min_years}-{_dstr(d['dates'][-1])}-{len(d['dates'])}-{json.dumps(method_for(d, method), sort_keys=True)}"
     p = CACHE_DIR / "predict" / (hashlib.sha1(key.encode()).hexdigest() + ".json")
     try:
         if p.exists():
             return json.loads(p.read_text())
     except (OSError, ValueError):
         pass
-    ev = _py(evaluate(d, h, min_years))
+    ev = _py(evaluate(d, h, min_years, method=method))
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(ev))
@@ -970,8 +1232,8 @@ def cached_eval(d, h, min_years=5):
     return ev
 
 
-def eval_report(d, h, min_years):
-    ev = cached_eval(d, h, min_years)
+def eval_report(d, h, min_years, method=None):
+    ev = cached_eval(d, h, min_years, method)
     v, q, pr, di = ev["vol"], ev["quantiles"], ev["prob_up"], ev["direction"]
     ev = dict(ev)
     ev["verdict"] = verdict_line({"n": ev["n_origins"], "direction_edge": di["edge"], "vol_skill_pct": v["skill_pct"],
@@ -998,16 +1260,17 @@ def read_ledger():
     return out
 
 
-def log_forecast(d, h=21):
-    prep = fhs_prepare(d, h)
+def log_forecast(d, h=21, method=None):
+    m = method_for(d, method)
+    prep = fhs_prepare(d, h, m["vol"])
     t = prep["n"] - 1
-    f = forecast_at(prep, t, h)
+    f = forecast_at(prep, t, h, m)
     bq, pb = base_quantiles(prep, t, h)
     entry = {"symbol": d["symbol"], "h": h, "as_of": _dstr(d["dates"][t]), "price": float(d["close"][t]),
              "vol_ann_pct": f["sig_daily"] * math.sqrt(252) * 100,
              "q_logret": dict(zip(QN, map(float, f["qlog"]))), "q_price": dict(zip(QN, (float(d["close"][t] * math.exp(v)) for v in f["qlog"]))),
              "p_up": f["p_up"], "base_q_logret": dict(zip(QN, map(float, bq))), "base_p_up": pb,
-             "method": VERSION, "logged_utc": _now()}
+             "method": method_label(m), "logged_utc": _now()}
     for e in read_ledger():
         if (e["symbol"], e["as_of"], e["h"]) == (entry["symbol"], entry["as_of"], h):
             return entry, False
@@ -1146,6 +1409,9 @@ def render_forecast(o):
     table(rows, ["q", "price", "chg"], right={"price", "chg"})
     print(f"P(up) {o['p_up_pct']:.1f}%   P(drop > 10%) {o['p_drop10_pct']:.2f}%   P(drop > 20%) {o['p_drop20_pct']:.2f}%"
           f"   (drift {o['drift_ann_pct']:+.1f}%/yr shrunk toward 0; {o['base_rate_up_pct']:.0f}% of past windows rose)")
+    md = o["max_drawdown_pct"]
+    print(f"Path risk over {h} days: P(touch -10%) {o['p_touch10_pct']:.1f}%  P(touch -20%) {o['p_touch20_pct']:.2f}%   "
+          f"max drawdown mean {md['mean']:.1f}%  median {md['p50']:.1f}%  p75 {md['p75']:.1f}%  p95 {md['p95']:.1f}%")
     tr = o["track_record"]
     if tr and tr["n"]:
         print(f"Track record (walk-forward, {tr['n']} monthly origins {tr['first_origin']}..{tr['last_origin']}): "
@@ -1155,6 +1421,9 @@ def render_forecast(o):
               f"Brier skill vs base rate {_f(tr['brier_skill_pct'], 1, True, '%')}")
     else:
         print("Track record: unavailable")
+    u = o["useful"]
+    print(f"Useful: volatility {'YES' if u['vol']['skill'] else 'no'} | tails calibrated {'YES' if u['tails']['calibrated'] else 'no'} "
+          f"(90% band within 3 pts and 50% band within 5 pts in walk-forward) | direction edge {'YES' if u['direction']['edge'] else 'no'}")
     print(f"VERDICT: {o['verdict']}")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
@@ -1186,6 +1455,9 @@ def render_eval(o):
         print(f"coverage {nom}: nominal {c['nominal_pct']:.0f}%  actual {c['actual_pct']:.1f}% (+/-{c['se_pct']:.1f} 1se)  "
               f"{'ok' if c['within_2se'] else 'MISCALIBRATED (outside 2se)'}")
     print("share of outcomes below each quantile: " + "  ".join(f"{k} {x:.1f}% (nom {float(k[1:]):.0f})" for k, x in q["share_below_quantile_pct"].items()))
+    dd = o["drawdown"]
+    print(f"path simulation: realized max drawdown exceeded the forecast p95 in {dd['realized_above_forecast_p95_pct']:.1f}% of origins (nominal 5), "
+          f"the median in {dd['realized_above_forecast_p50_pct']:.1f}% (nominal 50); P(touch -10%) forecast {dd['touch10_forecast_mean_pct']:.1f}% vs realized {dd['touch10_realized_pct']:.1f}%")
     header("P(up) calibration and direction")
     table([{"bin": r["bin"], "n": r["n"], "forecast": f"{r['mean_forecast_pct']:.1f}%", "observed": f"{r['observed_pct']:.1f}%"} for r in pr["reliability"]],
           ["bin", "n", "forecast", "observed"], right={"n", "forecast", "observed"})
@@ -1270,6 +1542,16 @@ def render_score(o):
     print(f"Source: forecast ledger + Yahoo Finance settled closes | as of {o.get('as_of')} | retrieved {o['retrieved_utc']}")
 
 
+def arg_method(a):
+    """Experimental method switches (all rejected or unconfirmed in the pre-registered study; defaults = the live method)."""
+    m = dict(METHOD)
+    for k in ("vol", "cal", "tail", "center"):
+        v = getattr(a, "m_" + k, None)
+        if v is not None:
+            m[k] = v
+    return m
+
+
 def cmd_forecast(a):
     words = a.words
     act = words[0].lower()
@@ -1279,8 +1561,8 @@ def cmd_forecast(a):
             raise MTError("usage: mt forecast log SYMBOL... [--h 21]")
         res, warns = [], []
         for s in syms:
-            d = load_series(s)
-            e, new = log_forecast(d, a.h)
+            d = attach_iv(load_series(s), arg_method(a))
+            e, new = log_forecast(d, a.h, arg_method(a))
             res.append({**e, "new": new})
             warns += [f"{e['symbol']}: {w}" for w in d["warnings"]]
         out = {"entries": res, "ledger": str(ledger_path()), "source": YAHOO_SRC, "as_of": max(r["as_of"] for r in res),
@@ -1312,18 +1594,20 @@ def cmd_forecast(a):
         return
     if len(words) != 1:
         raise MTError("usage: mt forecast SYMBOL | mt forecast log SYMBOL... | mt forecast score")
-    d = load_series(words[0])
+    mth = arg_method(a)
+    d = attach_iv(load_series(words[0]), mth)
     try:
-        track = cached_eval(d, a.h)
+        track = cached_eval(d, a.h, 5, mth)
     except MTError as e:
         track = None
         d["warnings"].append(f"track record unavailable: {e}")
-    emit(a, _py(forecast(d, a.h, track)), render_forecast)
+    emit(a, _py(forecast(d, a.h, track, mth)), render_forecast)
 
 
 def cmd_eval(a):
-    d = load_series(a.symbol)
-    emit(a, _py(eval_report(d, a.h, a.start_year_min)), render_eval)
+    mth = arg_method(a)
+    d = attach_iv(load_series(a.symbol), mth)
+    emit(a, _py(eval_report(d, a.h, a.start_year_min, mth)), render_eval)
 
 
 def cmd_backtest(a):
@@ -1337,6 +1621,14 @@ def cmd_scorecard(a):
     emit(a, _py(out), render_scorecard)
 
 
+def add_method_flags(p):
+    g = p.add_argument_group("experimental method switches (see PRE-REGISTRATION RESULTS: none beat the default)")
+    g.add_argument("--vol", dest="m_vol", choices=["blend", "har", "iv"], help="vol model (default blend)")
+    g.add_argument("--cal", dest="m_cal", action="store_const", const=True, help="scale calibration from earlier origins")
+    g.add_argument("--tail", dest="m_tail", choices=["emp", "evt"], help="tail model")
+    g.add_argument("--center", dest="m_center", choices=["median", "mean"], help="center the distribution on its median (default, drift shrunk) or mean")
+
+
 def register(sub):
     def mk(name, fn, help):
         p = sub.add_parser(name, help=help)
@@ -1346,10 +1638,12 @@ def register(sub):
     p = mk("forecast", cmd_forecast, "probabilistic h-day forecast + track record; `forecast log SYM...` / `forecast score` = forward ledger")
     p.add_argument("words", nargs="+", metavar="SYMBOL|log|score")
     p.add_argument("--h", type=int, default=21, help="horizon in trading days (default 21)")
+    add_method_flags(p)
     p = mk("forecast-eval", cmd_eval, "strict walk-forward scoring of the forecast method on one symbol")
     p.add_argument("symbol")
     p.add_argument("--h", type=int, default=21)
     p.add_argument("--start-year-min", type=float, default=5, help="first origin after this many years of history")
+    add_method_flags(p)
     p = mk("backtest", cmd_backtest, "honest two-stage signal backtest: " + ", ".join(SIGNALS))
     p.add_argument("signal", choices=list(SIGNALS))
     p.add_argument("symbol")

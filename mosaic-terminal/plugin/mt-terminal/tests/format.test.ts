@@ -5,6 +5,7 @@ import {
   armsLines,
   bandSegments,
   buildForecast,
+  buildQuotes,
   buildS1,
   buildSnapshot,
   classifyRunError,
@@ -95,7 +96,7 @@ test('the band shows SPY QQQ VIX colored, state, and a warning marker', () => {
   expect(plain(marked).endsWith('⚠ 2 warnings')).toBe(true)
   expect(marked[marked.length - 1]?.color).toBe(C.warn)
 
-  expect(plain(bandSegments(snap, 1000 + 13 * 60 * 1000))).toContain('stale 13m')
+  expect(plain(bandSegments(snap, 1000 + 13 * 60 * 1000))).toContain('STALE 13m')
   expect(plain(bandSegments(null, 0))).toContain('loading')
 })
 
@@ -110,7 +111,7 @@ test('mt missing is a muted install hint, not an error', () => {
 test('a quote older than 20 minutes in a live session is flagged', () => {
   const stale = [{ symbol: 'QQQ', price: 1, change_pct: 0, market_state: 'open', age_min: 25.4, warnings: [] }]
   expect(collectWarnings([{ name: 'quote', raw: stale }], [])).toEqual([])
-  const rows = [{ sym: 'QQQ', price: 1, chgPct: 0, state: 'open', ageMin: 25.4, asOf: '' }]
+  const rows = buildQuotes(stale)
   expect(collectWarnings([], rows)).toEqual(['quote: QQQ is 25m old during the session'])
   expect(collectWarnings([{ name: 's1', raw: { data_check: { status: 'FAIL' } } }], [])).toEqual(['s1: DATA CHECK FAIL'])
   expect(collectWarnings([{ name: 'arms', raw: { ledger_status: 'stale 3d' } }], [])).toEqual(['arms: ledger stale 3d'])

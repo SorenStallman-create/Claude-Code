@@ -2,6 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { ARMS, BAND, CAL, FORECAST, MACRO, S1, WATCH } from './fixtures.js'
+import { READ, SCREEN } from './fixtures/contract.js'
+import { REAL_CFTC, REAL_CRYPTO, REAL_INSIDER, REAL_NEWS, REAL_RATES, REAL_SHORT, REAL_TECH, REAL_VERIFY } from './fixtures/real.js'
 
 const BAND_UI = { plugin: 'mt-terminal', component: 'AbovePrompt' } as const
 const PANE_UI = {
@@ -12,29 +14,45 @@ const PANE_UI = {
 } as const
 const BAND_PROPS = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 6, bodyColumns: 100, scroll: { offset: 0, bodyRows: 5 }, view: {} } as const
 
-type Outputs = Record<string, { exitCode: number; stdout: string; stderr?: string }>
+type Out = { exitCode: number; stdout: string; stderr?: string }
+type Outputs = Record<string, Out>
 
-const ok = (data: unknown) => ({ exitCode: 0, stdout: JSON.stringify(data) })
+const ok = (data: unknown): Out => ({ exitCode: 0, stdout: JSON.stringify(data) })
 
 const ALL: Outputs = {
   's1 --json': ok(S1),
   'q SPY QQQ VIX --json': ok(BAND),
   'watch --json': ok(WATCH),
   'macro --json': ok(MACRO),
+  'rates --json': ok(REAL_RATES),
   'cal --days 7 --json': ok(CAL),
   'arms --json': ok(ARMS),
   'forecast QQQ --json': ok(FORECAST),
+  'tech QQQ --json': ok(REAL_TECH),
+  'read --market --json': ok(READ),
+  'cftc --json': ok(REAL_CFTC),
+  'short SPY QQQ VIX NVDA --json': ok(REAL_SHORT),
+  'insider NVDA --days 180 --json': ok({ ...REAL_INSIDER, warnings: [] }),
+  'news QQQ -n 8 --json': ok(REAL_NEWS),
+  'crypto BTC ETH --json': ok(REAL_CRYPTO),
+  'verify --json': { exitCode: 0, stdout: JSON.stringify(REAL_VERIFY) },
+  'screen --json': ok(SCREEN),
 }
 
-// What the engine answers beneath the mod in every test below.
-function engine(on: On, status?: Array<string | undefined>) {
+const reply = (out: Out) => ({
+  value: { exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false },
+})
+
+/** What the engine answers beneath the mod in every test below. `isShown` is the pane's seat. */
+function engine(on: On, options: { status?: Array<string | undefined>; isShown?: boolean } = {}) {
   const clock = mock.clock(on, { now: 1_800_000_000_000 })
   on('command.register', () => ({ value: { command: 'x' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [{ id: 'terminal', title: 'Terminal', isShown: options.isShown ?? true, isFocused: true, isPlaced: true }] }))
   on('theme.set', () => ({ value: { isDrawn: false, reason: 'terminal' } }))
   on('ui.log', () => ({ value: undefined }))
   on('ui.status', (_, e) => {
-    status?.push((e as { text?: string }).text)
+    options.status?.push((e as { text?: string }).text)
 
     return { value: undefined }
   })
@@ -44,26 +62,27 @@ function engine(on: On, status?: Array<string | undefined>) {
   return clock
 }
 
-const typed = (command: string, args: string) => ({
-  command,
-  args,
-  origin: { kind: 'composer' } as const,
-  presentation: { isFullscreen: false, columns: 100 },
-})
-
-const reply = (out: { exitCode: number; stdout: string; stderr?: string }) => ({
-  value: { exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false },
-})
-
-test('the /mt command opens the pane and the pane shows every block', async ($, on) => {
-  const ran: string[] = []
+function serve(on: On, outputs: Outputs = ALL, ran: string[] = []) {
   on('process.run', (_, e) => {
     const key = e.argv.slice(1).join(' ')
     ran.push(e.argv.join(' '))
-    const out = ALL[key] ?? { exitCode: 2, stdout: '', stderr: `no fixture for ${key}` }
 
-    return { value: { exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return reply(outputs[key] ?? { exitCode: 2, stdout: '', stderr: `no fixture for ${key}` })
   })
+}
+
+const typed = (command: string, args: string, isColorless = false) => ({
+  command,
+  args,
+  origin: { kind: 'composer' } as const,
+  presentation: { isFullscreen: false, columns: 100, ...(isColorless ? { isColorless: true as const } : {}) },
+})
+
+const OFF = { options: { animation: false } }
+
+test('the /mt command opens the pane; the Now tab holds only the decision data', OFF, async ($, on) => {
+  const ran: string[] = []
+  serve(on, ALL, ran)
   engine(on)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -71,43 +90,86 @@ test('the /mt command opens the pane and the pane shows every block', async ($, 
   expect(result.text).toContain('opened')
 
   // Every process the mod ran is a read-only `mt` call.
-  expect(ran.length).toBeGreaterThan(5)
+  expect(ran.length).toBeGreaterThan(10)
   for (const argv of ran) expect(argv.startsWith('mt ')).toBe(true)
   for (const argv of ran) expect(/\b(order|trade|buy|sell|place)\b/i.test(argv)).toBe(false)
 
   for (const surface of ['desktop', 'vscode'] as const) {
     const other = await $.ui.mount({ ...PANE_UI, surface })
-    expect(await other.find({ type: 'Text', text: /MT TERMINAL/ })).toBeDefined()
+    expect(await other.find({ type: 'Text', text: /MOSAIC TERMINAL/ })).toBeDefined()
     await other.unmount()
   }
 
   const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /MT TERMINAL/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^MOSAIC TERMINAL {2}S1 as of 2026-12-03/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^RISK-ON │ VOL p42 │ CURVE \+22bp │ S1 IN -12.0%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\[TESTED\] vol skill \+19% vs naive/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /S1 IN {2}QQQ 672.16 {2}exit -12.0% {2}next 12-31/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /NVDA/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /2s10s/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Employment Situation/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /since 2026-11-02/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /vol 24.3% ann/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /cov90 88%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /2s10s/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Employment Situation/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /S&P 500 E-mini LevFunds p95/ })).toBeDefined()
+  // The rest is behind its own tab.
+  expect(await ui.find({ type: 'Text', text: /NVDA/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /since 2026-11-02/ })).toBeUndefined()
+
+  await ui.press({ key: 'tab-mkts' })
+  expect(await ui.find({ type: 'Text', text: /NVDA .*-0.76%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /trend mixed/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /BTC .*-0.31%/ })).toBeDefined()
+  await ui.press({ key: 'tab-s1' })
+  expect(await ui.find({ type: 'Text', text: /since 2026-11-02/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /B IN .*-1.75pt/ })).toBeDefined()
+  await ui.press({ key: 'tab-flows' })
+  expect(await ui.find({ type: 'Text', text: /NVDA {3}33.7%/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /0 buys {2}39 sells/ })).toBeDefined()
+  await ui.press({ key: 'tab-news' })
+  expect(await ui.find({ type: 'Text', text: /247wallst.com/ })).toBeDefined()
+  await ui.press({ key: 'tab-cal' })
+  expect(await ui.find({ type: 'Text', text: /Productivity and Costs/ })).toBeDefined()
+  await ui.press({ key: 'tab-macro' })
+  expect(await ui.find({ type: 'Text', text: /10y {2}5.08%/ })).toBeDefined()
   await ui.unmount()
 
   const band = await $.ui.mount({ ...BAND_UI, surface: 'terminal', props: BAND_PROPS })
   expect(await band.find({ type: 'Text', text: /SPY \+0.04% {2}QQQ \+0.89% {2}VIX \+8.61%/ })).toBeDefined()
+  expect(await band.find({ type: 'Text', text: /RISK-ON │ VOL p42|RISK-ON \| VOL p42/ })).toBeDefined()
   await band.unmount()
 })
 
-test('without the forecast lab the block says so, and bad output is a warning', async ($, on) => {
+test('verify and screen run on request and show their result or the error text', OFF, async ($, on) => {
+  const outputs: Outputs = { ...ALL, 'screen --json': { exitCode: 1, stdout: '', stderr: 'mt: error: no universe file' } }
+  serve(on, outputs)
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('mt', ''))
+
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  await ui.press({ key: 'tab-verify' })
+  expect(await ui.find({ type: 'Text', text: /verify: not run/ })).toBeDefined()
+  await ui.press({ key: 'run-verify' })
+  expect(await ui.find({ type: 'Text', text: /10 pass {2}1 warn {2}0 fail/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /WARN QQQ quote vs latest 1-minute bar/ })).toBeDefined()
+  await ui.press({ key: 'tab-screen' })
+  await ui.press({ key: 'run-screen' })
+  expect(await ui.find({ type: 'Text', text: /✖ screen: mt: error: no universe file/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('without the forecast lab or mt read the blocks say so, and bad output is a warning', OFF, async ($, on) => {
   on('process.run', (_, e) => {
     const key = e.argv.slice(1).join(' ')
-    const out: { exitCode: number; stdout: string; stderr?: string } =
-      key.startsWith('forecast')
-        ? { exitCode: 2, stdout: '', stderr: "mt: error: argument command: invalid choice: 'forecast'" }
+    const absent = (name: string): Out => ({ exitCode: 2, stdout: '', stderr: `mt: error: argument command: invalid choice: '${name}'` })
+    const out: Out = key.startsWith('forecast')
+      ? absent('forecast')
+      : key.startsWith('read')
+        ? absent('read')
         : key.startsWith('cal')
           ? { exitCode: 1, stdout: '', stderr: 'mt: error: HTTP 503' }
           : (ALL[key] ?? { exitCode: 2, stdout: '' })
 
-    return { value: { exitCode: out.exitCode, stdout: out.stdout, stderr: out.stderr ?? '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return reply(out)
   })
   engine(on)
 
@@ -115,8 +177,9 @@ test('without the forecast lab the block says so, and bad output is a warning', 
   await $.command.run(typed('mt', ''))
 
   const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /forecast lab not installed/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /cal: mt: error: HTTP 503/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /forecast n\/a \(no mt forecast\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /read n\/a \(no mt read\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /✖ cal: mt: error: HTTP 503/ })).toBeDefined()
   await ui.unmount()
 
   const band = await $.ui.mount({ ...BAND_UI, surface: 'terminal', props: BAND_PROPS })
@@ -124,7 +187,35 @@ test('without the forecast lab the block says so, and bad output is a warning', 
   await band.unmount()
 })
 
-test('a missing mt shows the install line, never a crash', async ($, on) => {
+test('a refresh that fails shows the error text and no old number', OFF, async ($, on) => {
+  let isBroken = false
+  on('process.run', (_, e) => {
+    const key = e.argv.slice(1).join(' ')
+    if (isBroken) return reply({ exitCode: 1, stdout: '', stderr: 'mt: error: upstream down' })
+
+    return reply(ALL[key] ?? { exitCode: 2, stdout: '', stderr: `no fixture for ${key}` })
+  })
+  const clock = engine(on)
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /S1 IN {2}QQQ 672.16/ })).toBeDefined()
+
+  isBroken = true
+  await clock.advance(5 * 60 * 1000 + 1)
+  expect(await ui.find({ type: 'Text', text: /✖ s1: mt: error: upstream down/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /✖ forecast: mt: error: upstream down/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /672.16/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /24.3% ann/ })).toBeUndefined()
+  await ui.unmount()
+
+  const band = await $.ui.mount({ ...BAND_UI, surface: 'terminal', props: BAND_PROPS })
+  expect(await band.find({ type: 'Text', text: /no quotes/ })).toBeDefined()
+  await band.unmount()
+})
+
+test('a missing mt shows the install line, never a crash', OFF, async ($, on) => {
   on('process.run', () => {
     throw new Error('spawn mt ENOENT')
   })
@@ -139,23 +230,30 @@ test('a missing mt shows the install line, never a crash', async ($, on) => {
 
   const quote = await $.command.run(typed('mt-quote', 'QQQ'))
   expect(quote.text).toContain('pip install -e mosaic-terminal')
+  expect((await $.command.run(typed('mt-read', ''))).text).toContain('pip install -e mosaic-terminal')
+  expect((await $.command.run(typed('mt-screen', ''))).text).toContain('pip install -e mosaic-terminal')
 })
 
-test('quote, forecast and verify commands answer with the real command output', async ($, on) => {
+test('quote, forecast, verify, read and screen commands answer with the real command output', async ($, on) => {
+  mock.clock(on, { now: 1_800_000_000_000 })
   const seen: string[] = []
   on('process.run', (_, e) => {
     const key = e.argv.slice(1).join(' ')
     seen.push(key)
     const text: Record<string, string> = {
       'q QQQ NVDA': 'sym  last\nQQQ  672.16\nNVDA 150.57\nSource: Yahoo',
-      'verify': 'PASS    check a\nWARN    check b\n\n10 pass, 1 warn, 0 fail  (2026-12-04T13:29:19Z)',
+      verify: 'PASS    check a\nWARN    check b\n\n10 pass, 1 warn, 0 fail  (2026-12-04T13:29:19Z)',
+    }
+    if (key === 'forecast QQQ' || key === 'read --json' || key.startsWith('read ') || key.startsWith('screen')) {
+      const name = key.split(' ')[0] ?? ''
+      if (key === 'read --market --json') return reply(ok(READ))
+      if (key === 'screen --json' || key.startsWith('screen --factors')) return reply(ok(SCREEN))
+
+      return reply({ exitCode: 2, stdout: '', stderr: `mt: error: invalid choice: '${name}'` })
     }
     const out = text[key]
-    if (key === 'forecast QQQ') {
-      return { value: { exitCode: 2, stdout: '', stderr: "mt: error: invalid choice: 'forecast'", isStdoutTruncated: false, isStderrTruncated: false } }
-    }
 
-    return { value: { exitCode: out === undefined ? 1 : 0, stdout: out ?? '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return reply({ exitCode: out === undefined ? 1 : 0, stdout: out ?? '', stderr: '' })
   })
 
   const quote = await $.command.run(typed('mt-quote', 'qqq nvda'))
@@ -166,25 +264,62 @@ test('quote, forecast and verify commands answer with the real command output', 
   expect(verify.text?.startsWith('mt verify: WARN  (10 pass, 1 warn, 0 fail)')).toBe(true)
 
   const forecast = await $.command.run(typed('mt-forecast', ''))
-  expect(forecast.text).toContain('forecast lab not installed')
+  expect(forecast.text).toContain('forecast n/a')
   expect(seen).toContain('forecast QQQ')
+
+  const read = await $.command.run(typed('mt-read', ''))
+  expect(read.text).toBe(
+    [
+      'RISK-ON │ VOL p42 │ CURVE +22bp │ S1 IN -12.0%',
+      '[TESTED] vol skill +19% vs naive vol',
+      '[TESTED] S1 exit -11.95% s1',
+      '[CONTEXT] ctx: 2s10s +22bp rates',
+      '[CONTEXT] LevFunds S&P net p95 positioning',
+      '[CONTEXT] NFP 12-04 08:30 events',
+      '[NO EDGE] P(up) 50.8% vs base 62.2% risk  no demonstrated edge',
+      '[UNGRADED] odd grade flow',
+      'as of 2026-12-03',
+    ].join('\n'),
+  )
+  expect(seen).toContain('read --market --json')
+  // A symbol goes through the symbol check; the command with no read answers that it has none.
+  expect((await $.command.run(typed('mt-read', 'qqq'))).text).toContain('read n/a')
+  expect(seen).toContain('read QQQ --json')
+  expect(seen.some(k => k.includes('--help'))).toBe(false)
+
+  const screen = await $.command.run(typed('mt-screen', '2'))
+  expect(screen.text?.split('\n')[0]).toBe('SKILL: NO-EDGE OOS  SURVIVORSHIP-BIASED  n=100  2026-12-03')
+  expect(screen.text).toContain('NVDA')
+  expect(screen.text).toContain('AAPL')
+  expect(screen.text).not.toContain('XYZ')
+  expect(screen.text).toContain('+1 more')
+  expect((await $.command.run(typed('mt-screen', '5 --factors mom12_1,trend'))).text).toContain('SKILL: NO-EDGE OOS')
+  expect(seen).toContain('screen --factors mom12_1,trend --json')
+  expect((await $.command.run(typed('mt-screen', '; rm -rf'))).text).toContain('Usage: /mt-screen')
 })
 
-test('the data refreshes every five minutes and pins the S1 line under the prompt', async ($, on) => {
+test('the data refreshes every five minutes and pins the S1 line and the tag strip under the prompt', OFF, async ($, on) => {
   const status: Array<string | undefined> = []
-  const clock = engine(on, status)
+  const clock = engine(on, { status })
   let s1Calls = 0
+  let cftcCalls = 0
   on('process.run', (_, e) => {
     const key = e.argv.slice(1).join(' ')
     if (key === 's1 --json') s1Calls += 1
+    if (key === 'cftc --json') cftcCalls += 1
 
-    return reply(ALL[key] ?? { exitCode: 2, stdout: '' })
+    return reply(ALL[key] ?? { exitCode: 2, stdout: '', stderr: `no fixture for ${key}` })
   })
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await clock.settle()
   expect(s1Calls).toBe(1)
+  expect(cftcCalls).toBe(1)
   await clock.advance(5 * 60 * 1000 + 1)
   expect(s1Calls).toBe(2)
-  expect(status[status.length - 1]).toBe('S1 IN  QQQ 672.16  exit -12.0%  next 12-31')
+  // The slower blocks refresh on their own, longer cycle.
+  expect(cftcCalls).toBe(1)
+  await clock.advance(15 * 60 * 1000)
+  expect(cftcCalls).toBe(2)
+  expect(status[status.length - 1]).toBe('S1 IN  QQQ 672.16  exit -12.0%  next 12-31  RISK-ON | VOL p42 | CURVE +22bp | S1 IN -12.0%')
 })

@@ -31,6 +31,9 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | Log forecasts / score matured ones (leak-proof forward test) | `mt forecast log SPY QQQ` / `mt forecast score` |
 | Backtest a signal (trend200 mom12_1 rsi2 s1 curve volreg random buyhold) | `mt backtest trend200 SPY` |
 | Whole battery, one verdict table | `mt scorecard` |
+| Terse regime/risk read with evidence grades (no advice) | `mt read [SYM]` / `mt brief` (`--all`, `--why`, `--rules`) |
+| Ranked stock screen + its out-of-sample skill tag | `mt screen --top 20` / `mt screen-test` / `mt screen log` + `mt screen score` |
+| Full-screen dashboard (purple/dark-gray, glyph decode style) | `mt ui` (`--once`, `--demo`, `--no-anim`; needs `pip install -e ".[ui]"`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
 ## Accuracy rules
@@ -43,6 +46,9 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 - Honest out-of-sample only: signals are lagged one day, costed, scored against buy-and-hold AND an exposure-matched baseline; the verdict uses the unseen last 40% of history and needs >= +1.0 pt/yr and bootstrap p < 0.05, and every trial is counted (Bonferroni shown).
 - Current finding (2026-12-04, 11 symbols x 7 signals): 2 of 77 passed vs ~3.9 expected by chance, neither survives multiple-testing correction: no edge found. Volatility forecasts have skill on QQQ, not demonstrably on SPY; direction has no edge. Say so when asked for predictions: give the distribution and its track record, never a bare buy/sell.
 - `mt forecast log` then `mt forecast score` is the only fully leak-proof test; it needs time (30+ matured forecasts) before concluding anything.
+
+- Screener (2026-12-04, 119 large caps, 6 factors, unseen 2010-26, survivorship-biased): composite FAIL (-1.6 pt/yr, p 0.66); only growth passes before Bonferroni (weak, inflated by bias). Tag: NO-EDGE OOS. Present ranks as a factor screen, not a prediction.
+- Vol forecast: QQQ has skill, SPY/IWM not significant; bands run narrow (QQQ 90% band hits 83%). Four improvement candidates (HAR, VIX blend, scale calibration, GPD tails) were pre-registered and rejected; mean-centering looks better post hoc and needs a fresh pre-registered test before adoption.
 
 ## Interface (Claude Code)
 - Plugin `mt-terminal` in `plugin/mt-terminal/` (purple on blackish dark gray): `/plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code`, or `claude --plugin-dir mosaic-terminal/plugin/mt-terminal`. Gives status line, quote band, `/mt` pane, `/mt-quote`, `/mt-forecast`, `/mt-verify`.

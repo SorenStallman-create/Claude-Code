@@ -1,0 +1,76 @@
+{
+ "symbol": "QQQ",
+ "horizon_days": 21,
+ "as_of": "2026-12-03",
+ "price": 672.16,
+ "vol_ann_pct": 32.34,
+ "quantiles": {
+  "p05": 569.399,
+  "p25": 630.7415,
+  "p50": 673.2891,
+  "p75": 707.1972,
+  "p95": 750.5547
+ },
+ "quantiles_pct": {
+  "p05": -15.29,
+  "p25": -6.16,
+  "p50": 0.17,
+  "p75": 5.21,
+  "p95": 11.66
+ },
+ "p_up_pct": 50.81,
+ "p_drop10_pct": 13.93,
+ "p_drop20_pct": 1.69,
+ "p_touch10_pct": 24.18,
+ "p_touch20_pct": 3.68,
+ "max_drawdown_pct": {
+  "mean": -8.76,
+  "p50": -7.24,
+  "p75": -11.67,
+  "p95": -19.94
+ },
+ "track_record": {
+  "vol_skill_pct": 19.29710508479753,
+  "vol_skill_ci_pct": [
+   1.7342520406149369,
+   35.25521716607082
+  ],
+  "vol_skill": true,
+  "coverage_90_pct": 83.08823529411765,
+  "coverage_50_pct": 43.38235294117647,
+  "direction_edge": false,
+  "brier_skill_pct": -5.31626858770331,
+  "n": 272,
+  "first_origin": "2004-03-31",
+  "last_origin": "2026-10-30"
+ },
+ "useful": {
+  "vol": {
+   "skill": true
+  },
+  "tails": {
+   "calibrated": false
+  },
+  "direction": {
+   "edge": false
+  }
+ },
+ "verdict": "Direction: no demonstrated edge over base rate; volatility forecast skill: yes (+19.3% vs naive)",
+ "method": "predict-v2: filtered historical simulation, vol = EWMA(0.94) + 1y realized 50/50 (variance), empirical tails, drift 0.25 x expanding mean, no trend/momentum conditioning",
+ "vol_components": {
+  "ewma_ann_pct": 39.24,
+  "realized_1y_ann_pct": 23.51
+ },
+ "drift_ann_pct": 2.48,
+ "dividend_drag_ann_pct": 0.47,
+ "scale_calibration_c": 1.0,
+ "n_history_windows": 6705,
+ "base_rate_up_pct": 62.15,
+ "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues) (adjclose = dividend-adjusted)",
+ "retrieved_utc": "2026-12-04T13:59:42Z",
+ "warnings": [
+  "6705 overlapping history windows are ~319 independent ones",
+  "MISCALIBRATED: walk-forward p05-p95 band hit 83% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)",
+  "MISCALIBRATED: walk-forward p25-p75 band hit 43% vs nominal 50%: bands were too narrow (outcomes escaped more often than stated)"
+ ]
+}

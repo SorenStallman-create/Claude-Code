@@ -1,0 +1,419 @@
+{
+ "source": "CFTC Commitments of Traders, futures-only, publicreporting.cftc.gov (TFF gpe5-46if, Disaggregated 72hh-3qpy)",
+ "as_of": "2026-11-24",
+ "retrieved_utc": "2026-12-04T13:49:04Z",
+ "cache_age_s": 629,
+ "contracts": [
+  {
+   "label": "S&P 500 E-mini",
+   "market": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
+   "code": "13874A",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 2177354,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 916550,
+     "chg": 21501,
+     "pctile_3y": 40.4,
+     "net_pct_oi": 42.1
+    },
+    {
+     "group": "LevFunds",
+     "net": -232437,
+     "chg": 2541,
+     "pctile_3y": 94.9,
+     "net_pct_oi": -10.7
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "Nasdaq-100 E-mini",
+   "market": "NASDAQ MINI - CHICAGO MERCANTILE EXCHANGE",
+   "code": "209742",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 316859,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 86470,
+     "chg": 3570,
+     "pctile_3y": 87.2,
+     "net_pct_oi": 27.3
+    },
+    {
+     "group": "LevFunds",
+     "net": -8937,
+     "chg": 1991,
+     "pctile_3y": 86.5,
+     "net_pct_oi": -2.8
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "UST 10Y",
+   "market": "UST 10Y NOTE - CHICAGO BOARD OF TRADE",
+   "code": "043602",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 6595402,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 3333092,
+     "chg": 62258,
+     "pctile_3y": 100.0,
+     "net_pct_oi": 50.5
+    },
+    {
+     "group": "LevFunds",
+     "net": -2566916,
+     "chg": -84473,
+     "pctile_3y": 0.6,
+     "net_pct_oi": -38.9
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "UST 2Y",
+   "market": "UST 2Y NOTE - CHICAGO BOARD OF TRADE",
+   "code": "042601",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 4184219,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 1626939,
+     "chg": -29052,
+     "pctile_3y": 17.3,
+     "net_pct_oi": 38.9
+    },
+    {
+     "group": "LevFunds",
+     "net": -1144896,
+     "chg": 143999,
+     "pctile_3y": 100.0,
+     "net_pct_oi": -27.4
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "VIX",
+   "market": "VIX FUTURES - CBOE FUTURES EXCHANGE",
+   "code": "1170E1",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 357608,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 46455,
+     "chg": 35400,
+     "pctile_3y": 100.0,
+     "net_pct_oi": 13.0
+    },
+    {
+     "group": "LevFunds",
+     "net": -54477,
+     "chg": 18439,
+     "pctile_3y": 17.9,
+     "net_pct_oi": -15.2
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "USD Index",
+   "market": "USD INDEX - ICE FUTURES U.S.",
+   "code": "098662",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 53875,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 18381,
+     "chg": -447,
+     "pctile_3y": 91.7,
+     "net_pct_oi": 34.1
+    },
+    {
+     "group": "LevFunds",
+     "net": -565,
+     "chg": 686,
+     "pctile_3y": 55.1,
+     "net_pct_oi": -1.0
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "EUR",
+   "market": "EURO FX - CHICAGO MERCANTILE EXCHANGE",
+   "code": "099741",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 926089,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 150562,
+     "chg": 3328,
+     "pctile_3y": 2.6,
+     "net_pct_oi": 16.3
+    },
+    {
+     "group": "LevFunds",
+     "net": -56223,
+     "chg": 20364,
+     "pctile_3y": 7.1,
+     "net_pct_oi": -6.1
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "JPY",
+   "market": "JAPANESE YEN - CHICAGO MERCANTILE EXCHANGE",
+   "code": "097741",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 477275,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 90546,
+     "chg": 5865,
+     "pctile_3y": 91.0,
+     "net_pct_oi": 19.0
+    },
+    {
+     "group": "LevFunds",
+     "net": -7682,
+     "chg": 16108,
+     "pctile_3y": 80.8,
+     "net_pct_oi": -1.6
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "Bitcoin (CME)",
+   "market": "BITCOIN - CHICAGO MERCANTILE EXCHANGE",
+   "code": "133741",
+   "report": "TFF",
+   "date": "2026-11-24",
+   "open_interest": 16679,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "AssetMgr",
+     "net": 1205,
+     "chg": -1080,
+     "pctile_3y": 0.6,
+     "net_pct_oi": 7.2
+    },
+    {
+     "group": "LevFunds",
+     "net": -941,
+     "chg": 270,
+     "pctile_3y": 100.0,
+     "net_pct_oi": -5.6
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "Gold",
+   "market": "GOLD - COMMODITY EXCHANGE INC.",
+   "code": "088691",
+   "report": "Disaggregated",
+   "date": "2026-11-24",
+   "open_interest": 373563,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "MgdMoney",
+     "net": 101411,
+     "chg": -1531,
+     "pctile_3y": 19.2,
+     "net_pct_oi": 27.1
+    },
+    {
+     "group": "Prod/Merc",
+     "net": -7121,
+     "chg": -2530,
+     "pctile_3y": 99.4,
+     "net_pct_oi": -1.9
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "Silver",
+   "market": "SILVER - COMMODITY EXCHANGE INC.",
+   "code": "084691",
+   "report": "Disaggregated",
+   "date": "2026-11-24",
+   "open_interest": 116578,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "MgdMoney",
+     "net": -915,
+     "chg": -2195,
+     "pctile_3y": 3.2,
+     "net_pct_oi": -0.8
+    },
+    {
+     "group": "Prod/Merc",
+     "net": -10671,
+     "chg": 2206,
+     "pctile_3y": 100.0,
+     "net_pct_oi": -9.2
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "Copper",
+   "market": "COPPER- #1 - COMMODITY EXCHANGE INC.",
+   "code": "085692",
+   "report": "Disaggregated",
+   "date": "2026-11-24",
+   "open_interest": 293181,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "MgdMoney",
+     "net": 23581,
+     "chg": -5111,
+     "pctile_3y": 35.9,
+     "net_pct_oi": 8.0
+    },
+    {
+     "group": "Prod/Merc",
+     "net": -27135,
+     "chg": 5879,
+     "pctile_3y": 95.5,
+     "net_pct_oi": -9.3
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "label": "WTI crude",
+   "market": "WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE",
+   "code": "067651",
+   "report": "Disaggregated",
+   "date": "2026-11-24",
+   "open_interest": 1823549,
+   "weeks_in_rank": 156,
+   "pctile_n": 156,
+   "pctile_window": [
+    "2023-12-05",
+    "2026-11-24"
+   ],
+   "groups": [
+    {
+     "group": "MgdMoney",
+     "net": 11914,
+     "chg": -3900,
+     "pctile_3y": 9.0,
+     "net_pct_oi": 0.7
+    },
+    {
+     "group": "Prod/Merc",
+     "net": 380687,
+     "chg": -4540,
+     "pctile_3y": 97.4,
+     "net_pct_oi": 20.9
+    }
+   ],
+   "warnings": []
+  }
+ ],
+ "report_date": "2026-11-24",
+ "release_est": "2026-11-30T15:30-05:00",
+ "next_report_date": "2026-12-01",
+ "next_release_est": "2026-12-04T15:30-05:00",
+ "stale": false,
+ "pctile_definition": "percent of the last N weekly net positions (N <= 156, ~3y, current week included) that are <= the current net; 100 = most net-long in the window, ~0 = most net-short",
+ "net_definition": "net = long - short (spreading excluded)",
+ "warnings": []
+}
