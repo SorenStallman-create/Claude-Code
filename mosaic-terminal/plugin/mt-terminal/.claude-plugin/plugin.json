@@ -1,0 +1,6 @@
+{
+  "name": "mt-terminal",
+  "version": "0.1.0",
+  "description": "Purple-on-dark market terminal for Claude Code: S1 status line, quote band, Terminal pane (/mt), forecast lab view, and mt guidance for Claude.",
+  "types": "./types/index.d.ts"
+}

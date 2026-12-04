@@ -100,21 +100,58 @@ def fmt_pct(x, d=2, sign=True):
     return f"{x:+.{d}f}%" if sign else f"{x:.{d}f}%"
 
 
+# ---------- color (display only; JSON and non-TTY output never carry it) ----------
+PURPLE = (139, 92, 246)  # accent #8b5cf6
+UP = (74, 222, 128)      # soft green #4ade80
+DOWN = (248, 113, 113)   # soft red #f87171
+_RESET = "\033[0m"
+
+
+def color_enabled():
+    """MT_COLOR=0 off, MT_COLOR=1 forces on; otherwise on only for a TTY with NO_COLOR unset."""
+    flag = os.environ.get("MT_COLOR")
+    if flag == "0":
+        return False
+    if flag == "1":
+        return True
+    return sys.stdout.isatty() and "NO_COLOR" not in os.environ
+
+
+def color(text, rgb, bold=False):
+    """Wrap text in truecolor ANSI when color is enabled; otherwise return it unchanged."""
+    if not color_enabled() or not text:
+        return text
+    r, g, b = rgb
+    return f"\033[{'1;' if bold else ''}38;2;{r};{g};{b}m{text}{_RESET}"
+
+
+def _num_color(v):
+    """Soft green for +N, soft red for -N (a signed number), else None."""
+    v = v.strip()
+    if len(v) > 1 and v[0] in "+-" and (v[1].isdigit() or v[1] == "."):
+        return UP if v[0] == "+" else DOWN
+    return None
+
+
 def table(rows, cols, right=()):
-    """rows: list of dicts; cols: list of keys (or (key, header)). Plain aligned text, no deps."""
+    """rows: list of dicts; cols: list of keys (or (key, header)). Plain aligned text, no deps.
+    On a TTY the rule and headers are purple and signed numbers soft green/red (see color())."""
     cols = [(c, c) if isinstance(c, str) else c for c in cols]
     cells = [[str(r.get(k, "")) if r.get(k) is not None else "-" for k, _ in cols] for r in rows]
     widths = [max([len(h)] + [len(c[i]) for c in cells]) for i, (_, h) in enumerate(cols)]
-    def line(vals):
+    def line(vals, paint=None):
         out = []
         for i, v in enumerate(vals):
-            out.append(v.rjust(widths[i]) if cols[i][0] in right else v.ljust(widths[i]))
+            rgb = paint(v) if paint else None
+            shown = color(v, rgb) if rgb else v
+            pad = " " * (widths[i] - len(v))
+            out.append(pad + shown if cols[i][0] in right else shown + pad)
         return "  ".join(out).rstrip()
-    print(line([h for _, h in cols]))
-    print("  ".join("-" * w for w in widths))
+    print(line([h for _, h in cols], lambda v: PURPLE))
+    print(color("  ".join("-" * w for w in widths), PURPLE))
     for c in cells:
-        print(line(c))
+        print(line(c, _num_color))
 
 
 def header(text):
-    print(f"\n== {text} ==")
+    print("\n" + color(f"== {text} ==", PURPLE, bold=True))

@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v mt >/dev/null && mt mosaic || true"
+          }
+        ]
+      }
+    ]
+  }
+}

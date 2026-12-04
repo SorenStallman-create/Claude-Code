@@ -1,6 +1,6 @@
 ---
 name: mt
-description: Use the `mt` market terminal CLI for quotes, charts, fundamentals, SEC filings, insider/13F/Congress/CFTC data, macro and rates, economic calendar, news, and Mosaic S1 / paper-arm status. Use whenever the user asks about market data or the S1 signal.
+description: Use the `mt` market terminal CLI for quotes, charts, fundamentals, SEC filings, insider/13F/Congress/CFTC data, macro and rates, economic calendar, news, forecasts and signal backtests, and Mosaic S1 / paper-arm status. Use whenever the user asks about market data, predictions or the S1 signal.
 ---
 
 
@@ -30,6 +30,11 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | S1 (Saber 1) status, exit line, next check | `mt s1 [--holdings] [--verify]` |
 | Paper arms A-I | `mt arms [A-I]` |
 | Morning view | `mt mosaic` |
+| Probabilistic forecast (vol, return quantiles, P(up)) + its track record | `mt forecast QQQ [--h 21]` |
+| Walk-forward test of that forecast | `mt forecast-eval QQQ` |
+| Log forecasts / score matured ones (leak-proof forward test) | `mt forecast log SPY QQQ` / `mt forecast score` |
+| Backtest a signal (trend200 mom12_1 rsi2 s1 curve volreg random buyhold) | `mt backtest trend200 SPY` |
+| Whole battery, one verdict table | `mt scorecard` |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
 ## Accuracy rules
@@ -37,6 +42,16 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 - Quotes carry `market_state` and flag a quote older than 20 min during a session; `chg` is vs the prior session close. Close prices are split-adjusted, not dividend-adjusted.
 - Yields come from Treasury.gov (fallback FRED, cross-checked to 1bp). `mt s1` prints DATA CHECK OK/PARTIAL/WARN/FAIL; on FAIL or WARN do not trust a signal until resolved.
 - Run `mt verify` before relying on numbers in an important answer. Run tests with `python -m pytest -m "not live"` (offline) or `MT_LIVE=1 python -m pytest -m live`.
+
+## Predictive testing rules
+- Honest out-of-sample only: signals are lagged one day, costed, scored against buy-and-hold AND an exposure-matched baseline; the verdict uses the unseen last 40% of history and needs >= +1.0 pt/yr and bootstrap p < 0.05, and every trial is counted (Bonferroni shown).
+- Current finding (2026-12-04, 11 symbols x 7 signals): 2 of 77 passed vs ~3.9 expected by chance, neither survives multiple-testing correction: no edge found. Volatility forecasts have skill on QQQ, not demonstrably on SPY; direction has no edge. Say so when asked for predictions: give the distribution and its track record, never a bare buy/sell.
+- `mt forecast log` then `mt forecast score` is the only fully leak-proof test; it needs time (30+ matured forecasts) before concluding anything.
+
+## Interface (Claude Code)
+- Plugin `mt-terminal` in `plugin/mt-terminal/` (purple on blackish dark gray): `/plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code`, or `claude --plugin-dir mosaic-terminal/plugin/mt-terminal`. Gives status line, quote band, `/mt` pane, `/mt-quote`, `/mt-forecast`, `/mt-verify`.
+- Without the plugin, `.claude/settings.json` runs `mt mosaic` at session start and `.claude/commands/mt*.md` provide `/mt` and `/mt-forecast`.
+- CLI colors (purple headers, soft green/red) show only on a TTY; `NO_COLOR=1` or `MT_COLOR=0` turns them off, `MT_COLOR=1` forces them.
 
 ## Working rules
 - Prefer `--json` when you will compute on the output; use plain text when showing the user.

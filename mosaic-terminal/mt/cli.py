@@ -6,7 +6,7 @@ import sys
 from .core import MTError
 
 # module name -> must define register(sub). Failures to import are reported, not fatal.
-MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify"]
+MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict"]
 
 
 def build():
