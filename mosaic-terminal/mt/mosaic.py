@@ -21,9 +21,10 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .core import MTError, emit, fmt_num, fmt_pct, get_json, header, table
+from .core import MTError, emit, fmt_num, fmt_pct, get, get_json, header, table
 
 try:
     from zoneinfo import ZoneInfo
@@ -32,13 +33,19 @@ except Exception:  # pragma: no cover
     ET = None
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+YF2 = "https://query2.finance.yahoo.com/v8/finance/chart/{}"   # second Yahoo host (same vendor)
+NASDAQ = "https://api.nasdaq.com/api/quote/{}/historical"                   # independent second source (RUNBOOK section 2)
 CONFIG = Path(os.environ.get("MT_CONFIG", Path.home() / ".config" / "mosaic-terminal"))
 HOLDINGS_FILE = CONFIG / "holdings.json"
 
 OUT_DD = -0.20
+EPS = 1e-9           # float guard: close/high-1 for an exact -20.00% must count as <= -20% (rule is inclusive)
 QQQ_W, QLD_W = 0.80, 0.20
 BAND = 0.01          # rebalance band: 1% of sleeve (RUNBOOK section 5)
 CHECK_AFTER = (16, 15)
+TOL = 0.015          # RUNBOOK: Yahoo and Nasdaq closes must agree within 1.5 cents
+LOCAL_NASDAQ_REL = "mosaic-model/data/raw_v5/nasdaq_historical_QQQ.json"
+LOCAL_DAILY_REL = "terminal/daily"
 LEDGER_REL = "model01/forward_c2sleeve/log.csv"
 DOCS = [
     ("STATUS (read first)", "STATUS.md"),
@@ -183,11 +190,11 @@ def month_checks(first_month, last_month):
 
 
 # ---------------------------------------------------------------- data
-def fetch_daily(tkr, start="1999-01-01", ttl=180):
+def fetch_daily(tkr, start="1999-01-01", ttl=180, base=YF, min_bars=300):
     """{date: price close} + meta. Uses period1/period2 (range=max silently downgrades to MONTHLY bars).
     Plain 'close' (split-adjusted price), never adjclose."""
     p1 = int(dt.datetime.fromisoformat(start).replace(tzinfo=dt.timezone.utc).timestamp())
-    j = get_json(YF.format(tkr), {"period1": p1, "period2": 2000000000, "interval": "1d"}, ttl=ttl)
+    j = get_json(base.format(tkr), {"period1": p1, "period2": 2000000000, "interval": "1d"}, ttl=ttl)
     try:
         r = j["chart"]["result"][0]
         off = r["meta"].get("gmtoffset", -18000)
@@ -197,14 +204,88 @@ def fetch_daily(tkr, start="1999-01-01", ttl=180):
         raise MTError(f"Yahoo returned no usable chart data for {tkr}")
     if r["meta"].get("dataGranularity") not in (None, "1d"):
         raise MTError(f"Yahoo gave {r['meta'].get('dataGranularity')} bars for {tkr}, need daily")
-    out = {}
+    out, nulls = {}, []
     for t, c in zip(ts, q):
+        d = (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=t + off)).date()
         if c is None:
+            nulls.append(d.isoformat())     # bar exists but its close is not settled yet
             continue
-        out[(dt.datetime(1970, 1, 1) + dt.timedelta(seconds=t + off)).date()] = float(c)
-    if len(out) < 300:
+        out[d] = float(c)
+    r["meta"]["_null_close_dates"] = nulls
+    if len(out) < min_bars:
         raise MTError(f"too little history for {tkr} ({len(out)} bars)")
     return out, r["meta"]
+
+
+def fetch_nasdaq(tkr, start, end, ttl=180):
+    """{date: close} from Nasdaq.com historical (the RUNBOOK's second source). Raises on failure."""
+    j = json.loads(get(NASDAQ.format(tkr), {"assetclass": "etf", "fromdate": start.isoformat(), "todate": end.isoformat(),
+                                            "limit": "250"}, ttl=ttl))
+    try:
+        rows = j["data"]["tradesTable"]["rows"]
+    except (KeyError, TypeError):
+        raise MTError("Nasdaq.com returned no rows")
+    out = {}
+    for r in rows or []:
+        m, d, y = r["date"].split("/")
+        out[dt.date(int(y), int(m), int(d))] = float(r["close"].replace("$", "").replace(",", ""))
+    if not out:
+        raise MTError("Nasdaq.com returned no rows")
+    return out
+
+
+def load_local_closes(dates):
+    """Closes for `dates` from Mosaic's own saved QQQ data (offline second source): the raw_v5 Nasdaq historical JSON
+    and terminal/daily/<date>.csv (px_close, QQQ row). Missing files are fine. Returns ({date: close}, [paths used])."""
+    out, used = {}, []
+    pj = home() / LOCAL_NASDAQ_REL
+    if pj.exists():
+        try:
+            for r in json.loads(pj.read_text())["data"]["tradesTable"]["rows"]:
+                m, d, y = r["date"].split("/")
+                k = dt.date(int(y), int(m), int(d))
+                if k in dates:
+                    out[k] = float(r["close"].replace("$", "").replace(",", ""))
+            used.append(str(pj))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    for d in dates:
+        if d in out:
+            continue
+        pc = home() / LOCAL_DAILY_REL / f"{d.isoformat()}.csv"
+        if pc.exists():
+            try:
+                with open(pc, newline="") as fh:
+                    for r in csv.DictReader(fh):
+                        if r.get("ticker") == "QQQ" and r.get("px_close"):
+                            out[d] = float(r["px_close"])
+                            used.append(str(pc))
+            except (OSError, ValueError):
+                pass
+    return out, used
+
+
+def fetch_second_sources(now, ttl=180):
+    """Concurrently fetch the independent checks. Each entry: {"closes": {...}|None, "meta": ..., "error": str|None}.
+    Failures are recorded, never raised (a check that cannot run is reported as PARTIAL, not as a crash)."""
+    start = now.date() - dt.timedelta(days=110)
+
+    def q2():
+        c, m = fetch_daily("QQQ", start.isoformat(), ttl, base=YF2, min_bars=20)
+        return {"closes": c, "meta": m}
+
+    def nq():
+        return {"closes": fetch_nasdaq("QQQ", start, now.date() + dt.timedelta(days=1), ttl)}
+
+    res = {}
+    with ThreadPoolExecutor(2) as ex:
+        futs = {"yahoo_q2": ex.submit(q2), "nasdaq": ex.submit(nq)}
+        for k, f in futs.items():
+            try:
+                res[k] = dict(f.result(timeout=60), error=None)
+            except Exception as e:  # network / parse: record and continue
+                res[k] = {"closes": None, "error": f"{type(e).__name__}: {e}"}
+    return res
 
 
 def last_price(tkr, ttl=60):
@@ -247,9 +328,9 @@ def replay(me):
             continue
         m = metrics(vals)
         if state is None:
-            state = "OUT" if (m["dd"] <= OUT_DD and c <= m["avg10"]) else "IN"
+            state = "OUT" if (m["dd"] <= OUT_DD + EPS and c <= m["avg10"]) else "IN"
         elif state == "IN":
-            state = "OUT" if m["dd"] <= OUT_DD else "IN"
+            state = "OUT" if m["dd"] <= OUT_DD + EPS else "IN"
         else:
             state = "IN" if c > m["avg10"] else "OUT"
         hist.append((d, state, m))
@@ -287,25 +368,186 @@ def next_check(now):
     }
 
 
-def compute_s1(fresh=False):
+def expected_final_bar(now):
+    """Date of the most recent session whose close is final at `now` (ET): today after 16:15 on a session day,
+    otherwise the previous session."""
+    t = now.date()
+    if is_session(t) and (now.hour, now.minute) >= CHECK_AFTER:
+        return t
+    t -= dt.timedelta(1)
+    while not is_session(t):
+        t -= dt.timedelta(1)
+    return t
+
+
+def market_status(now):
+    t = now.date()
+    if not is_session(t):
+        return "closed (non-session day)"
+    hm = (now.hour, now.minute)
+    close = (13, 0) if early_close(t) else (16, 0)
+    if hm < (9, 30):
+        return "closed (pre-market)"
+    if hm < close:
+        return "OPEN (regular session)"
+    return "closed (after close)" if hm >= CHECK_AFTER else "closed (settling, wait for 16:15 ET)"
+
+
+def bar_state(last_bar, now):
+    """final | intraday | stale for the latest bar in the series, judged on the US/Eastern clock."""
+    exp = expected_final_bar(now)
+    if last_bar > exp:
+        return "intraday", 0
+    if last_bar < exp:
+        return "stale", sessions_between(last_bar, exp)
+    return "final", 0
+
+
+def _meta_date(meta):
+    t = meta.get("regularMarketTime")
+    if not t:
+        return None
+    return (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=t + meta.get("gmtoffset", -18000))).date()
+
+
+def data_check(closes, meta, now, state, conf_me, all_me, second, local):
+    """Cross-check the primary (Yahoo query1) series. Checks, each reported:
+      1. bar hygiene: latest bar is final (not intraday), not stale, on the US/Eastern clock
+      2. meta.regularMarketPrice vs last bar (when the bar is final and dated the same)
+      3. last final session close + the latest 3 month-end closes vs Yahoo query2, Nasdaq.com (RUNBOOK second
+         source) and Mosaic's saved local files (all 12 month-ends they cover); any |diff| > 1.5c is a FAIL
+      4. month-end bars vs the NYSE calendar (a missing last session would shift the signal series)
+    status: OK (every target date confirmed by an independent source, no issues) | PARTIAL (could not confirm all
+    dates independently) | WARN (stale/intraday/calendar) | FAIL (price mismatch)."""
+    last_bar = max(closes)
+    bstate, behind = bar_state(last_bar, now)
+    final_dates = [d for d in closes if d <= expected_final_bar(now)]
+    last_final = max(final_dates) if final_dates else None
+    targets = {}
+    if last_final:
+        targets[last_final] = "latest bar with a close"
+    for d, _ in conf_me[-3:]:
+        targets.setdefault(d, "month-end")
+    issues, notes, srcs, verified = [], [], {}, {d: [] for d in targets}
+    tol = TOL + 1e-9
+    mp, md = meta.get("regularMarketPrice"), _meta_date(meta)
+    if bstate == "intraday":
+        issues.append(f"WARN: last bar {last_bar} is TODAY and the market is {market_status(now)}: the close is "
+                      "intraday. The signal uses only closed bars; the provisional month is excluded from the confirmed state")
+    elif bstate == "stale":
+        nul = [d for d in meta.get("_null_close_dates", []) if d > last_bar.isoformat()]
+        why = (f"; Yahoo lists the {', '.join(nul)} bar but has not published its close yet (live price "
+               f"{mp} is not a final close)" if nul else "")
+        issues.append(f"WARN: STALE data: latest bar with a close is {last_bar}, but the last final session is "
+                      f"{expected_final_bar(now)} ({behind} session(s) missing){why}. Do not use this for a month-end decision")
+    mism = []
+    if bstate == "final" and mp is not None and md == last_bar:
+        diff = abs(float(mp) - closes[last_bar])
+        srcs["yahoo_meta"] = {"status": "ok" if diff <= tol else "MISMATCH", "n_compared": 1, "max_abs_diff": round(diff, 4)}
+        if diff > tol:
+            mism.append({"date": last_bar.isoformat(), "what": "meta.regularMarketPrice vs last bar",
+                         "a": float(mp), "b": closes[last_bar], "diff": round(diff, 4)})
+    else:
+        srcs["yahoo_meta"] = {"status": "skipped", "reason": "bar not final or meta date differs"}
+    for name, label in (("yahoo_q2", "Yahoo query2"), ("nasdaq", "Nasdaq.com")):
+        src = (second or {}).get(name)
+        if not src or src.get("closes") is None:
+            srcs[name] = {"status": "unavailable", "error": (src or {}).get("error", "not fetched")}
+            continue
+        n, mx = 0, 0.0
+        for d in targets:
+            v = src["closes"].get(d)
+            if v is None:
+                continue
+            diff = abs(v - closes[d])
+            n += 1
+            mx = max(mx, diff)
+            if diff > tol:
+                mism.append({"date": d.isoformat(), "what": f"Yahoo q1 vs {label}", "a": closes[d], "b": v,
+                             "diff": round(diff, 4)})
+            else:
+                verified[d].append(name)
+        srcs[name] = {"status": "ok" if not any(m["what"].endswith(label) for m in mism) else "MISMATCH",
+                      "n_compared": n, "max_abs_diff": round(mx, 4)}
+        if n == 0:
+            srcs[name]["status"] = "no overlap"
+    loc_dates = {d for d, _ in conf_me[-12:]} | set(targets)
+    lc, used = local if local is not None else ({}, [])
+    n, mx = 0, 0.0
+    for d in sorted(loc_dates):
+        v = lc.get(d)
+        if v is None or d not in closes:
+            continue
+        diff = abs(v - closes[d])
+        n += 1
+        mx = max(mx, diff)
+        if diff > tol:
+            mism.append({"date": d.isoformat(), "what": "Yahoo q1 vs Mosaic local file", "a": closes[d], "b": v,
+                         "diff": round(diff, 4)})
+        elif d in verified:
+            verified[d].append("local")
+    srcs["local_files"] = ({"status": "ok" if not any("local" in m["what"] for m in mism) else "MISMATCH",
+                            "n_compared": n, "max_abs_diff": round(mx, 4), "files": used[:3]}
+                           if lc else {"status": "unavailable", "error": "no local QQQ files under MOSAIC_HOME"})
+    # calendar check on the last 14 month-end bars
+    cal = []
+    for d, _ in all_me[-14:]:
+        exp = last_session_of_month(d.year, d.month)
+        full_month = (d.year, d.month) < (now.year, now.month)
+        if full_month and d != exp:
+            cal.append(f"{d.year}-{d.month:02d}: data month-end {d} vs calendar last session {exp}")
+    for m in mism:
+        issues.append(f"FAIL: {m['what']} on {m['date']}: {m['a']:.2f} vs {m['b']:.2f} (diff {m['diff']:.3f} > "
+                      f"{TOL:.3f}). Do not trade until resolved")
+    for c in cal:
+        issues.append(f"WARN: month-end bar differs from the NYSE calendar ({c}); a bar may be missing")
+    independent = {d: [x for x in v if x in ("nasdaq", "local")] for d, v in verified.items()}
+    unverified = [d.isoformat() for d, v in independent.items() if not v]
+    only_q2 = [d.isoformat() for d, v in verified.items() if v and not independent[d]]
+    if mism:
+        status = "FAIL"
+    elif any(i.startswith("WARN") for i in issues):
+        status = "WARN"
+    elif unverified:
+        status = "PARTIAL"
+    else:
+        status = "OK"
+    ds = ", ".join(d.isoformat() for d in sorted(targets))
+    ok_srcs = [k for k, v in srcs.items() if v.get("status") == "ok" and k != "yahoo_meta"]
+    if status == "OK":
+        msg = (f"DATA CHECK OK: close(s) on {ds} agree within ${TOL:.3f} with {', '.join(ok_srcs)}; "
+               f"latest bar {last_bar} is {bstate}")
+    elif status == "PARTIAL":
+        msg = (f"DATA CHECK PARTIAL: no independent (Nasdaq.com / local file) confirmation for {', '.join(unverified)}"
+               + (f" (only Yahoo query2 confirms {', '.join(only_q2)})" if only_q2 else "")
+               + "; no mismatches found in what could be compared")
+    else:
+        msg = "DATA CHECK " + " | ".join(issues)
+    return {"status": status, "message": msg, "tolerance_usd": TOL, "bar_state": bstate,
+            "latest_bar": last_bar.isoformat(), "market": market_status(now),
+            "dates_checked": {d.isoformat(): {"role": lab, "confirmed_by": verified[d]}
+                              for d, lab in sorted(targets.items())},
+            "sources": srcs, "mismatches": mism, "issues": issues}
+
+
+def compute_s1(fresh=False, now=None, closes=None, meta=None, second=None, local=None, check=True):
+    """Everything the S1 commands print. `closes/meta/second/local` can be injected (offline tests)."""
     ttl = 0 if fresh else 180
-    closes, meta = fetch_daily("QQQ", "1999-01-01", ttl)
-    now = now_et()
+    now = now or now_et()
     today = now.date()
+    if closes is None:
+        with ThreadPoolExecutor(2) as ex:
+            f1 = ex.submit(fetch_daily, "QQQ", "1999-01-01", ttl)
+            f2 = ex.submit(fetch_second_sources, now, ttl) if check and second is None else None
+            closes, meta = f1.result()
+            if f2 is not None:
+                second = f2.result()
+    meta = meta or {}
     me = month_ends(closes)
     last_bar = me[-1][0]
-    warns = []
-    after_close = (now.hour, now.minute) >= CHECK_AFTER
-    last_final = (last_bar == last_session_of_month(last_bar.year, last_bar.month)
-                  and (last_bar < today or after_close))
-    intraday = (last_bar == today and not after_close)
-    if intraday:
-        warns.append(f"last bar is TODAY ({last_bar}) before 16:15 ET: price is intraday")
-    if is_session(today) and last_bar < today and now.hour >= 17:
-        warns.append(f"no bar for today {today} yet (data lag?)")
-    if (today - last_bar).days > 4:
-        warns.append(f"latest bar {last_bar} is more than 4 days old: STALE data")
-
+    bstate, _ = bar_state(last_bar, now)
+    month_over = (last_bar.year, last_bar.month) < (today.year, today.month)
+    last_final = bstate != "intraday" and (month_over or last_bar == last_session_of_month(last_bar.year, last_bar.month))
     conf_me = me if last_final else me[:-1]
     prov = None if last_final else me[-1]
     h_conf = replay(conf_me)
@@ -319,6 +561,14 @@ def compute_s1(fresh=False):
     tw = ({"QQQ": QQQ_W, "QLD": QLD_W, "TBILL": 0.0} if state == "IN"
           else {"QQQ": 0.0, "QLD": 0.0, "TBILL": 1.0})
     lv = _lines(am)
+    dc = None
+    warns = []
+    if check:
+        if local is None:
+            tg = {d for d, _ in conf_me[-12:]} | {max(closes)}
+            local = load_local_closes(tg)
+        dc = data_check(closes, meta, now, state, conf_me, me, second, local)
+        warns = list(dc["issues"])
     data = {
         "as_of": last_bar.isoformat(),
         "clock_et": now.strftime("%Y-%m-%d %H:%M"),
@@ -330,17 +580,57 @@ def compute_s1(fresh=False):
         "asif_differs": astate != state,
         "qqq_last_close": round(closes[last_bar], 2),
         "qqq_live": round(float(meta.get("regularMarketPrice") or closes[last_bar]), 2),
+        "bar_state": bstate,
         "levels": lv,
         "confirmed_levels": dict(_lines(cm), date=cd.isoformat()),
         "next_check": next_check(now),
         "target_weights": tw,
         "month_ends": [[d.isoformat(), round(c, 2)] for d, c in me[-12:]],
+        "data_check": dc,
         "warnings": warns,
     }
     if prov is not None:
         data["provisional_month"] = prov[0].strftime("%Y-%m")
+    stamp(data, now, [
+        ("prices", "Yahoo Finance chart API v8 (query1), QQQ daily plain close (not adjclose); live = meta.regularMarketPrice",
+         f"{last_bar.isoformat()} close ({bstate}); clock {data['clock_et']} ET",
+         ["as_of", "clock_et", "qqq_last_close", "qqq_live", "bar_state"]),
+        ("state", "Saber 1 rule (LOCKED_MODELS.md) replayed from 2000-02 over Yahoo QQQ month-end price closes",
+         f"confirmed at month-end {cd.isoformat()}; as-if {last_bar.isoformat()}",
+         ["state", "state_date", "state_changed_at_last_month_end", "state_asif", "provisional", "asif_differs",
+          "provisional_month", "target_weights"]),
+        ("levels", "same series: 12 month-end closes, current month included (provisional until the month's last session closes)",
+         f"{last_bar.isoformat()} close", ["levels", "confirmed_levels", "month_ends"]),
+        ("calendar", "computed NYSE calendar (standard holidays and early closes; ad-hoc closures not known)",
+         f"{data['clock_et']} ET", ["next_check"]),
+        ("data_check", "Yahoo query2, Nasdaq.com historical, Mosaic local QQQ files (see data_check.sources)",
+         f"{last_bar.isoformat()} / month-ends {', '.join(d.isoformat() for d, _ in conf_me[-3:])}",
+         ["data_check", "warnings"]),
+    ])
     data["_closes"] = closes  # stripped before emit
     return data
+
+
+META_KEYS = ("retrieved_utc", "sources")
+
+
+def stamp(data, now, groups):
+    """Add retrieved_utc and a `sources` map: group -> {source, as_of, fields}. Every output key belongs to a group."""
+    data["retrieved_utc"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    src = data.setdefault("sources", {})
+    for name, source, as_of, fields in groups:
+        src[name] = {"source": source, "as_of": as_of, "fields": [f for f in fields if f in data]}
+    return data
+
+
+def unstamped_keys(data):
+    covered = {f for g in data.get("sources", {}).values() for f in g["fields"]}
+    return sorted(k for k in data if k not in covered and k not in META_KEYS and not k.startswith("_"))
+
+
+def source_line(d, what, as_of):
+    """Closing line for text output: 'Source: <what> | as of <as_of> | retrieved <utc>'. Full per-group detail is in --json."""
+    return f"Source: {what} | as of {as_of} | retrieved {d['retrieved_utc']}"
 
 
 # ---------------------------------------------------------------- holdings (optional, local, never committed)
@@ -354,16 +644,17 @@ def load_holdings():
     return raw
 
 
-def holdings_status(s1, raw):
+def holdings_status(s1, raw, price_fn=None):
     """Live P&L and drift vs the S1 target weights. raw = {"QQQ": sh, "QLD": sh, "cost": {"QQQ": usd, ...}, "cash": usd}.
     cost values are TOTAL USD cost basis per ticker (shares x avg price). QQQM counts as QQQ-equivalent."""
     cost = raw.get("cost") or {}
+    price_fn = price_fn or last_price
     pos, total = [], 0.0
     for k, v in raw.items():
-        if k in ("cost", "cash", "tbill", "note") or not isinstance(v, (int, float)):
+        if k in ("cost", "cash", "tbill", "note") or isinstance(v, bool) or not isinstance(v, (int, float)):
             continue
         tkr = k.upper()
-        px = s1["qqq_live"] if tkr == "QQQ" else last_price(tkr)
+        px = s1["qqq_live"] if tkr == "QQQ" else price_fn(tkr)
         val = v * px
         cb = cost.get(k, cost.get(tkr))
         pos.append({"ticker": tkr, "shares": v, "price": round(px, 4), "value": round(val, 2),
@@ -380,12 +671,13 @@ def holdings_status(s1, raw):
     for p in pos:
         p["weight_pct"] = round(p["value"] / total * 100, 2)
     drift = []
-    for t in ("QQQ", "QLD"):
+    grp["TBILL"] = cash
+    for t in ("QQQ", "QLD", "TBILL"):
         w = grp[t] / total
         diff = w - tw[t]
         drift.append({"bucket": t, "weight_pct": round(w * 100, 2), "target_pct": round(tw[t] * 100, 2),
                       "drift_pts": round(diff * 100, 2), "trade_usd": round(-diff * total, 2),
-                      "outside_1pct_band": abs(diff) > BAND})
+                      "outside_1pct_band": abs(diff) - BAND > EPS})
     spent = sum(p["cost"] for p in pos if p["cost"])
     all_cost = all(p["cost"] for p in pos)
     out = {
@@ -393,7 +685,7 @@ def holdings_status(s1, raw):
         "drift": drift, "cost_basis": round(spent, 2) if all_cost else None,
         "pnl_total": round(sum(p["value"] for p in pos) - spent, 2) if all_cost else None,
         "pnl_total_pct": round((sum(p["value"] for p in pos) / spent - 1) * 100, 2) if all_cost and spent else None,
-        "cost_note": "cost = total USD basis per ticker",
+        "cost_note": "cost = total USD basis per ticker; drift = actual weight minus target; trade_usd > 0 means buy",
         "prices_as_of": s1["clock_et"] + " ET",
     }
     if s1["state"] == "OUT" and (grp["QQQ"] or grp["QLD"]):
@@ -427,9 +719,19 @@ def verify_reference(s1):
                                               "hi12": lv["hi12"], "avg10": lv["reentry_line"]}}
 
 
+def holdings_group(s1):
+    try:
+        mt = dt.datetime.fromtimestamp(HOLDINGS_FILE.stat().st_mtime).strftime("%Y-%m-%d")
+    except OSError:
+        mt = "?"
+    return ("holdings", f"{HOLDINGS_FILE} (user file, modified {mt}) x Yahoo last price (QQQ: chart meta)",
+            f"prices {s1['clock_et']} ET", ["holdings"])
+
+
 def cmd_s1(a):
     s1 = compute_s1(a.fresh)
-    closes = s1.pop("_closes")
+    s1.pop("_closes")
+    groups = []
     if a.holdings:
         raw = load_holdings()
         if raw is None:
@@ -438,16 +740,29 @@ def cmd_s1(a):
                                   '{"QQQ": shares, "QLD": shares, "cost": {"QQQ": usd_total, "QLD": usd_total}})')
         else:
             s1["holdings"] = holdings_status(s1, raw)
+            groups.append(holdings_group(s1))
     if a.verify:
         s1["verify"] = verify_reference(s1)
+        groups.append(("verify", "model01/saber_live/saber_signal.py run with -I --no-xcheck (reference implementation)",
+                       f"{s1['as_of']} close", ["verify"]))
+    if groups:
+        stamp(s1, None, groups)
     emit(a, s1, render_s1)
 
 
 def render_s1(d):
     lv, nc = d["levels"], d["next_check"]
     header(f"S1 (Saber 1)  {d['clock_et']} ET")
+    dc = d.get("data_check")
+    if dc:
+        if dc["status"] in ("FAIL", "WARN"):
+            for i in dc["issues"]:
+                print(f"!! DATA CHECK {i}")
+        else:
+            print(dc["message"])
     for w in d["warnings"]:
-        print(f"  WARNING: {w}")
+        if not dc or w not in dc["issues"]:
+            print(f"  WARNING: {w}")
     tw = d["target_weights"]
     prov = f"  | as-if {d['month_ends'][-1][0]}: {d['state_asif']}" if d["provisional"] else ""
     chg = "  (changed at that month-end)" if d["state_changed_at_last_month_end"] else ""
@@ -478,6 +793,8 @@ def render_s1(d):
         pl = (f"  total P&L {fmt_num(h['pnl_total'])} ({fmt_pct(h['pnl_total_pct'])})" if h["pnl_total"] is not None else "")
         print(f"sleeve ${fmt_num(h['sleeve_value'])} (cash/T-bill ${fmt_num(h['cash_usd'])}){pl}")
         for x in h["drift"]:
+            if x["bucket"] == "TBILL" and not x["target_pct"] and not x["outside_1pct_band"]:
+                continue
             flag = "  <-- outside 1% band" if x["outside_1pct_band"] else ""
             print(f"  {x['bucket']}: {x['weight_pct']:.1f}% vs {x['target_pct']:.0f}% target ({x['drift_pts']:+.1f} pts, "
                   f"trade {fmt_num(x['trade_usd'])}){flag}")
@@ -492,6 +809,10 @@ def render_s1(d):
             print(f"verify vs saber_signal.py: {'MATCH' if v['ok'] else 'MISMATCH'}  "
                   f"(ref {r['state']} {r['date']} hi {r['hi12']} avg {r['avg10']}; mine {v['mine']['state']} "
                   f"{v['mine']['date']} hi {v['mine']['hi12']:.2f} avg {v['mine']['avg10']:.2f})")
+    extra = ("; user holdings file" if d.get("holdings") else "") + ("; saber_signal.py" if v else "")
+    print(source_line(d, "Yahoo Finance chart API (QQQ plain close), checked vs Nasdaq.com / Yahoo query2 / Mosaic local files; "
+                         "Saber 1 rule, LOCKED_MODELS.md" + extra,
+                      f"{d['as_of']} close ({d['bar_state']} bar), state confirmed {d['state_date']}, clock {d['clock_et']} ET"))
 
 
 # ---------------------------------------------------------------- arms
@@ -511,24 +832,36 @@ def read_ledger():
 
 
 def due_checks(now):
-    """[(sub_offset_p, date)] acting check dates already due, for months Nov 2026..current month (ledger acts from 2026-11)."""
+    """[(sub_offset_p, date)] acting check dates that should already be in the ledger, for months Nov 2026..current
+    month (the ledger acts from 2026-11; October sub-account points do not trade). A date counts as due only once the
+    calendar day has passed (rows are written after the close, in the evening), so the check day itself is not stale."""
     today = now.date()
     out = []
     for y, m, me in month_checks((2026, 11), (today.year, today.month)):
         for p in (0, 4, 8, 12, 16):
             d = add_sessions(me, p)
-            if d < today or (d == today and (now.hour, now.minute) >= CHECK_AFTER):
+            if d < today:
                 out.append((p, d))
     return out
 
 
-def compute_arms(want=None):
-    rows, path = read_ledger()
+def _sub_offset(sid, tranched):
+    return int(re.sub(r"\D", "", sid) or 0) if tranched else 0
+
+
+def compute_arms(want=None, now=None, path=None):
+    now = now or now_et()
+    if path is None:
+        rows, path = read_ledger()
+    else:
+        with open(path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
     if rows is None:
-        return {"ledger": str(path), "available": False,
-                "message": f"arms ledger not found at {path} (set MOSAIC_HOME to the Mosaic folder)"}
-    now = now_et()
-    mtime = dt.datetime.fromtimestamp(path.stat().st_mtime)
+        d = {"ledger": str(path), "available": False,
+             "message": f"arms ledger not found at {path} (set MOSAIC_HOME to the Mosaic folder)"}
+        stamp(d, now, [("arms", f"Mosaic arms ledger {path} (missing)", "n/a", ["ledger", "available", "message"])])
+        return d
+    mtime = dt.datetime.fromtimestamp(Path(path).stat().st_mtime)
     ids = {}
     for r in rows:
         ids.setdefault(r["arm"], []).append(r)
@@ -536,47 +869,57 @@ def compute_arms(want=None):
     arms = {}
     for aid, rs in ids.items():
         m = re.match(r"^([A-I])(\d*)$", aid)
-        if not m:
-            continue
-        arms.setdefault(m.group(1), {})[aid] = rs
+        if m:
+            arms.setdefault(m.group(1), {})[aid] = rs
     a_first = ids.get("A", [{}])[0]
     qqq_open = _f(a_first.get("qqq_open_fill"))
+    start_date = min((r["fill_date"] for r in rows if r.get("fill_date")), default=None)
+    a_cost = _f(a_first.get("cost_paid"))
+    entry_cost = (a_cost / ARM_START.get("A", 100000.0)) if a_cost is not None else 0.001
+    no_div = all(not (r.get("div_received") or "").strip() and not (r.get("tax_paid_cum") or "").strip() for r in rows)
     res = []
     for letter in sorted(arms):
         if want and letter != want:
             continue
         subs = arms[letter]
+        tranched = len(subs) > 1
         latest = {sid: rs[-1] for sid, rs in subs.items()}
         newest = max(r["check_date"] for r in latest.values())
         fresh = {sid: r for sid, r in latest.items() if r["check_date"] == newest}
-        eq = [_f(r["equity_close"]) for r in fresh.values()]
-        eq = [e for e in eq if e is not None]
+        eq = [e for e in (_f(r["equity_close"]) for r in fresh.values()) if e is not None]
         start = ARM_START.get(letter, 100000.0)
         e = sum(eq) / len(eq) if eq else None
         ref = next(iter(fresh.values()))
         qqq_end = _f(ref.get("qqq_close"))
         ret = (e / start - 1) * 100 if e else None
-        qret = (qqq_end / qqq_open - 1) * 100 if qqq_open and qqq_end else None
-        is_tranched = len(subs) > 1
-        # behind check: every sub should have a row at/after each acting due date that belongs to its offset
-        behind = []
+        q_price = (qqq_end / qqq_open - 1) * 100 if qqq_open and qqq_end else None
+        q_same = ((1 - entry_cost) * qqq_end / qqq_open - 1) * 100 if qqq_open and qqq_end else None
+        behind, expected = [], None
         for sid, rs in subs.items():
-            p = int(re.sub(r"\D", "", sid) or 0) if is_tranched else 0
-            need = [d for (pp, d) in due if pp == p]
-            if need and rs[-1]["check_date"] < max(need).isoformat():
-                behind.append(f"{sid}: have {rs[-1]['check_date']}, due {max(need).isoformat()}")
-        pending = [sid for sid, r in latest.items()
-                   if r["action"].startswith("CHECK") and r["fill_date"] and r["fill_date"] < now.date().isoformat()]
+            need = [d for (pp, d) in due if pp == _sub_offset(sid, tranched)]
+            if need:
+                exp = max(need)
+                expected = max(expected, exp) if expected else exp
+                if rs[-1]["check_date"] < exp.isoformat():
+                    gap = sessions_between(dt.date.fromisoformat(rs[-1]["check_date"]), exp)
+                    behind.append(f"{sid}: last row {rs[-1]['check_date']}, expected {exp.isoformat()} ({gap} session(s) behind)")
+        pending = sorted(sid for sid, r in latest.items()
+                         if r["action"].startswith("CHECK") and r["fill_date"] and r["fill_date"] < now.date().isoformat())
+        pre_fill = ref["action"].startswith("CHECK")
+        basis = ("pre-fill" if pre_fill else "post-fill") + " close mark" + (", price-only" if no_div else "")
         res.append({
             "arm": letter, "name": ARM_NAMES.get(letter, ""), "subaccounts": len(subs), "subs_at_latest": len(fresh),
-            "latest_check": newest, "state": ref["b1_state_new"], "latest_action": ref["action"],
-            "equity_usd": round(e, 2) if e else None, "start_usd": start,
+            "latest_check": newest, "mark_date": newest, "state": ref["b1_state_new"], "latest_action": ref["action"],
+            "number_basis": basis, "pre_fill": pre_fill,
+            "expected_check": expected.isoformat() if expected else None, "stale": bool(behind),
+            "equity_usd": round(e, 2) if e else None, "start_usd": start, "start_date": start_date,
             "since_inception_pct": round(ret, 2) if ret is not None else None,
-            "qqq_since_inception_pct": round(qret, 2) if qret is not None else None,
-            "excess_vs_qqq_pt": round(ret - qret, 2) if ret is not None and qret is not None else None,
+            "qqq_since_inception_pct": round(q_same, 2) if q_same is not None else None,
+            "qqq_price_only_pct": round(q_price, 2) if q_price is not None else None,
+            "excess_vs_qqq_pt": round(ret - q_same, 2) + 0.0 if ret is not None and q_same is not None else None,
             "w_qld_pct": round(_f(ref["w_qld_actual"]) * 100, 1) if _f(ref.get("w_qld_actual")) is not None else None,
             "gross": _f(ref.get("gross_exposure")),
-            "behind": behind, "fills_unlogged": sorted(pending),
+            "behind": behind, "fills_unlogged": pending,
             "rows": [{k: r.get(k) for k in ("check_date", "fill_date", "arm", "b1_state_new", "action", "equity_close",
                                             "w_qld_actual", "gross_exposure", "shares_qld", "shares_qqq", "cash_tbill")}
                      for sid in sorted(subs, key=lambda z: (len(z), z)) for r in subs[sid]] if want else None,
@@ -585,11 +928,13 @@ def compute_arms(want=None):
         raise MTError(f"no arm {want!r} in the ledger (arms are A-I)")
     newest_all = max((r["check_date"] for r in rows), default=None)
     notes = []
-    if any(x["behind"] for x in res):
-        notes.append("ledger BEHIND schedule: " + "; ".join(b for x in res for b in x["behind"][:2]))
+    stale = [x for x in res if x["stale"]]
+    if stale:
+        notes.append("LEDGER STALE: " + "; ".join(b for x in stale for b in x["behind"][:2])
+                     + ". Numbers below are the last logged marks, not today's")
     if any(x["fills_unlogged"] for x in res):
         notes.append("check rows exist but the post-fill row is not logged yet (equity is the pre-fill close mark "
-                     f"of {newest_all}; fills happen at the next open)")
+                     f"of {newest_all}; the orders fill at the next open)")
     if any(x["subaccounts"] > 1 and x["subs_at_latest"] < x["subaccounts"] for x in res):
         notes.append("tranched arms D/F/G/H: only sub-accounts checked on the latest date are used for equity "
                      "(others check on later sessions p=4/8/12/16)")
@@ -603,13 +948,41 @@ def compute_arms(want=None):
                 last = ""
             other[key] = {"path": str(pp), "last_line": last[:220],
                           "modified": dt.datetime.fromtimestamp(pp.stat().st_mtime).strftime("%Y-%m-%d")}
-    return {
+    exp_all = max((x["expected_check"] for x in res if x["expected_check"]), default=None)
+    out = {
         "available": True, "ledger": str(path), "ledger_modified": mtime.strftime("%Y-%m-%d %H:%M"),
-        "ledger_age_days": (now - mtime).days, "latest_check": newest_all, "clock_et": now.strftime("%Y-%m-%d %H:%M"),
-        "qqq_open_2026_11_02": qqq_open, "arms": res, "notes": notes, "other_logs": other,
-        "caveat": "equity = paper marks at the check-date close (pre-fill); QQQ comparison = price return from the "
-                  "2026-11-02 open fill to the same close; arms are total-return, so dividends are not in the QQQ figure",
+        "ledger_age_days": (now - mtime).days, "latest_check": newest_all, "expected_latest_check": exp_all,
+        "ledger_status": "STALE" if stale else "on schedule",
+        "clock_et": now.strftime("%Y-%m-%d %H:%M"),
+        "start_date": start_date, "qqq_open_2026_11_02": qqq_open,
+        "basis": {
+            "start_date": start_date,
+            "start_event": "initial paper buy at the start_date open fill (10 bp cost), logged in the first ledger rows",
+            "start_capital_usd": {"A-H": 100000.0, "I": 10000.0},
+            "arm_return": "since_inception_pct = equity_close at the arm's mark_date close / start capital - 1 "
+                          "(equity as logged; tranched arms: mean of sub-accounts checked on the latest date)",
+            "qqq_same_basis": (f"qqq_since_inception_pct = (1 - {entry_cost * 1e4:.1f} bp entry cost) x QQQ close on the arm's "
+                               f"mark_date / QQQ open fill on {start_date} ({qqq_open}) - 1; identical construction to arm A"),
+            "qqq_price_only": "qqq_price_only_pct = same prices, no entry cost",
+            "excess_vs_qqq_pt": "since_inception_pct - qqq_since_inception_pct (percentage points)",
+            "distributions_taxes": "none logged yet: figures are price-only (no dividends, no tax)" if no_div
+                                   else "ledger contains distributions or tax rows",
+        },
+        "arms": res, "notes": notes, "other_logs": other,
     }
+    stamp(out, now, [
+        ("arms", f"Mosaic arms ledger {path} (written by Model Testing 3); modified {mtime.strftime('%Y-%m-%d %H:%M')}",
+         f"latest check row {newest_all}; expected {exp_all}",
+         ["available", "ledger", "ledger_modified", "ledger_age_days", "latest_check", "expected_latest_check",
+          "ledger_status", "arms", "notes", "start_date"]),
+        ("benchmark", "QQQ opening fill and check-date closes as recorded in the ledger rows (not live prices)",
+         f"start {start_date} open; marks at each arm's mark_date", ["qqq_open_2026_11_02", "basis"]),
+        ("schedule", "computed NYSE calendar: checks p=0 and p=4/8/12/16 sessions after each month-end",
+         f"{now.strftime('%Y-%m-%d %H:%M')} ET", ["clock_et"]),
+        ("other_logs", "last line of model01/forward_c3/log.md and forward_ndx_adds/log.csv", "file modified dates in the entries",
+         ["other_logs"]),
+    ])
+    return out
 
 
 def cmd_arms(a):
@@ -622,18 +995,21 @@ def cmd_arms(a):
 def render_arms(d):
     if not d["available"]:
         print(d["message"])
+        print(source_line(d, d["ledger"] + " (missing)", "n/a"))
         return
     header(f"Paper arms A-I  (ledger {d['ledger']})")
     print(f"ledger modified {d['ledger_modified']} ({d['ledger_age_days']}d ago); latest check row {d['latest_check']}; "
-          f"QQQ price from 11-02 open {d['qqq_open_2026_11_02']}")
-    rows = [{"arm": x["arm"], "name": x["name"], "chk": x["latest_check"], "st": x["state"],
-             "eq": fmt_num(x["equity_usd"], 0), "ret": fmt_pct(x["since_inception_pct"]),
+          f"expected by now {d['expected_latest_check']}; status {d['ledger_status']}")
+    rows = [{"arm": x["arm"], "name": x["name"], "chk": x["latest_check"] + (" STALE" if x["stale"] else ""),
+             "st": x["state"], "eq": fmt_num(x["equity_usd"], 0), "ret": fmt_pct(x["since_inception_pct"]),
              "qqq": fmt_pct(x["qqq_since_inception_pct"]), "ex": fmt_pct(x["excess_vs_qqq_pt"]),
              "gross": f"{x['w_qld_pct']:.1f}%" if x["w_qld_pct"] is not None else "-",
-             "subs": f"{x['subs_at_latest']}/{x['subaccounts']}" if x["subaccounts"] > 1 else "-"}
+             "subs": f"{x['subs_at_latest']}/{x['subaccounts']}" if x["subaccounts"] > 1 else "-",
+             "basis": x["number_basis"]}
             for x in d["arms"]]
-    table(rows, [("arm", "arm"), ("name", "model"), ("chk", "as of"), ("st", "state"), ("eq", "equity"),
-                 ("ret", "since 11-02"), ("qqq", "QQQ"), ("ex", "vs QQQ"), ("gross", "QLD wt"), ("subs", "subs")],
+    table(rows, [("arm", "arm"), ("name", "model"), ("chk", "mark date"), ("st", "state"), ("eq", "equity"),
+                 ("ret", f"since {d['start_date']}"), ("qqq", "QQQ same basis"), ("ex", "vs QQQ"), ("gross", "QLD wt"),
+                 ("subs", "subs"), ("basis", "number basis")],
           right=("eq", "ret", "qqq", "ex", "gross"))
     for x in d["arms"]:
         if x["rows"]:
@@ -643,18 +1019,27 @@ def render_arms(d):
                     "act": (r["action"] or "")[:70]} for r in x["rows"]],
                   [("d", "check"), ("f", "fill"), ("a", "id"), ("s", "state"), ("eq", "equity"), ("w", "w_qld"),
                    ("g", "gross"), ("act", "action")], right=("eq", "w", "g"))
+    b = d["basis"]
+    print("Basis:")
+    print(f"  start {b['start_date']}: {b['start_event']}; capital $100,000 per arm A-H, $10,000 arm I")
+    print(f"  arm %: {b['arm_return']}")
+    print(f"  QQQ same basis: {b['qqq_same_basis']}")
+    print(f"  QQQ price-only (no entry cost): " + ", ".join(sorted({f"{x['qqq_price_only_pct']:+.2f}% to {x['mark_date']}" for x in d['arms'] if x['qqq_price_only_pct'] is not None})))
+    print(f"  {b['distributions_taxes']}")
     for n in d["notes"]:
-        print(f"NOTE: {n}")
+        print(f"{'!! ' if n.startswith('LEDGER STALE') else 'NOTE: '}{n}")
     if not d["notes"]:
         print("ledger is on schedule.")
     for k, v in d["other_logs"].items():
         print(f"{k}: {v['last_line']}  [{v['modified']}]")
-    print(f"({d['caveat']})")
+    print(source_line(d, f"{d['ledger']} (Mosaic arms ledger, modified {d['ledger_modified']}); QQQ marks as logged in it",
+                      f"mark {d['latest_check']} close (expected {d['expected_latest_check']}), clock {d['clock_et']} ET"))
 
 
 # ---------------------------------------------------------------- mosaic (morning view)
 def cmd_mosaic(a):
-    out = {"clock_et": now_et().strftime("%Y-%m-%d %H:%M"), "mosaic_home": str(home()),
+    now = now_et()
+    out = {"clock_et": now.strftime("%Y-%m-%d %H:%M"), "mosaic_home": str(home()),
            "mosaic_home_exists": home().exists()}
     try:
         s1 = compute_s1(a.fresh)
@@ -673,8 +1058,18 @@ def cmd_mosaic(a):
         arms = compute_arms()
     except (MTError, OSError, KeyError, ValueError) as e:
         arms = {"available": False, "message": f"arms ledger unreadable: {e}"}
+        stamp(arms, now, [("arms", "Mosaic arms ledger (unreadable)", "n/a", ["available", "message"])])
     out["arms"] = arms
     out["docs"] = [{"title": t, "path": str(home() / rel), "exists": (home() / rel).exists()} for t, rel in DOCS]
+    stamp(out, now, [
+        ("s1", "nested: see s1.sources (Yahoo QQQ closes, cross-checked)", (out["s1"] or {}).get("as_of", "n/a"),
+         ["s1", "s1_error"]),
+        ("holdings", f"{HOLDINGS_FILE} (user file) x Yahoo last price", f"prices {out['clock_et']} ET",
+         ["holdings", "holdings_error"]),
+        ("arms", "nested: see arms.sources (Mosaic arms ledger)", arms.get("latest_check") or "n/a", ["arms"]),
+        ("docs", f"paths under MOSAIC_HOME={home()}", out["clock_et"] + " ET",
+         ["docs", "mosaic_home", "mosaic_home_exists", "clock_et"]),
+    ])
     emit(a, out, render_mosaic)
 
 
@@ -682,14 +1077,18 @@ def render_mosaic(d):
     header(f"MOSAIC  {d['clock_et']} ET")
     s = d["s1"]
     if s:
-        lv, nc = s["levels"], s["next_check"]
+        lv, nc, dc = s["levels"], s["next_check"], s.get("data_check")
         asif = f", as-if {s['state_asif']}" if s["asif_differs"] else ""
-        print(f"S1  {s['state']}{asif} | QQQ {lv['close']:.2f} ({s['as_of']}{', prov.' if s['provisional'] else ''}) "
+        print(f"S1  {s['state']}{asif} | QQQ {lv['close']:.2f} ({s['as_of']}{', prov.' if s['provisional'] else ''}, {s['bar_state']}) "
               f"dd {fmt_pct(lv['dd_pct'])} | exit {lv['exit_line']:.2f} ({fmt_pct(lv['exit_margin_pct'])} away) | "
               f"re-entry {lv['reentry_line']:.2f} ({fmt_pct(lv['reentry_margin_pct'])}) | "
               f"next check {nc['weekday']} {nc['date']}, fill {nc['fill_weekday']} {nc['fill_date']}")
-        for w in s["warnings"]:
-            print(f"  WARNING: {w}")
+        if dc:
+            if dc["status"] in ("FAIL", "WARN"):
+                for i in dc["issues"]:
+                    print(f"  !! DATA CHECK {i}")
+            else:
+                print(f"  {dc['message'].split(';')[0]}")
     else:
         print(f"S1  unavailable: {d.get('s1_error')}")
     h = d.get("holdings")
@@ -697,7 +1096,8 @@ def render_mosaic(d):
         pl = (f"P&L {fmt_num(h['pnl_total'])} ({fmt_pct(h['pnl_total_pct'])})" if h["pnl_total"] is not None
               else "P&L n/a (no cost in holdings.json)")
         dr = ", ".join(f"{x['bucket']} {x['weight_pct']:.1f}% vs {x['target_pct']:.0f}%"
-                       f"{' (REBALANCE >1%)' if x['outside_1pct_band'] else ''}" for x in h["drift"])
+                       f"{' (REBALANCE >1%)' if x['outside_1pct_band'] else ''}" for x in h["drift"]
+                       if x["bucket"] != "TBILL" or x["target_pct"] or x["outside_1pct_band"])
         print(f"LIVE ${fmt_num(h['sleeve_value'])} | {pl} | {dr}")
     elif d.get("holdings_error"):
         print(f"LIVE holdings unreadable: {d['holdings_error']}")
@@ -710,13 +1110,14 @@ def render_mosaic(d):
             x = by.get(k)
             return f"{k} {fmt_pct(x['since_inception_pct'], 1)}" if x and x["since_inception_pct"] is not None else f"{k} -"
         q = next((x["qqq_since_inception_pct"] for x in ar["arms"] if x["qqq_since_inception_pct"] is not None), None)
-        flag = "BEHIND" if any(x["behind"] for x in ar["arms"]) else "on schedule"
+        flag = ar["ledger_status"].upper() if ar["ledger_status"] == "STALE" else "on schedule"
         if any(x["fills_unlogged"] for x in ar["arms"]):
             flag += ", post-fill rows pending"
-        print(f"ARMS since 11-02 (as of {ar['latest_check']}; QQQ {fmt_pct(q, 1)}): "
+        basis = ar["arms"][0]["number_basis"] if ar["arms"] else ""
+        print(f"ARMS since {ar['start_date']} ({basis}, mark {ar['latest_check']}; QQQ same basis {fmt_pct(q, 1)}): "
               + " ".join(r(k) for k in "ABCDEFGHI") + f" | ledger {flag}, file {ar['ledger_age_days']}d old")
         for n in ar["notes"]:
-            print(f"  note: {n}")
+            print(f"  {'!! ' if n.startswith('LEDGER STALE') else 'note: '}{n}")
     else:
         print(f"ARMS {ar.get('message')}")
     print("DOCS")
@@ -724,6 +1125,12 @@ def render_mosaic(d):
         print(f"  {x['title']:<26} {x['path']}{'' if x['exists'] else '  (missing)'}")
     if not d["mosaic_home_exists"]:
         print(f"  (Mosaic folder {d['mosaic_home']} not found: set MOSAIC_HOME; S1 above is self-contained)")
+    parts = []
+    if s:
+        parts.append("S1: Yahoo QQQ closes x Nasdaq.com/Yahoo q2/local cross-check, as of " + s["as_of"])
+    if ar.get("available"):
+        parts.append(f"arms: {ar['ledger']}, as of {ar['latest_check']}")
+    print("Source: " + " | ".join(parts) + f" | retrieved {d['retrieved_utc']}")
 
 
 # ---------------------------------------------------------------- register

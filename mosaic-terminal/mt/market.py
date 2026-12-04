@@ -1,5 +1,6 @@
 """Prices: quote, hist, chart, tech, search, watch. Data: Yahoo chart API (keyless)."""
 import datetime as dt
+import time
 import json
 import math
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 from .core import MTError, emit, fmt_num, fmt_pct, get_json, header, table
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
+SRC = "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues)"
 CONFIG = Path(os.environ.get("MT_CONFIG", Path.home() / ".config" / "mosaic-terminal"))
 WATCH_FILE = CONFIG / "watchlist.json"
 DEFAULT_WATCH = ["SPY", "QQQ", "QLD", "^VIX", "NVDA", "AAPL", "MSFT"]
@@ -42,8 +44,19 @@ def bars(sym, rng="1y", interval="1d", ttl=60):
     adj = (r["indicators"].get("adjclose") or [{}])[0].get("adjclose")
     off = r["meta"].get("gmtoffset", 0)
     out = []
-    for i, ts in enumerate(r.get("timestamp") or []):
+    stamps = r.get("timestamp") or []
+    mt_, px_ = r["meta"].get("regularMarketTime"), r["meta"].get("regularMarketPrice")
+    sess = dt.datetime.fromtimestamp(mt_ + off, dt.timezone.utc).date() if mt_ else None
+    for i, ts in enumerate(stamps):
         c = q["close"][i]
+        # Yahoo's daily series carries the current session's bar with close=None until it settles
+        # (seen right after the close). Fill it from the live price so last bar == current session.
+        if (c is None and interval in ("1d", "5d") and i == len(stamps) - 1 and px_ is not None and sess
+                and dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).date() == sess):
+            c = px_
+            q["high"][i] = q["high"][i] or r["meta"].get("regularMarketDayHigh")
+            q["low"][i] = q["low"][i] or r["meta"].get("regularMarketDayLow")
+            q["volume"][i] = q["volume"][i] or r["meta"].get("regularMarketVolume")
         if c is None:
             continue
         out.append({"t": dt.datetime.fromtimestamp(ts + off, dt.timezone.utc).replace(tzinfo=None),
@@ -51,6 +64,31 @@ def bars(sym, rng="1y", interval="1d", ttl=60):
                     "v": q["volume"][i], "adj": adj[i] if adj else None})
     return r["meta"], out
 
+
+
+def market_state(meta, b, px):
+    """-> (state, age_min, warnings). state: open|closed|pre|post|24h. Flags stale quotes and price/bar mismatch."""
+    now = time.time()
+    t = meta.get("regularMarketTime")
+    age = round((now - t) / 60, 1) if t else None
+    tp = (meta.get("currentTradingPeriod") or {})
+    reg = tp.get("regular") or {}
+    state = "24h" if meta.get("instrumentType") in ("CRYPTOCURRENCY",) else "closed"
+    if reg.get("start") and reg.get("end") and state != "24h":
+        if reg["start"] <= now <= reg["end"]:
+            state = "open"
+        elif (tp.get("pre") or {}).get("start", 0) <= now < reg["start"]:
+            state = "pre"
+        elif reg["end"] < now <= (tp.get("post") or {}).get("end", 0):
+            state = "post"
+    w = []
+    if state in ("open", "24h") and age is not None and age > 20:
+        w.append(f"STALE: last trade {age:.0f} min old while market is {state}")
+    if state == "closed" and b and px is not None and abs(b[-1]["c"] - px) > 0.011 * max(1, px / 1000):
+        w.append(f"price {px} differs from last bar close {b[-1]['c']:.4f}")
+    if b and age is not None and state == "closed" and age > 24 * 60 * 4:
+        w.append(f"last trade {age / 1440:.1f} days old (halted or delisted?)")
+    return state, age, w
 
 # ---------------- quote ----------------
 def quote_one(sym):
@@ -73,7 +111,9 @@ def quote_one(sym):
     prior = [x["c"] for x in b if x["t"] < y0]
     if prior and px:
         ytd = (px / prior[-1] - 1) * 100
+    state, age_min, warns = market_state(meta, b, px)
     return {"symbol": meta.get("symbol", sym.upper()), "name": meta.get("shortName") or meta.get("longName"),
+            "source": SRC, "market_state": state, "age_min": age_min, "warnings": warns,
             "price": px, "change": chg, "change_pct": (chg / prev * 100) if chg is not None and prev else None,
             "prev_close": prev, "day_low": meta.get("regularMarketDayLow"), "day_high": meta.get("regularMarketDayHigh"),
             "volume": meta.get("regularMarketVolume"), "wk52_low": lo, "wk52_high": hi,
@@ -103,12 +143,20 @@ def render_quotes(rows):
     for r in rows:
         if "error" in r:
             print(f"{r['symbol']}: {r['error']}")
+    for r in ok:
+        for w in r["warnings"]:
+            print(f"WARNING {r['symbol']}: {w}")
     if ok:
-        print(f"as of {ok[0]['as_of']}  (Yahoo, may be delayed)")
+        states = sorted({r["market_state"] for r in ok})
+        print(f"Source: Yahoo Finance | as of {ok[0]['as_of']} | market: {','.join(states)} | change = vs prior session close")
 
 
 def cmd_quote(a):
     emit(a, quotes(a.symbols), render_quotes)
+
+
+def _now():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 # ---------------- hist ----------------
@@ -120,7 +168,9 @@ def cmd_hist(a):
     def render(rs):
         table([{k: (f"{v:,.2f}" if isinstance(v, float) else v) for k, v in r.items()} for r in rs],
               ["date", "open", "high", "low", "close", "volume"], right={"open", "high", "low", "close", "volume"})
-    emit(a, {"symbol": meta.get("symbol"), "bars": rows}, lambda d: render(d["bars"]))
+    emit(a, {"symbol": meta.get("symbol"), "source": SRC, "as_of": rows[-1]["date"] if rows else None,
+             "price_basis": "split-adjusted close, NOT dividend-adjusted", "retrieved_utc": _now(), "bars": rows},
+         lambda d: (render(d["bars"]), print(f"Source: Yahoo Finance | as of {d['as_of']} | close is split-adjusted, not dividend-adjusted")))
 
 
 # ---------------- chart ----------------
@@ -186,13 +236,15 @@ def cmd_chart(a):
     fmt = "%Y-%m-%d" if a.interval.endswith(("d", "wk", "mo")) else "%m-%d %H:%M"
     data = {"symbol": meta.get("symbol"), "range": a.range, "interval": a.interval, "start": first.strftime(fmt),
             "end": last.strftime(fmt), "first": closes[0], "last": closes[-1], "change_pct": ch,
-            "high": max(closes), "low": min(closes), "closes": closes}
+            "high": max(closes), "low": min(closes), "closes": closes, "source": SRC, "as_of": last.strftime(fmt),
+            "retrieved_utc": _now(), "price_basis": "split-adjusted close, not dividend-adjusted"}
 
     def render(d):
         print(f"{d['symbol']}  {d['range']}/{d['interval']}  last {d['last']:,.2f}  {fmt_pct(d['change_pct'])}  "
               f"hi {d['high']:,.2f}  lo {d['low']:,.2f}")
         print(ascii_chart(closes, a.width, a.height, vols=[x["v"] for x in b] if a.volume else None,
                           labels=(d["start"], d["end"])))
+        print(f"Source: Yahoo Finance | as of {d['end']} | close is split-adjusted, not dividend-adjusted")
     emit(a, data, render)
 
 
@@ -240,7 +292,8 @@ def tech_one(sym):
            for i in range(1, len(b)) if None not in (b[i]["h"], b[i]["l"])]
     atr = sum(trs[-14:]) / 14 if len(trs) >= 14 else None
     s20, s50, s200 = _sma(c, 20), _sma(c, 50), _sma(c, 200)
-    return {"symbol": meta.get("symbol", sym.upper()), "price": px, "sma20": s20, "sma50": s50, "sma200": s200,
+    return {"symbol": meta.get("symbol", sym.upper()), "source": SRC, "as_of": b[-1]["t"].strftime("%Y-%m-%d"),
+            "bars_used": len(c), "price": px, "sma20": s20, "sma50": s50, "sma200": s200,
             "vs_sma50_pct": (px / s50 - 1) * 100 if s50 else None, "vs_sma200_pct": (px / s200 - 1) * 100 if s200 else None,
             "trend": ("up" if s50 and s200 and px > s50 > s200 else "down" if s50 and s200 and px < s50 < s200 else "mixed"),
             "rsi14": _rsi(c), "rsi2": _rsi(c, 2), "macd": macd, "atr14": atr, "atr_pct": atr / px * 100 if atr else None,
@@ -266,6 +319,7 @@ def cmd_tech(a):
                 ("dd_from_252d_high_pct", "dd252%"), ("ret_1m_pct", "1m%"), ("ret_3m_pct", "3m%"), ("ret_12m_pct", "12m%")]
         view = [{h: (f"{r[k]:,.1f}" if isinstance(r[k], float) else r[k]) for k, h in keys} for r in rs]
         table(view, [h for _, h in keys], right={h for _, h in keys if h not in ("sym", "trend")})
+        print(f"Source: Yahoo Finance daily bars | as of {rs[0]['as_of']} | RSI is Wilder; vol = stdev of log returns x sqrt(252); ATR14 simple mean of true range")
     emit(a, rows, render)
 
 

@@ -26,6 +26,13 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | S1 (Saber 1) status, exit line, next check | `mt s1 [--holdings] [--verify]` |
 | Paper arms A-I | `mt arms [A-I]` |
 | Morning view | `mt mosaic` |
+| Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
+
+## Accuracy rules
+- Every command's JSON has `source`, `as_of`, `retrieved_utc`, and `warnings`; text ends with a `Source: ... | as of ...` line. Always quote the as-of date, and surface any `warnings` (STALE, mismatch, partial parse) to the user instead of hiding them.
+- Quotes carry `market_state` and flag a quote older than 20 min during a session; `chg` is vs the prior session close. Close prices are split-adjusted, not dividend-adjusted.
+- Yields come from Treasury.gov (fallback FRED, cross-checked to 1bp). `mt s1` prints DATA CHECK OK/PARTIAL/WARN/FAIL; on FAIL or WARN do not trust a signal until resolved.
+- Run `mt verify` before relying on numbers in an important answer. Run tests with `python -m pytest -m "not live"` (offline) or `MT_LIVE=1 python -m pytest -m live`.
 
 ## Working rules
 - Prefer `--json` when you will compute on the output; use plain text when showing the user.
