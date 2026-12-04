@@ -107,6 +107,39 @@ export type ArmsView = {
   status: string
 }
 
+/** `shown_policy` of `mt forecast` (or derived from its `useful` block): how much to show of each component. */
+export type PolicyItem = { mode: 'show' | 'dim' | 'hide'; reason: string }
+export type ForecastPolicy = { vol: PolicyItem; tails: PolicyItem; direction: PolicyItem }
+
+/** Percentile paths by day ahead (`fan` of `mt forecast`), in percent change or price. */
+export type ForecastFan = {
+  days: number[]
+  p05: number[]
+  p10: number[]
+  p25: number[]
+  p50: number[]
+  p75: number[]
+  p90: number[]
+  p95: number[]
+}
+/** Return density over `horizon` days: bin edges in percent, probability mass per bin. */
+export type ForecastDensity = { edgesPct: number[]; counts: number[]; mean: number | null; p50: number | null; skew: number | null; massInRange: number | null }
+export type ReliabilityBin = { lo: number | null; hi: number | null; predicted: number | null; realized: number | null; n: number | null }
+export type RollingCoverage = { date: string; cov90: number | null; cov50: number | null }
+export type RealizedBand = { date: string; p05: number | null; p95: number | null; realized: number | null }
+export type ForecastCalibration = {
+  n: number | null
+  pitEdges: number[]
+  pitCounts: number[]
+  /** Chi-square p of the PIT histogram against uniform; `uniform` is mt's own verdict. */
+  pitP: number | null
+  pitUniform: boolean | null
+  /** Equal-count bins, percent: predicted mean vs realized frequency. */
+  reliability: { pUp: ReliabilityBin[]; pDrop10: ReliabilityBin[] }
+  coverageRolling: RollingCoverage[]
+  realizedVsBand: RealizedBand[]
+}
+
 export type ForecastView = {
   sym: string
   volAnn: number | null
@@ -127,8 +160,19 @@ export type ForecastView = {
   verdict: string
   horizon: string
   asOf: string
+  /** mt's own source line and retrieval time, shown in the footer. */
+  source: string
+  retrieved: string
   price: number | null
   warnings: string[]
+  pTouch10: number | null
+  pTouch20: number | null
+  /** Max drawdown quantiles over the horizon, percent. */
+  maxDd: { mean: number | null; p50: number | null; p75: number | null; p95: number | null } | null
+  fan: ForecastFan | null
+  density: ForecastDensity | null
+  calibration: ForecastCalibration | null
+  policy: ForecastPolicy | null
 }
 
 export type TechView = {
@@ -183,6 +227,11 @@ export type NewsView = { feed: string; items: NewsItem[] }
 export type CoinRow = { symbol: string; price: number | null; chg24: number | null; chg7d: number | null; athChg: number | null; checkOk: boolean | null }
 export type CryptoView = { coins: CoinRow[]; asOf: string; staleCache: boolean }
 
+/** Closing prices, oldest first, for the cone chart's history. */
+export type HistView = { sym: string; asOf: string; dates: string[]; closes: number[] }
+/** `mt forecast score`: the leak-proof forward test. */
+export type ScoreView = { nMatured: number; nPending: number; asOf: string }
+
 export type VerifyCheck = { check: string; status: string; detail: string }
 export type VerifyView = { passed: number; warned: number; failed: number; checks: VerifyCheck[]; retrieved: string }
 
@@ -234,6 +283,8 @@ export type Extras = {
   insider: Slot<InsiderView>
   news: Slot<NewsView>
   crypto: Slot<CryptoView>
+  hist: Slot<HistView>
+  score: Slot<ScoreView>
 }
 
 export type Snapshot = {
@@ -280,6 +331,12 @@ declare module 'claude-code' {
       frame: number
       /** True where the surface shows no color (NO_COLOR, MT_COLOR=0): nothing animates. */
       isColorless: boolean
+      /** True while a refresh runs: section titles show a spinner, the header shimmers. */
+      isLoading: boolean
+      /** Slash commands the engine refused to register, by name, space-separated. */
+      unavailable: string
+      /** The frame until which the open-time shimmer sweeps. Decoration only. */
+      shimmerUntil: number
     }
   }
 }

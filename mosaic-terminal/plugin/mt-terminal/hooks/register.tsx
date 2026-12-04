@@ -27,7 +27,7 @@ import {
   toSlot,
 } from './format.js'
 import type { Fetched, Seg } from './format.js'
-import { TITLE, decodeFrames, headerSegs, rainSegs, restingHeaderSegs, ruleSegs } from './glyph.js'
+import { TITLE, decodeFrames, headerSegs, rainSegs, restingHeaderSegs, ruleSegs, scrambleRow, shimmerSegs, spinnerGlyph } from './glyph.js'
 import { LOOK, unpainted } from './look.js'
 import { TABS, isTab, readPlain, screenPlain, tabSections } from './sections.js'
 
@@ -37,8 +37,10 @@ type RenderE = Parameters<Hook<'ui.render'>>[1]
 const PANE = 'terminal'
 const REFRESH_MS = 5 * 60 * 1000
 const EXTRAS_MS = 15 * 60 * 1000
-/** Decoration clock: two ticks a second, so the pane and the band redraw at most four times a second. */
-const TICK_MS = 500
+/** Decoration clock: four ticks a second while the pane is shown (so at most four redraws a second). */
+const TICK_MS = 250
+/** The shimmer sweeps for this many frames after the pane opens: the 13-frame decode, then about 3 s of sweep. */
+const SHIMMER_FRAMES = 25
 const SEED = 7
 const DEFAULT_FOCUS = 'QQQ'
 const DEFAULT_INSIDER = 'NVDA'
@@ -51,6 +53,10 @@ const snapshot = atom({ plugin: 'mt-terminal', key: 'snapshot' } as const, null,
 const tabAtom = atom({ plugin: 'mt-terminal', key: 'tab' } as const, 'now')
 const frameAtom = atom({ plugin: 'mt-terminal', key: 'frame' } as const, 0)
 const colorlessAtom = atom({ plugin: 'mt-terminal', key: 'isColorless' } as const, false)
+/** Slash commands the engine refused (a user command of the same name), joined by spaces. */
+const unavailableAtom = atom({ plugin: 'mt-terminal', key: 'unavailable' } as const, '')
+const loadingAtom = atom({ plugin: 'mt-terminal', key: 'isLoading' } as const, false)
+const shimmerAtom = atom({ plugin: 'mt-terminal', key: 'shimmerUntil' } as const, 0)
 
 type Run = {
   ok: boolean
@@ -135,6 +141,8 @@ let insiderSym = DEFAULT_INSIDER
 let isColorless = false
 let isRefreshing = false
 let ticks = 0
+/** The status line's text without the loading spinner. */
+let lastStatus = ''
 
 /** True while the Terminal pane is the one shown (decoration runs at full rate only then). */
 async function isPaneShown($: Api): Promise<boolean> {
@@ -145,6 +153,16 @@ async function isPaneShown($: Api): Promise<boolean> {
   }
 }
 
+/** Set the status line (never animated: the spinner mark in front is the only moving part). */
+function setStatus($: Api, text: string): void {
+  lastStatus = text
+  $.ui.status(text)
+}
+
+async function setLoading($: Api, value: boolean): Promise<void> {
+  await update($, loadingAtom, () => value)
+}
+
 async function setColorless($: Api, value: boolean): Promise<void> {
   if (value === isColorless) return
   isColorless = value
@@ -153,14 +171,16 @@ async function setColorless($: Api, value: boolean): Promise<void> {
 
 async function refreshExtras($: Api, symbols: readonly string[]): Promise<void> {
   const errors: string[] = []
-  const [cftc, short, insider, news, crypto] = await Promise.all([
+  const [cftc, short, insider, news, crypto, hist, score] = await Promise.all([
     got($, ['cftc'], errors, 'cftc', false, 90_000),
     got($, ['short', ...(symbols.length > 0 ? symbols : [focus])], errors, 'short'),
     got($, ['insider', insiderSym, '--days', '180'], errors, 'insider', false, 120_000),
     got($, ['news', focus, '-n', '8'], errors, 'news'),
     got($, ['crypto', 'BTC', 'ETH'], errors, 'crypto'),
+    got($, ['hist', focus, '--range', '6mo', '-n', '70'], errors, 'hist', true),
+    got($, ['forecast', 'score'], errors, 'score', true),
   ])
-  const built = buildExtras({ now: await $.clock.now(), cftc, short, insider, news, crypto })
+  const built = buildExtras({ now: await $.clock.now(), cftc, short, insider, news, crypto, hist, score })
   let merged: Snapshot | null = null
   await update($, snapshot, prev => {
     merged = prev === null ? prev : withExtras(prev, built)
@@ -169,12 +189,13 @@ async function refreshExtras($: Api, symbols: readonly string[]): Promise<void> 
   })
   // The status line counts the warnings of the slower blocks too.
   const latest = merged as Snapshot | null
-  if (latest !== null) $.ui.status(statusText(latest, 100))
+  if (latest !== null) setStatus($, statusText(latest, 100))
 }
 
 async function refresh($: Api, isForced = false): Promise<void> {
   if (isRefreshing) return
   isRefreshing = true
+  await setLoading($, true)
   try {
     const errors: string[] = []
     const [s1, band, watch, macro, rates, cal, arms, forecast, tech, readOut] = await Promise.all([
@@ -222,7 +243,7 @@ async function refresh($: Api, isForced = false): Promise<void> {
           ? {}
           : {
               extras: prev.extras,
-              extrasMeta: Object.fromEntries(Object.entries(prev.meta).filter(([k]) => ['cftc', 'short', 'insider', 'news', 'crypto'].includes(k))),
+              extrasMeta: Object.fromEntries(Object.entries(prev.meta).filter(([k]) => ['cftc', 'short', 'insider', 'news', 'crypto', 'hist', 'score'].includes(k))),
               verify: prev.verify,
               verifiedAt: prev.verifiedAt,
               screen: prev.screen,
@@ -231,7 +252,7 @@ async function refresh($: Api, isForced = false): Promise<void> {
       })
       // Carry the earlier extras' warnings and errors until they are refetched.
       if (prev !== null) {
-        const keep = (l: string) => ['cftc', 'short', 'insider', 'news', 'crypto'].some(n => l.startsWith(`${n}: `))
+        const keep = (l: string) => ['cftc', 'short', 'insider', 'news', 'crypto', 'hist', 'score'].some(n => l.startsWith(`${n}: `))
         snap = { ...snap, warnings: [...snap.warnings, ...prev.warnings.filter(keep)], errors: [...snap.errors, ...prev.errors.filter(keep)] }
       }
       symbols = snap.watch.map(q => q.sym).filter(s => /^[A-Z]{1,5}$/.test(s)).slice(0, 6)
@@ -239,12 +260,18 @@ async function refresh($: Api, isForced = false): Promise<void> {
       return snap
     })
     const latest = snap as Snapshot | null
-    if (latest !== null) $.ui.status(statusText(latest, 100))
+    if (latest !== null) setStatus($, statusText(latest, 100))
     if (isExtrasDue && !mtMissing) await refreshExtras($, symbols)
   } catch (error) {
     $.ui.log(`mt-terminal: refresh failed: ${String(error)}`, { to: 'debug' })
   } finally {
     isRefreshing = false
+    try {
+      await setLoading($, false)
+      if (lastStatus !== '') $.ui.status(lastStatus)
+    } catch {
+      // The session is ending: nothing to restore.
+    }
   }
 }
 
@@ -266,6 +293,29 @@ async function runScreen($: Api, extra: readonly string[] = []): Promise<Got> {
 }
 
 
+const COMMANDS = [
+  { name: 'mt', description: 'Open the Terminal pane (tabs: Now Mkts Macro Flows Fcst S1 Cal News Screen Acc)' },
+  { name: 'mt-quote', description: 'Quote symbols with mt: /mt-quote QQQ NVDA' },
+  { name: 'mt-forecast', description: 'Forecast with its track record: /mt-forecast QQQ' },
+  { name: 'mt-verify', description: 'Run mt verify (cross-source checks), pass/fail' },
+  { name: 'mt-read', description: 'Tag strip and graded rows from mt read: /mt-read [SYM]' },
+  { name: 'mt-screen', description: 'Ranked screen with skill tag: /mt-screen [N] [--factors a,b]' },
+] as const
+
+/** Register each command on its own: one the engine refuses (a user command of that name) is noted, never fatal. */
+async function registerCommands($: Api): Promise<void> {
+  const refused: string[] = []
+  for (const c of COMMANDS) {
+    try {
+      await $.command.register({ name: c.name, description: c.description })
+    } catch (error) {
+      refused.push(c.name)
+      $.ui.log(`mt-terminal: /${c.name} unavailable: ${String(error)}`, { to: 'debug' })
+    }
+  }
+  await update($, unavailableAtom, () => refused.join(' '))
+}
+
 export const register: Register = (on, options) => {
   isAnimationOn = options.animation !== false
   focus = symbolOr(options.focus, DEFAULT_FOCUS)
@@ -275,12 +325,8 @@ export const register: Register = (on, options) => {
     // A new session starts with nothing in flight.
     isRefreshing = false
     ticks = 0
-    await $.command.register({ name: 'mt', description: 'Open the Terminal pane (tabs: Now Mkts Macro Flows Fcst S1 Cal News Screen Verify)' })
-    await $.command.register({ name: 'mt-quote', description: 'Quote symbols with mt: /mt-quote QQQ NVDA' })
-    await $.command.register({ name: 'mt-forecast', description: 'Forecast with its track record: /mt-forecast QQQ' })
-    await $.command.register({ name: 'mt-verify', description: 'Run mt verify (cross-source checks), pass/fail' })
-    await $.command.register({ name: 'mt-read', description: 'Tag strip and graded rows from mt read: /mt-read [SYM]' })
-    await $.command.register({ name: 'mt-screen', description: 'Ranked screen with skill tag: /mt-screen [N] [--factors a,b]' })
+    lastStatus = ''
+    await registerCommands($)
 
     try {
       if (unpainted !== undefined) $.ui.toast(unpainted)
@@ -305,13 +351,15 @@ export const register: Register = (on, options) => {
     }
 
     // Decoration clock: only while animation is on and color can be drawn. It advances a
-    // frame counter that nothing but glyph ornaments read; at full rate while the pane is
-    // shown, a quarter of it (the band rain alone) otherwise.
+    // frame counter that nothing but glyph ornaments, the shimmer and the spinner read: four
+    // a second while the pane is shown, a quarter of that (the band rain alone) otherwise.
+    // The status line gets a spinner mark in front of its text while a refresh runs.
     if (isAnimationOn) {
       try {
         $.clock.every(TICK_MS, async () => {
           if (isColorless) return
           ticks += 1
+          if (isRefreshing && lastStatus !== '' && ticks % 2 === 0) $.ui.status(`${spinnerGlyph(ticks / 2)} ${lastStatus}`)
           if (!(await isPaneShown($)) && ticks % 4 !== 0) return
           await update($, frameAtom, n => n + 1)
         })
@@ -328,6 +376,8 @@ export const register: Register = (on, options) => {
     if (e.presentation.isColorless === true) await setColorless($, true)
     const opened = await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
     if (opened.isPlaced) {
+      const at = await read($, frameAtom)
+      await update($, shimmerAtom, () => at + SHIMMER_FRAMES)
       // The pane draws what it has at once and redraws when the refresh lands.
       await refresh($, true)
 
@@ -421,7 +471,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column" backgroundColor={C.surface} paddingX={1}>
         {isAnimated && (
           <Text wrap="truncate">
-            {rainSegs(width, frame, SEED).map(s => (
+            {rainSegs(width, Math.floor(frame / 2), SEED).map(s => (
               <Text color={s.color ?? C.muted}>{s.text}</Text>
             ))}
           </Text>
@@ -439,35 +489,44 @@ export const register: Register = (on, options) => {
     const tab = isTab(tabValue) ? tabValue : 'now'
     const isAnimated = isAnimationOn && !(await read($, colorlessAtom))
     const frame = isAnimated ? await read($, frameAtom) : decodeFrames(TITLE)
+    const isLoading = await read($, loadingAtom)
+    const unavailable = (await read($, unavailableAtom)).split(' ').filter(n => n !== '')
+    const shimmerUntil = await read($, shimmerAtom)
+    const isShimmer = isAnimated && (isLoading || frame < shimmerUntil)
     const now = await $.clock.now()
     const width = Math.max(20, e.props.bodyColumns - 2)
     const row = (segs: readonly Seg[]) => line($, e, segs, width)
 
-    const titleSegs = isAnimated ? headerSegs(TITLE, frame, SEED) : restingHeaderSegs(TITLE, SEED)
+    // The title decodes in from changing glyphs; once it has, the shimmer sweeps it while loading.
+    const isDecoded = frame >= decodeFrames(TITLE)
+    const titleSegs = !isAnimated ? restingHeaderSegs(TITLE, SEED) : isDecoded && isShimmer ? shimmerSegs(TITLE, frame, true, C.bright) : headerSegs(TITLE, frame, SEED)
     const ageMs = snap === null ? 0 : now - snap.fetchedAt
     const asOf = snap?.meta.s1?.asOf ?? ''
     const header = (
-      <Box backgroundColor={C.deep} paddingX={1}>
-        <Text wrap="truncate">
-          {titleSegs.map(s => (
-            <Text color={s.color ?? C.text} bold>
-              {s.text}
-            </Text>
-          ))}
-          <Text color={C.pink}>{asOf === '' ? '' : `  S1 as of ${asOf}`}</Text>
-          {ageMs > 12 * 60 * 1000 && (
-            <Text color={C.warn} bold>
-              {`  STALE ${Math.round(ageMs / 60000)}m`}
-            </Text>
-          )}
-        </Text>
-      </Box>
+      <Text wrap="truncate">
+        {isLoading && isAnimated && (
+          <Text color={C.orchid} bold>
+            {`${spinnerGlyph(frame)} `}
+          </Text>
+        )}
+        {titleSegs.map(s => (
+          <Text color={s.color ?? C.text} bold={s.bold !== false}>
+            {s.text}
+          </Text>
+        ))}
+        <Text color={C.faint}>{asOf === '' ? '' : `  S1 ${asOf}`}</Text>
+        {ageMs > 12 * 60 * 1000 && (
+          <Text color={C.warn} bold>
+            {`  STALE ${Math.round(ageMs / 60000)}m`}
+          </Text>
+        )}
+      </Text>
     )
 
     const tabs = (
       <Box flexWrap="wrap" gap={1}>
         {TABS.map(t => (
-          <Button key={`tab-${t.id}`} label={`${t.key} ${t.label}`} hotkey={t.key} variant={t.id === tab ? 'primary' : 'secondary'} onPress={() => update($, tabAtom, () => t.id)} />
+          <Button key={`tab-${t.id}`} plain label={t.id === tab ? `${t.label}\u25C2` : t.label} hotkey={t.key} dimColor={t.id !== tab} onPress={() => update($, tabAtom, () => t.id)} />
         ))}
       </Box>
     )
@@ -477,30 +536,45 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
           {header}
           {tabs}
-          <Text color={C.muted}>Loading mt data...</Text>
+          {unavailable.map(n => (
+            <Text color={C.faint}>{`command /${n} unavailable`}</Text>
+          ))}
+          {isAnimated
+            ? [0, 1, 2].map(k => (
+                <Text wrap="truncate">
+                  {scrambleRow(Math.min(width, 48 - k * 10), frame + k * 3, SEED).map(s => (
+                    <Text color={s.color ?? C.muted}>{s.text}</Text>
+                  ))}
+                </Text>
+              ))
+            : null}
+          {row(isAnimated ? shimmerSegs('loading mt data', frame, true, C.muted, C.bright, false) : [{ text: 'loading mt data', color: C.muted }])}
         </Box>
       )
     }
 
-    const sections = snap.mtMissing ? [] : tabSections(tab, snap, { width, nowMs: now, focus })
+    const sections = snap.mtMissing ? [] : tabSections(tab, snap, { width, nowMs: now, focus, isLoading })
 
     return (
       <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
         {header}
         {tabs}
         {snap.mtMissing && <Text color={C.warn}>{MT_MISSING_HINT}</Text>}
+        {unavailable.map(n => (
+          <Text color={C.faint}>{`command /${n} unavailable`}</Text>
+        ))}
         {sections.map(s => (
-          <Box flexDirection="column" marginTop={1}>
-            {row(ruleSegs(s.title, width, frame, SEED, isAnimated))}
+          <Box flexDirection="column">
+            {row(ruleSegs(s.title, width, frame, SEED, isAnimated, { isPending: s.pending, isShimmer }))}
             {s.lines.map(l => row(l))}
             {s.foot.map(l => row(l))}
           </Box>
         ))}
-        <Box marginTop={1} gap={1}>
-          <Button key="refresh" label="Refresh" hotkey="r" variant="primary" onPress={() => refresh($, true)} />
-          {tab === 'verify' && <Button key="run-verify" label="Run verify" hotkey="v" onPress={() => runVerify($)} />}
-          {tab === 'screen' && <Button key="run-screen" label="Run screen" hotkey="s" onPress={() => void runScreen($)} />}
-          <Text color={C.muted}>{`updated ${Math.max(0, Math.round(ageMs / 1000))}s ago  ${snap.warnings.length + snap.errors.length} warnings`}</Text>
+        <Box gap={1}>
+          <Button key="refresh" plain label="Refresh" hotkey="r" onPress={() => refresh($, true)} />
+          {tab === 'acc' && <Button key="run-verify" plain label="Verify" hotkey="v" onPress={() => runVerify($)} />}
+          {tab === 'screen' && <Button key="run-screen" plain label="Screen" hotkey="s" onPress={() => void runScreen($)} />}
+          <Text color={C.faint}>{`${Math.max(0, Math.round(ageMs / 1000))}s ago  ${snap.warnings.length + snap.errors.length} warnings`}</Text>
         </Box>
       </Box>
     )

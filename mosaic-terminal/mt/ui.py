@@ -11,7 +11,7 @@ Layers (top to bottom of this file):
   6. Textual app                    (workers, tabs, animation timer with a frame budget)
 
 ACCURACY RULES: once data has arrived, numbers/tickers/dates/bars come only from section 5 builders. The
-animation timer never calls them: it repaints Banner, Rain and border ornaments, plus loading placeholders.
+animation timer never calls them: it repaints Banner, Rail, panel title rules and loading placeholders.
 """
 import json
 import math
@@ -55,9 +55,9 @@ PALETTES = {
 BAR_PART = " ▏▎▍▌▋▊▉█"          # index = eighths of a cell
 SPARK = "▁▂▃▄▅▆▇█"
 SPARK_ASCII = "_.-~=+*#"
-TABS = ["home", "markets", "macro", "flows", "forecast", "s1", "calendar", "verify", "screen"]
+TABS = ["home", "markets", "macro", "flows", "forecast", "s1", "calendar", "accuracy", "screen"]
 TAB_LABEL = {"home": "HOME", "markets": "MARKETS", "macro": "MACRO", "flows": "FLOWS", "forecast": "FORECAST",
-             "s1": "S1/ARMS", "calendar": "CAL/NEWS", "verify": "VERIFY", "screen": "SCREEN"}
+             "s1": "S1/ARMS", "calendar": "CAL/NEWS", "accuracy": "ACCURACY", "screen": "SCREEN"}
 FIXDIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "ui"
 DEMO_NOW = dt.datetime(2026, 12, 4, 14, 0, 0, tzinfo=dt.timezone.utc)  # frozen clock for --demo (matches fixtures)
 MARKET_SYMS = ["SPY", "QQQ", "IWM", "DIA", "^VIX", "BTC-USD", "GLD", "TLT"]
@@ -463,13 +463,15 @@ def banner_cells(t, target=TITLE, seed=7):
     return glitch_cells(target, t - decode_end(target))
 
 
-def cells_text(cells, t=0.0):
+def cells_text(cells, t=0.0, sweep=False):
+    """Cells -> Text. Final cells take the purple->pink gradient; with sweep=True a bright band travels over them."""
     out = Text(no_wrap=True, overflow="crop")
+    cols = shimmer_colors(len(cells), t if sweep else 0.0) if TH.color else None
     for i, (c, col, state) in enumerate(cells):
         if not TH.color:
             out.append(c, style="bold")
         elif state == "final":
-            out.append(c, style=f"bold {lerp_hex(TH.hex('bright'), TH.hex('pink'), (math.sin(t * 0.7 + i * 0.4) + 1) / 2)}")
+            out.append(c, style=f"bold {cols[i]}")
         elif state == "flash":
             out.append(c, style="bold #ffffff")
         else:
@@ -524,16 +526,509 @@ def scramble_lines(width, rows, t, seed=5):
     return lines
 
 
+# ---- Claude Code-style motifs: spinner glyph cycle, verb rotation, shimmer sweep (all decorative, time-driven)
+SPINNER = "·✢✳✶✻✽✻✶✳✢"          # glyph cycle used by Claude Code's status line (there and back)
+SPINNER_ASCII = "|/-\\"
+VERBS = ["Syncing", "Decoding", "Resolving", "Fetching", "Parsing", "Reading"]
+GRADIENT = ["#8b5cf6", "#a78bfa", "#c084fc", "#e879f9"]   # purple -> violet -> pink
+
+
+def spinner_glyph(t, rate=8.0):
+    sp = SPINNER_ASCII if TH.ascii else SPINNER
+    return sp[int(max(t, 0.0) * rate) % len(sp)]
+
+
+def verb_at(t, seed=0, period=2.4):
+    return VERBS[(int(max(t, 0.0) / period) + _h(seed)) % len(VERBS)]
+
+
+def grad_at(f, stops=None):
+    """Smooth multi-stop color at fraction f in [0, 1] (truecolor interpolation)."""
+    stops = stops or (MONO_GRAD if TH.name == "mono" else GRADIENT)
+    f = min(1.0, max(0.0, f)) * (len(stops) - 1)
+    k = min(int(f), len(stops) - 2)
+    return lerp_hex(stops[k], stops[k + 1], f - k)
+
+
+MONO_GRAD = ["#808080", "#a0a0a0", "#c0c0c0", "#e0e0e0"]
+
+
+def sweep_center(n, t, speed=16.0, lead=8):
+    """Center (in character units) of the bright band at time t: enters from the left, leaves right, repeats."""
+    return (t * speed) % (n + 2 * lead) - lead
+
+
+def shimmer_colors(n, t, base=None, hi="#fbf3ff", speed=16.0, width=3.5):
+    """Per-character colors: static gradient base lightened by a gaussian band sweeping left to right."""
+    c = sweep_center(n, t, speed)
+    out = []
+    for i in range(n):
+        b = base[i] if base else grad_at(i / max(1, n - 1))
+        k = math.exp(-(((i - c) / width) ** 2))
+        out.append(lerp_hex(b, hi, 0.85 * k))
+    return out
+
+
+def shimmer_text(text, t, bold=True, speed=16.0, width=3.5, dim_base=False):
+    out = Text(no_wrap=True, overflow="crop")
+    if not TH.color:
+        out.append(text, style="bold" if bold else "")
+        return out
+    base = [lerp_hex(grad_at(i / max(1, len(text) - 1)), "#25252f", 0.45) if dim_base else None for i in range(len(text))] if dim_base else None
+    for ch, col in zip(text, shimmer_colors(len(text), t, base, speed=speed, width=width)):
+        out.append(ch, style=("bold " if bold else "") + col)
+    return out
+
+
+def gradient_text(text, bold=True):
+    out = Text(no_wrap=True, overflow="crop")
+    for i, ch in enumerate(text):
+        out.append(ch, style=(("bold " if bold else "") + grad_at(i / max(1, len(text) - 1))) if TH.color else ("bold" if bold else ""))
+    return out
+
+
+def title_row(title, state, width, t=0.0, seed=1, anim=False, sync_t0=None):
+    """Panel header rule: `<glyph> TITLE [STALE] ────── ornament`. Decorative widget text (no data values).
+    loading: cycling spinner + shimmer sweep over the title. ok: solid glyph. After data arrives one shimmer pass."""
+    glyph = {"ok": "◆", "stale": "◇", "error": "✕"}.get(state, "✻")
+    if TH.ascii:
+        glyph = {"ok": "*", "stale": "o", "error": "x"}.get(state, spinner_glyph(t))
+    elif state == "loading" and anim:
+        glyph = spinner_glyph(t)
+    role = {"ok": "bright", "stale": "warn", "error": "down"}.get(state, "accent")
+    if state == "loading" and anim:
+        head_t = shimmer_text(title, t, speed=14.0)
+    elif anim and sync_t0 is not None and 0 <= t - sync_t0 < 1.6:
+        head_t = shimmer_text(title, (t - sync_t0) * 1.0 + 0.0, speed=22.0)
+    else:
+        head_t = tx(title, "bright", bold=True)
+    tag = tx("  STALE", "warn", bold=True) if state == "stale" else Text("")
+    left = cat((glyph, role, True), " ", head_t, tag, " ")
+    orn_n = min(8, max(0, width - len(left.plain) - 3))
+    rule_n = max(0, width - len(left.plain) - orn_n - 1)
+    return cat(left, (("─" if not TH.ascii else "-") * rule_n, "border"), " " if orn_n else "", ornament(orn_n, t if anim else 0.0, seed))
+
+
+# ---- braille / half-block canvas (2x4 dots per cell; falls back to half blocks, then ASCII)
+BRAILLE_BITS = {(0, 0): 0x01, (0, 1): 0x02, (0, 2): 0x04, (1, 0): 0x08, (1, 1): 0x10, (1, 2): 0x20, (0, 3): 0x40, (1, 3): 0x80}
+
+
+def canvas_mode():
+    if TH.ascii:
+        return "ascii"
+    return "half" if os.environ.get("MT_BRAILLE") == "0" else "braille"
+
+
+class Canvas:
+    """Dot canvas. Layers are named point sets; render() resolves one color per cell by layer priority.
+    braille: 2x4 dots/cell, half: 1x2 (▀▄█), ascii: 1x1. Pure and deterministic."""
+    DIMS = {"braille": (2, 4), "half": (1, 2), "ascii": (1, 1)}
+
+    def __init__(self, cols, rows, mode=None):
+        self.cols, self.rows = cols, rows
+        self.mode = mode or canvas_mode()
+        self.px, self.py = self.DIMS[self.mode]
+        self.W, self.H = cols * self.px, rows * self.py
+        self.layers = {}
+
+    def dot(self, layer, x, y):
+        if 0 <= x < self.W and 0 <= y < self.H:
+            self.layers.setdefault(layer, set()).add((int(x), int(y)))
+
+    def line(self, layer, x0, y0, x1, y1, step=1):
+        x0, y0, x1, y1 = int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))
+        dx, dy = abs(x1 - x0), -abs(y1 - y0)
+        sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+        err, k = dx + dy, 0
+        while True:
+            if k % step == 0:
+                self.dot(layer, x0, y0)
+            if x0 == x1 and y0 == y1:
+                break
+            e2 = 2 * err
+            if e2 >= dy:
+                err += dy
+                x0 += sx
+            if e2 <= dx:
+                err += dx
+                y0 += sy
+            k += 1
+
+    def vspan(self, layer, x, y0, y1, pattern=None):
+        a, b = sorted((int(round(y0)), int(round(y1))))
+        for y in range(max(a, 0), min(b, self.H - 1) + 1):
+            if pattern is None or pattern(x, y):
+                self.dot(layer, x, y)
+
+    def render(self, order, style_of, fills=(), fill_hex=None):
+        """order: layers high -> low priority. style_of(layer, cell_x) -> rich style string. Returns list[Text].
+        fills: layers painted as solid half-block fills (fg/bg truecolor) instead of dots, drawn under dot layers;
+        fill_hex(layer, cell_x) -> '#rrggbb'. Fills need color and a non-ASCII canvas, else they fall back to dots."""
+        use_fill = bool(fills) and TH.color and self.mode != "ascii" and fill_hex is not None
+        hs = max(1, self.py // 2)
+        cells, cov = {}, {}
+        for li, layer in enumerate(order):
+            isf = use_fill and layer in fills
+            for (x, y) in self.layers.get(layer, ()):
+                c = (x // self.px, y // self.py)
+                if isf:
+                    cov.setdefault(c, [{}, {}])[(y % self.py) // hs].setdefault(layer, li)
+                else:
+                    cells.setdefault(c, {}).setdefault(li, []).append((x % self.px, y % self.py))
+        out = []
+        for cy in range(self.rows):
+            line = Text(no_wrap=True, overflow="crop")
+            for cx in range(self.cols):
+                c, f = cells.get((cx, cy)), cov.get((cx, cy))
+                if not c and not f:
+                    line.append(" ")
+                    continue
+                cols_ = []
+                if f:
+                    for half in f:
+                        cols_.append(fill_hex(min(half, key=half.get), cx) if half else None)
+                if not c:
+                    top, bot = cols_
+                    if top and bot and top == bot:
+                        line.append("█", style=top)
+                    elif top and bot:
+                        line.append("▀", style=f"{top} on {bot}")
+                    elif top:
+                        line.append("▀", style=top)
+                    else:
+                        line.append("▄", style=bot)
+                    continue
+                topl = order[min(c)]
+                pts = {p for v in c.values() for p in v}
+                if self.mode == "braille":
+                    ch = chr(0x2800 + sum(BRAILLE_BITS[p] for p in pts))
+                elif self.mode == "half":
+                    up, lo = (0, 0) in pts, (0, 1) in pts
+                    ch = "█" if up and lo else ("▀" if up else "▄")
+                else:
+                    ch = {"median": "=", "hist": "*", "core": "#", "mid": "+", "outer": ".", "diag": ".", "pt": "o"}.get(topl, ":")
+                st = style_of(topl, cx)
+                if f and any(cols_):
+                    have = [x for x in cols_ if x]
+                    st += " on " + (have[0] if len(have) == 1 or have[0] == have[-1] else lerp_hex(have[0], have[1], 0.5))
+                line.append(ch, style=st)
+            out.append(line)
+        return out
+
+
+def _fmt_axis(v):
+    return f"{v:,.0f}" if abs(v) >= 1000 else (f"{v:,.1f}" if abs(v) >= 100 else f"{v:.2f}")
+
+
+def cone_chart(hist, fan, price, quant, h, width, rows, dim=False):
+    """Price history (left) + probability cone (right): shaded p05..p95 / p10..p90 / p25..p75 bands widening over h days,
+    median line, ◆ current price, dotted -10%/-20% levels. Returns (lines, meta) where meta has the y-scale for tests.
+    hist: list of closes (oldest first); fan: contract dict {days,p05..p95} or None (then end-of-horizon bands only);
+    quant: {p05..p95} at h (used when fan is None). Numbers on the axis are scale labels, never data values."""
+    AX = 8
+    cols = max(12, width - AX - 1)
+    cv = Canvas(cols, rows)
+    W, H = cv.W, cv.H
+    fill = TH.color and cv.mode != "ascii"
+    hist = [x for x in (hist or []) if isnum(x)][-46:]
+    nh = len(hist)
+    span_days = max(1, (nh - 1) + h)
+    xd = lambda day: (day + max(nh - 1, 0)) / span_days * (W - 1)
+    vals = list(hist) + [price]
+    if fan:
+        vals += [v for k in ("p05", "p95") for v in fan.get(k, []) if isnum(v)]
+    elif quant:
+        vals += [quant.get("p05"), quant.get("p95")]
+    vals = [v for v in vals if isnum(v)]
+    lo, hi = min(vals), max(vals)
+    pad = (hi - lo) * 0.05 or 1.0
+    lo, hi = lo - pad, hi + pad
+    yv = lambda v: (hi - v) / (hi - lo) * (H - 1)
+    x0 = xd(0)
+    for i in range(nh - 1):
+        cv.line("hist", xd(i - (nh - 1)), yv(hist[i]), xd(i + 1 - (nh - 1)), yv(hist[i + 1]))
+        cv.line("hist", xd(i - (nh - 1)), yv(hist[i]) + 1, xd(i + 1 - (nh - 1)), yv(hist[i + 1]) + 1)
+    def interp(arr, day):
+        i = min(int(day), len(arr) - 2)
+        f = day - i
+        return arr[i] + (arr[i + 1] - arr[i]) * f
+    if fan and fan.get("days") and all(isnum(v) for v in fan.get("p50", [])):
+        fan = {k: ([price] + list(fan[k]) if fan.get("days", [1])[0] == 1 else list(fan[k])) for k in ("p05", "p10", "p25", "p50", "p75", "p90", "p95") if fan.get(k)}
+        h = len(fan["p50"]) - 1
+        for x in range(int(round(x0)), W):
+            day = (x - x0) / max(1.0, (W - 1 - x0)) * h
+            g = {k: interp(fan[k], day) for k in ("p05", "p10", "p25", "p50", "p75", "p90", "p95") if fan.get(k)}
+            cv.vspan("outer", x, yv(g["p95"]), yv(g["p05"]), None if fill else (lambda a, b: a % 2 == 0 and b % 2 == 0))
+            if "p10" in g:
+                cv.vspan("mid", x, yv(g["p90"]), yv(g["p10"]), None if fill else (lambda a, b: (a + b) % 2 == 0))
+            cv.vspan("core", x, yv(g["p75"]), yv(g["p25"]))
+        for x in range(int(round(x0)), W - 1):
+            d1, d2 = (x - x0) / max(1.0, (W - 1 - x0)) * h, (x + 1 - x0) / max(1.0, (W - 1 - x0)) * h
+            cv.line("median", x, yv(interp(fan["p50"], d1)), x + 1, yv(interp(fan["p50"], d2)))
+    elif quant and all(isnum(quant.get(k)) for k in ("p05", "p25", "p50", "p75", "p95")):
+        for x in range(max(0, W - 4), W):
+            cv.vspan("outer", x, yv(quant["p95"]), yv(quant["p05"]), None if fill else (lambda a, b: a % 2 == 0 and b % 2 == 0))
+            cv.vspan("core", x, yv(quant["p75"]), yv(quant["p25"]))
+        cv.line("median", W - 8, yv(quant["p50"]), W - 1, yv(quant["p50"]))
+    for lvl, layer in ((0.9, "t10"), (0.8, "t20")):
+        yy = yv(price * lvl)
+        if 0 <= yy < H:
+            cv.line(layer, x0, yy, W - 1, yy, step=3)
+    cv.line("ref", x0, yv(price), W - 1, yv(price), step=4)
+    order = ["median", "core", "mid", "outer", "t20", "t10", "hist", "ref"]
+    dm = dim
+    _sc = {}
+
+    def style(layer, cx):
+        if (layer, cx) not in _sc:
+            _sc[(layer, cx)] = _style(layer, cx)
+        return _sc[(layer, cx)]
+
+    def _style(layer, cx):
+        f = cx / max(1, cols - 1)
+        if not TH.color:
+            return ""
+        col = {"hist": TH.hex("bright"), "median": "#ffffff", "t10": TH.hex("warn"), "t20": TH.hex("down"), "ref": TH.hex("border"),
+               "core": grad_at(0.55 + 0.45 * f), "mid": grad_at(0.25 + 0.5 * f), "outer": lerp_hex(grad_at(0.1 + 0.4 * f), "#34344a", 0.35)}[layer]
+        return col + (" dim" if dm and layer in ("core", "mid", "outer", "median") else "")
+    _fc = {}
+
+    def fill_hex(layer, cx):
+        if (layer, cx) not in _fc:
+            _fc[(layer, cx)] = _fill_hex(layer, cx)
+        return _fc[(layer, cx)]
+
+    def _fill_hex(layer, cx):
+        f = cx / max(1, cols - 1)
+        bgc = TH.hex("bg")
+        base, k = {"core": (grad_at(0.5 + 0.5 * f), 0.15), "mid": (grad_at(0.25 + 0.5 * f), 0.52), "outer": (grad_at(0.05 + 0.45 * f), 0.76)}[layer]
+        return lerp_hex(base, bgc, min(0.95, k + (0.3 if dm else 0.0)))
+    body = cv.render(order, style, fills=("core", "mid", "outer"), fill_hex=fill_hex)
+    # price marker (◆) overlays the cell at (today, price)
+    mc, mr = min(cols - 1, int(x0 // cv.px)), min(rows - 1, int(yv(price) // cv.py))
+    if 0 <= mr < rows:
+        t_ = body[mr].copy()
+        plain = t_.plain
+        new = Text(no_wrap=True, overflow="crop")
+        new.append_text(t_[:mc])
+        new.append("*" if TH.ascii else "◆", style=TH.style("text", bold=True))
+        new.append_text(t_[mc + 1:])
+        body[mr] = new
+    lines = []
+    for r, ln in enumerate(body):
+        v = hi - (r * cv.py + cv.py / 2) / H * (hi - lo)
+        lab = _fmt_axis(v) if r in (0, rows // 2, rows - 1) else ""
+        lines.append(cat((lab.rjust(AX), "muted", False, True), " ", ln))
+    # x axis labels
+    xl = [" "] * (AX + 1 + cols)
+    def put(pos, s):
+        pos = max(AX + 1, min(pos, len(xl) - len(s)))
+        for i, ch in enumerate(s):
+            xl[pos + i] = ch
+    if nh:
+        put(AX + 1, f"-{nh - 1}d")
+    put(AX + 1 + int(x0 // cv.px) - 2, "today")
+    put(len(xl) - len(f"+{h}d"), f"+{h}d")
+    lines.append(cat(("".join(xl), "muted", False, True)))
+    return lines, {"lo": lo, "hi": hi, "cols": cols, "rows": rows, "mode": cv.mode}
+
+
+def _col_masses(edges, counts, cols):
+    """Rebin histogram masses to `cols` equal-width columns over [edges[0], edges[-1]] (uniform within a bin)."""
+    lo, hi = edges[0], edges[-1]
+    dx = (hi - lo) / cols
+    out = []
+    for j in range(cols):
+        a, b = lo + j * dx, lo + (j + 1) * dx
+        m = 0.0
+        for e0, e1, c in zip(edges, edges[1:], counts):
+            ov = max(0.0, min(b, e1) - max(a, e0))
+            if ov > 0 and e1 > e0:
+                m += c * ov / (e1 - e0)
+        out.append(m)
+    return out
+
+
+def density_chart(edges, counts, width, rows, marks=None, dim=False):
+    """Return-density histogram (lower-eighth blocks, `rows` high): left tail beyond -10% amber, beyond -20% red.
+    marks: {label: pct} drawn as ▲ ticks under the bars. Returns (lines, meta)."""
+    cols = max(10, width)
+    ms = _col_masses(edges, counts, cols)
+    top = max(ms) or 1.0
+    lo, hi = edges[0], edges[-1]
+    pct_at = lambda j: lo + (j + 0.5) * (hi - lo) / cols
+    levels = [m / top * rows * 8 for m in ms]
+    chars = SPARK_ASCII if TH.ascii else SPARK
+    lines = []
+    for r in range(rows):
+        ln = Text(no_wrap=True, overflow="crop")
+        for j in range(cols):
+            lv = levels[j] - (rows - 1 - r) * 8
+            if lv <= 0.5:
+                ln.append(" ")
+                continue
+            ch = "█" if lv >= 8 else chars[min(7, int(lv + 0.5) - 1)]
+            if TH.ascii:
+                ch = "#" if lv >= 4 else "."
+            p = pct_at(j)
+            role = "down" if p <= -20 else ("warn" if p <= -10 else None)
+            col = TH.hex(role) if role else grad_at(0.2 + 0.7 * j / max(1, cols - 1))
+            ln.append(ch, style=(col + (" dim" if dim and not role else "")) if TH.color else "")
+        lines.append(ln)
+    tick = [" "] * cols
+    for lab, v in (marks or {}).items():
+        if isnum(v) and lo <= v <= hi:
+            tick[min(cols - 1, int((v - lo) / (hi - lo) * cols))] = "^" if TH.ascii else "▲"
+    lines.append(cat((("".join(tick)), "bright")))
+    ax = [" "] * cols
+    k = int(math.ceil(lo / 10.0) * 10)
+    while k <= hi:
+        s = f"{k:+d}%" if k else "0"
+        pos = int((k - lo) / (hi - lo) * cols) - len(s) // 2
+        pos = max(0, min(pos, cols - len(s)))
+        if all(c == " " for c in ax[max(0, pos - 1):pos + len(s) + 1]):
+            for i, ch in enumerate(s):
+                ax[pos + i] = ch
+        k += 10
+    lines.append(cat(("".join(ax), "muted", False, True)))
+    return lines, {"cols": cols, "levels": levels}
+
+
+def heat_strip(edges, counts, width):
+    """One-row probability heat strip: cell intensity = share of the h-day return distribution in that column."""
+    cols = max(10, width)
+    ms = _col_masses(edges, counts, cols)
+    top = max(ms) or 1.0
+    t = Text(no_wrap=True, overflow="crop")
+    ramp = " .:-=+*#%@"
+    for m in ms:
+        f = m / top
+        if TH.ascii:
+            t.append(ramp[min(9, int(f * 9 + 0.5))])
+        else:
+            t.append("█", style=TH.style(bg="surface") if f < 0.02 else (lerp_hex("#25252f", grad_at(0.3 + 0.7 * f), min(1.0, 0.15 + f * 0.95)) if TH.color else ""))
+    return t
+
+
+def hbars(counts, width, rows, expected=None, role="accent"):
+    """Vertical bar chart from counts (lower-eighth blocks). Optional dashed `expected` level (uniform PIT)."""
+    n = len(counts)
+    top = max(max(counts), expected or 0) or 1
+    cw = max(1, width // n)
+    chars = SPARK_ASCII if TH.ascii else SPARK
+    lines = []
+    for r in range(rows):
+        ln = Text(no_wrap=True, overflow="crop")
+        for c in counts:
+            lv = c / top * rows * 8 - (rows - 1 - r) * 8
+            ch = " " if lv <= 0.5 else ("█" if lv >= 8 else chars[min(7, int(lv + 0.5) - 1)])
+            if TH.ascii and ch != " ":
+                ch = "#"
+            ln.append((ch * (cw - 1)) + (" " if cw > 1 else "") if False else ch * cw, style=TH.style(role))
+        lines.append(ln)
+    if expected:
+        lv = expected / top * rows * 8
+        re_ = rows - 1 - int((lv - 0.5) // 8)
+        if 0 <= re_ < rows:
+            old = lines[re_]
+            new = Text(no_wrap=True, overflow="crop")
+            for i, ch in enumerate(old.plain):
+                new.append(ch if ch != " " else ("╌" if not TH.ascii else "-"), style=TH.style("muted", dim=True) if ch == " " else (old.get_style_at_offset(Console(), i) if False else TH.style(role)))
+            lines[re_] = new
+    return lines
+
+
+def _unit(v):
+    """Contract: reliability/realized values are percent."""
+    return v / 100.0 if isnum(v) else v
+
+
+def reliability_chart(series, cols, rows):
+    """Reliability diagram on a square [0, hi] scale: x = predicted probability, y = realized frequency, dotted y=x diagonal.
+    series: [(points [(pred, real) in 0..1], role)]. Returns (lines, hi)."""
+    cv = Canvas(cols, rows)
+    W, H = cv.W, cv.H
+    allv = [v for pts, _ in series for p in pts for v in p if isnum(v)]
+    hi = min(1.0, max(allv + [0.05]) * 1.15)
+    cv.line("diag", 0, H - 1, W - 1, 0, step=2)
+    for si, (pts, _) in enumerate(series):
+        xy = [(p / hi * (W - 1), (1 - q / hi) * (H - 1)) for p, q in sorted(pts)]
+        for a, b in zip(xy, xy[1:]):
+            cv.line(f"rel{si}", a[0], a[1], b[0], b[1])
+        for x, y in xy:
+            for dx in (0, 1):
+                for dy in (0, 1):
+                    cv.dot(f"pt{si}", x + dx, y + dy)
+    order = [f"pt{i}" for i in range(len(series))] + [f"rel{i}" for i in range(len(series))] + ["diag"]
+    def style(layer, cx):
+        if not TH.color:
+            return ""
+        if layer == "diag":
+            return TH.hex("border")
+        role = series[int(layer[-1])][1]
+        return (TH.hex(role) + (" bold" if layer[:2] == "pt" else " dim"))
+    return cv.render(order, style), hi
+
+
+def line_chart(series, cols, rows, y_lo, y_hi, nominals=(), roles=("bright", "pink")):
+    """Time series lines on braille (one or two series) with dotted nominal reference lines."""
+    cv = Canvas(cols, rows)
+    W, H = cv.W, cv.H
+    yv = lambda v: (y_hi - v) / (y_hi - y_lo) * (H - 1)
+    for i, (vals, _) in enumerate(zip(series, roles)):
+        n = len(vals)
+        for k in range(n - 1):
+            cv.line(f"s{i}", k / max(1, n - 1) * (W - 1), yv(vals[k]), (k + 1) / max(1, n - 1) * (W - 1), yv(vals[k + 1]))
+            cv.line(f"s{i}", k / max(1, n - 1) * (W - 1), yv(vals[k]) + 1, (k + 1) / max(1, n - 1) * (W - 1), yv(vals[k + 1]) + 1)
+    for j, nom in enumerate(nominals):
+        if y_lo <= nom <= y_hi:
+            cv.line(f"n{j}", 0, yv(nom), W - 1, yv(nom), step=3)
+    order = [f"s{i}" for i in range(len(series))] + [f"n{j}" for j in range(len(nominals))]
+    def style(layer, cx):
+        if not TH.color:
+            return ""
+        return TH.hex(roles[int(layer[1:])]) if layer[0] == "s" else TH.hex("muted") + " dim"
+    return cv.render(order, style)
+
+
+def realized_chart(rb, rows):
+    """Last outcomes vs their p05-p95 band: one cell per outcome; band = left dot column, realized = right dot pair.
+    Cell is red when the realized value is outside its band. Returns (lines, n_outside)."""
+    n = len(rb)
+    cv = Canvas(n, rows)
+    W, H = cv.W, cv.H
+    vals = [v for r in rb for v in (r["p05"], r["p95"], r["realized"])]
+    lo, hi = min(vals), max(vals)
+    yv = lambda v: (hi - v) / (hi - lo) * (H - 1)
+    outside = set()
+    for i, r in enumerate(rb):
+        x = i * cv.px
+        cv.vspan("band", x, yv(r["p95"]), yv(r["p05"]))
+        y = yv(r["realized"])
+        cv.dot("real", x + 1, y)
+        if cv.px > 1:
+            cv.dot("real", x + 1, y + 1 if y + 1 < H else y - 1)
+        if not (r["p05"] <= r["realized"] <= r["p95"]):
+            outside.add(i)
+    def style(layer, cx):
+        if not TH.color:
+            return ""
+        if cx in outside:
+            return TH.hex("down") + (" dim" if layer == "band" else " bold")
+        return TH.hex("deep") if layer == "band" else TH.hex("up") if False else "#e9d5ff"
+    return cv.render(["real", "band"], style), len(outside), (lo, hi)
+
+
 # =============================================================== 4. data feeds
 class FeedError(Exception):
     pass
 
 
 TIMEOUTS = {"markets": 10, "read": 45, "cftc": 30, "short": 30, "insider": 45, "13f": 45, "congress": 45, "forecast": 45,
-            "scorecard": 150, "verify": 150, "screen": 300, "news": 15, "s1": 25, "arms": 15}
+            "scorecard": 150, "verify": 150, "screen": 300, "news": 15, "s1": 25, "arms": 15, "hist": 20, "ledger": 30}
 DEFAULT_TIMEOUT = 10
 SLOW = {"cftc": 6, "short": 6, "13f": 12, "congress": 6, "insider": 6, "scorecard": 30, "verify": 30, "screen": 12,
-        "forecast": 3}       # refresh multiplier: slow-moving sources are refetched less often
+        "forecast": 3, "hist": 3, "ledger": 12}       # refresh multiplier: slow-moving sources are refetched less often
 SHORT_SYMS = ["SPY", "QQQ", "NVDA", "TSLA"]
 
 
@@ -544,6 +1039,7 @@ def feed_args(key):
             "insider": ["insider", p or "NVDA", "--days", "180"], "13f": ["13f", p or "berkshire", "--top", "12"],
             "congress": ["congress", "--days", "45"], "forecast": ["forecast", p or "QQQ"],
             "scorecard": ["scorecard"], "verify": ["verify"], "screen": ["screen"],
+            "hist": ["hist", p or "QQQ", "--range", "6mo", "-n", "70"], "ledger": ["forecast", "score"],
             "read": ["read", "--market"] if p in ("", "market") else ["read", p]}.get(name)
 
 
@@ -807,7 +1303,10 @@ def render_panel(panel, store, width, ctx, t=0.0):
     opts = [store.get(k) for k in panel.opt(ctx)]
     prim = pays[0] if pays else None
     if prim is None or (prim.data is None and prim.error is None):
-        return Rendered("loading", scramble_lines(width, min(panel.rows, 5), t), [cat(("syncing ", "muted", False, True), ("…", "bright"))])
+        anim = t > 0
+        verb = cat((spinner_glyph(t) if anim else ("·" if not TH.ascii else "-"), "accent", True), " ",
+                   shimmer_text(verb_at(t, _h(panel.pid)) + "…", t, speed=14.0) if anim else tx(verb_at(0, _h(panel.pid)) + "…", "bright", bold=True))
+        return Rendered("loading", [verb] + scramble_lines(width, min(panel.rows, 4) - 1, t), [cat(("waiting for feed", "muted", False, True))])
     if prim.data is None:
         return Rendered("error", [cat(("FETCH FAILED ", "down", True), (trunc(prim.error, max(10, width - 13)), "down"))],
                         [cat((trunc(f"{prim.key} at {prim.try_ts.astimezone(ET_TZ):%H:%M:%S} ET" if prim.try_ts else prim.key, width), "muted", False, True))])
@@ -1245,47 +1744,6 @@ def dir_badge(tr):
     return tx("[DIR EDGE]", "bright", bold=True) if tr.get("direction_edge") else tx("[NO EDGE]", "muted", dim=True)
 
 
-def b_vol(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    tr = d.get("track_record") or {}
-    vc = d.get("vol_components") or {}
-    bw = max(8, w - 36)
-    top = max([x for x in (d.get("vol_ann_pct"), vc.get("ewma_ann_pct"), vc.get("realized_1y_ann_pct")) if isnum(x)] + [1]) * 1.25
-    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f"h={d.get('horizon_days')}d", "muted"), tx(f"as of {d.get('as_of')}", "muted"), tx(f"px {f_px(d.get('price'))}", "text"))]
-    lines.append(row(w, (tx("VOL ANN", "muted", dim=True), 9), (tx(f_lvl(d.get("vol_ann_pct"), 2), "bright", bold=True), 8, True), (bar(d.get("vol_ann_pct") / top if isnum(d.get("vol_ann_pct")) else None, bw, "pink"), bw), vol_badge(tr)))
-    lines.append(row(w, (tx("EWMA", "muted", dim=True), 9), (tx(f_lvl(vc.get("ewma_ann_pct"), 2), "text"), 8, True), (bar(vc.get("ewma_ann_pct") / top if isnum(vc.get("ewma_ann_pct")) else None, bw, "accent"), bw)))
-    lines.append(row(w, (tx("REAL 1Y", "muted", dim=True), 9), (tx(f_lvl(vc.get("realized_1y_ann_pct"), 2), "text"), 8, True), (bar(vc.get("realized_1y_ann_pct") / top if isnum(vc.get("realized_1y_ann_pct")) else None, bw, "accent"), bw)))
-    lines.append(row(w, (tx("SKILL", "muted", dim=True), 9), (tx(f_lvl(tr.get("vol_skill_pct"), 1), "text"), 8, True), tx(f"vs best naive │ n={tr.get('n')} origins", "muted")))
-    return lines
-
-
-def b_fan(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    q, qp = d.get("quantiles") or {}, d.get("quantiles_pct") or {}
-    lines = [fan_bar(q, d.get("price"), max(10, w))]
-    lg = "─ p05..p95   █ p25..p75   │ p50   ◆ last close" if not TH.ascii else "- p05..p95   # p25..p75   | p50   * last"
-    lines.append(tx(lg, "muted", dim=True))
-    lines.append(head(("", 6), ("p05", 9, True), ("p25", 9, True), ("p50", 9, True), ("p75", 9, True), ("p95", 9, True), width=w))
-    lines.append(row(w, (tx("PRICE", "muted", dim=True), 6), *[(tx(f_px(q.get(k)), "text"), 9, True) for k in ("p05", "p25", "p50", "p75", "p95")]))
-    lines.append(row(w, (tx("CHG", "muted", dim=True), 6), *[(pct_text(qp.get(k), 2), 9, True) for k in ("p05", "p25", "p50", "p75", "p95")]))
-    return lines
-
-
-def b_probs(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    tr = d.get("track_record") or {}
-    bw = max(8, w - 30)
-    edge = tr.get("direction_edge")
-    lines = []
-    lines.append(row(w, (tx("P(UP)", "muted", dim=not edge), 9), (tx(f_lvl(d.get("p_up_pct"), 2), "text", dim=not edge), 8, True),
-                     (bar(d["p_up_pct"] / 100 if isnum(d.get("p_up_pct")) else None, bw, "accent" if edge else "deep"), bw), dir_badge(tr)))
-    lines.append(row(w, (tx("BASE UP", "muted", dim=True), 9), (tx(f_lvl(d.get("base_rate_up_pct"), 2), "muted"), 8, True), (bar(d["base_rate_up_pct"] / 100 if isnum(d.get("base_rate_up_pct")) else None, bw, "deep"), bw)))
-    for k, lab in (("p_drop10_pct", "P(≤-10%)"), ("p_drop20_pct", "P(≤-20%)")):
-        lines.append(row(w, (tx(lab if not TH.ascii else lab.replace("≤", "<="), "muted", dim=True), 9), (tx(f_lvl(d.get(k), 2), "text", bold=True), 8, True),
-                         (bar(d[k] / 100 if isnum(d.get(k)) else None, bw, "warn"), bw)))
-    return lines
-
-
 def b_track(F, w, ctx):
     d = F[f"forecast:{ctx.sym}"]
     tr = d.get("track_record") or {}
@@ -1321,20 +1779,279 @@ def b_scorecard(F, w, ctx):
 
 
 # ---------- HOME
+def policy_of(d, comp):
+    """(mode, reason) for a forecast component from the JSON `shown_policy` (show|dim|hide) with its stated reason.
+    Falls back to the `useful` flags only when shown_policy is absent."""
+    sp = d.get("shown_policy") or {}
+    raw = sp.get(comp)
+    reason = (sp.get("reasons") or {}).get(comp, "")
+    mode = None
+    if isinstance(raw, str):
+        mode = raw
+    elif isinstance(raw, dict):
+        m = next((raw[k] for k in ("mode", "policy", "show") if isinstance(raw.get(k), str)), None)
+        mode = m if m else ("show" if raw.get("show") is True else ("hide" if raw.get("show") is False else None))
+        reason = raw.get("reason") or reason
+    if mode is None:
+        u = d.get("useful") or {}
+        mode = {"vol": "show" if (u.get("vol") or {}).get("skill") else "dim",
+                "tails": "show" if (u.get("tails") or {}).get("calibrated") else "dim",
+                "direction": "show" if (u.get("direction") or {}).get("edge") else "hide"}.get(comp, "show")
+    return mode if mode in ("show", "dim", "hide") else "dim", reason
+
+
+def mode_badge(comp, mode):
+    lab = {"vol": "VOL", "tails": "TAILS", "direction": "DIR"}[comp]
+    if mode == "show":
+        return tx(f"[{lab} OK]", "bright", bold=True)
+    if comp == "tails" and mode == "dim":
+        return tx("[INDICATIVE]", "warn", bold=True)
+    if comp == "direction":
+        return tx("[NO EDGE]", "muted", dim=True)
+    return tx(f"[{lab} {mode.upper()}]", "muted", dim=True)
+
+
+def _dim_lines(lines):
+    out = []
+    for ln in lines:
+        ln = ln.copy()
+        ln.stylize("dim")
+        out.append(ln)
+    return out
+
+
+def hist_closes(F, sym):
+    h = F.get(f"hist:{sym}")
+    return [b["close"] for b in (h or {}).get("bars", []) if isnum(b.get("close"))]
+
+
+def cone_block(d, closes, w, rows, with_numbers=True):
+    q, qp = d.get("quantiles") or {}, d.get("quantiles_pct") or {}
+    mode, reason = policy_of(d, "tails")
+    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f"px {f_px(d.get('price'))}", "text"), tx(f"as of {d.get('as_of')}", "muted"),
+                 tx(f"h={d.get('horizon_days')}d", "muted"), mode_badge("tails", mode))]
+    if mode == "hide":
+        return lines + [tx("cone hidden by policy", "muted", dim=True)]
+    ch, _ = cone_chart(closes, d.get("fan"), d.get("price"), q, d.get("horizon_days") or 21, w, rows, dim=(mode == "dim"))
+    lines += ch
+    lg = "◆ last close   █ p25-p75   ▒ p10-p90   ░ p05-p95   │ median   ┄ -10% -20% levels" if not TH.ascii else "* last   # p25-p75   + p10-p90   . p05-p95   = median"
+    lines.append(tx(lg, "muted", dim=True))
+    if with_numbers:
+        lines.append(row(w, *[tx(f"{k} {f_px(q.get(k))} ({f_pct(qp.get(k), 1)})", "muted" if k in ("p05", "p95") else "text") for k in ("p05", "p25", "p50", "p75", "p95")]))
+    if reason and mode != "show":
+        lines.append(cat((trunc(f"tails: {reason}", w), "warn", False, True)))
+    return lines
+
+
+def b_cone(F, w, ctx):
+    d = F[f"forecast:{ctx.sym}"]
+    return cone_block(d, hist_closes(F, ctx.sym), w, 13)
+
+
 def b_risk(F, w, ctx):
+    """HOME: QQQ cone (compact) + vol/tail lines for QQQ and SPY. Policy decides what is full strength."""
     lines = []
+    d = F.get("forecast:QQQ")
+    if d:
+        lines += cone_block(d, hist_closes(F, "QQQ"), w, 8, with_numbers=False)
     for sym in ("QQQ", "SPY"):
         d = F.get(f"forecast:{sym}")
         if not d:
             lines.append(cat((f"{sym}: n/a (forecast unavailable)", "muted")))
             continue
+        vm, _ = policy_of(d, "vol")
+        tm, _ = policy_of(d, "tails")
+        dm, _ = policy_of(d, "direction")
+        ln = row(w, (tx(sym, "bright", bold=True), 4), tx(f"VOL {f_lvl(d.get('vol_ann_pct'), 2)}", "pink", bold=True), mode_badge("vol", vm),
+                 tx(("P(≤-10%) " if not TH.ascii else "P(<=-10%) ") + f_lvl(d.get("p_drop10_pct"), 1), "warn"),
+                 tx(("P(≤-20%) " if not TH.ascii else "P(<=-20%) ") + f_lvl(d.get("p_drop20_pct"), 1), "warn"), mode_badge("direction", dm) if dm != "show" else tx(f"P(up) {f_lvl(d.get('p_up_pct'), 1)}", "text"))
+        if vm != "show":
+            ln.stylize("dim")
+        lines.append(ln)
+    return lines
+
+
+def b_vol(F, w, ctx):
+    d = F[f"forecast:{ctx.sym}"]
+    tr, vc = d.get("track_record") or {}, d.get("vol_components") or {}
+    vm, vr = policy_of(d, "vol")
+    tm, tr_ = policy_of(d, "tails")
+    dm, dr = policy_of(d, "direction")
+    bw = max(8, min(30, w - 40))
+    top = max([x for x in (d.get("vol_ann_pct"), vc.get("ewma_ann_pct"), vc.get("realized_1y_ann_pct")) if isnum(x)] + [1]) * 1.25
+    vb = lambda v, role: bar(v / top if isnum(v) else None, bw, role)
+    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f"h={d.get('horizon_days')}d", "muted"), tx(f"as of {d.get('as_of')}", "muted"))]
+    vl = [row(w, (tx("VOL ANN", "muted", dim=True), 9), (tx(f_lvl(d.get("vol_ann_pct"), 2), "pink", bold=True), 8, True), (vb(d.get("vol_ann_pct"), "pink"), bw), mode_badge("vol", vm)),
+          row(w, (tx("EWMA", "muted", dim=True), 9), (tx(f_lvl(vc.get("ewma_ann_pct"), 2), "text"), 8, True), (vb(vc.get("ewma_ann_pct"), "accent"), bw)),
+          row(w, (tx("REAL 1Y", "muted", dim=True), 9), (tx(f_lvl(vc.get("realized_1y_ann_pct"), 2), "text"), 8, True), (vb(vc.get("realized_1y_ann_pct"), "accent"), bw)),
+          row(w, (tx("SKILL", "muted", dim=True), 9), (tx(f_lvl(tr.get("vol_skill_pct"), 1), "text"), 8, True), tx(f"vs best naive │ n={tr.get('n')}", "muted"))]
+    lines += vl if vm != "dim" else _dim_lines(vl)
+    if vm != "show" and vr:
+        lines.append(cat((trunc(f"vol: {vr}", w), "warn", False, True)))
+    lines.append(Text(""))
+    pb = lambda v, role: bar(v / 100 if isnum(v) else None, bw, role)
+    tl = [row(w, (tx("P(≤-10%)" if not TH.ascii else "P(<=-10%)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_drop10_pct"), 2), "text", bold=True), 8, True), (pb(d.get("p_drop10_pct"), "warn"), bw)),
+          row(w, (tx("P(≤-20%)" if not TH.ascii else "P(<=-20%)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_drop20_pct"), 2), "text", bold=True), 8, True), (pb(d.get("p_drop20_pct"), "warn"), bw)),
+          row(w, (tx("TOUCH 10", "muted", dim=True), 9), (tx(f_lvl(d.get("p_touch10_pct"), 2), "text"), 8, True), (pb(d.get("p_touch10_pct"), "deep"), bw)),
+          row(w, (tx("TOUCH 20", "muted", dim=True), 9), (tx(f_lvl(d.get("p_touch20_pct"), 2), "text"), 8, True), (pb(d.get("p_touch20_pct"), "deep"), bw))]
+    mdd = d.get("max_drawdown_pct") or {}
+    if mdd:
+        tl.append(row(w, (tx("MAX DD", "muted", dim=True), 9), tx(f"p50 {f_pct(mdd.get('p50'), 1)}", "text"), tx(f"p75 {f_pct(mdd.get('p75'), 1)}", "text"), tx(f"p95 {f_pct(mdd.get('p95'), 1)}", "warn")))
+    lines += tl if tm == "show" else _dim_lines(tl)
+    lines.append(row(w, mode_badge("tails", tm)) if tm != "show" else Text(""))
+    if tm != "show" and tr_:
+        lines.append(cat((trunc(f"tails: {tr_}", w), "warn", False, True)))
+    if dm == "hide":
+        lines.append(row(w, (tx("DIRECTION", "muted", dim=True), 9), tx("hidden", "muted", dim=True), mode_badge("direction", dm)))
+    else:
+        dl = row(w, (tx("P(UP)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_up_pct"), 2), "text"), 8, True), (pb(d.get("p_up_pct"), "deep" if dm == "dim" else "accent"), bw), mode_badge("direction", dm))
+        lines.append(dl if dm == "show" else _dim_lines([dl])[0])
+        lines.append(row(w, (tx("BASE UP", "muted", dim=True), 9), (tx(f_lvl(d.get("base_rate_up_pct"), 2), "muted"), 8, True), (pb(d.get("base_rate_up_pct"), "deep"), bw)))
+    if dr and dm != "show":
+        lines.append(cat((trunc(f"direction: {dr}", w), "muted", False, True)))
+    return lines
+
+
+def b_density(F, w, ctx):
+    d = F[f"forecast:{ctx.sym}"]
+    dn = d.get("density")
+    tm, tr_ = policy_of(d, "tails")
+    if not dn or not dn.get("edges_pct"):
+        return [tx("n/a (density not in forecast JSON)", "muted", dim=True)]
+    qp = d.get("quantiles_pct") or {}
+    cw = max(20, w)
+    ch, _ = density_chart(dn["edges_pct"], dn["counts"], cw, 5, {k: qp.get(k) for k in ("p05", "p25", "p50", "p75", "p95")}, dim=(tm != "show"))
+    heat = heat_strip(dn["edges_pct"], dn["counts"], cw)
+    lines = [row(w, tx(f"{d.get('horizon_days')}d RETURN DENSITY", "muted", dim=True), tx(f"paths {f_int(dn.get('n_paths'))}", "muted"), tx(f"mean {f_pct(dn.get('mean_pct'), 2)}", "text"),
+                 tx(f"p50 {f_pct(dn.get('p50_pct'), 2)}", "text"), tx(f"skew {f_num(dn.get('skew'), 2)}", "text"))]
+    lines += ch
+    lines.append(heat)
+    lines.append(row(w, *[tx(f"{k} {f_pct(qp.get(k), 1)}", "muted" if k in ("p05", "p95") else "text") for k in ("p05", "p25", "p50", "p75", "p95")]))
+    lines.append(row(w, tx("P(≤-10%) " if not TH.ascii else "P(<=-10%) ", "warn"), tx(f_lvl(d.get("p_drop10_pct"), 2), "warn", bold=True),
+                     tx("  P(≤-20%) " if not TH.ascii else "  P(<=-20%) ", "down"), tx(f_lvl(d.get("p_drop20_pct"), 2), "down", bold=True), tx("  ■ ≤-10%  ■ ≤-20%" if not TH.ascii else "", "muted", dim=True)))
+    if tm != "show" and tr_:
+        lines.append(cat((trunc(f"tails: {tr_}", w), "warn", False, True)))
+    return lines
+
+
+def _sub(label, width, extra=""):
+    t = cat((label, "muted", True), (" " + extra if extra else "", "muted", False, True), " ")
+    n = max(0, width - len(t.plain))
+    return cat(t, (("─" if not TH.ascii else "-") * n, "border"))
+
+
+def _hcat(blocks, widths, gutter=3):
+    n = max(len(b) for b in blocks)
+    out = []
+    for i in range(n):
+        ln = Text(no_wrap=True, overflow="crop")
+        for k, (b, wd) in enumerate(zip(blocks, widths)):
+            if k:
+                ln.append(" " * gutter)
+            t = b[i].copy() if i < len(b) else Text("")
+            t.truncate(wd, overflow="crop")
+            ln.append_text(t)
+            ln.append(" " * (wd - len(t.plain)))
+        out.append(ln)
+    return out
+
+
+def calib_blocks(d, wl, wr):
+    c = d.get("calibration")
+    rel = (c.get("reliability") or {})
+    series = []
+    for key, role in (("p_up", "bright"), ("p_drop10", "warn")):
+        pts = [(_unit(r["p_pred_mean"]), _unit(r["p_real"])) for r in rel.get(key, []) if isnum(r.get("p_pred_mean")) and isnum(r.get("p_real"))]
+        if pts:
+            series.append((pts, role))
+    A = [_sub("RELIABILITY", wl, "pred → real")]
+    if series:
+        rl, hi = reliability_chart(series, max(10, wl - 2), 7)
+        A += rl
+        A.append(row(wl, tx("● P(up)", "bright", bold=True), tx("● P(≤-10%)", "warn", bold=True), tx(f"axis 0-{hi * 100:.0f}%  ╌ ideal", "muted", dim=True)) if not TH.ascii else tx("P(up) P(<=-10%)", "muted"))
+        bw = max(6, min(18, (wl - 34) // 2))
+        A.append(row(wl, (tx("P(up) bins", "muted", dim=True), 11), (tx("pred", "muted", dim=True), 6 + bw + 1), tx("real", "muted", dim=True)))
+        for r in rel.get("p_up", [])[:6]:
+            pu, ru = _unit(r.get("p_pred_mean")), _unit(r.get("p_real"))
+            A.append(row(wl, (tx(f"n={r.get('n')}", "muted"), 11), (tx(f_lvl(r.get("p_pred_mean"), 1), "text"), 6, True), (bar(pu / hi if isnum(pu) else None, bw, "deep"), bw),
+                         (tx(f_lvl(r.get("p_real"), 1), "text", bold=True), 6, True), (bar(ru / hi if isnum(ru) else None, bw, "bright"), bw)))
+    else:
+        A.append(tx("n/a", "muted", dim=True))
+    pit = c.get("pit_hist") or {}
+    cnt = pit.get("counts") or []
+    B = [_sub("PIT HISTOGRAM", wr, f"n={c.get('n')}")]
+    if cnt:
+        exp = sum(cnt) / len(cnt)
+        B += hbars(cnt, max(10, (wr // len(cnt)) * len(cnt)), 5, expected=exp)
+        B.append(row(wr, tx(f"uniform = {exp:.1f}/bin", "muted", dim=True), tx(f"chi2 {f_num(pit.get('chi2'), 1)}", "text"), tx(f"p {pit.get('chi2_p'):.1e}" if isnum(pit.get("chi2_p")) else "p n/a", "text"),
+                     tx("uniform" if pit.get("uniform_ok") else "NOT uniform", "up" if pit.get("uniform_ok") else "warn", bold=True)))
+    cr = c.get("coverage_rolling") or []
+    C = [_sub("ROLLING BAND COVERAGE", wl, "vs nominal")]
+    if len(cr) >= 2:
+        s90, s50 = [x["cov90"] for x in cr], [x["cov50"] for x in cr]
+        lo_, hi_ = min(s50 + [50.0]) - 4, max(s90 + [90.0]) + 4
+        C += line_chart([s90, s50], max(10, wl - 2), 5, lo_, hi_, nominals=(90.0, 50.0), roles=("bright", "pink"))
+        C.append(row(wl, tx(f"cov90 {f_lvl(cr[-1]['cov90'], 1)}", "bright", bold=True), tx("nom 90", "muted"), tx(f"cov50 {f_lvl(cr[-1]['cov50'], 1)}", "pink", bold=True), tx("nom 50", "muted"), tx(f"{cr[0]['date'][:4]}-{cr[-1]['date'][:4]}", "muted", dim=True)))
+    D = [_sub("LAST OUTCOMES vs p05-p95", wr)]
+    rb = c.get("realized_vs_band") or []
+    if rb:
+        rc, nout, (lo2, hi2) = realized_chart(rb, 6)
+        pad = " " * max(0, (wr - len(rb)) // 2)
+        D += [cat(pad, x) for x in rc]
+        D.append(row(wr, tx(f"{nout} of {len(rb)} outside band", "down" if nout else "up", bold=True), tx(f"{rb[0]['date'][:7]} → {rb[-1]['date'][:7]}", "muted"), tx(f"scale {f_pct(lo2, 0)}..{f_pct(hi2, 0)}", "muted", dim=True)))
+    return A, B, C, D
+
+
+def b_calib(F, w, ctx):
+    d = F[f"forecast:{ctx.sym}"]
+    if not d.get("calibration"):
+        return [tx(f"n/a: no calibration cache for {ctx.sym} (run: mt forecast-eval {ctx.sym})", "muted", dim=True)]
+    two = w >= 96
+    wl = (w - 3) // 2 if two else w
+    wr = w - 3 - wl if two else w
+    A, B, C, D = calib_blocks(d, wl, wr)
+    if two:
+        return _hcat([A, B], [wl, wr]) + [Text("")] + _hcat([C, D], [wl, wr])
+    return A + [Text("")] + B + [Text("")] + C + [Text("")] + D
+
+
+def b_acc_track(F, w, ctx):
+    lines = []
+    bw = max(8, min(24, w - 46))
+    for sym in ("QQQ", "SPY"):
+        d = F.get(f"forecast:{sym}")
+        if not d:
+            lines.append(cat((f"{sym}: n/a", "muted")))
+            continue
         tr = d.get("track_record") or {}
-        q = d.get("quantiles") or {}
-        lines.append(row(w, tx(sym, "bright", bold=True), tx(f"VOL {f_lvl(d.get('vol_ann_pct'), 2)}", "pink", bold=True), vol_badge(tr), tx(f"h{d.get('horizon_days')}d", "muted"), tx(f"px {f_px(d.get('price'))}", "text")))
-        lines.append(fan_bar(q, d.get("price"), w))
-        lines.append(row(w, tx(f"p05 {f_px(q.get('p05'))}", "muted"), tx(f"p50 {f_px(q.get('p50'))}", "text"), tx(f"p95 {f_px(q.get('p95'))}", "muted")))
-        lines.append(row(w, tx(("P(≤-10%) " if not TH.ascii else "P(<=-10%) ") + f_lvl(d.get("p_drop10_pct"), 1), "warn"), tx(("P(≤-20%) " if not TH.ascii else "P(<=-20%) ") + f_lvl(d.get("p_drop20_pct"), 1), "warn"),
-                         tx(f"P(up) {f_lvl(d.get('p_up_pct'), 1)}", "text", dim=not tr.get("direction_edge")), dir_badge(tr)))
+        vm, _ = policy_of(d, "vol")
+        tm, _ = policy_of(d, "tails")
+        lines.append(row(w, tx(sym, "bright", bold=True), tx(f"n={tr.get('n')} origins", "muted"), tx(f"{tr.get('first_origin')}..{tr.get('last_origin')}", "muted"), mode_badge("vol", vm), mode_badge("tails", tm)))
+        for k, nom, lab in (("coverage_90_pct", 90.0, "COV 90"), ("coverage_50_pct", 50.0, "COV 50")):
+            v = tr.get(k)
+            lines.append(row(w, (tx(lab, "muted", dim=True), 7), (tx(f_lvl(v, 1), "text", bold=True), 7, True), (range_pos(v, 0, 100, bw, "pink") if False else bar(v / 100 if isnum(v) else None, bw, "accent"), bw), tx(f"nominal {nom:.0f}", "muted")))
+        ci = tr.get("vol_skill_ci_pct") or [None, None]
+        lines.append(row(w, (tx("VOL SKILL", "muted", dim=True), 10), tx(f_lvl(tr.get("vol_skill_pct"), 1), "text", bold=True), tx(f"CI [{f_num(ci[0], 1)}, {f_num(ci[1], 1)}]", "muted")))
+        lines.append(row(w, (tx("BRIER SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("brier_skill_pct"), 1), "text", bold=True), mode_badge("direction", policy_of(d, "direction")[0])))
+        lines.append(Text(""))
+    return lines[:-1] if lines else lines
+
+
+def b_ledger(F, w, ctx):
+    d = F["ledger"]
+    nm, npend = d.get("n_matured"), d.get("n_pending")
+    lines = [row(w, tx("MATURED", "muted", dim=True), tx(f_int(nm), "bright", bold=True), tx("PENDING", "muted", dim=True), tx(f_int(npend), "text", bold=True),
+                 tx("need ≥30 matured to conclude", "muted", dim=True) if (nm or 0) < 30 else tx("", "muted"))]
+    rows_ = d.get("rows") or []
+    if rows_:
+        keys = [k for k, v in rows_[0].items() if not isinstance(v, (dict, list))][:6]
+        lines.append(head(*[(k, 11) for k in keys], width=w))
+        for r in rows_[:10]:
+            lines.append(row(w, *[(tx(trunc(f_num(r.get(k), 2) if isinstance(r.get(k), float) else r.get(k), 11), "text"), 11) for k in keys]))
+    else:
+        lines.append(tx("no scored forecasts yet", "muted", dim=True))
+    for p in (d.get("pending") or [])[:6]:
+        lines.append(cat((trunc("pending " + " ".join(str(v) for v in p.values() if not isinstance(v, (dict, list))), w), "muted", False, True)))
     return lines
 
 
@@ -1476,7 +2193,7 @@ def b_screen(F, w, ctx):
 
 # ---------- tag strip (mt read)
 AREAS = {"home": None, "markets": {"risk", "vol", "flow"}, "macro": {"rates", "vol", "risk"}, "flows": {"positioning", "flow"},
-         "forecast": {"vol", "risk"}, "s1": {"s1", "events"}, "calendar": {"events"}, "verify": set(), "screen": {"flow", "risk"}}
+         "forecast": {"vol", "risk"}, "s1": {"s1", "events"}, "calendar": {"events"}, "accuracy": set(), "screen": {"flow", "risk"}}
 
 
 def tag_strip(read_payload, tab, width):
@@ -1508,9 +2225,9 @@ PANELS = [
     P("tape", "TAPE", "home", ["markets"], b_tape, span=True, rows=1, warn=False),
     P("s1g", "S1 EXIT GAUGE", "home", ["s1"], b_s1_gauge, rows=7),
     P("events", "EVENT RISK 7D", "home", ["cal"], b_events, rows=5),
-    P("risk", "RISK / VOL FORECAST", "home", ["forecast:QQQ"], b_risk, opt=["forecast:SPY"], rows=8),
+    P("risk", "RISK CONE QQQ / VOL", "home", ["forecast:QQQ"], b_risk, opt=["forecast:SPY", "hist:QQQ"], span=True, rows=13),
     P("regime", "RATES REGIME", "home", ["macro"], b_regime, rows=6),
-    P("extremes", "POSITIONING EXTREMES", "home", ["cftc"], b_extremes, span=True, rows=5),
+    P("extremes", "POSITIONING EXTREMES", "home", ["cftc"], b_extremes, rows=6),
     P("quotes", "QUOTES", "markets", ["markets"], b_quotes, span=True, rows=10),
     P("ranges", "52W / DAY RANGE", "markets", ["markets"], b_ranges, span=True, rows=10, warn=False),
     P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, span=True, rows=12),
@@ -1522,18 +2239,20 @@ PANELS = [
     P("insider", lambda c: f"INSIDER {c.insider}", "flows", lambda c: [f"insider:{c.insider}"], b_insider, rows=6),
     P("congress", "CONGRESS TRADES", "flows", ["congress"], b_congress, rows=8),
     P("13f", lambda c: f"13F {trunc(c.filer.upper(), 14)}", "flows", lambda c: [f"13f:{c.filer}"], b_13f, rows=12),
-    P("f_vol", lambda c: f"VOL FORECAST {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_vol, rows=6, warn=False),
-    P("f_fan", lambda c: f"RETURN FAN {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_fan, rows=6, warn=False),
-    P("f_prob", "PROBABILITIES", "forecast", lambda c: [f"forecast:{c.sym}"], b_probs, rows=5, warn=False),
-    P("f_track", "TRACK RECORD", "forecast", lambda c: [f"forecast:{c.sym}"], b_track, rows=6),
-    P("f_score", "SCORECARD", "forecast", ["scorecard"], b_scorecard, span=True, rows=8),
+    P("f_cone", lambda c: f"PROBABILITY CONE {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_cone, opt=lambda c: [f"hist:{c.sym}"], span=True, rows=16, warn=False),
+    P("f_vol", lambda c: f"VOL + TAIL RISK {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_vol, rows=14),
+    P("f_dens", lambda c: f"RETURN DENSITY {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_density, rows=14, warn=False),
+    P("f_calib", lambda c: f"CALIBRATION {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_calib, span=True, rows=16, warn=False),
+    P("acc_verify", "MT VERIFY (CROSS-SOURCE)", "accuracy", ["verify"], b_verify, span=True, rows=13),
+    P("acc_track", "FORECAST TRACK RECORD", "accuracy", ["forecast:QQQ"], b_acc_track, opt=["forecast:SPY"], rows=14, warn=False),
+    P("acc_ledger", "FORWARD LEDGER", "accuracy", ["ledger"], b_ledger, rows=6),
+    P("acc_score", "SIGNAL SCORECARD", "accuracy", ["scorecard"], b_scorecard, span=True, rows=8),
     P("s1_full", "S1 EXIT GAUGE", "s1", ["s1"], lambda F, w, c: b_s1_gauge(F, w, c, full=True), rows=9),
     P("s1_next", "MONTH-END CHECK", "s1", ["s1"], b_s1_next, rows=5, warn=False),
     P("arms", "ARMS A-I (PAPER)", "s1", ["arms"], b_arms, span=True, rows=10),
     P("s1_dc", "DATA CHECK", "s1", ["s1"], b_datacheck, span=True, rows=3, warn=False),
     P("cal", "ECONOMIC CALENDAR 14D", "calendar", ["cal"], b_cal, rows=10),
     P("news", "NEWS", "calendar", ["news"], b_news, rows=8),
-    P("verify", "MT VERIFY", "verify", ["verify"], b_verify, span=True, rows=12),
     P("screen", "RANKED SCREEN", "screen", ["screen"], b_screen, span=True, rows=14),
 ]
 PANEL_BY_ID = {p.pid: p for p in PANELS}
@@ -1552,45 +2271,37 @@ def tab_feeds(tab, ctx):
                 if k not in keys:
                     keys.append(k)
     rk = READ_KEY_FOR_TAB(tab, ctx)
-    if tab != "verify" and rk not in keys:
+    if tab != "accuracy" and rk not in keys:
         keys.append(rk)
     return keys
 
 
 # =============================================================== static frames (--once) and page layout
-def box_chars():
-    return ("+", "-", "|", "+", "+", "+") if TH.ascii else ("╭", "─", "│", "╮", "╰", "╯")
+GUT = 3                  # gutter between columns
 
 
-def frame(title, rendered, width, t=0.0, seed=1):
-    """Bordered panel as list[Text], exactly `width` cells wide. Border: purple (ok), amber (stale), red (error)."""
-    tl, hz, vt, tr, bl, br = box_chars()
-    role = {"stale": "warn", "error": "down"}.get(rendered.state, "border")
-    bst = TH.style(role)
-    inner = width - 4
-    head_t = cat((tl + hz + " ", bst), (title, "bright", True),
-                 (f" {'‹STALE›' if not TH.ascii else '<STALE>'}" if rendered.state == "stale" else "", "warn", True), " ")
-    orn_n = max(0, width - len(head_t.plain) - 2)
-    top = cat(head_t, ornament(min(orn_n, 8), t, seed), (hz * (orn_n - min(orn_n, 8)) + hz + tr, bst)) if orn_n >= 0 else cat((tl + hz * (width - 2) + tr, bst))
-    top.truncate(width, overflow="crop")
-    out = [top]
+def panel_block(title, rendered, width, t=0.0, seed=1, anim=False, sync_t0=None):
+    """Panel as list[Text], exactly `width` cells: a title rule (spinner/shimmer while loading), the body, the footer.
+    No box: hierarchy comes from the rule and negative space."""
+    out = [title_row(title, rendered.state, width, t, seed, anim, sync_t0)]
     for ln in rendered.all_lines():
         ln = ln.copy()
-        ln.truncate(inner, overflow="crop")
-        pad = inner - len(ln.plain)
-        out.append(cat((vt + " ", bst), ln, " " * pad, (" " + vt, bst)))
-    orn = ornament(5, t, seed + 3)
-    out.append(cat((bl + hz * (width - 9 - 1), bst), " ", orn, " ", (hz + br, bst)))
+        ln.truncate(width, overflow="crop")
+        ln.append(" " * (width - len(ln.plain)))
+        out.append(ln)
     return out
 
 
-def side_by_side(left, right, wl, wr):
+frame = panel_block
+
+
+def side_by_side(left, right, wl, wr, gutter=GUT):
     n = max(len(left), len(right))
     out = []
     for i in range(n):
         a = left[i] if i < len(left) else Text(" " * wl)
         b = right[i] if i < len(right) else Text(" " * wr)
-        out.append(cat(a, " ", b))
+        out.append(cat(a, " " * gutter, b))
     return out
 
 
@@ -1603,39 +2314,76 @@ def tab_bar(active, width):
 
 
 def banner_line(width, t=99.0, anim=False, tag=""):
-    """Header: shimmering glyph ornament, decoded title, ornament fill, static tag (mode)."""
+    """Header: shimmering glyph ornament, decoded title with a travelling highlight, ornament fill, static tag (mode)."""
     cells = banner_cells(t) if anim else [(c, None, "final") for c in TITLE]
-    title = cells_text(cells, t if anim else 0.0)
+    title = cells_text(cells, t if anim else 0.0, sweep=anim)
     tagt = tx(f" {tag} ", "bright", bold=True) if tag else Text("")
     left_n = 6
     mid = width - left_n - len(TITLE) - len(tagt.plain) - 4
     return cat(ornament(left_n, t if anim else 0.0, 2), " ", title, " ", ornament(max(0, mid), t if anim else 0.0, 4), " ", tagt)
 
 
-def layout_tab(tab, store, width, ctx, t=0.0):
+MKT_STATE = {"open": "OPEN", "pre": "PRE", "post": "AFTER", "closed": "CLOSED", "24h": "24H"}
+
+
+def market_state_of(store):
+    """Market state label taken from the markets feed (SPY row); 'n/a' without data. Never guessed from the clock."""
+    p = store.get("markets")
+    rows = ((p.data or {}).get("rows") or []) if p is not None else []
+    st = next((r.get("market_state") for r in rows if r.get("symbol") == "SPY"), None) or (rows[0].get("market_state") if rows else None)
+    return MKT_STATE.get(st, "n/a")
+
+
+def feed_counts(store):
+    ok = sum(1 for p in store.values() if p.data is not None and not p.error)
+    err = sum(1 for p in store.values() if p.error)
+    return ok, err, sum(1 for p in store.values() if p.data is None and not p.error)
+
+
+def rail_text(width, store, ctx, t=0.0, anim_label="", mode="", rain=True):
+    """Compact status rail: ET clock, market state, feeds ok/err, animation state; free cells carry sparse rain."""
+    now = ctx.now.astimezone(ET_TZ)
+    ok, err, load = feed_counts(store)
+    sep = (" │ " if not TH.ascii else " | ", "border")
+    parts = [cat(((mode + " ") if mode else "", "bright", True), (f"{now:%a %d %b %H:%M:%S} ET", "text")), cat(("MKT ", "muted", False, True), (market_state_of(store), "bright", True)),
+             cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)), *([(f" {load} sync", "muted", False, True)] if load else [])),
+             cat((anim_label, "muted", False, True))]
+    out = Text(no_wrap=True, overflow="crop")
+    for i, pt in enumerate(parts):
+        out.append_text(cat(*([sep] if i else []), pt))
+    free = width - len(out.plain) - 2
+    if free > 4:
+        out.append("  ")
+        out.append_text(rain_text(free, t) if rain else Text(" " * free))
+    out.truncate(width, overflow="crop")
+    return out
+
+
+def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
     """Whole tab as list[Text] (used by --once and tests): tag strip, then panels in 1 or 2 columns."""
     lines = list(tag_strip(store.get(READ_KEY_FOR_TAB(tab, ctx)), tab, width))
     wide = width >= 120
-    colw = (width - 1) // 2
+    colw = (width - GUT) // 2
+    colr = width - GUT - colw
     pend = None
-    def emit_single(p, w):
-        r = render_panel(p, store, w - 4, ctx, t)
-        return frame(panel_title(p, ctx), r, w, t, seed=_h(p.pid) % 97)
+
+    def one(p, w):
+        return panel_block(panel_title(p, ctx), render_panel(p, store, w, ctx, t), w, t, seed=_h(p.pid) % 97, anim=anim)
     for p in [q for q in PANELS if q.tab == tab]:
         if not wide:
-            lines += emit_single(p, width)
+            lines += [Text("")] + one(p, width)
         elif p.span:
             if pend is not None:
-                lines += emit_single(pend, width)
+                lines += [Text("")] + one(pend, width)
                 pend = None
-            lines += emit_single(p, width)
+            lines += [Text("")] + one(p, width)
         elif pend is None:
             pend = p
         else:
-            lines += side_by_side(emit_single(pend, colw), emit_single(p, width - 1 - colw), colw, width - 1 - colw)
+            lines += [Text("")] + side_by_side(one(pend, colw), one(p, colr), colw, colr)
             pend = None
     if pend is not None:
-        lines += emit_single(pend, width)
+        lines += [Text("")] + one(pend, width)
     return lines
 
 
@@ -1659,15 +2407,17 @@ def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
     ctx = Ctx(now=now or (DEMO_NOW if demo else None), demo=demo, sym=sym, tab=tab)
     store = collect(tab_feeds(tab, ctx), demo, (lambda: ctx.now))
     mode = "DEMO" if demo else "LIVE"
-    out = [banner_line(width, anim=False, tag=mode), rain_text(width, 4.2), tab_bar(tab, width)]
+    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 4.2, "anim off"), tab_bar(tab, width)]
     out += layout_tab(tab, store, width, ctx)
     return out
 
 
 def print_once(tab, width, demo, sym="QQQ", theme="purple"):
     set_theme(theme)
-    lines = render_once(tab, width, demo, sym)
     ansi = TH.color and color_enabled()
+    if not ansi:
+        set_theme(theme, color=False, ascii_=TH.ascii)      # piped / MT_COLOR=0: no escapes, so shade-by-pattern instead of by color
+    lines = render_once(tab, width, demo, sym)
     con = Console(width=width, force_terminal=ansi, color_system="truecolor" if ansi and os.environ.get("COLORTERM", "") in ("truecolor", "24bit") else ("auto" if ansi else None),
                   no_color=not ansi, highlight=False, legacy_windows=False, emoji=False)
     for ln in lines:
@@ -1689,7 +2439,7 @@ def make_app_class():
     from textual import on, work
     from textual.app import App, ComposeResult
     from textual.binding import Binding
-    from textual.containers import Grid, Horizontal, VerticalScroll
+    from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
     from textual.screen import ModalScreen
     from textual.widget import Widget
     from textual.widgets import Input, Static, TabbedContent, TabPane
@@ -1706,14 +2456,16 @@ def make_app_class():
 
         def render(self):
             a = self.app.anim
-            return banner_line(self.size.width, a.t, a.enabled, self.app.mode_tag)
+            return banner_line(self.size.width, a.t, a.enabled and not self.app.paused, self.app.mode_tag)
 
-    class Rain(Widget):
-        DEFAULT_CSS = "Rain { height: 1; }"
+    class Rail(Widget):
+        """Top status rail: ET clock, market state, feeds ok/err, animation state; free cells carry sparse rain."""
+        DEFAULT_CSS = "Rail { height: 1; }"
 
         def render(self):
-            a = self.app.anim
-            return rain_text(self.size.width, a.t if a.enabled else 4.2)
+            a, app = self.app.anim, self.app
+            lab = "anim on" if (a.enabled and not app.paused) else ("anim paused" if a.enabled else f"anim off{(' (' + a.reason + ')') if a.reason else ''}")
+            return rail_text(self.size.width, app.store, app.ctx, a.t if a.enabled else 4.2, lab, "", rain=True)
 
     class TagStrip(Widget):
         DEFAULT_CSS = "TagStrip { height: auto; padding: 0 1; }"
@@ -1731,12 +2483,26 @@ def make_app_class():
         def render(self):
             return Text("\n").join(self._lines(self.size.width or 40))
 
-    class DataPanel(Widget):
-        DEFAULT_CSS = "DataPanel { height: auto; }"
+    class PanelTitle(Widget):
+        """Title rule of a panel. Decorative widget: spinner + shimmer while loading, one shimmer pass on data arrival."""
+        DEFAULT_CSS = "PanelTitle { height: 1; }"
 
         def __init__(self, panel, **kw):
             super().__init__(**kw)
-            self.panel, self._sync_t0, self._cache = panel, None, None
+            self.panel, self.state, self.sync_t0 = panel, "loading", None
+
+        def render(self):
+            a = self.app.anim
+            on = a.enabled and not self.app.paused
+            return title_row(panel_title(self.panel, self.app.ctx), self.state, self.size.width or 40, a.t if on else 0.0, _h(self.panel.pid) % 97, on, self.sync_t0)
+
+    class DataPanel(Widget):
+        """Panel body: render_panel() output only."""
+        DEFAULT_CSS = "DataPanel { height: auto; }"
+
+        def __init__(self, panel, title_w=None, **kw):
+            super().__init__(**kw)
+            self.panel, self.title_w, self._cache, self._state = panel, title_w, None, "loading"
 
         def keys(self):
             c = self.app.ctx
@@ -1750,10 +2516,13 @@ def make_app_class():
             loading = not pays or pays[0] is None or (pays[0].data is None and pays[0].error is None)
             key = (width, tuple((p.version if p else -1) for p in pays), c.sym, c.insider, c.filer, int(c.now.timestamp() // 15),
                    int(a.anim.t * 8) if (loading and a.anim.enabled) else 0)
-            if self._cache and self._cache[0] == key:
-                return self._cache[1]
+            if self._cache is None or self._cache.get("k") != key[1:]:
+                self._cache = {"k": key[1:]}
+            hit = self._cache.get(width)
+            if hit is not None:
+                return hit
             r = render_panel(self.panel, a.store, max(10, width), c, a.anim.t if a.anim.enabled else 0.0)
-            self._cache = (key, r)
+            self._cache[width] = r
             return r
 
         def get_content_height(self, container, viewport, width):
@@ -1770,26 +2539,33 @@ def make_app_class():
         def refresh_state(self):
             """Called on data/selection change (NOT on animation ticks)."""
             r = self._r(self.size.width or 40)
+            self._state = r.state
             for c in ("stale", "error", "loading"):
                 self.set_class(r.state == c, f"-{c}")
-            self._sync_t0 = self.app.anim.t if (r.state in ("ok", "stale") and self.app.anim.enabled) else None
+            if self.title_w is not None:
+                self.title_w.state = r.state
+                self.title_w.sync_t0 = self.app.anim.t if (r.state in ("ok", "stale") and self.app.anim.enabled) else None
+                self.title_w.refresh()
             self.refresh(layout=True)
-            self.tick(self.app.anim.t)
 
         def tick(self, t):
-            """Decorative only: border title ornament, sync-chip decode, loading placeholder frame."""
-            a = self.app
-            st = getattr(self, "_state", "loading")
-            title = cat((" " + panel_title(self.panel, a.ctx) + " ", "bright", True), (("‹STALE› " if st == "stale" else ""), "warn", True),
-                        ornament(6, t if a.anim.enabled else 0.0, _h(self.panel.pid) % 97))
-            self.border_title = title
-            if self._sync_t0 is not None and t - self._sync_t0 < decode_end("SYNC OK"):
-                sub = cat(cells_text(decode_cells("SYNC OK", t - self._sync_t0, seed=5), t), " ")
-            else:
-                sub = cat(ornament(5, t if a.anim.enabled else 0.0, _h(self.panel.pid, 1) % 97), " ")
-            self.border_subtitle = sub
-            if st == "loading":
+            """Decorative only: title shimmer/spinner and the loading placeholder frame."""
+            if self.title_w is not None:
+                self.title_w.refresh()
+            if self._state == "loading":
                 self.refresh()
+
+    class PanelBox(Vertical):
+        DEFAULT_CSS = "PanelBox { height: auto; }"
+
+        def __init__(self, panel, **kw):
+            super().__init__(**kw)
+            self.panel = panel
+
+        def compose(self):
+            tw = PanelTitle(self.panel)
+            yield tw
+            yield DataPanel(self.panel, tw, id=f"b-{self.panel.pid}")
 
     class HelpScreen(ModalScreen):
         BINDINGS = [Binding("escape,question_mark,q,enter", "app.pop_screen", "close")]
@@ -1797,7 +2573,7 @@ def make_app_class():
 
         def compose(self):
             yield Static("\n".join([
-                "KEYS", "", "1-9   home markets macro flows forecast s1 cal verify screen", "r     refresh tab      a  animation on/off",
+                "KEYS", "", "1-9   home markets macro flows forecast s1 cal accuracy screen", "r     refresh tab      a  animation on/off",
                 "/     symbol box       tab/Enter/Esc  inputs", "?     help             q  quit", "",
                 "bars  █▉▊▋▌▍▎▏ eighths   │ zero line   ◆ last/price", "only ornaments animate; data is never animated"]))
 
@@ -1806,12 +2582,8 @@ def make_app_class():
 
         def render(self):
             a = self.app
-            now = a.ctx.now.astimezone(ET_TZ)
-            nerr = sum(1 for p in a.store.values() if p.error)
-            anim = "anim on" if (a.anim.enabled and not a.paused) else ("anim paused" if a.anim.enabled else f"anim off{(' (' + a.anim.reason + ')') if a.anim.reason else ''}")
-            return cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("?", "bright", True), " help ",
-                       ("│ ", "border"), (f"{now:%Y-%m-%d %H:%M:%S} ET", "text"), (" │ ", "border"), (anim, "muted"), (" │ ", "border"),
-                       (f"refresh {a.refresh_s}s", "muted"), (f" │ feeds {len(a.store)} err {nerr}", "down" if nerr else "muted"))
+            return cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("/", "bright", True), " symbol ", ("?", "bright", True), " help ",
+                       ("│ ", "border"), (f"refresh {a.refresh_s}s", "muted"), (" │ ", "border"), (f"tab {a.active_tab}", "muted"))
 
     class MTUI(App):
         TITLE = "mt ui"
@@ -1841,22 +2613,27 @@ def make_app_class():
         # ---- composition
         def compose(self) -> ComposeResult:
             yield Banner()
-            yield Rain()
+            yield Rail()
             with TabbedContent(initial=f"tab-{self.start_tab}"):
                 for i, t in enumerate(TABS, 1):
                     with TabPane(f"{i} {TAB_LABEL[t]}", id=f"tab-{t}"):
                         yield TagStrip(t, id=f"strip-{t}")
                         if t == "forecast":
-                            yield self._titled(Input(value=self.ctx.sym, placeholder="symbol", id="in-sym", max_length=12), "SYMBOL  (/ focus, Enter apply)")
+                            with Horizontal(classes="inrow"):
+                                yield Static("SYMBOL ›", classes="lab")
+                                yield Input(value=self.ctx.sym, placeholder="symbol", id="in-sym", max_length=12)
+                                yield Static("/ focus · Enter apply", classes="hint")
                         if t == "flows":
-                            with Horizontal(classes="inputs"):
-                                yield self._titled(Input(value=self.ctx.insider, placeholder="insider ticker", id="in-insider", max_length=12), "INSIDER TICKER")
-                                yield self._titled(Input(value=self.ctx.filer, placeholder="13F filer (name or CIK)", id="in-filer", max_length=40), "13F FILER")
+                            with Horizontal(classes="inrow"):
+                                yield Static("INSIDER ›", classes="lab")
+                                yield Input(value=self.ctx.insider, placeholder="ticker", id="in-insider", max_length=12)
+                                yield Static("13F FILER ›", classes="lab")
+                                yield Input(value=self.ctx.filer, placeholder="name or CIK", id="in-filer", max_length=40)
                         with VerticalScroll():
                             with Grid(classes="grid"):
                                 for p in PANELS:
                                     if p.tab == t:
-                                        yield DataPanel(p, id=f"p-{p.pid}", classes="span" if p.span else "")
+                                        yield PanelBox(p, id=f"p-{p.pid}", classes="span" if p.span else "")
             yield StatusBar()
 
         @property
@@ -1870,10 +2647,10 @@ def make_app_class():
             self.stylesheet.add_source(self.css_text, read_from=("mt-ui", "css"))
             self.stylesheet.reparse()
             self.screen.set_class(self.size.width >= 120, "wide")
-            self._deco = [self.query_one(Banner), self.query_one(Rain)]
+            self._deco = [self.query_one(Banner), self.query_one(Rail)]
             self._status = self.query_one(StatusBar)
             self.set_interval(1.0 / 10, self.anim_tick)
-            self.set_interval(1.0, self._status.refresh)
+            self.set_interval(1.0, self._deco[1].refresh)
             self.set_interval(self.refresh_s, self.refresh_active)
             self.load_tab(self.start_tab)
             self.load_tab("home") if self.start_tab != "home" else None
@@ -1946,6 +2723,7 @@ def make_app_class():
         def tab_changed(self, event):
             self.ctx.tab = self.active_tab
             self.load_tab(self.active_tab)
+            self._status.refresh()
 
         def action_refresh(self):
             self.load_tab(self.active_tab, force=True)
@@ -1957,6 +2735,7 @@ def make_app_class():
                 self.anim.enabled, self.anim.reason, self.anim.slow = True, "", 0
                 self.anim.t0 = time.perf_counter() - self.anim.t
             self._status.refresh()
+            self._deco[1].refresh()
 
         def action_help(self):
             self.push_screen(HelpScreen())
@@ -2008,31 +2787,32 @@ def make_app_class():
             return True
 
     _APP["cls"] = MTUI
-    _APP["classes"] = dict(Banner=Banner, Rain=Rain, DataPanel=DataPanel, TagStrip=TagStrip, StatusBar=StatusBar, Anim=Anim)
+    _APP["classes"] = dict(Banner=Banner, Rail=Rail, DataPanel=DataPanel, PanelTitle=PanelTitle, PanelBox=PanelBox, TagStrip=TagStrip, StatusBar=StatusBar, Anim=Anim)
     return MTUI
 
 
 CSS = """
 Screen { background: $bg; color: $text; }
 Screen.wide .grid { grid-size: 2; }
-.grid { layout: grid; grid-size: 1; grid-gutter: 0 1; grid-rows: auto; height: auto; padding: 0 0; }
-DataPanel { border: round $border; background: $surface; padding: 0 1; margin: 0 0 0 0; border-title-align: left; border-subtitle-align: right; }
-DataPanel.-stale { border: round $warn; }
-DataPanel.-error { border: round $down; }
-DataPanel.-loading { border: round $accent; }
-Screen.wide DataPanel.span { column-span: 2; }
+.grid { layout: grid; grid-size: 1; grid-gutter: 0 3; grid-rows: auto; height: auto; padding: 0 1; }
+PanelBox { margin: 1 0 0 0; }
+DataPanel { background: $bg; padding: 0; }
+PanelTitle { background: $bg; }
+Screen.wide PanelBox.span { column-span: 2; }
+Banner, Rail { background: $bg; padding: 0 1; }
 TabbedContent { height: 1fr; background: $bg; }
 TabPane { padding: 0; background: $bg; }
-Tabs { background: $surface; }
-Tab { color: $muted; background: $surface; }
+Tabs { background: $bg; }
+Tab { color: $muted; background: $bg; }
 Tab.-active { color: $bright; text-style: bold; background: $raised; }
 Underline > .underline--bar { color: $accent; background: $border; }
-Input { background: $raised; border: round $border; color: $text; height: 3; }
-Input:focus { border: round $accent; }
-.inputs { height: auto; }
-.inputs Input { width: 1fr; }
+.inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
+.inrow .lab { width: auto; color: $bright; text-style: bold; padding: 0 1 0 0; }
+.inrow .hint { width: auto; color: $muted; padding: 0 0 0 1; }
+.inrow Input { background: $raised; border: none; height: 1; padding: 0 1; width: 22; color: $text; }
+.inrow Input:focus { background: $border; }
 StatusBar { background: $surface; color: $muted; dock: bottom; }
-VerticalScroll { background: $bg; scrollbar-color: $accent; scrollbar-background: $surface; scrollbar-size-vertical: 1; }
+VerticalScroll { background: $bg; scrollbar-color: $accent; scrollbar-background: $bg; scrollbar-size-vertical: 1; }
 Toast { background: $raised; }
 """
 
@@ -2042,7 +2822,7 @@ def run_ui(args):
     if Text is None:
         raise MTError("mt ui needs rich: pip install 'mosaic-terminal[ui]'")
     tab = (args.tab or "home").lower()
-    alias = {"cal": "calendar", "news": "calendar", "arms": "s1", "fc": "forecast", "ver": "verify"}
+    alias = {"cal": "calendar", "news": "calendar", "arms": "s1", "fc": "forecast", "ver": "accuracy", "verify": "accuracy", "acc": "accuracy"}
     tab = alias.get(tab, tab)
     if tab not in TABS:
         raise MTError(f"unknown tab {args.tab!r}; choose from {', '.join(TABS)}")

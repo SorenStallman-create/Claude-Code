@@ -3,7 +3,7 @@ import type { On } from 'claude-code'
 
 import { ARMS, BAND, CAL, FORECAST, MACRO, S1, WATCH } from './fixtures.js'
 import { READ, SCREEN } from './fixtures/contract.js'
-import { REAL_CFTC, REAL_CRYPTO, REAL_INSIDER, REAL_NEWS, REAL_RATES, REAL_SHORT, REAL_TECH, REAL_VERIFY } from './fixtures/real.js'
+import { REAL_CFTC, REAL_CRYPTO, REAL_FORECAST_V3, REAL_HIST, REAL_INSIDER, REAL_NEWS, REAL_RATES, REAL_SCORE, REAL_SHORT, REAL_TECH, REAL_VERIFY } from './fixtures/real.js'
 
 const BAND_UI = { plugin: 'mt-terminal', component: 'AbovePrompt' } as const
 const PANE_UI = {
@@ -35,6 +35,8 @@ const ALL: Outputs = {
   'insider NVDA --days 180 --json': ok({ ...REAL_INSIDER, warnings: [] }),
   'news QQQ -n 8 --json': ok(REAL_NEWS),
   'crypto BTC ETH --json': ok(REAL_CRYPTO),
+  'hist QQQ --range 6mo -n 70 --json': ok(REAL_HIST),
+  'forecast score --json': ok(REAL_SCORE),
   'verify --json': { exitCode: 0, stdout: JSON.stringify(REAL_VERIFY) },
   'screen --json': ok(SCREEN),
 }
@@ -101,7 +103,7 @@ test('the /mt command opens the pane; the Now tab holds only the decision data',
   }
 
   const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /^MOSAIC TERMINAL {2}S1 as of 2026-12-03/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^MOSAIC TERMINAL {2}S1 2026-12-03/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^RISK-ON │ VOL p42 │ CURVE \+22bp │ S1 IN -12.0%/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\[TESTED\] vol skill \+19% vs naive/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /S1 IN {2}QQQ 672.16 {2}exit -12.0% {2}next 12-31/ })).toBeDefined()
@@ -146,7 +148,7 @@ test('verify and screen run on request and show their result or the error text',
   await $.command.run(typed('mt', ''))
 
   const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
-  await ui.press({ key: 'tab-verify' })
+  await ui.press({ key: 'tab-acc' })
   expect(await ui.find({ type: 'Text', text: /verify: not run/ })).toBeDefined()
   await ui.press({ key: 'run-verify' })
   expect(await ui.find({ type: 'Text', text: /10 pass {2}1 warn {2}0 fail/ })).toBeDefined()
@@ -322,4 +324,72 @@ test('the data refreshes every five minutes and pins the S1 line and the tag str
   await clock.advance(15 * 60 * 1000)
   expect(cftcCalls).toBe(2)
   expect(status[status.length - 1]).toBe('S1 IN  QQQ 672.16  exit -12.0%  next 12-31  RISK-ON | VOL p42 | CURVE +22bp | S1 IN -12.0%')
+})
+
+test('the Fcst tab draws the cone, density, calibration and policy; the Acc tab the verify, track and forward score', OFF, async ($, on) => {
+  serve(on, { ...ALL, 'forecast QQQ --json': ok(REAL_FORECAST_V3) })
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('mt', ''))
+
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  const check = async (q: { type: 'Text' | 'Button'; text: RegExp }, isPresent = true) => {
+    const found = (await ui.find(q)) !== undefined
+    if (found !== isPresent) throw new Error(`${isPresent ? 'missing' : 'unexpected'}: ${String(q.text)}`)
+  }
+  await ui.press({ key: 'tab-fcst' })
+  await check({ type: 'Text', text: /^QQQ vol 32.3% ann/ })
+  // Direction has no demonstrated edge: no probability is drawn at all.
+  await check({ type: 'Text', text: /^P\(up\) \[NO EDGE\]$/ })
+  await check({ type: 'Text', text: /50\.8%/ }, false)
+  await check({ type: 'Text', text: /history.*p25-p75.*p05-p95.*now.*INDICATIVE/ })
+  await check({ type: 'Text', text: /^[▁-█]+$/ })
+  await check({ type: 'Text', text: /mean -0.64% {2}p50 \+0.17%/ })
+  await check({ type: 'Text', text: /^PIT .*chi2 p <0.001 {2}NOT UNIFORM/ })
+  await check({ type: 'Text', text: /30\/36 inside p05-p95 \(83%\)/ })
+  await check({ type: 'Text', text: /^vol show {2}tails dim {2}direction hide/ })
+  await check({ type: 'Text', text: /⚠ MISCALIBRATED: walk-forward p05-p95 band hit 83%/ })
+
+  await ui.press({ key: 'tab-acc' })
+  await check({ type: 'Text', text: /^verify: not run/ })
+  await ui.press({ key: 'run-verify' })
+  await check({ type: 'Text', text: /^10 pass {2}1 warn {2}0 fail/ })
+  await check({ type: 'Text', text: /^QQQ vol-skill \+19% yes {3}direction \[NO EDGE\]/ })
+  await check({ type: 'Text', text: /^matured 0\/30/ })
+  await check({ type: 'Text', text: /⚠ TOO FEW TO CONCLUDE: 0 matured entries/ })
+  await check({ type: 'Button', text: /Verify/ })
+  await ui.unmount()
+})
+
+test('a slash command the engine refuses is noted in the pane and never aborts the session start', OFF, async ($, on) => {
+  serve(on)
+  const clock = mock.clock(on, { now: 1_800_000_000_000 })
+  const registered: string[] = []
+  on('command.register', (_, e) => {
+    const name = (e as { name?: string }).name ?? ''
+    if (name === 'mt' || name === 'mt-forecast') throw new Error(`$.command.register: "/${name}" refused: it is the user's /${name}`)
+    registered.push(name)
+
+    return { value: { command: name } }
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.panes', () => ({ value: [{ id: 'terminal', title: 'Terminal', isShown: true, isFocused: true, isPlaced: true }] }))
+  on('theme.set', () => ({ value: { isDrawn: false, reason: 'terminal' } }))
+  on('ui.log', () => ({ value: undefined }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  // The other four registered, and the data still loads.
+  expect(registered).toEqual(['mt-quote', 'mt-verify', 'mt-read', 'mt-screen'])
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /^command \/mt unavailable$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^command \/mt-forecast unavailable$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^command \/mt-quote unavailable$/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /S1 IN {2}QQQ 672.16/ })).toBeDefined()
+  await ui.unmount()
+  // The commands that did register still answer.
+  expect((await $.command.run(typed('mt-quote', ''))).text).toContain('Usage')
 })

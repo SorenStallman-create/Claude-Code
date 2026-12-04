@@ -1,0 +1,12 @@
+{
+ "n_matured": 0,
+ "n_pending": 0,
+ "pending": [],
+ "rows": [],
+ "warnings": [
+  "TOO FEW TO CONCLUDE: 0 matured entries (< 30); overlapping entries for the same symbol are not independent"
+ ],
+ "source": "forecast ledger + Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues)",
+ "as_of": null,
+ "retrieved_utc": "2026-12-04T22:18:18Z"
+}

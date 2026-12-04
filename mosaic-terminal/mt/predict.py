@@ -28,6 +28,17 @@ Commands
                                  Extra keys: vol_skill_ci_pct, vol_skill (bool), brier_skill_pct, first_origin, last_origin
   verdict                        one plain line (direction edge yes/no, volatility skill yes/no)
   source, as_of, retrieved_utc, warnings
+  Chart/UI data (added v3; the text output stays terse):
+  fan            {days:[1..h], p05,p10,p25,p50,p75,p90,p95: price level per day} cone from the SAME simulated paths as max_drawdown_pct
+                 (day-h values equal `quantiles` for the empirical-tail method; with --tail evt p05/p95 differ because paths stay empirical)
+  density        {edges_pct (41 edges), counts (40 bins, normalized to sum 1 over p0.5..p99.5), mass_in_range, mean_pct, p50_pct, skew}
+                 terminal h-day price return distribution
+  calibration    from the cached walk-forward eval of the same method/version: {n, pit_hist:{edges,counts,chi2,chi2_p,uniform_ok},
+                 reliability:{p_up:[{bin_lo,bin_hi,p_pred_mean,p_real,n}], p_drop10:[...]}, coverage_rolling:[{date,cov90,cov50}] (trailing
+                 60 origins), realized_vs_band:[{date,p05,p95,realized}] (last 36 origins, % price change)} (null if no eval)
+  shown_policy   {vol:'show'|'dim', tails:'show'|'dim', direction:'hide'|'dim', reasons:{vol,tails,direction}}: vol show iff the vol-skill CI
+                 excludes 0; tails show iff walk-forward coverage is within 90+-3 and 50+-5; direction is hidden unless an edge is indicated
+  `mt forecast-eval --json` carries the same `calibration` and `shown_policy`.
   Extras: base_rate_up_pct (share of historical h-day windows that rose), method, vol_components {ewma_ann_pct, realized_1y_ann_pct}, drift_ann_pct, dividend_drag_ann_pct, n_history_windows
 
 Method (no trend/momentum conditioning anywhere): filtered historical simulation. For every past origin s the h-day total-return
@@ -101,7 +112,7 @@ import numpy as np
 from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
 from .market import SRC as YAHOO_SRC, YF, _norm
 
-VERSION = "predict-v2"
+VERSION = "predict-v3"
 HIST_START = 315532800            # 1980-01-01 UTC; period1/period2 daily bars (range=max would silently give monthly)
 HIST_TTL = 12 * 3600
 LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -932,7 +943,7 @@ def forecast_at(prep, t, h, method=None, minhist=250):
             "n_hist": int(len(Ys)), "n_d10": int(np.sum(ret <= math.log(0.9))), "n_d20": int(np.sum(ret <= math.log(0.8))),
             "ewma_ann": float(math.sqrt(prep["ev"][t] * 252)), "rv_ann": float(math.sqrt(prep["rv"][t] * 252)),
             "mu_ann": float(DRIFT_SHRINK * prep["mu"][t] * 252), "drag_ann": float(prep["drag"][t] * 252),
-            "scale_c": float(c), "shift": float(shift), "med_Y": med, "evt": tm is not None,
+            "scale_c": float(c), "shift": float(shift), "med_Y": med, "evt": tm is not None, "p_below": p_below,
             "evt_shape": None if tm is None else (tm.lo[0], tm.up[0])}
 
 
@@ -960,21 +971,49 @@ def cal_factor(prep, t, h, m):
     return float(min(2.0, max(0.7, np.quantile(e, 0.90))))
 
 
-def path_stats(prep, t, h, f):
-    """Max drawdown and touch probabilities over the next h bars from whole standardized h-day paths (same bootstrap as the quantiles)."""
+def path_matrix(prep, t, h, f):
+    """(m, h) simulated log-return paths from the same standardized-path bootstrap used for the quantiles."""
     csr = prep["csr"]
     idx = np.where(~np.isnan(prep["Y"][:t - h + 1]))[0]
     W = np.lib.stride_tricks.sliding_window_view(csr, h + 1)[idx]
     P = (W[:, 1:] - W[:, :1]) / prep["sig"][idx][:, None]
     k = np.arange(1, h + 1)
     P = P - (k / h) * math.sqrt(h) * f["med_Y"]                 # same median centering as the terminal distribution
-    L = f["shift"] * k / h + f["scale_c"] * prep["sig"][t] * P
+    return f["shift"] * k / h + f["scale_c"] * prep["sig"][t] * P
+
+
+def path_stats(prep, t, h, f):
+    """Max drawdown and touch probabilities over the next h bars from whole standardized h-day paths (same bootstrap as the quantiles)."""
+    L = path_matrix(prep, t, h, f)
     peak = np.maximum(np.maximum.accumulate(L, axis=1), 0.0)
     mdd = (1 - np.exp(-(peak - L).max(axis=1))) * 100
     mn = L.min(axis=1)
     return {"mdd_mean": float(mdd.mean()), "mdd_p50": float(np.percentile(mdd, 50)), "mdd_p75": float(np.percentile(mdd, 75)),
             "mdd_p95": float(np.percentile(mdd, 95)), "touch10": float(np.mean(mn <= math.log(0.9))),
             "touch20": float(np.mean(mn <= math.log(0.8)))}
+
+
+FAN_LEVELS = (0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95)
+FAN_KEYS = ("p05", "p10", "p25", "p50", "p75", "p90", "p95")
+
+
+def chart_data(prep, t, h, f, px):
+    """Fan (cone over time) and terminal-return density from the simulated paths."""
+    L = path_matrix(prep, t, h, f)
+    q = np.quantile(L, FAN_LEVELS, axis=0)
+    fan = {"days": list(range(1, h + 1))}
+    for key, row in zip(FAN_KEYS, q):
+        fan[key] = [round(float(px * math.exp(v)), 4) for v in row]
+    term = (np.exp(L[:, -1]) - 1) * 100
+    lo, hi = np.quantile(term, [0.005, 0.995])
+    edges = np.linspace(lo, hi, 41)
+    cnt, _ = np.histogram(term, bins=edges)
+    tot = cnt.sum()
+    z = (term - term.mean()) / term.std() if term.std() > 0 else np.zeros_like(term)
+    dens = {"edges_pct": [round(float(e), 4) for e in edges], "counts": [float(c / tot) for c in cnt],
+            "mass_in_range": float(tot / len(term)), "mean_pct": float(term.mean()), "p50_pct": float(np.median(term)),
+            "skew": float((z ** 3).mean()), "n_paths": int(len(term))}
+    return fan, dens
 
 
 def base_quantiles(prep, t, h):
@@ -1027,6 +1066,7 @@ def forecast(d, h=21, track=None, method=None):
     f = forecast_at(prep, t, h, m)
     ps = path_stats(prep, t, h, f)
     px = float(d["close"][t])
+    fan, dens = chart_data(prep, t, h, f, px)
     qp = {k: px * math.exp(v) for k, v in zip(QN, f["qlog"])}
     qpct = {k: (math.exp(v) - 1) * 100 for k, v in zip(QN, f["qlog"])}
     warns = list(d.get("warnings", []))
@@ -1068,10 +1108,68 @@ def forecast(d, h=21, track=None, method=None):
            "track_record": tr, "useful": useful, "verdict": verdict, "method": method_label(m),
            "vol_components": {"ewma_ann_pct": _r(f["ewma_ann"] * 100), "realized_1y_ann_pct": _r(f["rv_ann"] * 100)},
            "drift_ann_pct": _r(f["mu_ann"] * 100), "dividend_drag_ann_pct": _r(f["drag_ann"] * 100),
-           "scale_calibration_c": _r(f["scale_c"], 3),
+           "scale_calibration_c": _r(f["scale_c"], 3), "fan": fan, "density": dens,
+           "calibration": (track or {}).get("calibration"), "shown_policy": shown_policy(track),
            "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": YAHOO_SRC + " (adjclose = dividend-adjusted)",
            "retrieved_utc": d.get("retrieved_utc", _now()), "warnings": warns}
     return out
+
+
+def shown_policy(track):
+    """What the UI should emphasize, from the walk-forward evidence only."""
+    if not track:
+        why = "no walk-forward track record"
+        return {"vol": "dim", "tails": "dim", "direction": "hide", "reasons": {"vol": why, "tails": why, "direction": "no demonstrated edge"}}
+    v, q, di = track["vol"], track["quantiles"], track["direction"]
+    c90, c50 = q["coverage_90"]["actual_pct"], q["coverage_50"]["actual_pct"]
+    ci = v["skill_ci_pct"]
+    vol_ok = bool(ci[0] > 0)
+    tails_ok = abs(c90 - 90) <= 3 and abs(c50 - 50) <= 5
+    return {"vol": "show" if vol_ok else "dim", "tails": "show" if tails_ok else "dim",
+            "direction": "dim" if di["edge"] else "hide",
+            "reasons": {"vol": f"QLIKE skill {v['skill_pct']:+.1f}% vs the stronger naive baseline, 95% CI {ci[0]:+.1f}..{ci[1]:+.1f} "
+                               + ("excludes 0" if vol_ok else "includes 0"),
+                        "tails": f"walk-forward 90% band hit {c90:.1f}% (needs 87-93), 50% band hit {c50:.1f}% (needs 45-55)"
+                                 + ("" if tails_ok else ": bands not reliable, treat as indicative"),
+                        "direction": ("edge indicated in walk-forward but unconfirmed until the forward ledger agrees" if di["edge"]
+                                      else "no demonstrated edge over the base rate")}}
+
+
+def _gammaincc(a, x):
+    """Regularized upper incomplete gamma Q(a, x) (series / continued fraction)."""
+    if x <= 0:
+        return 1.0
+    g = a * math.log(x) - x - math.lgamma(a)
+    if x < a + 1:
+        ap, sm = a, 1.0 / a
+        dl = sm
+        for _ in range(1000):
+            ap += 1
+            dl *= x / ap
+            sm += dl
+            if abs(dl) < abs(sm) * 1e-15:
+                break
+        return 1.0 - sm * math.exp(g)
+    b = x + 1 - a
+    c, dd = 1e300, 1.0 / b
+    hh = dd
+    for i in range(1, 1000):
+        an = -i * (i - a)
+        b += 2
+        dd = an * dd + b
+        dd = 1e-300 if abs(dd) < 1e-300 else dd
+        c = b + an / c
+        c = 1e-300 if abs(c) < 1e-300 else c
+        dd = 1.0 / dd
+        de = dd * c
+        hh *= de
+        if abs(de - 1) < 1e-15:
+            break
+    return math.exp(g) * hh
+
+
+def chi2_sf(x, k):
+    return _gammaincc(k / 2.0, x / 2.0)
 
 
 def verdict_line(tr):
@@ -1118,6 +1216,7 @@ def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7, method=None, arrays=Fals
     sig_f, rv_t, rv_const, rv_pers = [], [], [], []
     qm, qb, y, pup, pbase = [], [], [], [], []
     dd_p95, dd_p50, dd_real, touch10, real_touch10 = [], [], [], [], []
+    pit, pd10 = [], []
     for t in orgs:
         f = forecast_at(prep, t, h, m)
         ps = path_stats(prep, t, h, f)
@@ -1132,6 +1231,7 @@ def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7, method=None, arrays=Fals
         rv_pers.append(math.sqrt((cs2[t] - cs2[t - h]) / h))               # trailing h-day realized vol
         qm.append(f["qlog"]); qb.append(bq)
         y.append(lc[t + h] - lc[t]); pup.append(f["p_up"]); pbase.append(pb)
+        pit.append(f["p_below"](lc[t + h] - lc[t])); pd10.append(f["p_d10"])
     sig_f, rv_t, rv_const, rv_pers = map(np.array, (sig_f, rv_t, rv_const, rv_pers))
     qm, qb, y, pup, pbase = map(np.array, (qm, qb, y, pup, pbase))
     spacing = float(np.mean(np.diff(orgs))) if n_o > 1 else float("nan")
@@ -1201,18 +1301,53 @@ def evaluate(d, h=21, min_years=5, n_boot=2000, seed=7, method=None, arrays=Fals
                  "diff_pts": float(hd.mean() * 100), "diff_ci_pts": hd_ci, "realized_up_pct": float(up.mean() * 100),
                  "edge": edge}
     dd_p95, dd_p50, dd_real = map(np.array, (dd_p95, dd_p50, dd_real))
+    pit, pd10 = np.array(pit), np.array(pd10)
+    cal = calibration_block(d, orgs, h, pit, pup, up, pd10, y, qm, in90, in50)
     drawdown = {"realized_above_forecast_p95_pct": float(np.mean(dd_real > dd_p95) * 100), "nominal_p95_pct": 5.0,
                 "realized_above_forecast_p50_pct": float(np.mean(dd_real > dd_p50) * 100), "nominal_p50_pct": 50.0,
                 "touch10_forecast_mean_pct": float(np.mean(touch10) * 100), "touch10_realized_pct": float(np.mean(real_touch10) * 100)}
     res = {"symbol": d["symbol"], "horizon_days": h, "n_origins": n_o, "first_origin": _dstr(d["dates"][orgs[0]]),
             "last_origin": _dstr(d["dates"][orgs[-1]]), "mean_origin_spacing_bars": spacing,
             "bootstrap": {"draws": n_boot, "mean_block_origins": block, "seed": seed}, "vol": vol, "quantiles": quant,
-            "prob_up": brier, "direction": direction, "drawdown": drawdown, "warnings": warns,
+            "prob_up": brier, "direction": direction, "drawdown": drawdown, "calibration": cal, "warnings": warns,
             "data_as_of": _dstr(d["dates"][-1]), "version": VERSION, "method": meth}
     if arrays:
         res["_arrays"] = {"orgs": np.array(orgs), "qlike": lm, "pinball": pm, "in90": in90, "in50": in50,
-                          "qlike_const": lbs["const"], "qlike_pers": lbs["pers"], "pinball_base": pb_}
+                          "pit": pit, "qlike_const": lbs["const"], "qlike_pers": lbs["pers"], "pinball_base": pb_}
     return res
+
+
+def reliability(pred, obs, nb=5):
+    """Equal-count bins by forecast probability: [{bin_lo, bin_hi, p_pred_mean, p_real, n}] (percent)."""
+    pred, obs = np.asarray(pred, float), np.asarray(obs, float)
+    order = np.argsort(pred, kind="stable")
+    out = []
+    for g in np.array_split(order, nb):
+        if len(g):
+            out.append({"bin_lo": float(pred[g].min() * 100), "bin_hi": float(pred[g].max() * 100),
+                        "p_pred_mean": float(pred[g].mean() * 100), "p_real": float(obs[g].mean() * 100), "n": int(len(g))})
+    return out
+
+
+def calibration_block(d, orgs, h, pit, pup, up, pd10, y, qm, in90, in50):
+    n = len(orgs)
+    cnt, edges = np.histogram(pit, bins=10, range=(0.0, 1.0))
+    exp = n / 10.0
+    chi = float(((cnt - exp) ** 2 / exp).sum())
+    pv = chi2_sf(chi, 9)
+    dates = [_dstr(d["dates"][t]) for t in orgs]
+    win = 60
+    roll = [{"date": dates[i], "cov90": float(in90[i - win + 1:i + 1].mean() * 100), "cov50": float(in50[i - win + 1:i + 1].mean() * 100)}
+            for i in range(win - 1, n)]
+    last = range(max(0, n - 36), n)
+    band = [{"date": dates[i], "p05": float((math.exp(qm[i, 0]) - 1) * 100), "p95": float((math.exp(qm[i, 4]) - 1) * 100),
+             "realized": float((math.exp(y[i]) - 1) * 100)} for i in last]
+    return {"n": n, "horizon_days": h,
+            "pit_hist": {"edges": [round(float(e), 2) for e in edges], "counts": [int(c) for c in cnt], "chi2": chi, "chi2_p": float(pv),
+                         "uniform_ok": bool(pv >= 0.05),
+                         "note": "origins are monthly" + ("" if h <= 21 else f"; h={h} > 21 so outcomes overlap and the chi-square p is too optimistic")},
+            "reliability": {"p_up": reliability(pup, up), "p_drop10": reliability(pd10, (np.asarray(y) <= math.log(0.9)).astype(float))},
+            "coverage_rolling": roll, "realized_vs_band": band}
 
 
 def cached_eval(d, h, min_years=5, method=None):
@@ -1238,6 +1373,7 @@ def eval_report(d, h, min_years, method=None):
     ev = dict(ev)
     ev["verdict"] = verdict_line({"n": ev["n_origins"], "direction_edge": di["edge"], "vol_skill_pct": v["skill_pct"],
                                   "vol_skill": v["skill"]})
+    ev["shown_policy"] = shown_policy(ev)
     ev.update({"source": YAHOO_SRC + " (adjclose)", "as_of": ev["data_as_of"], "retrieved_utc": d.get("retrieved_utc", _now())})
     ev["warnings"] = list(d.get("warnings", [])) + ev["warnings"]
     return ev

@@ -1,6 +1,6 @@
 {
   "name": "mt-terminal",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Purple-on-dark market terminal for Claude Code: tabbed /mt pane with visual percentage bars, glyph-decode header, S1 status line, quote band, mt read tag strip and screen.",
   "types": "./types/index.d.ts",
   "userConfig": {

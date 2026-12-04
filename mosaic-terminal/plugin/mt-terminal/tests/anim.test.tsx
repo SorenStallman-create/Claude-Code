@@ -28,8 +28,12 @@ const OUT: Record<string, string> = {
 function engine(on: On, isShown: boolean) {
   const clock = mock.clock(on, { now: 1_800_000_000_000 })
   let paneCalls = 0
-  on('process.run', (_, e) => {
-    const out = OUT[e.argv.slice(1).join(' ')]
+  const status: string[] = []
+  const hooks: { onRun?: (key: string) => Promise<void> } = {}
+  on('process.run', async (_, e) => {
+    const key = e.argv.slice(1).join(' ')
+    await hooks.onRun?.(key)
+    const out = OUT[key]
 
     return { value: { exitCode: out === undefined ? 2 : 0, stdout: out ?? '', stderr: out === undefined ? 'invalid choice' : '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
@@ -42,11 +46,15 @@ function engine(on: On, isShown: boolean) {
   })
   on('theme.set', () => ({ value: { isDrawn: false, reason: 'terminal' } }))
   on('ui.log', () => ({ value: undefined }))
-  on('ui.status', () => ({ value: undefined }))
+  on('ui.status', (_, e) => {
+    status.push((e as { text?: string }).text ?? '')
+
+    return { value: undefined }
+  })
   on('ui.toast', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
-  return { clock, panes: () => paneCalls }
+  return { clock, status, hooks, panes: () => paneCalls }
 }
 
 const typed = (command: string, isColorless = false) => ({
@@ -57,7 +65,7 @@ const typed = (command: string, isColorless = false) => ({
 })
 
 const header = async (ui: { find: (q: { type: 'Text'; text: RegExp }) => Promise<{ text?: string } | undefined> }) =>
-  (await ui.find({ type: 'Text', text: /S1 as of 2026-12-03/ }))?.text ?? ''
+  (await ui.find({ type: 'Text', text: /S1 2026-12-03/ }))?.text ?? ''
 
 test('the header decodes in step with the clock, then holds the title; the data never moves', async ($, on) => {
   const { clock } = engine(on, true)
@@ -75,15 +83,15 @@ test('the header decodes in step with the clock, then holds the title; the data 
   const before = await numbers()
   expect(before.length).toBeGreaterThan(50)
 
-  // Two ticks a second: frame n is decode(TITLE, n).
+  // Four ticks a second: frame n is decode(TITLE, n).
   for (let frame = 1; frame <= 13; frame++) {
-    await clock.advance(500)
+    await clock.advance(250)
     expect((await header(ui)).startsWith(headerText(TITLE, frame, 7))).toBe(true)
     // Numbers, tickers and bars are the same on every frame.
     expect(await numbers()).toBe(before)
   }
   expect((await header(ui)).startsWith(TITLE)).toBe(true)
-  await clock.advance(500 * 20)
+  await clock.advance(250 * 20)
   expect((await header(ui)).startsWith(TITLE)).toBe(true)
   // The data rows are byte-for-byte what they were before the animation ran.
   expect(await numbers()).toBe(before)
@@ -119,7 +127,7 @@ test('animation off: no timer, no rain, the plain title, nothing moves', { optio
   expect((await header(ui)).startsWith(TITLE)).toBe(true)
   expect(await band.find({ type: 'Text', text: RAIN })).toBeUndefined()
   const drawn = JSON.stringify(await ui.drawn())
-  await clock.advance(500 * 40)
+  await clock.advance(250 * 40)
   expect(JSON.stringify(await ui.drawn())).toBe(drawn)
   expect(panes()).toBe(0)
   expect(await band.find({ type: 'Text', text: RAIN })).toBeUndefined()
@@ -138,7 +146,7 @@ test('a surface with no color draws no animation either', async ($, on) => {
   expect((await header(ui)).startsWith(TITLE)).toBe(true)
   expect(await band.find({ type: 'Text', text: RAIN })).toBeUndefined()
   const calls = panes()
-  await clock.advance(500 * 40)
+  await clock.advance(250 * 40)
   expect(panes()).toBe(calls)
   expect((await header(ui)).startsWith(TITLE)).toBe(true)
   await ui.unmount()
@@ -151,7 +159,56 @@ test('the clock slows to a quarter while the pane is not shown', async ($, on) =
   await clock.settle()
   const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
   // Eight ticks with the pane hidden are two frames, so the decode has barely begun.
-  await clock.advance(500 * 8)
+  await clock.advance(250 * 8)
   expect((await header(ui)).startsWith(headerText(TITLE, 2, 7))).toBe(true)
   await ui.unmount()
+})
+
+test('before the first data lands the pane scrambles special characters; animation off draws plain text', async ($, on) => {
+  const { clock } = engine(on, true)
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /loading mt data/ })).toBeDefined()
+  const specials = await ui.findAll({ type: 'Text', text: RAIN })
+  expect(specials.length).toBeGreaterThanOrEqual(3)
+  await ui.unmount()
+  expect(clock).toBeDefined()
+})
+
+test('animation off: the loading placeholder is plain text, no special characters', { options: { animation: false } }, async ($, on) => {
+  engine(on, true)
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /loading mt data/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: RAIN })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('while a refresh runs the status line gets a spinner mark in front of the same text', async ($, on) => {
+  const { clock, status, hooks } = engine(on, false)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const plain = status[status.length - 1] ?? ''
+  expect(plain.startsWith('S1 IN  QQQ 672.16')).toBe(true)
+
+  // The refresh is in flight when s1 is asked for: two seconds of the decoration clock pass before it answers.
+  status.length = 0
+  let isRun = false
+  hooks.onRun = async key => {
+    if (key !== 's1 --json' || isRun) return
+    isRun = true
+    await clock.advance(250 * 8)
+  }
+  await clock.advance(5 * 60 * 1000 + 1)
+  await clock.settle()
+  await clock.advance(250 * 4)
+  const spun = status.filter(s => s !== plain)
+  expect(isRun).toBe(true)
+  expect(spun.length).toBeGreaterThanOrEqual(3)
+  expect(new Set(spun.map(x => x.slice(0, 1))).size).toBe(spun.length)
+  for (const s of spun) {
+    expect('·✢✳✶✻✽').toContain(s.slice(0, 1))
+    expect(s.slice(1, 2)).toBe(' ')
+    expect(s.slice(2)).toBe(plain)
+  }
+  // The refresh landed: the status line is plain text again.
+  expect(status[status.length - 1]).toBe(plain)
 })

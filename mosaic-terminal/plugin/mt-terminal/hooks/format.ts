@@ -7,8 +7,15 @@ import type {
   CryptoView,
   EventRow,
   Extras,
+  ForecastCalibration,
+  ForecastDensity,
+  ForecastFan,
+  ForecastPolicy,
   ForecastSlot,
   ForecastView,
+  HistView,
+  PolicyItem,
+  ScoreView,
   InsiderView,
   MacroView,
   NewsView,
@@ -25,7 +32,7 @@ import type {
   TechView,
   VerifyView,
 } from '../types'
-import { cellsToSegs, fanCells, gauge } from './bars.js'
+import { cellsToSegs, dimCells, dimSegs, fanCells, gauge } from './bars.js'
 import { C, fix } from './core.js'
 import type { Seg } from './core.js'
 
@@ -418,6 +425,81 @@ export function buildArms(raw: unknown): ArmsView | null {
   }
 }
 
+const numList = (x: unknown): number[] => arr(x).map(asNum).filter((n): n is number => n !== null)
+
+function buildFan(raw: unknown): ForecastFan | null {
+  const f = rec(raw)
+  const days = numList(f.days)
+  if (days.length < 2) return null
+  const series = (k: string): number[] => numList(f[k])
+  const fan: ForecastFan = { days, p05: series('p05'), p10: series('p10'), p25: series('p25'), p50: series('p50'), p75: series('p75'), p90: series('p90'), p95: series('p95') }
+  const all = [fan.p05, fan.p10, fan.p25, fan.p50, fan.p75, fan.p90, fan.p95]
+  return all.every(a => a.length === days.length) ? fan : null
+}
+
+function buildDensity(raw: unknown): ForecastDensity | null {
+  const d = rec(raw)
+  const edges = numList(d.edges_pct)
+  const counts = numList(d.counts)
+  if (counts.length < 3 || edges.length !== counts.length + 1) return null
+  return { edgesPct: edges, counts, mean: asNum(d.mean_pct), p50: asNum(d.p50_pct), skew: asNum(d.skew), massInRange: asNum(d.mass_in_range) }
+}
+
+function buildBins(raw: unknown) {
+  return arr(raw).map(rec).map(b => ({
+    lo: asNum(b.bin_lo),
+    hi: asNum(b.bin_hi),
+    predicted: asNum(b.p_pred_mean),
+    realized: asNum(b.p_real),
+    n: asNum(b.n),
+  }))
+}
+
+function buildCalibration(raw: unknown): ForecastCalibration | null {
+  const c = rec(raw)
+  if (Object.keys(c).length === 0) return null
+  const pit = rec(c.pit_hist)
+  const rel = rec(c.reliability)
+  return {
+    n: asNum(c.n),
+    pitEdges: numList(pit.edges),
+    pitCounts: numList(pit.counts),
+    pitP: asNum(pit.chi2_p),
+    pitUniform: boolOf(pit.uniform_ok),
+    reliability: { pUp: buildBins(rel.p_up), pDrop10: buildBins(rel.p_drop10) },
+    coverageRolling: arr(c.coverage_rolling).map(rec).map(r => ({ date: asStr(r.date), cov90: asNum(r.cov90), cov50: asNum(r.cov50) })),
+    realizedVsBand: arr(c.realized_vs_band).map(rec).map(r => ({ date: asStr(r.date), p05: asNum(r.p05), p95: asNum(r.p95), realized: asNum(r.realized) })),
+  }
+}
+
+const MODES = ['show', 'dim', 'hide'] as const
+
+/**
+ * How much of each component to show: mt's own `shown_policy` (with its `reasons`), else what its
+ * `useful` block implies, else nothing (show everything).
+ */
+export function buildPolicy(f: Record<string, unknown>): ForecastPolicy | null {
+  const sp = rec(f.shown_policy)
+  const reasons = rec(sp.reasons)
+  const item = (key: string): PolicyItem | null => {
+    const mode = MODES.find(m => m === sp[key])
+    return mode === undefined ? null : { mode, reason: asStr(reasons[key]) }
+  }
+  const [vol, tails, direction] = [item('vol'), item('tails'), item('direction')]
+  if (vol !== null || tails !== null || direction !== null) {
+    const shown: PolicyItem = { mode: 'show', reason: '' }
+    return { vol: vol ?? shown, tails: tails ?? shown, direction: direction ?? shown }
+  }
+  const useful = rec(f.useful)
+  if (Object.keys(useful).length === 0) return null
+  const from = (ok: unknown, reason: string): PolicyItem => (ok === false ? { mode: 'dim', reason } : { mode: 'show', reason: '' })
+  return {
+    vol: from(rec(useful.vol).skill, 'no demonstrated vol skill'),
+    tails: from(rec(useful.tails).calibrated, 'bands not calibrated'),
+    direction: rec(useful.direction).edge === false ? { mode: 'hide', reason: NO_DIRECTION_EDGE } : { mode: 'show', reason: '' },
+  }
+}
+
 /** Build the forecast block from `mt forecast SYM --json`; tolerant of missing keys. */
 export function buildForecast(raw: unknown, sym: string): ForecastSlot {
   const f = rec(raw)
@@ -425,6 +507,7 @@ export function buildForecast(raw: unknown, sym: string): ForecastSlot {
   if (typeof f.error === 'string') return { status: 'error', message: f.error }
   const q = rec(f.quantiles_pct)
   const t = rec(f.track_record)
+  const dd = rec(f.max_drawdown_pct)
   const view: ForecastView = {
     sym: asStr(f.symbol) || sym,
     volAnn: asNum(f.vol_ann_pct),
@@ -449,10 +532,33 @@ export function buildForecast(raw: unknown, sym: string): ForecastSlot {
     verdict: asStr(f.verdict),
     horizon: String(f.horizon_days ?? f.horizon ?? ''),
     asOf: asStr(f.as_of),
+    source: asStr(f.source),
+    retrieved: asStr(f.retrieved_utc),
     price: asNum(f.price),
     warnings: stringsOf(f.warnings),
+    pTouch10: asNum(f.p_touch10_pct),
+    pTouch20: asNum(f.p_touch20_pct),
+    maxDd: Object.keys(dd).length === 0 ? null : { mean: asNum(dd.mean), p50: asNum(dd.p50), p75: asNum(dd.p75), p95: asNum(dd.p95) },
+    fan: buildFan(f.fan),
+    density: buildDensity(f.density),
+    calibration: buildCalibration(f.calibration),
+    policy: buildPolicy(f),
   }
   return { status: 'ok', view }
+}
+
+export function buildHist(raw: unknown): HistView | null {
+  const h = rec(raw)
+  if (!Array.isArray(h.bars)) return null
+  const bars = arr(h.bars).map(rec).filter(b => asNum(b.close) !== null)
+  if (bars.length < 2) return null
+  return { sym: asStr(h.symbol), asOf: asStr(h.as_of), dates: bars.map(b => asStr(b.date)), closes: bars.map(b => asNum(b.close) as number) }
+}
+
+export function buildScore(raw: unknown): ScoreView | null {
+  const s = rec(raw)
+  if (asNum(s.n_matured) === null) return null
+  return { nMatured: asNum(s.n_matured) ?? 0, nPending: asNum(s.n_pending) ?? 0, asOf: asStr(s.as_of) }
 }
 
 export function buildTech(raw: unknown, sym: string): TechView | null {
@@ -657,9 +763,11 @@ export const IDLE_EXTRAS: Extras = {
   insider: { status: 'idle' },
   news: { status: 'idle' },
   crypto: { status: 'idle' },
+  hist: { status: 'idle' },
+  score: { status: 'idle' },
 }
 
-export type RawExtras = { now: number; cftc: Fetched; short: Fetched; insider: Fetched; news: Fetched; crypto: Fetched }
+export type RawExtras = { now: number; cftc: Fetched; short: Fetched; insider: Fetched; news: Fetched; crypto: Fetched; hist?: Fetched; score?: Fetched }
 
 /** The slower blocks with their meta; `error` text comes from the failed command, never an old value. */
 export function buildExtras(i: RawExtras): { extras: Extras; meta: Record<string, SectionMeta> } {
@@ -673,10 +781,13 @@ export function buildExtras(i: RawExtras): { extras: Extras; meta: Record<string
   const [insider, mInsider] = one('insider', i.insider, buildInsider)
   const [news, mNews] = one('news', i.news, buildNews)
   const [crypto, mCrypto] = one('crypto', i.crypto, buildCrypto)
+  const idle: Fetched = { raw: null, absent: true, error: '' }
+  const [hist, mHist] = one('hist', i.hist ?? idle, buildHist)
+  const [score, mScore] = one('score', i.score ?? idle, buildScore)
 
   return {
-    extras: { fetchedAt: i.now, cftc, short, insider, news, crypto },
-    meta: Object.fromEntries([mCftc, mShort, mInsider, mNews, mCrypto]),
+    extras: { fetchedAt: i.now, cftc, short, insider, news, crypto, hist, score },
+    meta: Object.fromEntries([mCftc, mShort, mInsider, mNews, mCrypto, mHist, mScore]),
   }
 }
 
@@ -899,57 +1010,70 @@ export function coverageColor(cov: number | null, target = 90): string {
 
 export const NO_DIRECTION_EDGE = 'no demonstrated edge over base rate'
 
+/** The mode of one forecast component: mt's policy, else show. */
+const modeOf = (view: ForecastView, key: 'vol' | 'tails' | 'direction'): PolicyItem['mode'] => view.policy?.[key].mode ?? 'show'
+
 /**
- * P(up) with its gauge. When mt's track record says the direction has no edge, the
- * value is dim and carries the label `no demonstrated edge over base rate` (and the base rate).
+ * P(up) with its gauge. Direction policy `hide` is `P(up) [NO EDGE]` with no number. `dim` (or, with no
+ * policy, a track record that says no direction edge) draws the value dim with its label and the base rate.
  */
 export function pUpSegs(view: ForecastView, gaugeWidth = 10): Seg[] {
-  const noEdge = view.directionEdge === false
-  const dim = noEdge ? C.faint : undefined
+  const policy = view.policy?.direction
+  const mode = policy?.mode ?? (view.directionEdge === false ? 'dim' : 'show')
+  if (mode === 'hide') return [{ text: 'P(up) ', color: C.muted }, { text: '[NO EDGE]', color: C.faint, bold: true }]
+  const dim = mode === 'dim' ? C.faint : undefined
   const segs: Seg[] = [
     { text: 'P(up) ', color: C.muted },
     { text: view.pUp === null ? '-' : fmtPlainPct(view.pUp, 1), color: dim },
   ]
   if (gaugeWidth > 0) segs.push({ text: ` ${gauge(view.pUp, gaugeWidth)}`, color: dim ?? C.accent })
   if (view.baseRateUp !== null) segs.push({ text: ` base ${fmtPlainPct(view.baseRateUp, 1)}`, color: C.faint })
-  if (noEdge) segs.push({ text: `  ${NO_DIRECTION_EDGE}`, color: C.faint })
+  if (mode === 'dim') segs.push({ text: `  ${NO_DIRECTION_EDGE}`, color: C.faint })
   return segs
 }
 
-/** `P(drop>10%) 13.9% ▓▒░` and `P(drop>20%)`: the tail probabilities with a small gauge each. */
+/** `P(drop>10%) 13.9% ▓▒░` and `P(drop>20%)`: tail probabilities. Tails policy: `dim` is indicative, `hide` is hidden. */
 export function tailSegs(view: ForecastView, gaugeWidth = 8): Seg[] {
+  const mode = modeOf(view, 'tails')
+  if (mode === 'hide') return [{ text: 'tails ', color: C.muted }, { text: '[HIDDEN]', color: C.faint, bold: true }]
   const one = (label: string, v: number | null): Seg[] => [
     { text: `${label} `, color: C.muted },
     { text: v === null ? '-' : fmtPlainPct(v, 1) },
     ...(gaugeWidth > 0 ? [{ text: ` ${gauge(v, gaugeWidth)}`, color: C.accent }] : []),
   ]
-  return [...one('P(drop>10%)', view.pDrop10), { text: '   ' }, ...one('P(drop>20%)', view.pDrop20)]
+  const segs = [...one('P(drop>10%)', view.pDrop10), { text: '   ' }, ...one('P(drop>20%)', view.pDrop20)]
+  return mode === 'dim' ? [...dimSegs(segs), { text: '  indicative', color: C.faint }] : segs
 }
 
 /** The forecast block, line by line, for a given inner width. Warnings go in the footer. */
 export function forecastLines(view: ForecastView, width: number): Seg[][] {
   const lines: Seg[][] = []
+  const vol = modeOf(view, 'vol')
+  const tails = modeOf(view, 'tails')
   const head: Seg[] = [
     { text: `${view.sym} `, color: C.bright, bold: true },
     { text: 'vol ', color: C.muted },
-    { text: view.volAnn === null ? '-' : `${fix(view.volAnn, 1)}% ann` },
+    vol === 'hide' ? { text: '[HIDDEN]', color: C.faint, bold: true } : { text: view.volAnn === null ? '-' : `${fix(view.volAnn, 1)}% ann`, color: vol === 'dim' ? C.faint : undefined },
   ]
   if (view.horizon !== '') head.push({ text: `   h${view.horizon}d`, color: C.muted })
   if (view.price !== null) head.push({ text: `   px ${fmtNum(view.price)}`, color: C.muted })
+  if (vol === 'dim') head.push({ text: '  indicative', color: C.faint })
   lines.push(head)
   lines.push(pUpSegs(view, Math.max(0, Math.min(10, width - 60))))
   lines.push(tailSegs(view, Math.max(0, Math.min(8, Math.floor((width - 40) / 2)))))
+  if (vol === 'hide') return lines
 
+  const isDim = vol === 'dim' || tails !== 'show'
   const qs: Seg[] = []
   for (const k of QUANTILE_KEYS) {
     const v = view.q[k]
     qs.push({ text: `${k} `, color: C.muted })
-    qs.push({ text: `${fmtPct(v, 1)}  `, color: deltaColor(v, 1) })
+    qs.push({ text: `${fmtPct(v, 1)}  `, color: isDim ? C.faint : deltaColor(v, 1) })
   }
   lines.push(qs)
 
   const fan = fanCells(view.q, Math.max(8, Math.min(48, width - 18)))
-  if (fan.length > 0) lines.push([...cellsToSegs(fan), { text: '  ◆ now ┃ p50', color: C.faint }])
+  if (fan.length > 0) lines.push([...cellsToSegs(isDim ? dimCells(fan) : fan), { text: isDim ? '  ◆ now ┃ p50  indicative' : '  ◆ now ┃ p50', color: C.faint }])
   else lines.push([{ text: 'QUANTILES INVALID', color: C.warn }])
 
   const track: Seg[] = [
@@ -1040,7 +1164,7 @@ export function buildSnapshot(i: RawInputs): Snapshot {
       ...metaOf(i.arms, errorOf(i.errors, 'arms')),
       stale: buildArms(i.arms)?.rows.some(r => r.stale) === true,
     },
-    forecast: metaOf(i.forecast.status === 'ok' ? { warnings: i.forecast.view.warnings, as_of: i.forecast.view.asOf } : null, i.forecast.status === 'error' ? i.forecast.message : ''),
+    forecast: metaOf(i.forecast.status === 'ok' ? { warnings: i.forecast.view.warnings, as_of: i.forecast.view.asOf, source: i.forecast.view.source, retrieved_utc: i.forecast.view.retrieved } : null, i.forecast.status === 'error' ? i.forecast.message : ''),
     tech: metaOf(i.tech?.raw, tech.status === 'error' ? tech.message : ''),
     read: metaOf(i.read?.raw, read.status === 'error' ? read.message : ''),
     ...(i.extrasMeta ?? {}),
@@ -1084,7 +1208,7 @@ export function buildSnapshot(i: RawInputs): Snapshot {
 }
 
 // ---------- merging slower and on-request results into the snapshot ----------
-const EXTRA_NAMES = ['cftc', 'short', 'insider', 'news', 'crypto'] as const
+const EXTRA_NAMES = ['cftc', 'short', 'insider', 'news', 'crypto', 'hist', 'score'] as const
 
 /** The snapshot with the slower blocks replaced; their warnings and errors replace the earlier ones. */
 export function withExtras(snap: Snapshot, built: { extras: Extras; meta: Record<string, SectionMeta> }): Snapshot {
@@ -1095,6 +1219,7 @@ export function withExtras(snap: Snapshot, built: { extras: Extras; meta: Record
     const m = built.meta[name]
     if (m === undefined) continue
     if (m.error !== '') errors.push(`${name}: ${m.error}`)
+    if (name === 'hist' || name === 'score') continue
     for (const w of m.warnings) warnings.push(`${name}: ${w}`)
     if (m.stale) warnings.push(`${name}: stale`)
   }

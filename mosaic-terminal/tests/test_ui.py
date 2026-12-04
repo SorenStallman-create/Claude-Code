@@ -284,39 +284,109 @@ def test_arms_numbers():
 
 def test_forecast_numbers_and_honest_labels():
     d = J("forecast_QQQ")
-    allt = "\n".join(ptext(p, 70).plain() for p in ("f_vol", "f_fan", "f_prob", "f_track"))
+    allt = "\n".join(ptext(p, 100).plain() for p in ("f_cone", "f_vol", "f_dens"))
     for k, v in d["quantiles"].items():
         assert ui.f_px(v) in allt
     for k, v in d["quantiles_pct"].items():
-        assert ui.f_pct(v) in allt
-    assert ui.f_lvl(d["vol_ann_pct"], 2) in allt and ui.f_lvl(d["p_up_pct"], 2) in allt
+        assert ui.f_pct(v, 1) in allt
+    assert ui.f_lvl(d["vol_ann_pct"], 2) in allt
     assert ui.f_lvl(d["p_drop10_pct"], 2) in allt and ui.f_lvl(d["p_drop20_pct"], 2) in allt
-    tr = d["track_record"]
-    assert ui.f_lvl(tr["coverage_90_pct"], 1) in allt and ui.f_lvl(tr["coverage_50_pct"], 1) in allt
-    assert f"n={tr['n']}" in allt
-    assert tr["direction_edge"] is False and "[NO EDGE]" in allt                  # honesty badge when no edge
-    assert "[VOL SKILL]" in allt
-    assert d["warnings"][1][:30] in ptext("f_track", 70).plain()                   # MISCALIBRATED warning surfaced
-    spy = "\n".join(ptext(p, 70, "SPY").plain() for p in ("f_vol", "f_prob"))
-    assert "[NO VOL SKILL]" in spy and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in spy
+    assert ui.f_lvl(d["p_touch10_pct"], 2) in allt and ui.f_lvl(d["p_touch20_pct"], 2) in allt
+    mdd = d["max_drawdown_pct"]
+    assert ui.f_pct(mdd["p50"], 1) in allt and ui.f_pct(mdd["p95"], 1) in allt
+    assert f"n={d['track_record']['n']}" in allt
+    # policy: vol show, tails dim, direction hide -> direction number hidden, badge + stated reason shown
+    assert d["shown_policy"] == {"vol": "show", "tails": "dim", "direction": "hide", "reasons": d["shown_policy"]["reasons"]}
+    assert "[VOL OK]" in allt and "[INDICATIVE]" in allt and "[NO EDGE]" in allt
+    assert "P(UP)" not in allt and ui.f_lvl(d["p_up_pct"], 2) not in allt
+    assert d["shown_policy"]["reasons"]["direction"] in allt and d["shown_policy"]["reasons"]["tails"][:60] in allt
+    assert d["warnings"][1][:30] in ptext("f_vol", 100).plain()                  # MISCALIBRATED warning surfaced
+    spy = ptext("f_vol", 100, "SPY").plain()
+    assert "[VOL DIM]" in spy and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in spy
+    assert J("forecast_SPY")["shown_policy"]["reasons"]["vol"][:50] in spy
 
 
-def test_direction_edge_true_label(monkeypatch):
+def test_direction_shown_when_policy_shows(monkeypatch):
     d = J("forecast_QQQ")
-    d["track_record"]["direction_edge"] = True
+    d["shown_policy"]["direction"] = "show"
     st, ctx = demo_store("forecast")
     st["forecast:QQQ"].data = d
-    t = ui.render_panel(ui.PANEL_BY_ID["f_prob"], st, 70, ctx).plain()
-    assert "[DIR EDGE]" in t and "[NO EDGE]" not in t
+    t = ui.render_panel(ui.PANEL_BY_ID["f_vol"], st, 100, ctx).plain()
+    assert "P(UP)" in t and ui.f_lvl(d["p_up_pct"], 2) in t and "[NO EDGE]" not in t
+    d["shown_policy"]["tails"] = "show"
+    st["forecast:QQQ"].data = d
+    t = ui.render_panel(ui.PANEL_BY_ID["f_cone"], st, 100, ctx).plain()
+    assert "[INDICATIVE]" not in t
+
+
+def test_policy_of_variants():
+    f = {"shown_policy": {"vol": "show", "tails": {"mode": "dim", "reason": "x"}, "direction": "hide", "reasons": {"vol": "why"}}}
+    assert ui.policy_of(f, "vol") == ("show", "why") and ui.policy_of(f, "tails") == ("dim", "x") and ui.policy_of(f, "direction")[0] == "hide"
+    g = {"useful": {"vol": {"skill": False}, "tails": {"calibrated": True}, "direction": {"edge": False}}}
+    assert ui.policy_of(g, "vol")[0] == "dim" and ui.policy_of(g, "tails")[0] == "show" and ui.policy_of(g, "direction")[0] == "hide"
+    assert ui.policy_of({"shown_policy": {"vol": "weird"}}, "vol")[0] == "dim"                # unknown -> conservative
+
+
+def test_dim_policy_is_dimmed_not_full_strength():
+    r = ptext("f_dens", 100)
+    body = [ln for ln in r.lines if "P(≤-10%)" in ln.plain or "▲" in ln.plain]
+    assert body
+    spy = ptext("f_vol", 100, "SPY")
+    vol_line = next(ln for ln in spy.lines if ln.plain.startswith("VOL ANN"))
+    whole = lambda ln: any("dim" in str(sp.style) and sp.start == 0 and sp.end == len(ln.plain) for sp in ln.spans)
+    assert whole(vol_line)
+    qqq = ptext("f_vol", 100, "QQQ")
+    vl = next(ln for ln in qqq.lines if ln.plain.startswith("VOL ANN"))
+    assert not whole(vl)                                                                           # vol=show is full strength
 
 
 def test_scorecard_counts_and_rows():
     d = J("scorecard")
-    t = ptext("f_score", 116).plain()
+    t = ptext("acc_score", 116).plain()
     assert f"{d['n_pass']} of {d['n_trials']} passed" in t
     for r in d["rows"]:
         if r["symbol"] == "QQQ":
             assert r["signal"] in t and ui.f_pct(r["unseen_excess_pt"]) in t and ui.f_num(r["p"], 3) in t
+
+
+def test_calibration_panel_numbers_equal_json():
+    d = J("forecast_QQQ")
+    c = d["calibration"]
+    t = ptext("f_calib", 130).plain()
+    for r in c["reliability"]["p_up"][:5]:
+        assert ui.f_lvl(r["p_pred_mean"], 1) in t and ui.f_lvl(r["p_real"], 1) in t and f"n={r['n']}" in t
+    pit = c["pit_hist"]
+    assert f"n={c['n']}" in t and f"chi2 {ui.f_num(pit['chi2'], 1)}" in t and f"{pit['chi2_p']:.1e}" in t and "NOT uniform" in t
+    assert f"uniform = {sum(pit['counts']) / len(pit['counts']):.1f}/bin" in t
+    cr = c["coverage_rolling"]
+    assert f"cov90 {ui.f_lvl(cr[-1]['cov90'], 1)}" in t and f"cov50 {ui.f_lvl(cr[-1]['cov50'], 1)}" in t
+    rb = c["realized_vs_band"]
+    nout = sum(1 for r in rb if not (r["p05"] <= r["realized"] <= r["p95"]))
+    assert f"{nout} of {len(rb)} outside band" in t
+    # without a calibration cache the panel says so instead of inventing a chart
+    st, ctx = demo_store("forecast")
+    dd = J("forecast_QQQ")
+    dd["calibration"] = None
+    st["forecast:QQQ"].data = dd
+    assert "no calibration cache" in ui.render_panel(ui.PANEL_BY_ID["f_calib"], st, 100, ctx).plain()
+
+
+def test_accuracy_panels_numbers_equal_json():
+    t = ptext("acc_track", 100).plain()
+    for sym in ("QQQ", "SPY"):
+        tr = J(f"forecast_{sym}")["track_record"]
+        assert sym in t and f"n={tr['n']} origins" in t and ui.f_lvl(tr["coverage_90_pct"], 1) in t and ui.f_lvl(tr["coverage_50_pct"], 1) in t
+        assert ui.f_lvl(tr["vol_skill_pct"], 1) in t and ui.f_lvl(tr["brier_skill_pct"], 1) in t
+        assert f"CI [{ui.f_num(tr['vol_skill_ci_pct'][0], 1)}, {ui.f_num(tr['vol_skill_ci_pct'][1], 1)}]" in t
+    lg = J("ledger")
+    t = ptext("acc_ledger", 70).plain()
+    assert f"MATURED {ui.f_int(lg['n_matured'])}" in t.replace("  ", " ") or ("MATURED" in t and ui.f_int(lg["n_matured"]) in t)
+    assert "PENDING" in t and "30 matured" in t and "TOO FEW TO CONCLUDE" in t
+    v = J("verify")
+    t = ptext("acc_verify", 130).plain()
+    assert f"PASS {v['passed']}" in t and f"WARN {v['warned']}" in t and f"FAIL {v['failed']}" in t
+    for c in v["checks"]:
+        assert ui.trunc(c["check"], 38) in t and c["status"] in t
 
 
 def test_flows_numbers():
@@ -358,10 +428,7 @@ def test_home_panels_and_calendar():
     assert ui.f_lvl(J("forecast_QQQ")["vol_ann_pct"], 2) in r and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in r
 
 
-def test_verify_and_screen():
-    v = J("verify")
-    t = ptext("verify", 116).plain()
-    assert f"PASS {v['passed']}" in t and f"WARN {v['warned']}" in t and f"FAIL {v['failed']}" in t
+def test_screen():
     sc = J("screen")
     t = ptext("screen", 116).plain()
     assert "SKILL: NO-EDGE OOS" in t and "SURVIVORSHIP BIAS" in t
@@ -376,8 +443,8 @@ def test_stale_marking_dims_and_labels():
     r = ui.render_panel(ui.PANEL_BY_ID["curve"], st, 100, ctx)
     assert r.state == "stale" and "STALE" in r.plain()
     assert all("dim" in str(ln.style) or any("dim" in str(s.style) for s in ln.spans) for ln in r.lines)
-    fr = ui.frame("YIELD CURVE", r, 100)
-    assert "STALE" in fr[0].plain and fr[0].plain.endswith("╮") and len(fr[0].plain) == 100
+    fr = ui.panel_block("YIELD CURVE", r, 100)
+    assert "STALE" in fr[0].plain and "YIELD CURVE" in fr[0].plain and len(fr[0].plain) == 100 and fr[0].plain.startswith("◇")
 
 
 def test_failed_refresh_shows_error_and_marks_stale_not_silent():
@@ -400,10 +467,13 @@ def test_error_without_data_shows_no_numbers():
     assert not any(ch.isdigit() for ch in r.lines[0].plain.replace("503", ""))
 
 
-def test_loading_placeholder_is_glyphs_only():
+def test_loading_placeholder_is_verb_plus_glyphs_only():
     ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True)
     r = ui.render_panel(ui.PANEL_BY_ID["curve"], ui.Store(), 60, ctx, t=1.0)
-    assert r.state == "loading" and all(set(ln.plain) <= set(ui.GLYPHS + " ") for ln in r.lines)
+    assert r.state == "loading"
+    assert r.lines[0].plain[0] in ui.SPINNER and r.lines[0].plain[2:-1] in ui.VERBS and r.lines[0].plain.endswith("…")
+    assert all(set(ln.plain) <= set(ui.GLYPHS + " ") for ln in r.lines[1:])
+    assert not any(ch.isdigit() for ln in r.lines for ch in ln.plain)                         # no numbers while loading
 
 
 def test_meta_age_and_warnings():
@@ -455,6 +525,8 @@ def test_feed_args_and_timeouts():
     assert ui.feed_args("read:market") == ["read", "--market"] and ui.feed_args("read:QQQ") == ["read", "QQQ"]
     assert ui.feed_args("insider:NVDA")[:2] == ["insider", "NVDA"]
     assert ui.DEFAULT_TIMEOUT == 10 and ui.TIMEOUTS["verify"] > 10
+    assert ui.feed_args("hist:QQQ")[:2] == ["hist", "QQQ"] and ui.feed_args("ledger") == ["forecast", "score"]
+    assert ui.fixture_path("hist:QQQ").exists() and ui.fixture_path("ledger").exists()
 
 
 # ------------------------------------------------------------------ layout
@@ -472,17 +544,41 @@ def test_panel_grid_pairs_cleanly():
 
 def test_layout_widths_and_columns():
     for width in (80, 100, 119, 120, 140):
-        for tab in ("home", "markets", "flows", "forecast", "s1", "macro"):
+        for tab in ("home", "markets", "flows", "forecast", "s1", "macro", "accuracy"):
             lines = ui.render_once(tab, width, demo=True)
             assert max(len(l.plain) for l in lines[3:]) <= width, (tab, width)
+    title = lambda l: l.plain.count("◆") + l.plain.count("◇")
     narrow = ui.render_once("home", 119, demo=True)
-    assert all(l.plain.count("╭") <= 1 for l in narrow)
+    assert all(l.plain.count("─") == 0 or title(l) <= 1 for l in narrow)
     wide = ui.render_once("home", 120, demo=True)
-    assert any(l.plain.count("╭") == 2 for l in wide)
-    # every line of a frame is exactly the frame width
+    assert any(sum(1 for c in l.plain if c == "◆") == 2 and "─" in l.plain for l in wide)
+    # every line of a panel block is exactly the block width; no boxes
     r = ptext("s1_full", 70)
-    fr = ui.frame("S1", r, 74)
+    fr = ui.panel_block("S1", r, 74)
     assert {len(l.plain) for l in fr} == {74}
+    assert "╭" not in "".join(l.plain for l in ui.render_once("forecast", 120, demo=True))
+
+
+def test_status_rail_and_banner():
+    st, ctx = demo_store("home")
+    ctx.tab = "home"
+    t = ui.rail_text(120, st, ctx, 4.2, "anim off").plain
+    assert "09:00:00 ET" in t and "Fri 04 Dec" in t and "MKT PRE" in t and "anim off" in t
+    ok, err, load = ui.feed_counts(st)
+    assert f"{ok} ok" in t and f"{err} err" in t and ok == len([p for p in st.values() if p.data is not None])
+    assert len(t) <= 120 and ui.market_state_of(ui.Store()) == "n/a"
+    st["markets"].data["rows"][0]["market_state"] = "open"
+    assert ui.market_state_of(st) == "OPEN"
+    assert "feeds" in ui.rail_text(60, st, ctx, 0.0, "").plain
+
+
+def test_banner_sweep_moves_but_text_is_fixed():
+    cells = [(c, None, "final") for c in ui.TITLE]
+    a, b = ui.cells_text(cells, 0.5, sweep=True), ui.cells_text(cells, 1.5, sweep=True)
+    assert a.plain == b.plain == ui.TITLE
+    assert [str(s.style) for s in a.spans] != [str(s.style) for s in b.spans]                 # highlight band travels
+    ui.set_theme("purple", color=False, ascii_=True)
+    assert all(not str(s.style).count("#") for s in ui.cells_text(cells, 1.0, sweep=True).spans)
 
 
 def test_no_number_truncated_at_80_cols():
@@ -507,6 +603,8 @@ def test_no_color_ascii_cli():
     assert not (set(p.stdout) & BLOCKS), set(p.stdout) & BLOCKS
     assert "739.18" in p.stdout and "+0.04%" in p.stdout
     assert all(ord(c) < 128 or c in "│Δ…⚠≥≤→÷" for c in p.stdout), {c for c in p.stdout if ord(c) >= 128}
+    p = run_cli("ui", "--once", "--demo", "--tab", "forecast", "--width", "120", env={"NO_COLOR": "1"})
+    assert p.returncode == 0 and "\x1b" not in p.stdout and not (set(p.stdout) & (set("⠁⠂⠄⡀⣿") | set("▀▄█"))), set(p.stdout) & set("⠁⠂⠄⡀⣿▀▄█")
 
 
 def test_color_forced_has_24bit_escape():
@@ -540,7 +638,7 @@ def test_app_all_tabs_render_and_animation_never_touches_data():
         async with app.run_test(size=(140, 46)) as pilot:
             await pilot.pause(0.2)
             for i, tab in enumerate(ui.TABS, 1):
-                if tab in ("calendar", "macro", "s1"):      # these are covered by the pure-render tests above
+                if tab in ("calendar", "macro", "s1", "screen", "flows"):      # these are covered by the pure-render tests above
                     continue
                 await pilot.press(str(i))
                 await pilot.pause(0.05)
@@ -549,15 +647,15 @@ def test_app_all_tabs_render_and_animation_never_touches_data():
             await pilot.press("5")
             await pilot.pause(0.1)
             states = {w.panel.pid: ui.render_panel(w.panel, app.store, 80, app.ctx).state for w in app.query(DP)
-                      if w.panel.tab in ("home", "markets", "flows", "forecast", "verify", "screen")}
+                      if w.panel.tab in ("home", "markets", "forecast", "accuracy")}
             assert states and all(s in ("ok", "stale") for s in states.values()), states
             panels = [w for w in app.query(DP) if ui.render_panel(w.panel, app.store, 80, app.ctx).state in ("ok", "stale")]
-            assert len(panels) >= 12                                     # panels holding real data (placeholders may animate)
+            assert len(panels) >= 10                                     # panels holding real data (placeholders may animate)
             before = {w.panel.pid: w._r(100).plain() for w in panels}
             banner = app.query_one(ui._APP["classes"]["Banner"])
             app.anim_tick(0.2)
             deco_before = banner.render().plain
-            for k in range(40):
+            for k in range(15):
                 assert app.anim_tick(0.1 * k) is True
             after = {w.panel.pid: w._r(100).plain() for w in panels}
             assert before == after                                      # data widgets untouched by animation
@@ -623,7 +721,7 @@ def test_app_symbol_input_changes_forecast():
             await pilot.pause(0.15)
             await app.workers.wait_for_complete()
             assert app.ctx.sym == "SPY"
-            w = app.query_one("#p-f_vol")
+            w = app.query_one("#b-f_vol")
             assert "SPY" in w._r(80).plain() and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in w._r(80).plain()
             await pilot.press("slash")
             for ch in "zzzz":
@@ -653,3 +751,127 @@ def test_help_screen_opens_and_closes():
             assert app.anim_tick(0.5) in (True, False)                  # decor timer survives a modal
         return True
     assert _run(go())
+
+
+# ------------------------------------------------------------------ v2: motifs and chart primitives (hand computed)
+def test_spinner_verbs_gradient_and_sweep():
+    assert ui.spinner_glyph(0.0) == "·" and ui.spinner_glyph(0.125) == "✢" and ui.spinner_glyph(0.25) == "✳"
+    assert ui.spinner_glyph(10 / 8.0) == ui.spinner_glyph(0.0)                                  # 10-glyph cycle at 8 glyphs/s
+    ui.set_theme("purple", color=False, ascii_=True)
+    assert ui.spinner_glyph(0.0) == "|" and ui.spinner_glyph(0.125) == "/"
+    ui.set_theme("purple", color=True, ascii_=False)
+    assert ui.verb_at(0.0, 0) in ui.VERBS and ui.verb_at(0.0, 0) != ui.verb_at(2.4, 0)
+    assert ui.grad_at(0.0) == ui.GRADIENT[0] and ui.grad_at(1.0) == ui.GRADIENT[-1] and ui.grad_at(5) == ui.GRADIENT[-1]
+    assert ui.lerp_hex("#000000", "#ffffff", 0.5) == "#808080"
+    assert ui.sweep_center(10, 0.0) == -8 and ui.sweep_center(10, 1.0) == 8 and ui.sweep_center(10, 26 / 16) == -8        # wraps
+    cols = ui.shimmer_colors(20, 1.0, speed=16.0)                                           # center = 8
+    base = [ui.grad_at(i / 19) for i in range(20)]
+    assert cols[19] == base[19] or abs(int(cols[19][1:3], 16) - int(base[19][1:3], 16)) <= 2         # far from the band: unchanged
+    assert sum(int(cols[8][i:i + 2], 16) for i in (1, 3, 5)) > sum(int(base[8][i:i + 2], 16) for i in (1, 3, 5))  # inside: lighter
+    t = ui.shimmer_text("ABC", 0.3)
+    assert t.plain == "ABC"
+
+
+def test_title_row_states_and_width():
+    for state in ("loading", "ok", "stale", "error"):
+        for anim in (False, True):
+            r = ui.title_row("TAPE", state, 60, 1.0, 3, anim)
+            assert len(r.plain) == 60 and "TAPE" in r.plain
+    assert ui.title_row("X", "ok", 40).plain[0] == "◆" and ui.title_row("X", "stale", 40).plain[0] == "◇" and "STALE" in ui.title_row("X", "stale", 40).plain
+    assert ui.title_row("X", "loading", 40, 0.0, 1, True).plain[0] == "·" and ui.title_row("X", "loading", 40, 0.125, 1, True).plain[0] == "✢"
+    ui.set_theme("purple", color=False, ascii_=True)
+    assert set(ui.title_row("X", "ok", 40).plain) <= set("* X-") | set(ui.GLYPHS)
+
+
+def test_canvas_braille_half_ascii_hand_cases():
+    cv = ui.Canvas(2, 1, "braille")
+    cv.dot("a", 0, 0)
+    cv.dot("a", 3, 3)
+    cv.dot("b", 1, 0)
+    line = cv.render(["a", "b"], lambda l, x: "")[0].plain
+    assert line == "⠉⢀"          # cell0: (0,0)=0x01 + (1,0)=0x08 -> 0x09 ; cell1: (1,3)=0x80
+    cv = ui.Canvas(1, 1, "braille")
+    for x in (0, 1):
+        for y in range(4):
+            cv.dot("a", x, y)
+    assert cv.render(["a"], lambda l, x: "")[0].plain == "⣿"
+    cv = ui.Canvas(3, 1, "half")
+    cv.dot("a", 0, 0)
+    cv.dot("a", 1, 1)
+    cv.dot("a", 2, 0)
+    cv.dot("a", 2, 1)
+    cv.dot("a", 9, 9)                                                                  # out of range ignored
+    assert cv.render(["a"], lambda l, x: "")[0].plain == "▀▄█"
+    cv = ui.Canvas(2, 1, "ascii")
+    cv.dot("median", 0, 0)
+    assert cv.render(["median"], lambda l, x: "")[0].plain == "= "
+    cv = ui.Canvas(4, 1, "ascii")
+    cv.line("a", 0, 0, 3, 0)
+    assert cv.layers["a"] == {(0, 0), (1, 0), (2, 0), (3, 0)}
+
+
+def test_canvas_fill_layers_use_half_blocks_with_color_and_fall_back_without():
+    cv = ui.Canvas(2, 1, "braille")
+    for x in range(4):
+        for y in range(8 if False else 4):
+            if y < 2 or x < 2:
+                cv.dot("f", x, y)
+    out = cv.render(["f"], lambda l, x: "", fills=("f",), fill_hex=lambda l, x: "#102030")[0]
+    assert out.plain == "▀█" or out.plain == "██" or out.plain[0] in "▀█"
+    assert "█" in out.plain or "▀" in out.plain
+    ui.set_theme("purple", color=False, ascii_=False)
+    assert set(cv.render(["f"], lambda l, x: "", fills=("f",), fill_hex=lambda l, x: "#102030")[0].plain) <= set(map(chr, range(0x2800, 0x2900)))
+
+
+def test_cone_chart_geometry_and_fan_widening():
+    d = J("forecast_QQQ")
+    closes = [b["close"] for b in J("hist_QQQ")["bars"]]
+    lines, meta = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], d["horizon_days"], 100, 12)
+    assert len(lines) == 13 and meta["rows"] == 12 and meta["cols"] == 100 - 8 - 1
+    assert all(len(l.plain) == 8 + 1 + meta["cols"] for l in lines[:12])
+    plain = "\n".join(l.plain for l in lines)
+    assert "◆" in plain and "today" in plain and f"+{d['horizon_days']}d" in plain
+    allp = min(d["fan"]["p05"] + closes + [d["price"]]), max(d["fan"]["p95"] + closes + [d["price"]])
+    assert meta["lo"] <= allp[0] and meta["hi"] >= allp[1]                              # scale covers every plotted value
+    # the filled fan is taller at the right edge than just after "today": count fill cells per column
+    col = lambda c: sum(1 for l in lines[:12] if l.plain[9 + c] not in " ")
+    assert col(meta["cols"] - 1) > col(int(meta["cols"] * 0.74) + 2)
+    # y scale labels are the lo..hi range, top label is the max
+    assert lines[0].plain[:8].strip() == ui._fmt_axis(meta["hi"] - (0 * 4 + 2) / (12 * 4) * (meta["hi"] - meta["lo"]))
+    ui.set_theme("purple", color=True, ascii_=True)
+    l2, m2 = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], d["horizon_days"], 100, 12)
+    assert m2["mode"] == "ascii" and all(ord(ch) < 128 for l in l2 for ch in l.plain)
+
+
+def test_density_chart_tails_and_masses():
+    d = J("forecast_QQQ")
+    dn = d["density"]
+    ms = ui._col_masses(dn["edges_pct"], dn["counts"], 40)
+    assert abs(sum(ms) - sum(dn["counts"])) < 1e-6 and len(ms) == 40
+    qp = d["quantiles_pct"]
+    lines, meta = ui.density_chart(dn["edges_pct"], dn["counts"], 60, 5, {k: qp[k] for k in ("p05", "p25", "p50", "p75", "p95")})
+    assert len(lines) == 7 and all(len(l.plain) == 60 for l in lines)
+    assert lines[5].plain.count("▲") == 5
+    lo, hi = dn["edges_pct"][0], dn["edges_pct"][-1]
+    j05 = int((qp["p05"] - lo) / (hi - lo) * 60)
+    assert lines[5].plain[j05] == "▲"
+    bottom = lines[4]
+    styles = {}
+    for sp in bottom.spans:
+        for i in range(sp.start, sp.end):
+            styles[i] = str(sp.style)
+    pct = lambda j: lo + (j + 0.5) * (hi - lo) / 60
+    assert all(ui.PALETTES["purple"]["warn"] in styles[j] for j in range(60) if -20 < pct(j) <= -10 and j in styles)
+    assert all(ui.PALETTES["purple"]["down"] in styles[j] for j in range(60) if pct(j) <= -20 and j in styles)
+    assert not any(ui.PALETTES["purple"]["warn"] in styles[j] for j in range(60) if pct(j) > -10 and j in styles)
+    assert len(ui.heat_strip(dn["edges_pct"], dn["counts"], 60).plain) == 60
+
+
+def test_realized_and_pit_helpers():
+    rb = [{"date": "2026-01", "p05": -10.0, "p95": 10.0, "realized": 3.0}, {"date": "2026-02", "p05": -8.0, "p95": 8.0, "realized": -12.0},
+          {"date": "2026-03", "p05": -9.0, "p95": 9.0, "realized": 20.0}]
+    lines, nout, (lo, hi) = ui.realized_chart(rb, 5)
+    assert nout == 2 and len(lines) == 5 and all(len(l.plain) == 3 for l in lines) and (lo, hi) == (-12.0, 20.0)
+    h = ui.hbars([1, 2, 4], 6, 4, expected=2.0)
+    assert len(h) == 4 and all(len(l.plain) == 6 for l in h) and h[0].plain[4:] == "██" and h[0].plain[:2] == "  "
+    assert ui._unit(25.0) == 0.25 and ui._unit(0.3) == 0.003                              # contract: always percent

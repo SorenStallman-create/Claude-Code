@@ -1,5 +1,5 @@
 ---
-description: mt forecast for a symbol with its track record, e.g. /mt-forecast QQQ (read-only)
+description: mt forecast for a symbol with its track record, e.g. /mtc-forecast QQQ (plugin-free fallback for /mt-forecast; read-only)
 argument-hint: SYMBOL
 allowed-tools: Bash(mt forecast:*)
 ---

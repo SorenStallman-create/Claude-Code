@@ -1,28 +1,39 @@
-# mt ui design decisions
+# mt ui design decisions (v2)
 
-1. Textual (not raw Rich Live): tabs, key bindings, workers, headless `run_test()` + `export_screenshot()` for tests and PNGs.
-   `--once` uses plain Rich render at terminal width (no event loop), so Claude Code can show one static frame.
-2. Decode banner, our own implementation of the terminaltexteffects "decrypt" idea (type-in as block glyphs, cycle random ciphertext
-   symbols in a few colors, then reveal the real char left to right, brief white-ish flash on reveal). Ciphertext set is
-   `!@#$%^&*()_+=<>?/\|{}[]~`; colors cycle through violet shades. A pure function `decode_frame(target, t, seed)` makes it testable:
-   t >= end returns the target exactly, t = 0 contains none of the target's characters.
-3. Rule: only decorative cells (banner, borders, dividers, data rain, loading placeholders) animate. Real numbers/tickers/dates/bars are
-   rendered from data by pure functions and are never touched by the animation timer.
-4. Animation budget: one `set_interval(1/10)` timer (<= 12 fps), it repaints only 3 decorative widgets, measures its own frame time and
-   permanently disables itself if a frame exceeds 60 ms twice in a row; also off for `--no-anim`, `MT_ANIM=0`, NO_COLOR, or < 80x24.
-5. Data fetching: `@work(thread=True, exclusive=True, group=panel)` per panel, results marshalled with `call_from_thread`; a per-panel
-   10 s timeout (future.result(timeout)) so a hung source shows an error instead of freezing; global refresh via `set_interval`.
-6. Bars: eighth-block partial fills (▏▎▍▌▋▊▉█), diverging bars centered on 0, range bar with a ◆ marker, sparkline ▁..█.
-   All are pure `str` functions with width rounding tests. NO_COLOR falls back to ASCII `#`, `-`, `|`, `*`.
-7. Colors: 24-bit when COLORTERM=truecolor|24bit, else nearest xterm-256 cube index (Rich does the downgrade from `Style(color="#rrggbb")`).
-8. Honesty UI: every panel footer = source | as-of | age | warnings; stale -> dim + STALE; fetch error -> red error text, never old numbers.
-   "WHAT THIS MEANS" text comes only from `mt read`; unknown -> strip is hidden. Direction P(up) is labelled
-   "no demonstrated edge over base rate" when track_record.direction_edge is false.
+Research takeaways (what we borrowed, not copied):
+- Claude Code style: a status glyph that cycles `·✢✳✶✻✽` while work is pending, a rotating verb (`Syncing…`, `Decoding…`), and a
+  "shimmer": a narrow bright band sweeping left to right over otherwise static colored text. Gradient is purple -> violet -> pink.
+- btop / bottom / gping: braille (2x4 dots per cell) and half-block (1x2) canvases give 4x / 2x vertical resolution for lines and
+  fills; one accent color + dim grid keeps dense screens readable. k9s / lazygit: no boxes around everything, panel titles + a status
+  rail do the structuring. Bloomberg: dense, aligned numerics, color only for sign and state. Textual `Sparkline`: eighth-block bars.
+- terminaltexteffects "decrypt": cipher glyphs `!@#$%^&*()_+=<>?/\|{}[]~` in shifting violet shades resolving left to right.
+
+Decisions
+1. Textual app + Rich `--once` renderer share the same pure builders `b_*(feeds, width, ctx) -> list[Text]`; `render_panel()` is the
+   only place data becomes text. Animation never touches it.
+2. Only decorative cells animate: banner (decode, then gradient + one shimmer sweep, rare glitch), rail rain, panel title glyph and
+   shimmer (spinner + verb while loading, one shimmer pass when data lands), ornaments, loading placeholder rows. Real numbers, tickers,
+   dates, bars, chart cells are pure functions of the JSON. <= 10 fps timer (cap 12), auto-off after 2 frames > 60 ms, off for
+   `--no-anim`, `MT_ANIM=0`, NO_COLOR, or < 80x24.
+3. Layout: no boxes; a title rule per panel (`◆ TITLE ──── ornament`), 3-col gutter, negative space between rows, top rail with ET
+   clock, market state (from the markets feed, never guessed), feeds ok/err, anim state. Hierarchy: S1 gauge, risk cone, event risk.
+4. Chart probability fields (FORECAST + HOME): cone = 46d history + p05..p95 / p10..p90 / p25..p75 fan from `fan` (day 0 = last close),
+   median, current price marker, -10% / -20% levels; density = half-block histogram of `density`, ▲ at p05/p25/p50/p75/p95, left tail
+   shaded amber (<= -10%) and red (<= -20%) with the probabilities printed; heat strip = share of mass per column; CALIBRATION =
+   reliability diagram (`reliability`, percent), PIT histogram (`pit_hist`, uniform line, chi2), rolling coverage vs nominal,
+   last 36 outcomes vs p05-p95 (red = outside). Fills are truecolor half-blocks; dots are braille; ASCII canvas under NO_COLOR;
+   `MT_BRAILLE=0` forces half-blocks.
+5. `shown_policy` is obeyed: show = full strength; dim = dimmed with the stated reason; hide = not drawn, badge `[NO EDGE]`;
+   tails=dim labels the cone `[INDICATIVE]`. Direction number is never drawn while policy hides it.
+6. ACCURACY tab: `mt verify` rows (PASS/WARN/FAIL), forecast track record (coverage vs nominal, vol skill CI, Brier), forward ledger
+   (`mt forecast score`, "need >= 30 matured"), signal scorecard. Tests assert each displayed number equals the JSON.
+7. Honesty: every panel footer = source | as-of | age | warnings; stale -> dim + STALE; failed refresh -> error line and last data
+   dimmed, never silent. Tag strip text comes only from `mt read`.
+8. Feeds: subprocess `python -m mt CMD --json` per panel with timeouts (heavy feeds longer), last-good data kept across failures.
 
 Links
-- Textual workers: https://textual.textualize.io/guide/workers/
-- Textual testing (run_test, size=, snapshots): https://textual.textualize.io/guide/testing/
-- terminaltexteffects decrypt (typing -> cycle 80 symbols -> slow flips -> reveal fade): https://chrisbuilds.github.io/terminaltexteffects/effects/decrypt
-- terminaltexteffects repo (matrix rain): https://github.com/ChrisBuilds/terminaltexteffects
-- no-more-secrets (the "Sneakers" decrypt effect): https://github.com/bartobri/no-more-secrets
-- Rich Live / Layout: https://rich.readthedocs.io/en/stable/live.html
+- Claude Code (spinner/status line): https://docs.anthropic.com/en/docs/claude-code/overview
+- btop: https://github.com/aristocratos/btop   bottom: https://github.com/ClementTsang/bottom   gping: https://github.com/orf/gping
+- k9s: https://github.com/derailed/k9s   lazygit: https://github.com/jesseduffield/lazygit
+- Textual Sparkline: https://textual.textualize.io/widgets/sparkline/   workers: https://textual.textualize.io/guide/workers/
+- terminaltexteffects: https://github.com/ChrisBuilds/terminaltexteffects (decrypt: https://chrisbuilds.github.io/terminaltexteffects/effects/decrypt)

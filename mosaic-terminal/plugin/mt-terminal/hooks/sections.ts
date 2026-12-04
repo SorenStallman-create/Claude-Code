@@ -2,10 +2,11 @@
 // segments plus a footer (source, as-of, STALE, warnings). Pure: a snapshot in, lines out.
 // Every number is formatted by the functions in format.ts; the text comes from mt's own
 // strings. Nothing here is animated.
-import type { ArmsView, ForecastSlot, ScreenView, SectionMeta, Slot, Snapshot, VerifyView } from '../types'
+import type { ArmsView, ForecastSlot, ForecastView, ScreenView, SectionMeta, Slot, Snapshot, VerifyView } from '../types'
 import {
   C,
   cellsToSegs,
+  coverageColor,
   deltaColor,
   divBarSegs,
   eventSegs,
@@ -18,6 +19,7 @@ import {
   fmtPlainPct,
   fmtSigned,
   forecastLines,
+  tailSegs,
   fix,
   gaugeSegs,
   gradeBadge,
@@ -31,11 +33,13 @@ import {
   zStripSegs,
 } from './format.js'
 import type { Seg } from './format.js'
-import { bar } from './bars.js'
+import { bar, dimCells, dimSegs } from './bars.js'
+import { bandStrip, bandSummary, coneChart, coverageSegs, densityStrip, pitSegs, reliabilityRows } from './charts.js'
 
 export type Line = Seg[]
-export type Section = { title: string; lines: Line[]; foot: Line[] }
-export type Ctx = { width: number; nowMs: number; focus: string }
+/** `pending` is true while the section's data is still on its way (the title shows a spinner). */
+export type Section = { title: string; lines: Line[]; foot: Line[]; pending: boolean }
+export type Ctx = { width: number; nowMs: number; focus: string; isLoading?: boolean }
 
 export const TABS = [
   { id: 'now', label: 'Now', key: '1' },
@@ -47,7 +51,7 @@ export const TABS = [
   { id: 'cal', label: 'Cal', key: '7' },
   { id: 'news', label: 'News', key: '8' },
   { id: 'screen', label: 'Screen', key: '9' },
-  { id: 'verify', label: 'Verify', key: '0' },
+  { id: 'acc', label: 'Acc', key: '0' },
 ] as const
 
 export type TabId = (typeof TABS)[number]['id']
@@ -66,7 +70,8 @@ const none = (text: string): Line => [muted(text)]
 export function footLines(name: string, meta: SectionMeta | undefined): Line[] {
   if (meta === undefined) return []
   if (meta.error !== '') return []
-  const head: Line = [faint(`${name} `), faint(meta.source === '' ? 'src n/a' : shortSource(meta.source))]
+  const isBare = meta.source === '' && name === 'verify'
+  const head: Line = [faint(isBare ? name : `${name} `), ...(isBare ? [] : [faint(meta.source === '' ? 'src n/a' : shortSource(meta.source))])]
   if (meta.asOf !== '') head.push(faint(` · as of ${meta.asOf}`))
   else if (meta.retrieved !== '') head.push(faint(` · got ${meta.retrieved}`))
   if (meta.stale) head.push({ text: '  STALE', color: C.warn, bold: true })
@@ -74,7 +79,7 @@ export function footLines(name: string, meta: SectionMeta | undefined): Line[] {
 }
 
 function section(title: string, lines: Line[], ...foots: Array<[string, SectionMeta | undefined]>): Section {
-  return { title, lines, foot: foots.flatMap(([name, meta]) => footLines(name, meta)) }
+  return { title, lines, foot: foots.flatMap(([name, meta]) => footLines(name, meta)), pending: false }
 }
 
 /** Show mt's error text in place of the values when the command failed. */
@@ -497,33 +502,181 @@ export function verifyLines(view: VerifyView): Line[] {
       { text: bar(total === 0 ? Number.NaN : view.passed / total, 16), color: view.failed > 0 ? C.down : view.warned > 0 ? C.warn : C.up },
     ],
   ]
-  for (const c of view.checks) {
+  const ordered = [...view.checks].sort((a, b) => (ORDER[a.status] ?? 3) - (ORDER[b.status] ?? 3))
+  for (const c of ordered) {
     const color = c.status === 'PASS' ? C.up : c.status === 'WARN' ? C.warn : C.down
     lines.push([{ text: c.status.padEnd(5), color, bold: c.status !== 'PASS' }, { text: c.check, color: C.text }, faint(`  ${c.detail}`)])
   }
   return lines
 }
 
+// ---------- forecast charts ----------
+const fmtP = (p: number | null): string => (p === null ? '-' : p < 0.001 ? '<0.001' : fmtNum(p, 3))
+const isOff = (mode: string | undefined): boolean => mode !== undefined && mode !== 'show'
+
+function coneLines(snap: Snapshot, width: number): Line[] {
+  return slotLines(
+    'forecast',
+    snap.meta.forecast,
+    snap.forecast,
+    (v: ForecastView) => {
+      if (v.policy?.vol.mode === 'hide') return [[muted('cone '), { text: '[HIDDEN]', color: C.faint, bold: true }]]
+      if (v.fan === null || v.price === null) return [none('fan n/a (this mt has no fan)')]
+      const hist = snap.extras.hist.status === 'ok' ? snap.extras.hist.view.closes.slice(-63) : []
+      const isIndicative = isOff(v.policy?.tails.mode) || isOff(v.policy?.vol.mode)
+      const rows = 9
+      const chart = coneChart({ history: hist, fan: v.fan, price: v.price, cols: clamp(width - 9, 24, 80), rows, isIndicative })
+      if (chart === null) return [none('cone n/a')]
+      const lines: Line[] = chart.rows.map((row, i): Line => [...cellsToSegs(row), faint(` ${i === 0 ? fmtNum(chart.top, 0) : i === rows - 1 ? fmtNum(chart.bottom, 0) : ''}`)])
+      const last = v.fan.days[v.fan.days.length - 1]
+      lines.push([
+        { text: hist.length > 0 ? '⠒ history' : 'no history', color: hist.length > 0 ? C.bright : C.faint },
+        { text: '  ⣿ p25-p75', color: isIndicative ? C.faint : C.accent },
+        { text: '  ⠪ p05-p95', color: isIndicative ? '#3a3a50' : C.deep },
+        { text: '  ┃ p50  ', color: isIndicative ? C.muted : C.text },
+        { text: '◆ now', color: C.warn },
+        faint(`  d${v.fan.days[0] ?? 0}..d${last ?? '-'}`),
+        ...(isIndicative ? [{ text: '  INDICATIVE', color: C.faint, bold: true }] : []),
+      ])
+      if (snap.extras.hist.status === 'error') lines.push(errLine('hist', snap.extras.hist.message))
+      return lines
+    },
+    'forecast n/a (no mt forecast)',
+  )
+}
+
+function densityLines(snap: Snapshot, width: number): Line[] {
+  return slotLines(
+    'forecast',
+    snap.meta.forecast,
+    snap.forecast,
+    (v: ForecastView) => {
+      if (v.policy?.tails.mode === 'hide') return [[muted('tails '), { text: '[HIDDEN]', color: C.faint, bold: true }]]
+      if (v.density === null) return [none('density n/a (this mt has no density)')]
+      const strip = densityStrip(v.density, v.q, clamp(width - 2, 20, 90))
+      if (strip === null) return [none('density n/a')]
+      const isDim = isOff(v.policy?.tails.mode)
+      const cells = (c: typeof strip.bars) => cellsToSegs(isDim ? dimCells(c) : c)
+      const d = v.density
+      const lines: Line[] = [
+        cells(strip.bars),
+        cells(strip.ticks),
+        cellsToSegs(strip.axis),
+        [muted('mean '), { text: fmtPct(d.mean, 2), color: deltaColor(d.mean, 2) }, muted('  p50 '), { text: fmtPct(d.p50, 2), color: deltaColor(d.p50, 2) }, muted('  skew '), { text: fmtNum(d.skew, 2) }, muted('  mass '), { text: fmtPlainPct(d.massInRange === null ? null : d.massInRange * 100, 1) }, faint('  ▇ <-10%  '), { text: '▇', color: '#dc2626' }, faint(' <-20%')],
+        tailSegs(v, 8),
+        [muted('P(touch -10%) '), { text: fmtPlainPct(v.pTouch10, 1) }, muted('  P(touch -20%) '), { text: fmtPlainPct(v.pTouch20, 1) }, ...(v.maxDd === null ? [] : [muted('  maxDD p50 '), { text: fmtPct(v.maxDd.p50, 1), color: C.down }, muted(' p95 '), { text: fmtPct(v.maxDd.p95, 1), color: C.down }])],
+      ]
+      return lines
+    },
+    'forecast n/a (no mt forecast)',
+  )
+}
+
+function calibrationLines(snap: Snapshot, width: number): Line[] {
+  return slotLines(
+    'forecast',
+    snap.meta.forecast,
+    snap.forecast,
+    (v: ForecastView) => {
+      const c = v.calibration
+      if (c === null) return [none('calibration n/a (no cached eval)')]
+      const w = clamp(width - 30, 12, 40)
+      const lastCov = (key: 'cov90' | 'cov50') => c.coverageRolling.map(r => r[key]).filter((x): x is number => x !== null).slice(-1)[0] ?? null
+      const band = bandStrip(c.realizedVsBand, 36)
+      const dirOff = v.policy?.direction.mode === 'hide'
+      const tailsDim = isOff(v.policy?.tails.mode)
+      const lines: Line[] = [
+        [muted(`n=${c.n ?? '-'} walk-forward origins`)],
+        [muted('PIT       '), ...pitSegs(c.pitCounts, 20), muted(`  chi2 p ${fmtP(c.pitP)}  `), c.pitUniform === false ? { text: 'NOT UNIFORM', color: C.warn, bold: true } : c.pitUniform === true ? { text: 'uniform', color: C.up } : faint('-')],
+        [muted('cov90     '), ...coverageSegs(c.coverageRolling, 'cov90', 90, w), { text: ` ${fmtPlainPct(lastCov('cov90'), 0)}`, color: coverageColor(lastCov('cov90')) }, faint(' (90)')],
+        [muted('cov50     '), ...coverageSegs(c.coverageRolling, 'cov50', 50, w), { text: ` ${fmtPlainPct(lastCov('cov50'), 0)}`, color: coverageColor(lastCov('cov50'), 50) }, faint(' (50)')],
+        [muted('last 36   '), ...band.segs, faint(`  ${bandSummary(band)}`)],
+        [muted('rel P(up) '), ...(dirOff ? [{ text: '[NO EDGE]', color: C.faint, bold: true }] : [faint('pred   real  gap')])],
+        ...(dirOff ? [] : reliabilityRows(c.reliability.pUp)),
+        [muted('rel P(drop>10%) '), faint(tailsDim ? 'pred   real  gap  indicative' : 'pred   real  gap')],
+        ...reliabilityRows(c.reliability.pDrop10).map(l => (tailsDim ? dimSegs(l) : l)),
+      ]
+      return lines
+    },
+    'forecast n/a (no mt forecast)',
+  )
+}
+
+const MODE_COLOR: Record<string, string> = { show: C.up, dim: C.warn, hide: C.faint }
+
+function policyLines(snap: Snapshot): Line[] {
+  return slotLines(
+    'forecast',
+    snap.meta.forecast,
+    snap.forecast,
+    (v: ForecastView) => {
+      const p = v.policy
+      if (p === null) return [none('no shown_policy from this mt')]
+      const lines: Line[] = [[...(['vol', 'tails', 'direction'] as const).flatMap((k): Seg[] => [muted(`${k} `), { text: p[k].mode, color: MODE_COLOR[p[k].mode] ?? C.muted, bold: true }, gap])]]
+      for (const k of ['vol', 'tails', 'direction'] as const) if (p[k].reason !== '') lines.push([faint(`${k}: ${p[k].reason}`)])
+      return lines
+    },
+    'forecast n/a',
+  )
+}
+
+// ---------- accuracy ----------
+/** Verify status first (failures, then warnings, then passes), as rows. */
+const ORDER: Record<string, number> = { FAIL: 0, WARN: 1, PASS: 2 }
+
+function trackLines(snap: Snapshot): Line[] {
+  return slotLines(
+    'forecast',
+    snap.meta.forecast,
+    snap.forecast,
+    (v: ForecastView) => [
+      [{ text: `${v.sym} `, color: C.bright, bold: true }, muted('vol-skill '), { text: fmtPct(v.volSkill, 0), color: v.hasVolSkill === false ? C.down : deltaColor(v.volSkill, 0) }, { text: v.hasVolSkill === true ? ' yes' : v.hasVolSkill === false ? ' NO' : '', color: v.hasVolSkill === true ? C.up : C.down }, muted('   direction '), v.directionEdge === false ? { text: '[NO EDGE]', color: C.faint, bold: true } : { text: v.directionEdge === true ? 'edge' : '-', color: C.text }],
+      [muted('cov90 '), { text: fmtPlainPct(v.coverage90, 0), color: coverageColor(v.coverage90) }, faint(' (90) '), { text: bar(v.coverage90 === null ? Number.NaN : v.coverage90 / 100, 10), color: coverageColor(v.coverage90) }, muted('  cov50 '), { text: fmtPlainPct(v.coverage50, 0), color: coverageColor(v.coverage50, 50) }, faint(' (50) '), { text: bar(v.coverage50 === null ? Number.NaN : v.coverage50 / 100, 10), color: coverageColor(v.coverage50, 50) }],
+      [muted('brier '), { text: fmtPct(v.brierSkill, 1), color: deltaColor(v.brierSkill, 1) }, muted('  n='), { text: String(v.n ?? '-'), color: v.n !== null && v.n >= 30 ? C.text : C.warn }, ...(v.n === null || v.n < 30 ? [{ text: '  THIN n<30', color: C.warn }] : [])],
+    ],
+    'forecast n/a (no mt forecast)',
+  )
+}
+
+function scoreLines(snap: Snapshot): Line[] {
+  return slotLines(
+    'score',
+    snap.meta.score,
+    snap.extras.score,
+    v => [[muted('matured '), { text: `${v.nMatured}/30`, color: v.nMatured >= 30 ? C.up : C.warn }, gap, { text: bar(v.nMatured / 30, 14), color: v.nMatured >= 30 ? C.up : C.accent }, muted(`  pending ${v.nPending}`)]],
+    'score n/a (no mt forecast score)',
+  )
+}
+
 // ---------- tabs ----------
+/** A section whose slots are still idle while the pane is loading: spinner in the title, no stale "not run". */
+function pend(sec: Section, isLoading: boolean | undefined, ...slots: ReadonlyArray<{ status: string }>): Section {
+  if (isLoading !== true || !slots.some(s => s.status === 'idle')) return sec
+  return { ...sec, pending: true, lines: [[faint('loading')]] }
+}
+
 export function tabSections(tab: TabId, snap: Snapshot, ctx: Ctx): Section[] {
   const w = ctx.width
   const m = snap.meta
+  const L = ctx.isLoading
+  const x = snap.extras
+  const fcst = (v: ForecastView): Line[] => forecastLines(v, w)
   switch (tab) {
     case 'now':
       return [
-        section('READ', readLines(snap, 5), ['read', m.read]),
+        pend(section('READ', readLines(snap, 5), ['read', m.read]), L, snap.read),
         section('S1', s1Lines(snap, w), ['s1', m.s1]),
-        section(`VOL ${ctx.focus}`, slotLines('forecast', m.forecast, snap.forecast, v => forecastLines(v, w), 'forecast n/a (no mt forecast)'), ['forecast', m.forecast]),
+        section(`VOL ${ctx.focus}`, slotLines('forecast', m.forecast, snap.forecast, fcst, 'forecast n/a (no mt forecast)'), ['forecast', m.forecast]),
         section('EVENTS 7d', eventLines(snap, true, 5), ['cal', m.cal]),
         section('RATES', ratesNow(snap, clamp(w - 28, 11, 31)), ['macro', m.macro]),
-        section('POSITIONING', cftcLines(snap, true), ['cftc', m.cftc]),
+        pend(section('POSITIONING', cftcLines(snap, true), ['cftc', m.cftc]), L, x.cftc),
       ]
     case 'mkts':
       return [
         section('QUOTES', quoteLines(snap, w), ['watch', m.watch]),
         section('RETURNS', returnLines(snap)),
-        section('TECH', techLines(snap), ['tech', m.tech]),
-        section('CRYPTO', cryptoLines(snap), ['crypto', m.crypto]),
+        pend(section('TECH', techLines(snap), ['tech', m.tech]), L, snap.tech),
+        pend(section('CRYPTO', cryptoLines(snap), ['crypto', m.crypto]), L, x.crypto),
       ]
     case 'macro':
       return [
@@ -533,12 +686,18 @@ export function tabSections(tab: TabId, snap: Snapshot, ctx: Ctx): Section[] {
       ]
     case 'flows':
       return [
-        section('CFTC', cftcLines(snap, false), ['cftc', m.cftc]),
-        section('SHORT VOL', shortLines(snap), ['short', m.short]),
-        section('INSIDER', insiderLines(snap), ['insider', m.insider]),
+        pend(section('CFTC', cftcLines(snap, false), ['cftc', m.cftc]), L, x.cftc),
+        pend(section('SHORT VOL', shortLines(snap), ['short', m.short]), L, x.short),
+        pend(section('INSIDER', insiderLines(snap), ['insider', m.insider]), L, x.insider),
       ]
     case 'fcst':
-      return [section(`FORECAST ${ctx.focus}`, slotLines('forecast', m.forecast, snap.forecast, v => forecastLines(v, w), 'forecast n/a (no mt forecast)'), ['forecast', m.forecast])]
+      return [
+        section(`FORECAST ${ctx.focus}`, slotLines('forecast', m.forecast, snap.forecast, fcst, 'forecast n/a (no mt forecast)'), ['forecast', m.forecast]),
+        pend(section('CONE', coneLines(snap, w), ['hist', m.hist]), L, x.hist),
+        section('DENSITY', densityLines(snap, w)),
+        section('CALIBRATION', calibrationLines(snap, w)),
+        section('SHOWN', policyLines(snap)),
+      ]
     case 's1':
       return [
         section('S1', s1Lines(snap, w), ['s1', m.s1]),
@@ -556,21 +715,23 @@ export function tabSections(tab: TabId, snap: Snapshot, ctx: Ctx): Section[] {
       return [section('CALENDAR 7d', eventLines(snap, false, 40), ['cal', m.cal])]
     case 'news':
       return [
-        section(
-          'NEWS',
-          slotLines('news', m.news, snap.extras.news, v => (v.items.length === 0 ? [none('no items')] : v.items.map((it): Line => [faint(`${it.when}  `), muted(`${it.source}  `), { text: it.title }])), 'news n/a'),
-          ['news', m.news],
+        pend(
+          section(
+            'NEWS',
+            slotLines('news', m.news, x.news, v => (v.items.length === 0 ? [none('no items')] : v.items.map((it): Line => [faint(`${it.when}  `), muted(`${it.source}  `), { text: it.title }])), 'news n/a'),
+            ['news', m.news],
+          ),
+          L,
+          x.news,
         ),
       ]
     case 'screen':
       return [section('SCREEN', screenBody(snap, w), ['screen', m.screen])]
-    case 'verify':
+    case 'acc':
       return [
-        section(
-          'VERIFY',
-          slotLines('verify', m.verify, snap.verify, verifyLines, 'verify n/a'),
-          ['verify', m.verify],
-        ),
+        section('VERIFY', slotLines('verify', m.verify, snap.verify, verifyLines, 'verify n/a'), ['verify', m.verify]),
+        section(`TRACK ${ctx.focus}`, trackLines(snap), ['forecast', m.forecast]),
+        section('FORWARD SCORE', scoreLines(snap), ['score', m.score]),
       ]
   }
 }

@@ -114,16 +114,21 @@ export function ornament(n: number, frame: number, seed = 1): Seg[] {
  * A section divider `<ornament> LABEL ───────── <ornament>`, `width` cells wide. The label is
  * plain text from the caller. `isAnimated` false draws a fixed `▓▒░` ornament.
  */
-export function ruleSegs(label: string, width: number, frame: number, seed: number, isAnimated: boolean): Seg[] {
+/** What a section title shows: a spinner while its data is on the way, a shimmer sweep over its text. */
+export type RuleMark = { isPending?: boolean; isShimmer?: boolean }
+
+export function ruleSegs(label: string, width: number, frame: number, seed: number, isAnimated: boolean, mark: RuleMark = {}): Seg[] {
   const w = Math.max(0, Math.floor(width))
   const orn = (n: number, off: number): Seg[] => (isAnimated ? ornament(n, frame + off, seed) : [{ text: '▓▒░'.slice(0, n).padEnd(n, '░'), color: C.accent }])
   const head = 3
   const tail = 3
-  const text = ` ${label} `
-  const fill = w - head - tail - chars(text).length
+  const spin: Seg[] = mark.isPending === true ? [{ text: isAnimated ? spinnerGlyph(frame) : '…', color: C.orchid, bold: true }, { text: ' ' }] : []
+  const used = chars(label).length + 2 + spin.length
+  const fill = w - head - tail - used
   if (fill < 2) return [{ text: chars(label).slice(0, w).join(''), color: C.bright, bold: true }]
+  const title: Seg[] = shimmerSegs(label, frame, isAnimated && mark.isShimmer === true, C.bright, '#ffffff', true)
 
-  return [...orn(head, 0), { text, color: C.bright, bold: true }, { text: '─'.repeat(fill), color: C.border }, ...orn(tail, 5)]
+  return [...orn(head, 0), { text: ' ' }, ...spin, ...title, { text: ' ' }, { text: '─'.repeat(fill), color: C.border }, ...orn(tail, 5)]
 }
 
 /**
@@ -145,4 +150,47 @@ export function rainSegs(width: number, frame: number, seed = 1): Seg[] {
     else out.push(cell)
   }
   return out
+}
+
+// ---------- Claude-Code motifs: spinner, shimmer, scrambled placeholders ----------
+/** The spinner glyphs, in the order they cycle (bouncing back down again). */
+export const SPINNER = ['·', '✢', '✳', '✶', '✻', '✽'] as const
+const BOUNCE = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1] as const
+
+/** `·✢✳✶✻✽✻✶✳✢` by frame: a loading mark. A pure function of the frame. */
+export const spinnerGlyph = (frame: number): string => SPINNER[BOUNCE[((Math.floor(frame) % 10) + 10) % 10] ?? 0] ?? '·'
+
+const channel = (hex: string, at: number): number => Number.parseInt(hex.replace('#', '').slice(at, at + 2), 16)
+
+/** Linear mix of two `#rrggbb` colors; `f` 0 is `a`, 1 is `b`. Smooth truecolor steps. */
+export function lerpHex(a: string, b: string, f: number): string {
+  const k = Math.min(1, Math.max(0, f))
+  const mixc = (at: number) => Math.round(channel(a, at) + (channel(b, at) - channel(a, at)) * k)
+  return `#${[0, 2, 4].map(at => mixc(at).toString(16).padStart(2, '0')).join('')}`
+}
+
+const HALF_WIDTH = 3.5
+
+/** The shimmer color of character `i` of `n` at `frame`: `base`, with a bright band sweeping left to right. */
+export function shimmerColor(i: number, frame: number, n: number, base: string = C.bright, hi = '#ffffff'): string {
+  const span = n + 14
+  const pos = ((Math.floor(frame) * 0.9) % span) - 7
+  const w = Math.max(0, 1 - Math.abs(i - pos) / HALF_WIDTH)
+  return lerpHex(base, hi, w * w * (3 - 2 * w))
+}
+
+/**
+ * `text` with a bright band sweeping across it, smooth in color. The characters are the text
+ * exactly; only the colors move. `isActive` false draws it at rest in `base`.
+ */
+export function shimmerSegs(text: string, frame: number, isActive: boolean, base: string = C.bright, hi = '#ffffff', bold = true): Seg[] {
+  const cs = chars(text)
+  if (!isActive) return [{ text, color: base, bold }]
+  return cs.map((c, i) => ({ text: c, color: shimmerColor(i, frame, cs.length, base, hi), bold }))
+}
+
+/** `n` cells of changing glyphs in changing shades: a placeholder for data that has not arrived. */
+export function scrambleRow(n: number, frame: number, seed = 1): Seg[] {
+  const f = Math.max(0, Math.floor(frame))
+  return Array.from({ length: Math.max(0, Math.floor(n)) }, (_, i) => ({ text: glyphAt(seed, f, i + 200), color: shadeAt(seed, f, i + 200) }))
 }

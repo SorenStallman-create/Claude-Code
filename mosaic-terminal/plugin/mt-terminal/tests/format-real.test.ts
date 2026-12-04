@@ -250,10 +250,10 @@ test('the pane tabs hold every block, with bars, from the real output', () => {
   expect(text(sec('s1', 'ARMS A-I')?.lines ?? [])[3]).toBe('B IN     -7.19% -1.75pt  ░░░░░░▐███│░░░░░░░░░░')
   expect(text(sec('s1', 'TARGET')?.lines ?? [])[0]).toBe('QQQ     80%  ████████████▊░░░')
   expect(text(sec('cal', 'CALENDAR 7d')?.lines ?? [])[0]).toBe('● Fri 12-04 08:30  Employment Situation')
-  expect(text(sec('verify', 'VERIFY')?.lines ?? [])[0]).toBe('10 pass  1 warn  0 fail  ██████████████▌░')
-  expect(text(sec('verify', 'VERIFY')?.lines ?? [])[7]).toContain('WARN QQQ quote vs latest 1-minute bar')
+  expect(text(sec('acc', 'VERIFY')?.lines ?? [])[0]).toBe('10 pass  1 warn  0 fail  ██████████████▌░')
+  expect(text(sec('acc', 'VERIFY')?.lines ?? [])[1]).toContain('WARN QQQ quote vs latest 1-minute bar')
   // Nothing in any tab is blank, and every section names where its numbers came from.
-  for (const tab of ['now', 'mkts', 'macro', 'flows', 'fcst', 's1', 'cal', 'news', 'screen', 'verify'] as const) {
+  for (const tab of ['now', 'mkts', 'macro', 'flows', 'fcst', 's1', 'cal', 'news', 'screen', 'acc'] as const) {
     for (const s of tabSections(tab, snap, ctx)) expect(s.lines.length).toBeGreaterThan(0)
   }
   expect(tabSections('flows', snap, ctx).every(s => s.foot.length > 0)).toBe(true)

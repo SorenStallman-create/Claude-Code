@@ -1,5 +1,5 @@
 ---
-description: mt morning view - S1 status, quotes, macro, calendar, paper arms (read-only)
+description: mt morning view (plugin-free fallback for the mt-terminal /mt pane) - S1 status, quotes, macro, calendar, paper arms (read-only)
 allowed-tools: Bash(mt:*)
 ---
 

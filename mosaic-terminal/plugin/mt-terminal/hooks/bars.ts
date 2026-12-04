@@ -258,3 +258,8 @@ export function zStripSegs(zs: ReadonlyArray<number | null | undefined>, maxAbs 
   }
   return out
 }
+
+/** The same segments drawn dim: every color becomes the faint shade. Text is unchanged. */
+export const dimSegs = (segs: readonly Seg[]): Seg[] => segs.map(s => ({ ...s, color: C.faint }))
+
+export const dimCells = (cells: readonly Cell[]): Cell[] => cells.map(c => ({ ...c, color: C.faint }))

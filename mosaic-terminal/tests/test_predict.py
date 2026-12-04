@@ -357,6 +357,8 @@ def test_new_components_truncation_invariance(gser, name):
             assert same(a[k], b[k]), (name, t)
         assert (a["p_up"], a["p_d10"], a["p_d20"], a["scale_c"], a["sig_daily"]) == (b["p_up"], b["p_d10"], b["p_d20"], b["scale_c"], b["sig_daily"])
         assert P.path_stats(full, t, 21, a) == P.path_stats(sub, t, 21, b)
+        pa, pb_ = float(gser["close"][t]), float(gser["close"][t])
+        assert P.chart_data(full, t, 21, a, pa) == P.chart_data(sub, t, 21, b, pb_)      # fan + density are truncation-invariant too
 
 
 @pytest.mark.parametrize("name", ["har", "iv", "cal", "evt"])
@@ -454,6 +456,121 @@ def test_cache_key_separates_methods(gser):
     assert len(files) == 2 and a["method"]["cal"] is True and b["method"]["cal"] is False
 
 
+# ---------------------------------------------------------------- v3: chart probability fields
+@pytest.fixture(scope="module")
+def chart_out():
+    d = garch_series(4200, 17)
+    ev = P.evaluate(d, 21, 5, n_boot=200, arrays=True)
+    arr = ev.pop("_arrays")
+    out = P._py(P.forecast(d, 21, P._py(ev)))
+    return d, ev, arr, out
+
+
+def test_fan_matches_terminal_quantiles_and_is_ordered(chart_out):
+    d, ev, arr, out = chart_out
+    fan = out["fan"]
+    assert fan["days"] == list(range(1, 22))
+    for k in ("p05", "p25", "p50", "p75", "p95"):
+        assert fan[k][-1] == pytest.approx(out["quantiles"][k], rel=1e-6)           # same simulated distribution
+    for i in range(21):
+        row = [fan[k][i] for k in ("p05", "p10", "p25", "p50", "p75", "p90", "p95")]
+        assert row == sorted(row)
+    w = [fan["p95"][i] - fan["p05"][i] for i in range(21)]
+    assert w[0] < w[10] < w[20]                                                       # cone widens with the horizon
+    assert abs(fan["p50"][0] / out["price"] - 1) < 0.03
+
+
+def test_fan_day_h_close_to_terminal_with_evt_tails(chart_out):
+    d = chart_out[0]
+    out = P._py(P.forecast(d, 21, None, METHODS["evt"]))
+    for k in ("p25", "p50", "p75"):
+        assert out["fan"][k][-1] == pytest.approx(out["quantiles"][k], rel=1e-6)
+    for k in ("p05", "p95"):
+        assert out["fan"][k][-1] == pytest.approx(out["quantiles"][k], rel=0.02)      # paths stay empirical, tails are GPD
+
+
+def test_density_integrates_to_one_and_is_consistent(chart_out):
+    out = chart_out[3]
+    de = out["density"]
+    assert len(de["edges_pct"]) == 41 and len(de["counts"]) == 40
+    assert sum(de["counts"]) == pytest.approx(1.0, abs=1e-9) and min(de["counts"]) >= 0
+    assert 0.985 <= de["mass_in_range"] <= 0.995
+    assert de["edges_pct"][0] < de["p50_pct"] < de["edges_pct"][-1]
+    assert de["edges_pct"][0] == pytest.approx(out["quantiles_pct"]["p05"], abs=20) and de["edges_pct"] == sorted(de["edges_pct"])
+    mode_bin = int(np.argmax(de["counts"]))
+    assert de["edges_pct"][mode_bin] < de["p50_pct"] + 5
+    assert abs(de["p50_pct"] - out["quantiles_pct"]["p50"]) < 0.01          # quantiles_pct is rounded to 2 decimals
+
+
+def test_calibration_arrays_consistent_with_eval(chart_out):
+    d, ev, arr, out = chart_out
+    c = out["calibration"]
+    n = ev["n_origins"]
+    assert c["n"] == n == len(arr["pit"])
+    ph = c["pit_hist"]
+    assert ph["counts"] == np.histogram(arr["pit"], bins=10, range=(0, 1))[0].tolist() and sum(ph["counts"]) == n
+    assert len(ph["edges"]) == 11 and 0 <= ph["chi2_p"] <= 1
+    inside = np.mean((arr["pit"] >= 0.05) & (arr["pit"] <= 0.95)) * 100
+    assert inside == pytest.approx(ev["quantiles"]["coverage_90"]["actual_pct"], abs=1.0)    # PIT and band coverage agree
+    for key in ("p_up", "p_drop10"):
+        rel = c["reliability"][key]
+        assert sum(r["n"] for r in rel) == n and all(r["bin_lo"] <= r["p_pred_mean"] <= r["bin_hi"] for r in rel)
+        assert [r["bin_lo"] for r in rel] == sorted(r["bin_lo"] for r in rel)
+    rel = c["reliability"]["p_up"]
+    assert sum(r["p_real"] * r["n"] for r in rel) / n == pytest.approx(ev["direction"]["realized_up_pct"], abs=1e-6)
+    rc = c["coverage_rolling"]
+    assert len(rc) == n - 59
+    assert rc[-1]["cov90"] == pytest.approx(arr["in90"][-60:].mean() * 100) and rc[-1]["cov50"] == pytest.approx(arr["in50"][-60:].mean() * 100)
+    assert rc[-1]["date"] == ev["last_origin"] and rc[0]["date"] > ev["first_origin"]
+    rb = c["realized_vs_band"]
+    assert len(rb) == 36 and rb[-1]["date"] == ev["last_origin"]
+    assert np.mean([r["p05"] <= r["realized"] <= r["p95"] for r in rb]) == pytest.approx(arr["in90"][-36:].mean(), abs=1e-9)
+    assert all(r["p05"] < r["p95"] for r in rb)
+
+
+def test_chi2_and_pit_uniformity_check():
+    assert P.chi2_sf(16.919, 9) == pytest.approx(0.05, abs=1e-3)
+    assert P.chi2_sf(4.0, 2) == pytest.approx(math.exp(-2), abs=1e-9)
+    assert P.chi2_sf(0.0, 9) == 1.0 and P.chi2_sf(100.0, 9) < 1e-12
+    u = np.random.default_rng(2).random(300)
+    d = garch_series(1500, 1)
+    cal = P.calibration_block(d, list(range(500, 800)), 21, u, np.full(300, .5), np.zeros(300), np.full(300, .1), np.zeros(300), np.tile(np.log([.9, .95, 1, 1.05, 1.1]), (300, 1)),
+                              np.ones(300, bool), np.ones(300, bool))
+    assert cal["pit_hist"]["uniform_ok"] and cal["pit_hist"]["chi2_p"] > 0.05
+    skew = P.calibration_block(d, list(range(500, 800)), 21, u ** 0.5, np.full(300, .5), np.zeros(300), np.full(300, .1), np.zeros(300), np.tile(np.log([.9, .95, 1, 1.05, 1.1]), (300, 1)),
+                               np.ones(300, bool), np.ones(300, bool))
+    assert not skew["pit_hist"]["uniform_ok"]
+
+
+def test_shown_policy_rules():
+    def tr(ci, c90, c50, edge):
+        return {"vol": {"skill_pct": 10.0, "skill_ci_pct": ci}, "quantiles": {"coverage_90": {"actual_pct": c90}, "coverage_50": {"actual_pct": c50}},
+                "direction": {"edge": edge}}
+    sp = P.shown_policy(tr([1.0, 20.0], 89.0, 48.0, False))
+    assert (sp["vol"], sp["tails"], sp["direction"]) == ("show", "show", "hide")
+    sp = P.shown_policy(tr([-2.0, 20.0], 83.1, 43.4, False))
+    assert (sp["vol"], sp["tails"]) == ("dim", "dim") and "includes 0" in sp["reasons"]["vol"] and "83.1" in sp["reasons"]["tails"]
+    assert P.shown_policy(tr([1, 2], 93.0, 55.0, False))["tails"] == "show" and P.shown_policy(tr([1, 2], 93.1, 50.0, False))["tails"] == "dim"
+    assert P.shown_policy(tr([1, 2], 90.0, 44.9, False))["tails"] == "dim"
+    assert P.shown_policy(tr([1, 2], 90.0, 50.0, True))["direction"] == "dim"
+    none = P.shown_policy(None)
+    assert (none["vol"], none["tails"], none["direction"]) == ("dim", "dim", "hide")
+
+
+def test_forecast_and_eval_json_carry_chart_fields(chart_out):
+    d, ev, arr, out = chart_out
+    for k in ("fan", "density", "calibration", "shown_policy"):
+        assert k in out and out[k] is not None
+    assert set(out["shown_policy"]) == {"vol", "tails", "direction", "reasons"}
+    assert out["shown_policy"]["vol"] in ("show", "dim") and out["shown_policy"]["tails"] in ("show", "dim") and out["shown_policy"]["direction"] in ("hide", "dim")
+    assert out["shown_policy"]["tails"] == ("show" if out["useful"]["tails"]["calibrated"] else "dim")
+    assert out["shown_policy"]["vol"] == ("show" if out["useful"]["vol"]["skill"] else "dim")
+    rep = P._py(P.eval_report(d, 21, 5))
+    assert rep["calibration"]["n"] == rep["n_origins"] and rep["shown_policy"]["direction"] in ("hide", "dim")
+    json.dumps(out); json.dumps(rep)
+    assert P._py(P.forecast(d, 21, None))["calibration"] is None and P._py(P.forecast(d, 21, None))["shown_policy"]["vol"] == "dim"
+
+
 # ---------------------------------------------------------------- forward ledger
 def test_forward_ledger_idempotent_and_scoring():
     d = garch_series(1500, 7)
@@ -514,7 +631,8 @@ def test_live_forecast_spy_json_and_s1_state():
     chk = P.s1_crosscheck(q)
     ref = mosaic.compute_s1(check=False)          # the function behind `mt s1 --json`
     assert chk["match"] and chk["my_state_now"] == ref["state_asif"]
-    assert _dstr(q["dates"][-1]) == ref["as_of"]
+    # mt s1 may already include today's bar; mine never uses an unsettled one, so it can be at most the previous session behind
+    assert _dstr(q["dates"][-1]) <= ref["as_of"] and (np.datetime64(ref["as_of"]) - q["dates"][-1]) <= np.timedelta64(4, "D")
 
 
 def _dstr(x):

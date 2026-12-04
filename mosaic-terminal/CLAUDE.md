@@ -52,7 +52,7 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 
 ## Interface (Claude Code)
 - Plugin `mt-terminal` in `plugin/mt-terminal/` (purple on blackish dark gray): `/plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code`, or `claude --plugin-dir mosaic-terminal/plugin/mt-terminal`. Gives status line, quote band, `/mt` pane, `/mt-quote`, `/mt-forecast`, `/mt-verify`.
-- Without the plugin, `.claude/settings.json` runs `mt mosaic` at session start and `.claude/commands/mt*.md` provide `/mt` and `/mt-forecast`.
+- Without the plugin, `.claude/settings.json` runs `mt mosaic` at session start and `.claude/commands/mtc*.md` provide `/mtc` and `/mtc-forecast` (named so they never collide with the mod's `/mt` and `/mt-forecast`).
 - CLI colors (purple headers, soft green/red) show only on a TTY; `NO_COLOR=1` or `MT_COLOR=0` turns them off, `MT_COLOR=1` forces them.
 
 ## Working rules
