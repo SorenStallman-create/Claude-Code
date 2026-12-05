@@ -237,4 +237,5 @@ if [ "$PATH_NOW" -eq 0 ]; then
   # shellcheck disable=SC2016
   printf '    Open a NEW Terminal window first so the command is found (or run: export PATH="$HOME/.local/bin:$PATH").\n'
 fi
-printf '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update\n'
+printf '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule\n'
+printf '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on\n'

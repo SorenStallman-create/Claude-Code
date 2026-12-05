@@ -6,10 +6,18 @@
   mosaic doctor [--verify] [--json]  checklist of everything that can go wrong, each line OK / WARN / FAIL with a one-line fix
   mosaic update           git pull --ff-only in a checkout, else the exact ZIP steps; then refresh the dependencies
   mosaic config [contact EMAIL | contact --clear]   SEC asks for a contact in the User-Agent (sent only to sec.gov)
+  mosaic schedule on|off|status|run   log + score the forward ledgers (mt forecast / mt screen) every weekday at 16:40 New York time
+                          on: macOS launchd agent (Windows: Task Scheduler; Linux: prints a crontab line); off: remove it;
+                          status: installed?, next run, last run, ledger counts; run: do the job once now (never crashes, exit 0)
   mosaic version          versions and paths
   mosaic <anything else>  passed to `mt` (mosaic q SPY == mt q SPY)
 Respects NO_COLOR (and MT_COLOR=0/1). Output is plain ASCII so any console shows it."""
+import datetime as dt
+import json
 import os
+import plistlib
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -328,6 +336,437 @@ def cmd_update(args):
     return rc
 
 
+# ------------------------------------------------------------------ schedule (forward ledgers, every weekday after the US close)
+SCHED_LABEL = "com.mosaic.terminal.log"
+SCHED_TASK = "MosaicTerminalLog"
+SCHED_ET = (16, 40)                     # 16:40 America/New_York: 40 minutes after the close, Yahoo has the settled bar
+SCHED_BASE = ["SPY", "QQQ", "IWM"]
+SCHED_RETRY_DELAYS = (30, 120)          # seconds between attempts at a step that failed for a network reason
+SCHED_TIMEOUT = {"forecast": 300, "screen": 1500}
+ISO_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+_NET_RE = re.compile(r"connection|timed? ?out|timeout|resolve|dns|network|unreachable|temporar|offline|no route|ssl|proxy|"
+                     r"http (429|5\d\d)|rate limit|name or service|max retries|remote end closed", re.I)
+
+
+def sched_log_path():
+    from mt import paths
+    return paths.data_dir() / "schedule.log"
+
+
+def sched_out_paths():
+    from mt import paths
+    return paths.data_dir() / "schedule.out.log", paths.data_dir() / "schedule.err.log"
+
+
+def sched_command():
+    """The job as an argv list: this interpreter, so the scheduler uses the same environment as `mosaic`."""
+    return [sys.executable, "-m", "mt.launcher", "schedule", "run"]
+
+
+def local_schedule(ref=None, local_tz=None, et=SCHED_ET):
+    """16:40 New York on a Monday-Friday, as the machine's local clock -> dict(days, hour, minute, tz, et_label).
+    days are ISO weekdays (1=Mon .. 7=Sun) in LOCAL time (a zone far east of New York moves the run to the next day).
+    One offset is used for the whole week (the week of the next Monday on/after `ref`): a clock change in that very
+    week, or later in the year, is not followed (see SCHED_LIMIT)."""
+    from mt import tz
+    ref = ref or dt.date.today()
+    mon = ref + dt.timedelta(days=(-ref.weekday()) % 7)
+    t = dt.datetime(mon.year, mon.month, mon.day, et[0], et[1], tzinfo=tz.eastern())
+    loc = t.astimezone(local_tz) if local_tz is not None else t.astimezone()
+    shift = (loc.isoweekday() - 1) % 7
+    days = [(i + shift) % 7 + 1 for i in range(5)]
+    return {"days": days, "hour": loc.hour, "minute": loc.minute, "tz": loc.tzname() or "local",
+            "et_label": f"{et[0]:02d}:{et[1]:02d} New York time"}
+
+
+SCHED_LIMIT = ("The clock time is fixed at install: launchd/cron/Task Scheduler use your machine's local time and do not follow the "
+               "US daylight-saving change if your time zone does not change on the same dates as New York's. "
+               "Run  mosaic schedule on  again after a clock change (or if you travel) to re-sync.")
+
+
+def build_plist(sched, argv, out_path, err_path, env=None):
+    """launchd agent as bytes (XML plist). One StartCalendarInterval per weekday; not run at load."""
+    d = {"Label": SCHED_LABEL, "ProgramArguments": [str(a) for a in argv],
+         "StartCalendarInterval": [{"Weekday": w, "Hour": sched["hour"], "Minute": sched["minute"]} for w in sched["days"]],
+         "RunAtLoad": False, "StandardOutPath": str(out_path), "StandardErrorPath": str(err_path),
+         "ProcessType": "Background", "EnvironmentVariables": {"PYTHONUTF8": "1", **(env or {})}}
+    return plistlib.dumps(d, fmt=plistlib.FMT_XML)
+
+
+def _passthrough_env():
+    """Folder overrides the user set in this shell (MT_CONFIG/MT_DATA/MT_CACHE/MOSAIC_HOME); never contact or secrets."""
+    return {k: os.environ[k] for k in ("MT_CONFIG", "MT_DATA", "MT_CACHE", "MOSAIC_HOME") if os.environ.get(k)}
+
+
+def cron_lines(sched, argv, log_path):
+    """-> one crontab line (cron weekdays: 0 or 7 = Sunday). `%` is special in crontab and is escaped."""
+    wd = sorted({w % 7 for w in sched["days"]})
+    spec = "1-5" if wd == [1, 2, 3, 4, 5] else ",".join(str(w) for w in wd)
+    cmd = " ".join(shlex.quote(str(a)) for a in argv) + f" >> {shlex.quote(str(log_path))} 2>&1"
+    return f"{sched['minute']} {sched['hour']} * * {spec} " + cmd.replace("%", "\\%")
+
+
+def schtasks_create(sched, argv, name=SCHED_TASK):
+    """-> argv list for `schtasks /Create` (per-user task, runs only while you are logged on, no admin, no password)."""
+    days = ",".join(ISO_DAYS[w - 1] for w in sched["days"])
+    return ["schtasks", "/Create", "/TN", name, "/TR", subprocess.list2cmdline([str(a) for a in argv]), "/SC", "WEEKLY",
+            "/D", days, "/ST", f"{sched['hour']:02d}:{sched['minute']:02d}", "/RL", "LIMITED", "/F"]
+
+
+def plist_path():
+    return Path.home() / "Library" / "LaunchAgents" / f"{SCHED_LABEL}.plist"
+
+
+def next_run(sched, now=None):
+    """Next local datetime a Monday-Friday-style schedule fires after `now` (naive local)."""
+    now = now or dt.datetime.now()
+    for k in range(8):
+        day = now.date() + dt.timedelta(days=k)
+        if day.isoweekday() in sched["days"]:
+            t = dt.datetime(day.year, day.month, day.day, sched["hour"], sched["minute"])
+            if t > now:
+                return t
+    return None
+
+
+def read_plist_schedule(path=None):
+    """The schedule actually installed (from the plist on disk) -> dict(days, hour, minute) or None."""
+    try:
+        with open(path or plist_path(), "rb") as fh:
+            d = plistlib.load(fh)
+        ivs = d["StartCalendarInterval"]
+        ivs = [ivs] if isinstance(ivs, dict) else ivs
+        return {"days": sorted({7 if int(i["Weekday"]) == 0 else int(i["Weekday"]) for i in ivs}),
+                "hour": int(ivs[0]["Hour"]), "minute": int(ivs[0]["Minute"]), "tz": "local"}
+    except (OSError, KeyError, ValueError, IndexError, TypeError, plistlib.InvalidFileException):
+        return None
+
+
+# ---- the job
+def mt_capture(args, timeout):
+    """Run `python -m mt ARGS` quietly -> (returncode, stdout, stderr). Timeout / cannot start become a non-zero code."""
+    try:
+        p = subprocess.run([sys.executable, "-m", "mt", *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, env=child_env(bin_dir()))
+        return p.returncode, p.stdout or "", p.stderr or ""
+    except subprocess.TimeoutExpired:
+        return 124, "", f"timed out after {timeout}s"
+    except OSError as e:
+        return 127, "", f"cannot start mt: {e}"
+
+
+def is_network_error(text):
+    return bool(_NET_RE.search(text or ""))
+
+
+def _last_line(*texts):
+    for t in texts:
+        lines = [x.strip() for x in (t or "").strip().splitlines() if x.strip()]
+        if lines:
+            return lines[-1][:160]
+    return "no output"
+
+
+def _json_of(text):
+    i = (text or "").find("{")
+    try:
+        return json.loads(text[i:]) if i >= 0 else None
+    except ValueError:
+        return None
+
+
+def sched_symbols():
+    """SPY QQQ IWM + holdings tickers (keys of holdings.json with a number as value; cost/cash/entry_date ignored) + watchlist."""
+    from mt import paths
+    syms = list(SCHED_BASE)
+    try:
+        h = json.loads(paths.read_text(paths.config_dir() / "holdings.json"))
+        for k, v in (h.items() if isinstance(h, dict) else []):
+            if k not in ("cost", "cash", "tbill", "note", "entry_date") and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                syms.append(str(k))
+    except (OSError, ValueError):
+        pass
+    try:
+        w = json.loads(paths.read_text(paths.config_dir() / "watchlist.json"))
+        syms += [str(x) for x in w if isinstance(x, str)] if isinstance(w, list) else []
+    except (OSError, ValueError):
+        pass
+    out = []
+    for s in syms:
+        s = s.strip().upper()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def _step(args, timeout, sleep):
+    """Run one mt call; retry (SCHED_RETRY_DELAYS) only when the failure looks like the network. -> dict(ok, out, error, network)."""
+    for i in range(len(SCHED_RETRY_DELAYS) + 1):
+        rc, out, err = mt_capture(args, timeout)
+        if rc == 0:
+            return {"ok": True, "out": out, "error": None, "network": False}
+        msg = _last_line(err, out)
+        net = is_network_error(err + " " + out)
+        if not net or i == len(SCHED_RETRY_DELAYS):
+            return {"ok": False, "out": out, "error": msg, "network": net}
+        sleep(SCHED_RETRY_DELAYS[i])
+
+
+def _ledger_lines(name):
+    from mt import paths
+    try:
+        return sum(1 for ln in paths.read_text(paths.data_dir() / name).splitlines() if ln.strip())
+    except OSError:
+        return 0
+
+
+def schedule_run(sleep=time.sleep, now=None):
+    """The whole job. Never raises; -> summary dict (also appended as one line to schedule.log)."""
+    syms = sched_symbols()
+    res = {"status": "ok", "symbols": len(syms), "forecast_new": 0, "forecast_have": 0, "screen": "skipped", "errors": [], "as_of": None}
+    offline = False
+    for s in syms:                       # one symbol per call: a bad ticker cannot sink the others
+        r = _step(["forecast", "log", s, "--json"], SCHED_TIMEOUT["forecast"], sleep)
+        if r["ok"]:
+            j = _json_of(r["out"]) or {}
+            for e in j.get("entries", []):
+                res["forecast_new" if e.get("new") else "forecast_have"] += 1
+                res["as_of"] = max(res["as_of"] or "", e.get("as_of") or "") or None
+        else:
+            res["errors"].append(f"forecast log {s}: {r['error']}")
+            if r["network"]:
+                offline = True
+                break
+    if not offline:
+        r = _step(["screen", "log", "--json"], SCHED_TIMEOUT["screen"], sleep)
+        if r["ok"]:
+            led = (_json_of(r["out"]) or {}).get("ledger") or {}
+            res["screen"] = "new" if led.get("logged") else "have"
+        else:
+            res["screen"] = "failed"
+            res["errors"].append(f"screen log: {r['error']}")
+            offline = r["network"]
+    for key, args in (("forecast", ["forecast", "score", "--json"]), ("screen", ["screen", "score", "--json"])):
+        res[key + "_matured"] = res[key + "_pending"] = None
+        if offline:
+            continue
+        r = _step(args, SCHED_TIMEOUT["screen" if key == "screen" else "forecast"], sleep)
+        j = _json_of(r["out"]) if r["ok"] else None
+        if j is not None:
+            res[key + "_matured"], res[key + "_pending"] = j.get("n_matured"), j.get("n_pending")
+        else:
+            res["errors"].append(f"{key} score: {r['error'] or 'unreadable output'}")
+            offline = offline or r["network"]
+    res["forecast_entries"] = _ledger_lines("forecast_ledger.jsonl")
+    res["screen_entries"] = _ledger_lines("screen_ledger.jsonl")
+    res["status"] = "offline" if offline else ("partial" if res["errors"] else "ok")
+    stamp = (now or dt.datetime.now().astimezone()).isoformat(timespec="seconds")
+    q = lambda v: "?" if v is None else v  # noqa: E731
+    res["line"] = (f"{stamp} status={res['status']} as_of={res['as_of'] or '?'} forecast_logged={res['forecast_new']}new/{res['forecast_have']}have "
+                   f"screen_log={res['screen']} forecast_matured={q(res['forecast_matured'])} forecast_pending={q(res['forecast_pending'])} "
+                   f"screen_matured={q(res['screen_matured'])} screen_pending={q(res['screen_pending'])} "
+                   f"entries={res['forecast_entries']}f/{res['screen_entries']}s errors={len(res['errors'])}")
+    try:
+        from mt import paths
+        paths.append_text(sched_log_path(), res["line"] + "\n")
+    except Exception:
+        pass
+    return res
+
+
+def last_run_line():
+    """-> (timestamp datetime aware | None, line | None) of the last schedule.log entry."""
+    try:
+        from mt import paths
+        lines = [x for x in paths.read_text(sched_log_path()).splitlines() if x.strip()]
+    except (OSError, ImportError):
+        return None, None
+    if not lines:
+        return None, None
+    try:
+        return dt.datetime.fromisoformat(lines[-1].split(" ", 1)[0]), lines[-1]
+    except ValueError:
+        return None, lines[-1]
+
+
+def age_text(then, now=None):
+    now = now or dt.datetime.now().astimezone()
+    try:
+        secs = (now - then).total_seconds()
+    except TypeError:
+        return "?"
+    if secs < 90 * 60:
+        return f"{max(int(secs // 60), 0)} min ago"
+    if secs < 48 * 3600:
+        return f"{int(secs // 3600)} h ago"
+    return f"{int(secs // 86400)} days ago"
+
+
+# ---- install / remove / status
+def _run_quiet(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+
+
+def _uid():
+    return getattr(os, "getuid", lambda: 0)()
+
+
+def _launchctl_unload():
+    domain = f"gui/{_uid()}"
+    rc, _ = _run_quiet(["launchctl", "bootout", f"{domain}/{SCHED_LABEL}"])
+    if rc != 0:
+        rc, _ = _run_quiet(["launchctl", "unload", str(plist_path())])
+    return rc == 0
+
+
+def _launchctl_load():
+    rc, msg = _run_quiet(["launchctl", "bootstrap", f"gui/{_uid()}", str(plist_path())])
+    if rc != 0:
+        rc, msg2 = _run_quiet(["launchctl", "load", "-w", str(plist_path())])
+        msg = msg2 if rc != 0 else msg
+    return rc == 0, msg.strip()
+
+
+def schedule_installed():
+    """-> (True/False/None, where). None = cannot tell (Linux cron is never edited by mosaic)."""
+    if is_mac():
+        return plist_path().is_file(), str(plist_path())
+    if is_windows():
+        rc, _ = _run_quiet(["schtasks", "/Query", "/TN", SCHED_TASK])
+        return rc == 0, f"Task Scheduler task {SCHED_TASK}"
+    rc, out = _run_quiet(["crontab", "-l"])
+    if rc == 0:
+        return ("mt.launcher schedule run" in out), "your crontab"
+    return None, "crontab"
+
+
+def schedule_on():
+    if not (is_mac() or is_windows() or sys.platform.startswith("linux")):
+        say(f"mosaic schedule is not supported on {sys.platform}; run  mosaic schedule run  from your own scheduler.")
+        return 1
+    sched, argv = local_schedule(), sched_command()
+    days = "-".join([ISO_DAYS[sched["days"][0] - 1], ISO_DAYS[sched["days"][-1] - 1]]).title()
+    when = f"{sched['hour']:02d}:{sched['minute']:02d} {sched['tz']}"
+    try:
+        from mt import paths
+        paths.data_dir().mkdir(parents=True, exist_ok=True)
+        out, err = sched_out_paths()
+    except Exception as e:
+        say(f"Cannot create the mosaic data folder: {e}")
+        return 1
+    if is_mac():
+        pl = plist_path()
+        pl.parent.mkdir(parents=True, exist_ok=True)
+        _launchctl_unload()                 # re-running `on` replaces a loaded agent
+        pl.write_bytes(build_plist(sched, argv, out, err, _passthrough_env()))
+        ok, msg = _launchctl_load()
+        if not ok:
+            say(paint(f"Wrote {pl} but launchctl could not load it ({msg or 'unknown error'}). Log out and in again, or run:", "33"))
+            say(f"  launchctl bootstrap gui/{_uid()} {shlex.quote(str(pl))}")
+            return 1
+        say(f"Schedule ON: {sched['et_label']} = {when}, {days}. Agent: {pl}")
+    elif is_windows():
+        cmd = schtasks_create(sched, argv)
+        rc, msg = _run_quiet(cmd)
+        if rc != 0:
+            say(paint(f"schtasks failed: {msg.strip()[:200]}", "31"))
+            say("Run this yourself in a normal (non-admin) Command Prompt:\n  " + subprocess.list2cmdline(cmd))
+            return 1
+        say(f"Schedule ON: {sched['et_label']} = {when}, {days}. Task: {SCHED_TASK} (runs while you are logged on).")
+    else:
+        say("Linux: mosaic does not edit your crontab. Add this line with  crontab -e :")
+        say("  " + cron_lines(sched, argv, sched_log_path().with_name("schedule.out.log")))
+        say(f"({sched['et_label']} = {when}, {days})")
+    say(f"Job: log forecasts (SPY QQQ IWM + your holdings + watchlist) and the screen, then score matured entries. Summary: {sched_log_path()}")
+    say("Limitation: " + SCHED_LIMIT)
+    say("Run it once now to check:  mosaic schedule run     Turn off:  mosaic schedule off")
+    return 0
+
+
+def schedule_off():
+    if is_mac():
+        pl = plist_path()
+        was = pl.is_file()
+        _launchctl_unload()
+        try:
+            pl.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            say(f"Could not remove {pl}: {e}")
+            return 1
+        say("Schedule OFF: agent unloaded and removed." if was else "Schedule was not installed.")
+    elif is_windows():
+        rc, msg = _run_quiet(["schtasks", "/Delete", "/TN", SCHED_TASK, "/F"])
+        say("Schedule OFF: task removed." if rc == 0 else f"No task removed ({msg.strip()[:120]}).")
+    else:
+        say("Remove the mosaic line from your crontab yourself:  crontab -e   (the line contains 'mt.launcher schedule run').")
+    say("Your ledgers and logs are kept.")
+    return 0
+
+
+def schedule_status():
+    inst, where = schedule_installed()
+    say(f"Schedule:   {'INSTALLED' if inst else 'not installed' if inst is False else 'unknown (cron is not read here)'}  ({where})")
+    if inst:
+        sched = read_plist_schedule() if is_mac() else local_schedule()
+        n = next_run(sched) if sched else None
+        say(f"Next run:   {n:%a %Y-%m-%d %H:%M} local" if n else "Next run:   unknown")
+    else:
+        say("Enable:     mosaic schedule on")
+    then, line = last_run_line()
+    say(f"Last run:   {line}" if line else "Last run:   never (try  mosaic schedule run )")
+    if then:
+        say(f"            {age_text(then)}")
+    say(f"Ledgers:    {_ledger_lines('forecast_ledger.jsonl')} forecast entries, {_ledger_lines('screen_ledger.jsonl')} screen entries "
+        "(matured/pending counts are in the last-run line)")
+    say(f"Log file:   {sched_log_path()}")
+    return 0
+
+
+def cmd_schedule(args):
+    sub = args[0] if args else "status"
+    if sub == "on":
+        return schedule_on()
+    if sub == "off":
+        return schedule_off()
+    if sub == "status":
+        return schedule_status()
+    if sub == "run":
+        try:
+            res = schedule_run()
+            say(res["line"])
+            if res["status"] == "offline":
+                say("No network (or the data sources are failing): nothing was lost; the next scheduled run logs the latest close.")
+            for e in res["errors"][:5]:
+                say("  - " + e)
+        except Exception as e:                         # a scheduler must never see a crash
+            say(f"mosaic schedule run: unexpected {type(e).__name__}: {e}; will try again at the next scheduled time.")
+        return 0
+    say("usage: mosaic schedule on | off | status | run")
+    return 2
+
+
+def chk_schedule():
+    """Info line: is the daily ledger job installed, and how old is its last run (OK either way; WARN only if it looks stuck)."""
+    try:
+        inst, where = schedule_installed()
+        then, line = last_run_line()
+        age = f", last run {age_text(then)}" if then else ", never run"
+        if inst:
+            stale = then is not None and (dt.datetime.now().astimezone() - then) > dt.timedelta(days=5)
+            if stale:
+                return Check(WARN, "Daily ledger job", f"installed{age}", "run  mosaic schedule run  and read the summary; re-enable with  mosaic schedule on")
+            return Check(OK, "Daily ledger job", f"installed{age}")
+        return Check(OK, "Daily ledger job", f"{'not installed' if inst is False else 'cron not checked'}{age} (optional: mosaic schedule on)")
+    except Exception as e:
+        return Check(OK, "Daily ledger job", f"could not check ({type(e).__name__})")
+
+
 # ------------------------------------------------------------------ doctor
 class Check:
     def __init__(self, status, label, detail="", fix=""):
@@ -504,7 +943,7 @@ def chk_verify():
 def run_checks(verify=False):
     checks = []
     for fn in (chk_python, chk_venv, chk_packages, chk_modules, chk_network, chk_terminal_size, chk_color, chk_utf8, chk_glyphs,
-               chk_claude, chk_pdf, chk_dirs, chk_contact):
+               chk_claude, chk_pdf, chk_dirs, chk_contact, chk_schedule):
         try:
             r = fn()
         except Exception as e:  # a broken check must not hide the others
@@ -543,7 +982,7 @@ def main(argv=None):
         return cmd_ui([])
     cmd, rest = argv[0], argv[1:]
     table = {"ui": cmd_ui, "demo": cmd_demo, "claude": cmd_claude, "doctor": cmd_doctor, "update": cmd_update,
-             "version": cmd_version, "--version": cmd_version, "-V": cmd_version, "config": cmd_config}
+             "version": cmd_version, "--version": cmd_version, "-V": cmd_version, "config": cmd_config, "schedule": cmd_schedule}
     if cmd in ("help", "-h", "--help"):
         say(HELP)
         return 0
