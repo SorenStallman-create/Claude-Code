@@ -368,7 +368,7 @@ def test_enable_vt_is_a_noop_off_windows_and_never_raises_on_it(monkeypatch):
     monkeypatch.setattr(term, "_VT_DONE", [])
     calls = []
     monkeypatch.setattr(term.os, "system", lambda c: calls.append(c) or 0)   # no ctypes.windll here: the os.system("") trick runs
-    assert term.enable_vt(nt=True) is True and calls == [""]
+    assert term.enable_vt(nt=True) is True and calls in ([""], [])   # [] on real Windows: ctypes.windll path runs instead
 
 
 def test_degrade_is_one_to_one():

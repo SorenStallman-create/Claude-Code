@@ -425,7 +425,7 @@ def test_color_policy(monkeypatch):
 
 def test_child_env_sets_utf8_and_path():
     e = L.child_env(Path("/venv/bin"))
-    assert e["PYTHONUTF8"] == "1" and e["PATH"].startswith("/venv/bin" + os.pathsep)
+    assert e["PYTHONUTF8"] == "1" and e["PATH"].startswith(os.fspath(Path("/venv/bin")) + os.pathsep)
 
 
 def test_pyproject_entry_points_and_deps():

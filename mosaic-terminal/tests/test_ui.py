@@ -629,7 +629,7 @@ def test_cli_rejects_bad_tab():
 
 
 def test_golden_once_demo_markets():
-    p = run_cli("ui", "--once", "--demo", "--tab", "markets", "--width", "120", env={"MT_COLOR": "0"})
+    p = run_cli("ui", "--once", "--demo", "--tab", "markets", "--width", "120", env={"MT_COLOR": "0", "MT_GLYPHS": "full"})
     assert p.returncode == 0, p.stderr
     gold = (FIX / "golden_markets_120.txt").read_text()
     assert p.stdout == gold
