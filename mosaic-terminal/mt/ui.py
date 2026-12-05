@@ -2396,7 +2396,7 @@ def b_s1_gauge(F, w, ctx, full=False):
     lines.append(s1_scale(lv, w))
     lg = tx("✕ exit  ▲ 12m high  ▼ re-entry  ◆ QQQ" if not TH.ascii else "x exit  ^ 12m high  v re-entry  * QQQ", "muted", dim=True)
     cmp_ = ctx.level >= 2 and not full                            # compact HOME: scale + the three levels; legend and DD bar are on the S1 tab
-    if not cmp_:
+    if not cmp_ and not (full and ctx.level >= 2):                # (the S1 tab drops only the legend when compact)
         lines.append(lg)
     lines.append(row(w, (tx("QQQ", "muted", dim=True), 9), (tx(f_px(lv.get("close")), "text", bold=True), 9, True), tx("12M HI", "muted", dim=True), tx(f_px(lv.get("hi12")), "text"), tx("DD", "muted", dim=True), pct_text(lv.get("dd_pct"))))
     ex_away = lv.get("drop_to_exit_pct")
@@ -2430,14 +2430,14 @@ def b_s1_next(F, w, ctx):
     tw = [(k, v) for k, v in (d.get("target_weights") or {}).items() if isnum(v) and v]
     if tw:
         lines.append(row(w, (tx("WEIGHTS", "muted", dim=True), 11), *[tx(f"{k} {v * 100:.0f}%", "text") for k, v in tw]))
-    me = d.get("month_ends") or []
+    me = (d.get("month_ends") or []) if ctx.level < 2 else []
     if me:
         vals = [x[1] for x in me]
         sw = len(vals)
         lines.append(row(w, (tx("MONTH-ENDS", "muted", dim=True), 11), (sparkline(vals, sw), sw),
                          tx(f"{me[0][0][5:7]}/{me[0][0][2:4]} {f_px(vals[0])}", "muted"), tx("→", "muted"), tx(f"{me[-1][0][5:7]}-{me[-1][0][8:10]} {f_px(vals[-1])}", "text")))
     cf = d.get("confirmed_levels") or {}
-    if d.get("provisional") and cf:                               # only while the month is provisional do confirmed and as-if levels differ
+    if d.get("provisional") and cf and ctx.level < 2:                               # only while the month is provisional do confirmed and as-if levels differ
         lines.append(row(w, (tx("CONFIRMED", "muted", dim=True), 11), (tx(f_px(cf.get("close")), "text"), 9, True), tx(cf.get("date", "n/a"), "muted"), tx("DD", "muted", dim=True), pct_text(cf.get("dd_pct"))))
         lines.append(row(w, (tx("", ), 11), tx("exit away", "muted", dim=True), pct_text(cf.get("drop_to_exit_pct")), tx("re-entry away", "muted", dim=True), pct_text(cf.get("rise_to_reentry_pct"))))
     srcs = dc.get("sources") or {}
@@ -2459,7 +2459,7 @@ def b_arms(F, w, ctx):
                         {"name": "xs", "w": 8, "prio": 9, "req": True}, {"name": "bar", "flex": (8, 31), "prio": 2}, {"name": "stale", "w": 5, "prio": 1}], w)
     lab = {"arm": "ARM", "name": "NAME", "state": "STATE", "eq": "EQUITY", "since": "SINCE", "qqq": "QQQ", "xs": "EXCESS", "bar": "◂ -5pt 0 +5pt ▸" if not TH.ascii else "-5 0 +5", "stale": ""}
     lines = [head(*[((lab[s_["name"]] if s_["name"] != "bar" or cw >= len(lab["bar"]) else "±5pt"), cw, s_["name"] in ("eq", "since", "qqq", "xs")) for s_, cw in cols], width=w)]
-    for a in d.get("arms", []):
+    for a in d.get("arms", [])[:by_level(ctx, 99, 99, 3)]:                    # compact: A (plain), B, C (= S1)
         cells = []
         for s_, cw in cols:
             n = s_["name"]
@@ -2478,6 +2478,8 @@ def b_arms(F, w, ctx):
 def b_curve(F, w, ctx):
     d = F["rates"]
     cv = [c for c in d.get("curve", []) if c.get("tenor") not in ("3y", "7y")]          # the two points nobody trades off
+    if ctx.level >= 3:
+        cv = [c for c in cv if c.get("tenor") in ("3m", "2y", "10y", "30y")]            # mini: the shape in four points
     cols = layout_cols([{"name": "ten", "w": 5, "prio": 9, "req": True}, {"name": "y", "w": 7, "prio": 9, "req": True}, {"name": "bar", "flex": (8, 50), "prio": 3},
                         {"name": "m1", "w": 7, "prio": 2}, {"name": "d1m", "w": 7, "prio": 6}, {"name": "y1", "w": 7, "prio": 1}, {"name": "d1y", "w": 7, "prio": 8},
                         {"name": "db", "flex": (9, 30), "prio": 4}], w)
@@ -2521,6 +2523,8 @@ def b_macro_snap(F, w, ctx):
             continue                                             # in the watchlist; not a driver for QQQ / QLD
         items.append((m["label"], tx(f_px(m.get("value")), "text", bold=True), pct_text(m.get("chg_pct")),
                       lambda cw, m=m: diverging(m.get("chg_pct"), 3.0, cw), m.get("as_of"), m.get("stale"), ""))
+    if ctx.level >= 3:                                           # mini: the four that matter for the curve, policy, credit and vol
+        items = [i for i in items if str(i[0]).startswith(("2s10s", "Fed funds", "HY OAS", "VIX"))]
     lab = {"lab": "", "lv": "LEVEL", "chg": "CHG", "bar": "", "asof": "AS OF"}
     lines = [head(*[(lab[s_["name"]], cw, s_["name"] in ("lv", "chg")) for s_, cw in cols], width=w)]
     for label, lv, chg, barf, asof, stale, flag in items:
@@ -3163,7 +3167,7 @@ def b_cal(F, w, ctx):
         if when == "past":
             ln.stylize("dim")
         lines.append(ln)
-    return lines or [tx("no high or medium events in the window", "muted", dim=True)]
+    return lines[:by_level(ctx, 99, 99, 99, 6)] or [tx("no high or medium events in the window", "muted", dim=True)]
 
 
 def _news_src(src):
@@ -3173,7 +3177,7 @@ def _news_src(src):
 def b_news(F, w, ctx):
     d = F["news"]
     lines = []
-    for it in d.get("items", []):
+    for it in d.get("items", [])[:by_level(ctx, 99, 99, 99, 5)]:
         lines.append(row(w, (tx(f"{it.get('age_hours')}h", "muted"), 5, True), (tx(trunc(_news_src(it.get("source")), 10), "bright", dim=True), 10), tx(trunc(it.get("title"), max(10, w - 17)), "text")))
     return lines or [tx("no items", "muted", dim=True)]
 
@@ -3210,6 +3214,8 @@ def b_screen(F, w, ctx):
     hdr += [("NAME", nmw)] if nm else []
     lines.append(head(*hdr, ("VOL", 7, True), ("1M", 8, True), ("DD", 8, True), ("PRICE", 9, True), width=w))
     dim = tag in ("no-edge", "weak")
+    if ctx.level >= 2:                                           # compact: the ranks that fit under the header
+        rows = rows[:max(5, ctx.body_h - 7)]
     for r in rows:
         ln = row(w, (tx(str(r.get("rank")), "muted"), 3, True), (tx(r["symbol"], "bright", bold=True), 7), (tx(f_num(r.get("score"), 2), sgn_role(r.get("score"))), 6, True),
                  (diverging(r.get("score"), smax, bw), bw), (factor_strip(r.get("factors"), FACTOR_ORDER), 6), *([(tx(trunc(r.get("name") or "", nmw), "muted"), nmw)] if nm else []),
@@ -3315,7 +3321,7 @@ PANELS = [
     P("acc_score", "SIGNAL SCORECARD", "accuracy", ["scorecard"], b_scorecard, rows=8),
     P("s1_full", "S1 EXIT GAUGE", "s1", ["s1"], lambda F, w, c: b_s1_gauge(F, w, c, full=True), rows=9),
     P("s1_next", "NEXT CHECK / DATA", "s1", ["s1"], b_s1_next, rows=7, warn=False),
-    P("arms", "ARMS A-I (PAPER)", "s1", ["arms"], b_arms, span=True, rows=10),
+    P("arms", "ARMS A-I (PAPER)", "s1", ["arms"], b_arms, span=True, rows=10, hide=3),
     P("cal", "ECONOMIC CALENDAR 14D", "calendar", ["cal"], b_cal, rows=10),
     P("news", "NEWS", "calendar", ["news"], b_news, rows=8),
     P("screen", "RANKED SCREEN", "screen", ["screen"], b_screen, span=True, rows=14),
