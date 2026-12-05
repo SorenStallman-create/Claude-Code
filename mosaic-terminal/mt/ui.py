@@ -1697,6 +1697,11 @@ def now_et(now):
     return now.astimezone(ET_TZ)
 
 
+def level_of(height):
+    h = int(height or DEFAULT_HEIGHT)
+    return 3 if h < 28 else 2 if h < 36 else 1 if h < 44 else 0
+
+
 # =============================================================== 5. panel builders
 class Ctx:
     """View state shared by every panel builder: forecast symbol, flows inputs, and the chart / watchlist controls."""
@@ -1709,9 +1714,20 @@ class Ctx:
         self.height, self.room = DEFAULT_HEIGHT, None      # terminal rows; room = body lines granted to the flex panel being built
 
     @property
+    def level(self):
+        """Density tier from the terminal height: 0 roomy (>= 44 rows), 1 snug (36-43, e.g. 120x40), 2 compact (28-35, e.g. 100x30), 3 mini (< 28, e.g. 80x24).
+        Higher = fewer rows per panel, no blank rows between panels, shorter tag strip, banner and rail on one row."""
+        return level_of(self.height)
+
+    @property
+    def gap(self):
+        """Blank rows between stacked panels (and before the tab footer)."""
+        return 0 if self.level >= 2 else 1
+
+    @property
     def body_h(self):
         """Rows left for the tab body: terminal height minus banner, rail, tab bar, status bar."""
-        return max(0, int(self.height or DEFAULT_HEIGHT) - CHROME_ROWS)
+        return max(0, int(self.height or DEFAULT_HEIGHT) - CHROME_ROWS + (1 if self.level >= 2 else 0))     # compact: banner and rail share a row
 
     def vkey(self):
         """Everything besides data and width that changes what a panel draws (part of the render cache key)."""
@@ -3191,18 +3207,38 @@ TAG_SEL = {"pos": (_is({"events", "risk"}), 2), "home": (_is({"events", "vol"}),
            "screen": (lambda b: False, 0)}
 
 
-def tag_strip(read_payload, tab, width):
+HEAD_DROP = ("CURVE", "VOL", "EVT")        # headline segments that go first when one row is all there is (the state and S1 stay)
+
+
+def headline_lines(text, width, level=0):
+    """The `mt read` headline: wrapped on its ' | ' segments (never cut). On a compact terminal it is ONE row: low-priority segments are
+    dropped (the full line is `mt read`) until it fits."""
+    segs = [x.strip() for x in str(text or "n/a").split(" | ") if x.strip()] or ["n/a"]
+    if level >= 2:
+        for pre in HEAD_DROP:
+            if len(" | ".join(segs)) <= width:
+                break
+            segs = [x for x in segs if not x.startswith(pre)] or segs
+        return [tx(trunc(" | ".join(segs), width), "bright", bold=True)]
+    return [it for it in flow([tx(x, "bright", bold=True) for x in segs], width, sep=" | ")] or [Text("")]
+
+
+def tag_strip(read_payload, tab, width, level=0):
     """1 headline line + compact `[GRADE] area: text` rows. Text comes ONLY from `mt read`; nothing is authored here.
-    read_payload: Payload or None. Returns list[Text] (maybe empty)."""
+    read_payload: Payload or None. level (Ctx.level): 1 keeps one evidence row, 2-3 only the headline. Returns list[Text] (maybe empty)."""
     if tab == "accuracy":
         return []                                                  # no read feed on this tab: no headline either
     if read_payload is None or (read_payload.data is None and read_payload.error is None):
         return [cat(("TAGS ", "muted", True), ("loading", "muted", False, True))]
     if read_payload.data is None:
-        return err_rows("TAGS FAILED", read_payload.error, width, 2)
+        return err_rows("TAGS FAILED", read_payload.error, width, 1 if level >= 2 else 2)
     d = read_payload.data
-    lines = [cat(("▌" if not TH.ascii else "|", "accent"), (trunc(str(d.get("headline") or "n/a"), width - 2), "bright", True))]
+    mark = "▌" if not TH.ascii else "|"
+    lines = []
+    for i, h in enumerate(headline_lines(d.get("headline"), width - 2, level)):
+        lines.append(cat((mark if i == 0 else " ", "accent"), h))
     sel, lim = TAG_SEL.get(tab, (lambda b: True, 3))
+    lim = 0 if level >= 2 else min(lim, 1) if level == 1 else lim
     bl = [b for b in d.get("bullets", []) if sel(b)]
     for b in bl[:lim]:
         g = b.get("grade")
@@ -3391,6 +3427,27 @@ def rail_text(width, store, ctx, t=0.0, anim_label="", mode=""):
     return out
 
 
+def rail_compact(width, store, ctx, tag=""):
+    """Banner and rail on ONE row (terminals under 36 rows): `MOSAIC TERMINAL │ clock │ MKT x │ feeds a ok b err ──── TAG`.
+    Parts that do not fit are dropped whole (feeds first loses its hint), never cut."""
+    now = ctx.now.astimezone(ET_TZ)
+    ok, err, load = feed_counts(store)
+    sep = cat((" │ " if not TH.ascii else " | ", "border"))
+    tagt = tx(f" {tag}", "bright", bold=True) if tag else Text("")
+    feeds = cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)))
+    cands = [gradient_text(TITLE), tx(f"{now:%a %d %b %H:%M} ET", "text"), cat(("MKT ", "muted", False, True), (market_state_of(store), "bright", True)), feeds]
+    keep = list(cands)
+    while len(keep) > 1 and sum(len(c.plain) for c in keep) + 3 * (len(keep) - 1) + len(tagt.plain) + 1 > width:
+        keep.pop(-2 if len(keep) > 2 else -1)                      # drop MKT before the clock; feeds (errors) is kept longest
+    out = Text(no_wrap=True, overflow="crop")
+    for i, c in enumerate(keep):
+        out.append_text(cat(*([sep] if i else []), c))
+    n = max(0, width - len(out.plain) - len(tagt.plain) - 1)
+    out.append_text(cat(" ", (("─" if not TH.ascii else "-") * n, "border"), tagt))
+    out.truncate(width, overflow="crop")
+    return out
+
+
 def feeds_section(store, width, now=None):
     """FEEDS: counts and every failed feed with its real error text (and 'showing last good data' when it is stale)."""
     ok, err, load = feed_counts(store)
@@ -3414,7 +3471,7 @@ def _layout(tab, store, width, ctx, t=0.0, anim=False, plan=None):
     """Whole tab as list[Text]: tag strip, then panels in 1 or 2 columns. plan {pid: room | None} grants a flex panel its body
     lines; a flex panel missing from the plan (or None) is not drawn."""
     plan = plan or {}
-    lines = list(tag_strip(store.get(READ_KEY_FOR_TAB(tab, ctx)), tab, width))
+    lines = list(tag_strip(store.get(READ_KEY_FOR_TAB(tab, ctx)), tab, width, ctx.level))
     wide = width >= 120
     colw = (width - GUT) // 2
     colr = width - GUT - colw
@@ -3426,24 +3483,31 @@ def _layout(tab, store, width, ctx, t=0.0, anim=False, plan=None):
             return panel_block(panel_title(p, ctx), render_panel(p, store, w, ctx, t), w, t, seed=_h(p.pid) % 97, anim=anim)
         finally:
             ctx.room = None
+    gap = [Text("")] * ctx.gap
+
+    def add(block):                                          # panels are separated by ctx.gap blank rows (none before the first)
+        nonlocal lines, started
+        lines += (gap if started else []) + block
+        started = True
+    started = False
     for p in [q for q in PANELS if q.tab == tab and (not q.flex or plan.get(q.pid) is not None)]:
         if not wide:
-            lines += [Text("")] + one(p, width)
+            add(one(p, width))
         elif p.span:
             if pend is not None:
-                lines += [Text("")] + one(pend, width)
+                add(one(pend, width))
                 pend = None
-            lines += [Text("")] + one(p, width)
+            add(one(p, width))
         elif pend is None:
             pend = p
         else:
-            lines += [Text("")] + side_by_side(one(pend, colw), one(p, colr), colw, colr)
+            add(side_by_side(one(pend, colw), one(p, colr), colw, colr))
             pend = None
     if pend is not None:
-        lines += [Text("")] + one(pend, width)
+        add(one(pend, width))
     foot = tab_footer(tab, store, ctx, width)
     if foot:
-        lines += [Text("")] + foot
+        lines += (gap if started else []) + foot
     return lines
 
 
@@ -3457,12 +3521,12 @@ def flex_plan(tab, store, width, ctx):
     wide, plan, i = width >= 120, {}, 0
     while i < len(flex):
         pair = flex[i:i + 2] if wide and not flex[i].span and i + 1 < len(flex) and not flex[i + 1].span else flex[i:i + 1]
-        body = avail - 2 - FLOW_FOOT                        # blank row + title rule + footer
+        body = avail - 1 - ctx.gap - FLOW_FOOT              # gap rows + title rule + footer
         shown = [q for q in pair if body >= q.flex[0]]
         for q in pair:
             plan[q.pid] = min(body, q.flex[1]) if q in shown else None
         if shown:
-            avail -= 2 + FLOW_FOOT + max(plan[q.pid] for q in shown)
+            avail -= 1 + ctx.gap + FLOW_FOOT + max(plan[q.pid] for q in shown)
         i += len(pair)
     return plan
 
@@ -3573,6 +3637,8 @@ def make_app_class():
 
         def render(self):
             a, app = self.app.anim, self.app
+            if app.ctx.level >= 2:
+                return dg(rail_compact(self.size.width, app.store, app.ctx, app.mode_tag))
             lab = "anim on" if (a.enabled and not app.paused) else ("anim paused" if a.enabled else f"anim off{(' (' + a.reason + ')') if a.reason else ''}")
             return dg(rail_text(self.size.width, app.store, app.ctx, 0.0, lab, ""))
 
@@ -3584,7 +3650,7 @@ def make_app_class():
             self.tab = tab
 
         def _lines(self, width):
-            return tag_strip(self.app.store.get(READ_KEY_FOR_TAB(self.tab, self.app.ctx)), self.tab, max(20, width))
+            return tag_strip(self.app.store.get(READ_KEY_FOR_TAB(self.tab, self.app.ctx)), self.tab, max(20, width - 2), self.app.ctx.level)
 
         def get_content_height(self, container, viewport, width):
             return len(self._lines(width))
@@ -3810,6 +3876,7 @@ def make_app_class():
             self.stylesheet.reparse()
             self.screen.set_class(self.size.width >= 120, "wide")
             self.ctx.height = self.size.height
+            self.set_level()
             self.fit_chart()
             self.relabel_tabs()
             self._deco = [self.query_one(Banner), self.query_one(Rail)]
@@ -3823,11 +3890,22 @@ def make_app_class():
             self.screen.set_class(event.size.width >= 120, "wide")
             self.paused = event.size.width < 80 or event.size.height < 24
             self.ctx.height = event.size.height
+            self.set_level()
             self._plans = {}
             self.fit_chart()
             self.relabel_tabs()
             for tab in {p.tab for p in PANELS if p.flex}:
                 self.refresh_tab_panels(tab)            # flex panels take the new room (or are dropped / come back)
+
+        def set_level(self):
+            """Density classes on the screen (CSS: no panel gaps, no banner row on compact terminals) and a relayout of what depends on the tier."""
+            lv = self.ctx.level
+            for i in (1, 2, 3):
+                self.screen.set_class(lv >= i, f"lv{i}")
+            for w in self.query(TagStrip):
+                w.refresh(layout=True)
+            for w in list(self.query(Rail)) + list(self.query(TabFoot)):
+                w.refresh(layout=True)
 
         def tab_room(self, panel):
             """Body lines the flex `panel` may use on this terminal (None = dropped): flex_plan of its tab, cached per data version and size."""
@@ -4115,8 +4193,9 @@ def make_app_class():
 CSS = """
 Screen { background: $bg; color: $text; }
 Screen.wide .grid { grid-size: 2; }
-.grid { layout: grid; grid-size: 1; grid-gutter: 0 3; grid-rows: auto; height: auto; padding: 0 1; }
-PanelBox { padding: 1 0 0 0; }
+.grid { layout: grid; grid-size: 1; grid-gutter: 1 3; grid-rows: auto; height: auto; padding: 0 1; }
+Screen.lv2 .grid { grid-gutter: 0 3; }
+PanelBox { padding: 0; }
 DataPanel { background: $bg; padding: 0; }
 PanelTitle { background: $bg; }
 Screen.wide PanelBox.span { column-span: 2; }
@@ -4128,6 +4207,9 @@ Tab { color: $muted; background: $bg; }
 Tab.-active { color: $bright; text-style: bold; background: $raised; }
 Underline > .underline--bar { color: $accent; background: $border; }
 .inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
+Screen.lv2 .inrow { margin: 0; }
+Screen.lv2 Banner { display: none; }
+Screen.lv2 TabFoot { padding: 0 2; }
 .inrow .lab { width: auto; color: $bright; text-style: bold; padding: 0 1 0 0; }
 .inrow .hint { width: auto; color: $muted; padding: 0 0 0 1; }
 .inrow Input { background: $raised; border: none; height: 1; padding: 0 1; width: 22; color: $text; }

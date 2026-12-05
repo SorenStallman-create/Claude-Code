@@ -3,8 +3,6 @@ Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 5 ok 0 err
 [1 POS]  2 HOME   3 MARKETS   4 CHART   5 MACRO   6 FLOWS   7 FORECAST   8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
 ▌MIXED | VOL p63 | CURVE +22bp | S1 IN CLOSE=LIVE -11.95% to exit | EVT NFP 12-04
 [TESTED] events: NFP 12-04 | FOMC 12-09 14:00 | CPI 12-10 | SPY |ret| 0.98% vs 0.75% CI +0.09..+0.37 n=154
-[CONTEXT] risk: QQQ P(<=-10%) 13.9% P(<=-20%) 1.7% | band narrow
-
 ◆ POSITIONS ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 SYM     SHARES       AVG       COST      LAST      VALUE       P&L$     P&L%      DAY$    DAY%   WT%  TGT%  DRIFT WEIGHT
 QQQ          6    695.32   4,171.92    672.16   4,032.96    -138.96   -3.33%    +35.40  +0.89%  84.1  80.0   +4.1 █████ 
