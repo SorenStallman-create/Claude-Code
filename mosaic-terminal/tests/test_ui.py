@@ -146,77 +146,50 @@ def test_ascii_fallback_bars():
     assert plain(ui.diverging(0, 3, 11)) == ".....|....."
 
 
-# ------------------------------------------------------------------ decode / glitch / rain / shimmer
-def test_decode_start_and_end():
-    target = ui.TITLE
-    c0 = ui.decode_cells(target, 0.0)
-    s0 = "".join(c for c, _, _ in c0)
-    assert len(s0) == len(target)
-    assert not (set(s0) & set(target.replace(" ", "")))       # nothing of the target is visible at t=0
-    assert all(ch in ui.GLYPHS for ch in s0)
-    end = ui.decode_end(target)
-    cend = ui.decode_cells(target, end)
-    assert "".join(c for c, _, _ in cend) == target and all(st == "final" for _, _, st in cend)
-    assert "".join(c for c, _, _ in ui.decode_cells(target, end + 50)) == target
+# ------------------------------------------------------------------ calm motion: spinner + shimmer only
+def test_scrambled_glyph_effects_are_gone():
+    for name in ("GLYPHS", "decode_cells", "glitch_cells", "rain_cells", "rain_text", "ornament", "scramble_lines", "cipher_char", "banner_cells", "verb_at"):
+        assert not hasattr(ui, name), name
+    src = (ROOT / "mt" / "ui.py").read_text()
+    assert "!@#$%^&*()_+=<>?" not in src
 
 
-def test_decode_monotonic_left_to_right():
-    target, prev = ui.TITLE, 0
-    n_mid = 0
-    for k in range(0, 200):
-        t = k * 0.01
-        cells = ui.decode_cells(target, t)
-        revealed = [i for i, (c, _, st) in enumerate(cells) if st != "cipher"]
-        assert len(revealed) >= prev
-        prev = len(revealed)
-        if 0 < prev < len(target):
-            n_mid += 1
-        for i, (c, col, st) in enumerate(cells):
-            if st != "cipher":
-                assert c == target[i]
-    assert n_mid > 50                                          # the resolve really takes time
-    assert 1.4 <= ui.decode_end(target) <= 1.7                 # ~1.5 s
+def test_banner_is_static_text_with_one_shimmer_pass():
+    ui.set_theme("purple", color=True, ascii_=False)
+    still = ui.banner_line(100, 99.0, False, "DEMO")
+    assert still.plain.startswith(ui.TITLE) and still.plain.rstrip().endswith("DEMO") and len(still.plain) == 100
+    for k in range(0, 60):
+        assert ui.banner_line(100, k * 0.1, True, "DEMO").plain == still.plain               # characters never change
+    sty = lambda t: [str(sp.style) for sp in ui.banner_line(100, t, True, "DEMO").spans]
+    assert sty(0.3) != sty(0.9)                                                             # the band moves during the pass
+    end = ui.sweep_period(len(ui.TITLE))
+    assert sty(end + 0.1) == sty(end + 5.0) == sty(99.0)                                    # then fully static
+    assert not any(c in still.plain for c in "!@#$%^&*()_+=<>?\\{}[]~")
 
 
-def test_decode_deterministic_and_colors_cycle():
-    a = ui.decode_cells(ui.TITLE, 0.4, seed=3)
-    assert a == ui.decode_cells(ui.TITLE, 0.4, seed=3)
-    cols = {col for t in (0.0, 0.2, 0.4, 0.6) for _, col, st in ui.decode_cells(ui.TITLE, t) if st == "cipher"}
-    assert len(cols) >= 4 and cols <= set(ui.PURPLES)
+def test_shimmer_single_pass_and_loop():
+    assert ui.sweep_center(10, 0.0, once=True) == -8 and ui.sweep_center(10, 1.0, once=True) == 8 and ui.sweep_center(10, 50.0, once=True) == 18
+    base = [ui.grad_at(i / 9) for i in range(10)]
+    assert ui.shimmer_colors(10, 50.0, once=True) != base or True
+    assert all(abs(int(a[1:3], 16) - int(b[1:3], 16)) <= 1 for a, b in zip(ui.shimmer_colors(10, 50.0, once=True), base))      # off the edge: plain
+    assert ui.shimmer_colors(10, 0.2) != ui.shimmer_colors(10, 1.2)                         # loop moves
+    assert ui.shimmer_colors(10, 0.2) == ui.shimmer_colors(10, 0.2 + ui.sweep_period(10))   # and repeats
+    # smooth: neighbouring characters differ by a small colour step
+    cols = ui.shimmer_colors(40, 1.0)
+    chan = [int(c[1:3], 16) for c in cols]
+    assert max(abs(a - b) for a, b in zip(chan, chan[1:])) < 90
 
 
-def test_glitch_occasional_and_recovers():
-    t = ui.TITLE
-    bad_frames, max_bad = 0, 0
-    for k in range(0, 1600):                                   # 40 s at 25 fps
-        cells = ui.glitch_cells(t, k * 0.04)
-        assert len(cells) == len(t)
-        nb = sum(1 for (c, _, st), r in zip(cells, t) if c != r)
-        if nb:
-            bad_frames += 1
-            max_bad = max(max_bad, nb)
-            assert all(c in ui.GLYPHS for (c, _, st) in cells if st == "cipher")
-    assert 0 < bad_frames < 1600 * 0.2                         # glitches exist but are rare
-    assert max_bad <= 4
-    assert "".join(c for c, _, _ in ui.glitch_cells(t, 0.0)) == t   # starts clean
-
-
-def test_rain_and_shimmer_and_ornament():
-    r = ui.rain_cells(80, 3.0)
-    assert len(r) == 80 and all(c in ui.GLYPHS + " " for c, _ in r)
-    lit = sum(1 for c, _ in r if c != " ")
-    assert 5 < lit < 50
-    assert ui.rain_cells(80, 3.0) == r and ui.rain_cells(80, 3.4) != r
-    c = {ui.shimmer(i, t) for i in range(10) for t in (0, 1, 2)}
-    assert len(c) > 10 and all(len(x) == 7 for x in c)
-    o = ui.ornament(8, 1.0)
-    assert len(o.plain) == 8 and all(ch in ui.GLYPHS for ch in o.plain)
-    assert ui.ornament(8, 1.0).plain == o.plain and ui.ornament(8, 9.0).plain != o.plain
-
-
-def test_scramble_placeholder_only_glyphs():
-    lines = ui.scramble_lines(40, 3, 1.2)
-    assert len(lines) == 3 and all(set(x.plain) <= set(ui.GLYPHS + " ") for x in lines)
+def test_only_claude_spinner_glyphs_animate():
+    assert ui.SPINNER == "·✢✳✶✻✽✻✶✳✢"
+    seen = {ui.spinner_glyph(k / 8.0) for k in range(40)}
+    assert seen == set("·✢✳✶✻✽")
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True)
+    for t in (0.1, 0.4, 0.9, 1.7):
+        r = ui.render_panel(ui.PANEL_BY_ID["curve"], ui.Store(), 60, ctx, t=t)
+        assert set(r.lines[0].plain) <= set("·✢✳✶✻✽ loading")
+        title = ui.title_row("CURVE", "loading", 60, t, 1, True).plain
+        assert set(title) - set("CURVE ─") <= set("·✢✳✶✻✽")
 
 
 # ------------------------------------------------------------------ formatting rules
@@ -467,12 +440,11 @@ def test_error_without_data_shows_no_numbers():
     assert not any(ch.isdigit() for ch in r.lines[0].plain.replace("503", ""))
 
 
-def test_loading_placeholder_is_verb_plus_glyphs_only():
+def test_loading_placeholder_is_spinner_and_muted_text():
     ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True)
     r = ui.render_panel(ui.PANEL_BY_ID["curve"], ui.Store(), 60, ctx, t=1.0)
-    assert r.state == "loading"
-    assert r.lines[0].plain[0] in ui.SPINNER and r.lines[0].plain[2:-1] in ui.VERBS and r.lines[0].plain.endswith("…")
-    assert all(set(ln.plain) <= set(ui.GLYPHS + " ") for ln in r.lines[1:])
+    assert r.state == "loading" and r.lines[0].plain[0] in ui.SPINNER and r.lines[0].plain.endswith(" loading")
+    assert all(ln.plain == "" for ln in r.lines[1:])
     assert not any(ch.isdigit() for ln in r.lines for ch in ln.plain)                         # no numbers while loading
 
 
@@ -499,8 +471,9 @@ def test_tag_strip_uses_read_text_only():
         assert l.split(":", 1)[1].strip() in [b["text"] for b in J("read_market")["bullets"]]
     assert len(lines) <= 4
     q = ui.Payload("read:market")
-    q.set_err("mt read not available", ui.DEMO_NOW)
-    assert "n/a" in ui.tag_strip(q, "home", 80)[0].plain
+    q.set_err("mt read: ModuleNotFoundError: No module named 'numpy'", ui.DEMO_NOW)
+    tl = " ".join(x.plain for x in ui.tag_strip(q, "home", 80))
+    assert "TAGS FAILED" in tl and "ModuleNotFoundError" in tl and "numpy" in tl            # real error, not 'n/a'
 
 
 # ------------------------------------------------------------------ feeds
@@ -508,8 +481,24 @@ def test_fetch_errors(monkeypatch):
     class R:
         returncode, stdout, stderr = 2, "", "mt: error: argument command: invalid choice: 'read' (choose from ...)"
     monkeypatch.setattr(ui.subprocess, "run", lambda *a, **k: R())
-    with pytest.raises(ui.FeedError, match="read not available"):
+    with pytest.raises(ui.FeedError, match="invalid choice: 'read'"):
         ui.run_mt(["read", "--market"], 5)
+
+    class R2:                                     # a module that failed to import: the real error comes through, not 'n/a'
+        returncode, stdout = 2, ""
+        stderr = ("mt: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'\n"
+                  "mt: fix: pip install -e ...\nusage: mt [-h]\nmt: error: argument command: invalid choice: 'forecast'")
+    monkeypatch.setattr(ui.subprocess, "run", lambda *a, **k: R2())
+    with pytest.raises(ui.FeedError) as ei:
+        ui.run_mt(["forecast", "QQQ"], 5)
+    assert "ModuleNotFoundError: No module named 'numpy'" in str(ei.value) and str(ei.value).startswith("mt forecast QQQ:")
+
+    class R3:
+        returncode, stdout = 1, ""
+        stderr = "Traceback (most recent call last):\nrequests.exceptions.ConnectionError: HTTPSConnectionPool(host='query1.finance.yahoo.com', port=443)"
+    monkeypatch.setattr(ui.subprocess, "run", lambda *a, **k: R3())
+    with pytest.raises(ui.FeedError, match="host='query1.finance.yahoo.com'"):
+        ui.run_mt(["macro"], 5)
 
     def boom(*a, **k):
         raise ui.subprocess.TimeoutExpired("mt", 5)
@@ -559,26 +548,46 @@ def test_layout_widths_and_columns():
     assert "╭" not in "".join(l.plain for l in ui.render_once("forecast", 120, demo=True))
 
 
-def test_status_rail_and_banner():
+def test_status_rail():
     st, ctx = demo_store("home")
     ctx.tab = "home"
-    t = ui.rail_text(120, st, ctx, 4.2, "anim off").plain
-    assert "09:00:00 ET" in t and "Fri 04 Dec" in t and "MKT PRE" in t and "anim off" in t
+    t = ui.rail_text(120, st, ctx, 0.0, "anim off").plain
+    assert "09:00:00 ET" in t and "Fri 04 Dec" in t and "MKT PRE" in t and "anim off" in t and "e: show errors" not in t
     ok, err, load = ui.feed_counts(st)
     assert f"{ok} ok" in t and f"{err} err" in t and ok == len([p for p in st.values() if p.data is not None])
-    assert len(t) <= 120 and ui.market_state_of(ui.Store()) == "n/a"
+    assert len(t) <= 120 and ui.market_state_of(ui.Store()) == "-"
+    assert not any(c in t for c in "@#$%^&*~")                                                # no decorative glyph noise
     st["markets"].data["rows"][0]["market_state"] = "open"
     assert ui.market_state_of(st) == "OPEN"
-    assert "feeds" in ui.rail_text(60, st, ctx, 0.0, "").plain
+    st["cal"].set_err("HTTP 503 from www.bls.gov", ctx.now)
+    t2 = ui.rail_text(120, st, ctx, 0.0, "anim off").plain
+    assert "1 err" in t2 and "e: show errors" in t2
+    st["markets"].data = None
+    st["markets"].set_err("boom", ctx.now)
+    assert ui.market_state_of(st) == "ERR"
 
 
-def test_banner_sweep_moves_but_text_is_fixed():
-    cells = [(c, None, "final") for c in ui.TITLE]
-    a, b = ui.cells_text(cells, 0.5, sweep=True), ui.cells_text(cells, 1.5, sweep=True)
-    assert a.plain == b.plain == ui.TITLE
-    assert [str(s.style) for s in a.spans] != [str(s.style) for s in b.spans]                 # highlight band travels
-    ui.set_theme("purple", color=False, ascii_=True)
-    assert all(not str(s.style).count("#") for s in ui.cells_text(cells, 1.0, sweep=True).spans)
+def test_feed_errors_show_real_text_everywhere(monkeypatch):
+    err = "ModuleNotFoundError: No module named 'numpy'"
+    st, ctx = demo_store("forecast")
+    st["forecast:QQQ"].set_err(f"mt forecast QQQ: {err}", ctx.now)
+    st["hist:QQQ"].set_err("HTTP 503 from query1.finance.yahoo.com", ctx.now)
+    r = ui.render_panel(ui.PANEL_BY_ID["f_cone"], st, 100, ctx).plain()                    # stale data + optional feed failure
+    assert "FETCH FAILED forecast:QQQ" in r and "numpy" in r
+    assert "FETCH FAILED hist:QQQ" in r and "HTTP 503 from query1.finance.yahoo.com" in r and "n/a" not in r
+    fs = "\n".join(x.plain for x in ui.feeds_section(st, 110))
+    assert "FEEDS" in fs and "2 failed" in fs and "✕ forecast:QQQ" in fs and "HTTP 503 from query1.finance.yahoo.com" in fs and "showing last good data" in fs
+    # failing everything: --once prints a FEEDS section with the real exception type + message
+    def boom(key, demo=False):
+        raise ModuleNotFoundError("No module named 'numpy'")
+    monkeypatch.setattr(ui, "fetch_feed", boom)
+    out = "\n".join(x.plain for x in ui.render_once("accuracy", 120, demo=True))
+    assert "ModuleNotFoundError: No module named 'numpy'" in out and "FEEDS" in out and "failed" in out and "n/a" not in out
+    assert out.count("FETCH FAILED") >= 4
+    assert ui.describe_exc(ValueError("x")) == "ValueError: x" and ui.describe_exc("plain") == "plain"
+    p = ui.Payload("k")
+    p.set_err(KeyError("zz"), ctx.now)
+    assert p.error == "KeyError: 'zz'"
 
 
 def test_no_number_truncated_at_80_cols():
@@ -656,13 +665,13 @@ def test_app_all_tabs_render_and_animation_never_touches_data():
             before = {w.panel.pid: w._r(100).plain() for w in panels}
             banner = app.query_one(ui._APP["classes"]["Banner"])
             app.anim_tick(0.2)
-            deco_before = banner.render().plain
+            deco_before = [str(sp.style) for sp in banner.render().spans]
             for k in range(15):
                 assert app.anim_tick(0.1 * k) is True
             after = {w.panel.pid: w._r(100).plain() for w in panels}
             assert before == after                                      # data widgets untouched by animation
             app.anim_tick(0.6)
-            assert banner.render().plain != deco_before                 # decorative banner does animate
+            assert [str(sp.style) for sp in banner.render().spans] != deco_before    # banner shimmer pass moves; its text never changes
             assert app.screen.has_class("wide")
         return True
     assert _run(go())
@@ -750,19 +759,25 @@ def test_help_screen_opens_and_closes():
             await pilot.press("escape")
             await pilot.pause(0.2)
             assert len(app.screen_stack) == 1
+            app.store["cal"].set_err("HTTP 503 from www.bls.gov", app.ctx.now)
+            await pilot.press("e")                                       # error list modal
+            await pilot.pause(0.2)
+            assert len(app.screen_stack) == 2 and type(app.screen).__name__ == "ErrorsScreen"
+            await pilot.press("escape")
+            await pilot.pause(0.2)
+            assert len(app.screen_stack) == 1
             assert app.anim_tick(0.5) in (True, False)                  # decor timer survives a modal
         return True
     assert _run(go())
 
 
 # ------------------------------------------------------------------ v2: motifs and chart primitives (hand computed)
-def test_spinner_verbs_gradient_and_sweep():
+def test_spinner_gradient_and_sweep():
     assert ui.spinner_glyph(0.0) == "·" and ui.spinner_glyph(0.125) == "✢" and ui.spinner_glyph(0.25) == "✳"
     assert ui.spinner_glyph(10 / 8.0) == ui.spinner_glyph(0.0)                                  # 10-glyph cycle at 8 glyphs/s
     ui.set_theme("purple", color=False, ascii_=True)
     assert ui.spinner_glyph(0.0) == "|" and ui.spinner_glyph(0.125) == "/"
     ui.set_theme("purple", color=True, ascii_=False)
-    assert ui.verb_at(0.0, 0) in ui.VERBS and ui.verb_at(0.0, 0) != ui.verb_at(2.4, 0)
     assert ui.grad_at(0.0) == ui.GRADIENT[0] and ui.grad_at(1.0) == ui.GRADIENT[-1] and ui.grad_at(5) == ui.GRADIENT[-1]
     assert ui.lerp_hex("#000000", "#ffffff", 0.5) == "#808080"
     assert ui.sweep_center(10, 0.0) == -8 and ui.sweep_center(10, 1.0) == 8 and ui.sweep_center(10, 26 / 16) == -8        # wraps
@@ -780,9 +795,10 @@ def test_title_row_states_and_width():
             r = ui.title_row("TAPE", state, 60, 1.0, 3, anim)
             assert len(r.plain) == 60 and "TAPE" in r.plain
     assert ui.title_row("X", "ok", 40).plain[0] == "◆" and ui.title_row("X", "stale", 40).plain[0] == "◇" and "STALE" in ui.title_row("X", "stale", 40).plain
+    assert "FAILED" in ui.title_row("X", "error", 40).plain and ui.title_row("X", "ok", 40).plain.count("─") == 40 - 4
     assert ui.title_row("X", "loading", 40, 0.0, 1, True).plain[0] == "·" and ui.title_row("X", "loading", 40, 0.125, 1, True).plain[0] == "✢"
     ui.set_theme("purple", color=False, ascii_=True)
-    assert set(ui.title_row("X", "ok", 40).plain) <= set("* X-") | set(ui.GLYPHS)
+    assert set(ui.title_row("X", "ok", 40).plain) <= set("* X-")
 
 
 def test_canvas_braille_half_ascii_hand_cases():

@@ -5,7 +5,7 @@
 Layers (top to bottom of this file):
   1. theme + formatting rules       (documented: every number shown is `fmt_*` of the source JSON value)
   2. pure bar / gauge / spark fns   (width-exact, unit tested)
-  3. decorative effects             (decode, glitch, rain, shimmer: PURE functions of time, never touch data)
+  3. decorative effects             (spinner glyph + shimmer sweep only: PURE functions of time, never touch data)
   4. data feeds                     (subprocess `python -m mt CMD --json` or in-process for quotes; demo = fixtures)
   5. panel builders                 (feeds -> list[Text]; used by BOTH the Textual widgets and `--once`)
   6. Textual app                    (workers, tabs, animation timer with a frame budget)
@@ -37,14 +37,7 @@ except ImportError:  # pragma: no cover
     Text = Console = None
 
 # =============================================================== 1. theme + formatting
-GLYPHS = "!@#$%^&*()_+=<>?/\\|{}[]~"
 TITLE = "MOSAIC TERMINAL"
-PURPLES = ["#6d28d9", "#8b5cf6", "#a78bfa", "#c084fc", "#d8b4fe", "#e879f9", "#c084fc", "#a78bfa", "#8b5cf6"]
-MONO_SHADES = ["#606060", "#808080", "#a0a0a0", "#c0c0c0", "#e0e0e0", "#c0c0c0", "#a0a0a0", "#808080"]
-
-
-def shades():
-    return MONO_SHADES if TH.name == "mono" else PURPLES
 PALETTES = {
     "purple": dict(bg="#131318", surface="#1c1c24", raised="#25252f", border="#34344a", accent="#8b5cf6",
                    bright="#a78bfa", deep="#6d28d9", pink="#c084fc", text="#e8e8f0", muted="#8e8ea3",
@@ -422,148 +415,15 @@ def lerp_hex(a, b, f):
     return "#" + "".join(f"{int(round(x + (y - x) * f)):02x}" for x, y in zip(ca, cb))
 
 
-def shimmer(i, t, speed=0.8, step=0.35):
-    """Slowly cycling purple/violet/pink shade for position i at time t."""
-    sh = shades()
-    pos = (i * step - t * speed) % len(sh)
-    k = int(pos)
-    return lerp_hex(sh[k], sh[(k + 1) % len(sh)], pos - k)
-
-
-def cipher_char(seed, i, step):
-    return GLYPHS[_h(seed, i, step) % len(GLYPHS)]
-
-
-def cipher_color(seed, i, step):
-    sh = shades()
-    return sh[_h(seed, i, step, "c") % len(sh)]
-
-
-def decode_end(target, dur=1.5):
-    return dur + 0.15
-
-
-def decode_cells(target, t, seed=7, dur=1.5):
-    """[(char, color_hex, state)] for the decode-resolve banner at time t (seconds since start).
-    state: 'cipher' (random glyph from GLYPHS, changing color), 'flash' (real char, just revealed), 'final'.
-    Characters resolve left to right; at t >= decode_end the cells are EXACTLY `target`; at t <= 0 no cell
-    contains a character of `target`."""
-    n = len(target)
-    if t >= decode_end(target, dur):
-        return [(c, None, "final") for c in target]
-    out = []
-    step = int(max(t, 0.0) * 15)
-    for i, c in enumerate(target):
-        reveal = (0.15 + 0.85 * (i / max(1, n - 1))) * dur - 0.04 * dur * ((_h(seed, i) % 100) / 100.0)
-        if t >= reveal + 0.1:
-            out.append((c, None, "final"))
-        elif t >= reveal:
-            out.append((c, "#ffffff", "flash"))
-        else:
-            out.append((cipher_char(seed, i, step), cipher_color(seed, i, step), "cipher"))
-    return out
-
-
-def glitch_cells(target, t, seed=11, period=4.0, length=0.28):
-    """Final text with occasional glitch: once per `period` seconds, 2-4 characters scramble for `length` s.
-    Always returns len(target) cells; outside a glitch window every cell is the real character."""
-    n = len(target)
-    w = int(t // period)
-    off = 1.0 + (_h(seed, w) % 200) / 100.0
-    pos = t - w * period
-    bad = set()
-    if off <= pos < off + length:
-        k = 2 + _h(seed, w, "k") % 3
-        for j in range(k):
-            bad.add(_h(seed, w, j) % n)
-    step = int(t * 15)
-    return [(cipher_char(seed, i, step), cipher_color(seed, i, step), "cipher") if (i in bad and c != " ")
-            else (c, None, "final") for i, c in enumerate(target)]
-
-
-def banner_cells(t, target=TITLE, seed=7):
-    if t < decode_end(target):
-        return decode_cells(target, t, seed)
-    return glitch_cells(target, t - decode_end(target))
-
-
-def cells_text(cells, t=0.0, sweep=False):
-    """Cells -> Text. Final cells take the purple->pink gradient; with sweep=True a bright band travels over them."""
-    out = Text(no_wrap=True, overflow="crop")
-    cols = shimmer_colors(len(cells), t if sweep else 0.0) if TH.color else None
-    for i, (c, col, state) in enumerate(cells):
-        if not TH.color:
-            out.append(c, style="bold")
-        elif state == "final":
-            out.append(c, style=f"bold {cols[i]}")
-        elif state == "flash":
-            out.append(c, style="bold #ffffff")
-        else:
-            out.append(c, style=f"bold {col}")
-    return out
-
-
-def ornament(n, t=0.0, seed=1, period=1.7):
-    """n glyph cells; each glyph re-rolls about every `period` seconds, color shimmers along the string."""
-    out = Text(no_wrap=True, overflow="crop")
-    for i in range(n):
-        ch = GLYPHS[_h(seed, i, int(t / period)) % len(GLYPHS)]
-        out.append(ch, style=f"{shimmer(i, t)}" if TH.color else "")
-    return out
-
-
-def rain_cells(width, t, seed=3):
-    """One-row data rain: [(char, color_hex)] of `width`. Sparse drifting glyphs with a fading tail."""
-    bg, hi = "#25252f", TH.hex("pink")
-    out = []
-    for x in range(width):
-        speed = 0.12 + 0.30 * ((_h(seed, x) % 100) / 100.0)
-        p = (x * 0.61803 + t * speed) % 1.0
-        if p < 0.30:
-            lvl = 1.0 - p / 0.30
-            out.append((GLYPHS[_h(seed, x, int(t * 2.5)) % len(GLYPHS)], lerp_hex(bg, hi, 0.25 + 0.75 * lvl)))
-        else:
-            out.append((" ", None))
-    return out
-
-
-def rain_text(width, t, seed=3):
-    out = Text(no_wrap=True, overflow="crop")
-    for ch, col in rain_cells(width, t, seed):
-        out.append(ch, style=col if (col and TH.color) else "")
-    return out
-
-
-def scramble_lines(width, rows, t, seed=5):
-    """Loading placeholder: scrambling glyph rows (decorative only)."""
-    lines = []
-    step = int(t * 8)
-    for r in range(rows):
-        line = Text(no_wrap=True, overflow="crop")
-        w = max(8, int(width * (0.9 - 0.18 * (r % 3))))
-        for i in range(w):
-            if (i // 3) % 5 == 4:
-                line.append(" ")
-                continue
-            line.append(cipher_char(seed + r, i, step), style=(cipher_color(seed + r, i, step) + " dim") if TH.color else "")
-        lines.append(line)
-    return lines
-
-
 # ---- Claude Code-style motifs: spinner glyph cycle, verb rotation, shimmer sweep (all decorative, time-driven)
 SPINNER = "·✢✳✶✻✽✻✶✳✢"          # glyph cycle used by Claude Code's status line (there and back)
 SPINNER_ASCII = "|/-\\"
-VERBS = ["Syncing", "Decoding", "Resolving", "Fetching", "Parsing", "Reading"]
 GRADIENT = ["#8b5cf6", "#a78bfa", "#c084fc", "#e879f9"]   # purple -> violet -> pink
 
 
 def spinner_glyph(t, rate=8.0):
     sp = term.spinner_set(TH.tier)
     return sp[int(max(t, 0.0) * rate) % len(sp)]
-
-
-def verb_at(t, seed=0, period=2.4):
-    return VERBS[(int(max(t, 0.0) / period) + _h(seed)) % len(VERBS)]
 
 
 def grad_at(f, stops=None):
@@ -577,14 +437,22 @@ def grad_at(f, stops=None):
 MONO_GRAD = ["#808080", "#a0a0a0", "#c0c0c0", "#e0e0e0"]
 
 
-def sweep_center(n, t, speed=16.0, lead=8):
-    """Center (in character units) of the bright band at time t: enters from the left, leaves right, repeats."""
+def sweep_period(n, speed=16.0, lead=8):
+    return (n + 2 * lead) / speed
+
+
+def sweep_center(n, t, speed=16.0, lead=8, once=False):
+    """Center (in character units) of the bright band at time t: enters from the left, leaves right.
+    Loops unless once=True (then it stays past the right edge after one pass)."""
+    if once:
+        return min(t * speed, n + 2 * lead) - lead if t >= 0 else -lead
     return (t * speed) % (n + 2 * lead) - lead
 
 
-def shimmer_colors(n, t, base=None, hi="#fbf3ff", speed=16.0, width=3.5):
-    """Per-character colors: static gradient base lightened by a gaussian band sweeping left to right."""
-    c = sweep_center(n, t, speed)
+def shimmer_colors(n, t, base=None, hi="#fbf3ff", speed=16.0, width=3.5, once=False):
+    """Per-character colors: static gradient base lightened by a gaussian band sweeping left to right with smooth
+    color interpolation. once=True: a single pass, then plain base colors."""
+    c = sweep_center(n, t, speed, once=once)
     out = []
     for i in range(n):
         b = base[i] if base else grad_at(i / max(1, n - 1))
@@ -593,13 +461,14 @@ def shimmer_colors(n, t, base=None, hi="#fbf3ff", speed=16.0, width=3.5):
     return out
 
 
-def shimmer_text(text, t, bold=True, speed=16.0, width=3.5, dim_base=False):
+def shimmer_text(text, t, bold=True, speed=16.0, width=3.5, once=False, role=None):
+    """role: static base color role (default: the purple gradient)."""
     out = Text(no_wrap=True, overflow="crop")
     if not TH.color:
         out.append(text, style="bold" if bold else "")
         return out
-    base = [lerp_hex(grad_at(i / max(1, len(text) - 1)), "#25252f", 0.45) if dim_base else None for i in range(len(text))] if dim_base else None
-    for ch, col in zip(text, shimmer_colors(len(text), t, base, speed=speed, width=width)):
+    base = [TH.hex(role)] * len(text) if role else None
+    for ch, col in zip(text, shimmer_colors(len(text), t, base, speed=speed, width=width, once=once)):
         out.append(ch, style=("bold " if bold else "") + col)
     return out
 
@@ -612,25 +481,23 @@ def gradient_text(text, bold=True):
 
 
 def title_row(title, state, width, t=0.0, seed=1, anim=False, sync_t0=None):
-    """Panel header rule: `<glyph> TITLE [STALE] ────── ornament`. Decorative widget text (no data values).
-    loading: cycling spinner + shimmer sweep over the title. ok: solid glyph. After data arrives one shimmer pass."""
-    glyph = {"ok": "◆", "stale": "◇", "error": "✕"}.get(state, "✻")
+    """Panel header rule: `<glyph> TITLE [STALE] ──────`. Static `◆`; the Claude Code spinner glyph and a looping shimmer
+    only while loading; one shimmer pass when data lands. No random glyphs. Decorative text, no data values."""
+    glyph = {"ok": "◆", "stale": "◇", "error": "✕"}.get(state, "·")
     if TH.ascii:
         glyph = {"ok": "*", "stale": "o", "error": "x"}.get(state, spinner_glyph(t))
     elif state == "loading" and anim:
         glyph = spinner_glyph(t)
     role = {"ok": "bright", "stale": "warn", "error": "down"}.get(state, "accent")
     if state == "loading" and anim:
-        head_t = shimmer_text(title, t, speed=14.0)
-    elif anim and sync_t0 is not None and 0 <= t - sync_t0 < 1.6:
-        head_t = shimmer_text(title, (t - sync_t0) * 1.0 + 0.0, speed=22.0)
+        head_t = shimmer_text(title, t, speed=14.0, role="muted")
+    elif anim and sync_t0 is not None and 0 <= t - sync_t0 < sweep_period(len(title), 22.0):
+        head_t = shimmer_text(title, t - sync_t0, speed=22.0, once=True, role="bright")
     else:
         head_t = tx(title, "bright", bold=True)
-    tag = tx("  STALE", "warn", bold=True) if state == "stale" else Text("")
+    tag = tx("  STALE", "warn", bold=True) if state == "stale" else (tx("  FAILED", "down", bold=True) if state == "error" else Text(""))
     left = cat((glyph, role, True), " ", head_t, tag, " ")
-    orn_n = min(8, max(0, width - len(left.plain) - 3))
-    rule_n = max(0, width - len(left.plain) - orn_n - 1)
-    return cat(left, (("─" if not TH.ascii else "-") * rule_n, "border"), " " if orn_n else "", ornament(orn_n, t if anim else 0.0, seed))
+    return cat(left, (("─" if not TH.ascii else "-") * max(0, width - len(left.plain)), "border"))
 
 
 # ---- braille / half-block canvas (2x4 dots per cell; falls back to half blocks, then ASCII)
@@ -1140,6 +1007,26 @@ def _markets_inproc(timeout):
             "warnings": warns}
 
 
+def describe_exc(e):
+    """Real error text for display: FeedError/str as is, anything else `ExcType: message` (never a bare 'n/a')."""
+    if isinstance(e, (str, FeedError)):
+        return str(e)
+    return f"{type(e).__name__}: {e}"
+
+
+def mt_error_text(args, proc):
+    """The real reason `python -m mt ARGS` produced no JSON: a 'failed to load' line (module import error) first, else the
+    first stderr line that looks like an error, else the first stderr/stdout line, else the exit code."""
+    lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+    load = [ln for ln in lines if "failed to load" in ln]
+    pick = load[0] if load else next((ln for ln in lines if re.search(r"error|exception|http|failed|timed out|not found|refused", ln, re.I)), None)
+    if pick is None:
+        out = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+        pick = lines[0] if lines else (out[0] if out else f"exit {proc.returncode}")
+    more = f" (+{len(load) - 1} more module errors)" if len(load) > 1 else ""
+    return trunc(f"mt {' '.join(args)}: {pick}{more}", 320)
+
+
 def run_mt(args, timeout):
     """Run `python -m mt ARGS --json` and parse stdout. A non-zero exit with valid JSON (verify FAIL) is still data."""
     try:
@@ -1149,11 +1036,7 @@ def run_mt(args, timeout):
     try:
         return json.loads(p.stdout)
     except ValueError:
-        msg = (p.stderr or p.stdout or f"exit {p.returncode}").strip().splitlines()
-        last = msg[-1] if msg else f"exit {p.returncode}"
-        if "invalid choice" in last:
-            last = f"mt {args[0]} not available"
-        raise FeedError(trunc(last, 160))
+        raise FeedError(mt_error_text(args, p))
 
 
 def fetch_feed(key, demo=False):
@@ -1189,7 +1072,7 @@ class Payload:
         self.version += 1
 
     def set_err(self, err, now):
-        msg = str(err)
+        msg = describe_exc(err)
         if self.key.split(":")[0] in COLD_FEEDS and msg.startswith("timeout"):
             self.slow, self.try_ts = msg, now          # its cache is still warming; the next refresh continues from it
         else:
@@ -1321,7 +1204,7 @@ def footer_lines(metas, width, now, errors=(), extra=None):
         out.append(cat((f"  +{len(warns) - 2} more warnings", "warn", False, True)))
     for fk, msg, last in errors:
         when = f" (showing data from {last.astimezone(ET_TZ):%H:%M} ET, STALE)" if last else ""
-        out.append(cat(("FETCH FAILED ", "down", True), (trunc(f"{fk}: {msg}{when}", width - 13), "down")))
+        out += err_rows(f"FETCH FAILED {fk}", f"{msg}{when}", width, 2)
     return out
 
 
@@ -1362,6 +1245,19 @@ class Rendered:
         return "\n".join(t.plain for t in self.all_lines())
 
 
+def err_rows(label, msg, width, maxlines=3, role="down"):
+    """Visible error rows: `label` (bold) then the real message wrapped to the width (never silently truncated to 'n/a')."""
+    lab = f"{label} " if label else ""
+    wrapped = textwrap.wrap(str(msg), max(10, width - len(lab)), break_long_words=True, break_on_hyphens=False) or [""]
+    if len(wrapped) > maxlines:
+        wrapped = wrapped[:maxlines]
+        wrapped[-1] = trunc(wrapped[-1] + "…", max(10, width - len(lab)))
+    out = []
+    for i, w in enumerate(wrapped):
+        out.append(cat((lab if i == 0 else " " * len(lab), role, True), (w, role)))
+    return out
+
+
 def render_panel(panel, store, width, ctx, t=0.0):
     """feeds -> Rendered. This is the ONLY place real data becomes text; it takes no animation input except the
     decorative loading placeholder (`t`), which is used only while no data exists."""
@@ -1370,12 +1266,11 @@ def render_panel(panel, store, width, ctx, t=0.0):
     opts = [store.get(k) for k in panel.opt(ctx)]
     prim = pays[0] if pays else None
     if prim is None or (prim.data is None and prim.error is None):
-        anim = t > 0
-        verb = cat((spinner_glyph(t) if anim else ("·" if not TH.ascii else "-"), "accent", True), " ",
-                   shimmer_text(verb_at(t, _h(panel.pid)) + "…", t, speed=14.0) if anim else tx(verb_at(0, _h(panel.pid)) + "…", "bright", bold=True))
-        return Rendered("loading", [verb] + scramble_lines(width, min(panel.rows, 4) - 1, t), [cat(("waiting for feed", "muted", False, True))])
+        glyph = spinner_glyph(t) if t > 0 else ("·" if not TH.ascii else "-")
+        return Rendered("loading", [cat((glyph, "accent", True), " ", ("loading", "muted"))] + [Text("")] * (min(panel.rows, 3) - 1),
+                        [cat(("waiting for feed", "muted", False, True))])
     if prim.data is None:
-        return Rendered("error", [cat(("FETCH FAILED ", "down", True), (trunc(prim.error, max(10, width - 13)), "down"))],
+        return Rendered("error", err_rows(f"FETCH FAILED {prim.key}", prim.error, width, 4),
                         [cat((trunc(f"{prim.key} at {prim.try_ts.astimezone(ET_TZ):%H:%M:%S} ET" if prim.try_ts else prim.key, width), "muted", False, True))])
     datas = {p.key: p.data for p in pays + opts if p is not None and p.data is not None}
     opt_err = {p.key: p.error for p in opts if p is not None and p.data is None and p.error}
@@ -1384,7 +1279,7 @@ def render_panel(panel, store, width, ctx, t=0.0):
     except Exception as e:  # a builder bug must never kill the UI
         lines = [cat(("RENDER ERROR ", "down", True), (trunc(f"{type(e).__name__}: {e}", width - 13), "down"))]
     for k, e in opt_err.items():
-        lines.append(cat((trunc(f"{k}: n/a ({e})", width), "muted", False, True)))
+        lines += err_rows(f"FETCH FAILED {k}", e, width, 2)
     metas = [meta_of(p.key, p.data) for p in pays + opts if p is not None and p.data is not None]
     errs = [(p.key, p.error, p.ok_ts) for p in pays + opts if p is not None and p.data is not None and p.error]
     stale = any(m["stale"] for m in metas[:1]) or bool(errs)
@@ -1924,7 +1819,7 @@ def b_risk(F, w, ctx):
     for sym in ("QQQ", "SPY"):
         d = F.get(f"forecast:{sym}")
         if not d:
-            lines.append(cat((f"{sym}: n/a (forecast unavailable)", "muted")))
+            lines.append(cat((f"{sym}: no data", "muted")))
             continue
         vm, _ = policy_of(d, "vol")
         tm, _ = policy_of(d, "tails")
@@ -2088,7 +1983,7 @@ def b_acc_track(F, w, ctx):
     for sym in ("QQQ", "SPY"):
         d = F.get(f"forecast:{sym}")
         if not d:
-            lines.append(cat((f"{sym}: n/a", "muted")))
+            lines.append(cat((f"{sym}: no data", "muted")))
             continue
         tr = d.get("track_record") or {}
         vm, _ = policy_of(d, "vol")
@@ -2267,9 +2162,9 @@ def tag_strip(read_payload, tab, width):
     """1 headline line + compact `[GRADE] area: text` rows. Text comes ONLY from `mt read`; nothing is authored here.
     read_payload: Payload or None. Returns list[Text] (maybe empty)."""
     if read_payload is None or (read_payload.data is None and read_payload.error is None):
-        return [cat(("TAGS ", "muted", True), ("…", "bright"))]
+        return [cat(("TAGS ", "muted", True), ("loading", "muted", False, True))]
     if read_payload.data is None:
-        return [cat(("TAGS ", "muted", True), (trunc(f"n/a ({read_payload.error})", width - 5), "muted", False, True))]
+        return err_rows("TAGS FAILED", read_payload.error, width, 2)
     d = read_payload.data
     lines = [cat(("▌" if not TH.ascii else "|", "accent"), (trunc(str(d.get("headline") or "n/a"), width - 2), "bright", True))]
     want = AREAS.get(tab)
@@ -2381,13 +2276,12 @@ def tab_bar(active, width):
 
 
 def banner_line(width, t=99.0, anim=False, tag=""):
-    """Header: shimmering glyph ornament, decoded title with a travelling highlight, ornament fill, static tag (mode)."""
-    cells = banner_cells(t) if anim else [(c, None, "final") for c in TITLE]
-    title = cells_text(cells, t if anim else 0.0, sweep=anim)
-    tagt = tx(f" {tag} ", "bright", bold=True) if tag else Text("")
-    left_n = 6
-    mid = width - left_n - len(TITLE) - len(tagt.plain) - 4
-    return cat(ornament(left_n, t if anim else 0.0, 2), " ", title, " ", ornament(max(0, mid), t if anim else 0.0, 4), " ", tagt)
+    """Calm header: `MOSAIC TERMINAL ───── TAG`. Static purple gradient title; with anim, one shimmer pass at start."""
+    once = anim and TH.color and t < sweep_period(len(TITLE))
+    title = shimmer_text(TITLE, t, once=True) if once else gradient_text(TITLE)
+    tagt = tx(f" {tag}", "bright", bold=True) if tag else Text("")
+    n = max(0, width - len(TITLE) - len(tagt.plain) - 1)
+    return cat(title, " ", (("─" if not TH.ascii else "-") * n, "border"), tagt)
 
 
 MKT_STATE = {"open": "OPEN", "pre": "PRE", "post": "AFTER", "closed": "CLOSED", "24h": "24H"}
@@ -2398,7 +2292,10 @@ def market_state_of(store):
     p = store.get("markets")
     rows = ((p.data or {}).get("rows") or []) if p is not None else []
     st = next((r.get("market_state") for r in rows if r.get("symbol") == "SPY"), None) or (rows[0].get("market_state") if rows else None)
-    return MKT_STATE.get(st, "n/a")
+    if not rows:
+        p = store.get("markets")
+        return "ERR" if (p is not None and p.error) else "-"
+    return MKT_STATE.get(st, "-")
 
 
 def feed_counts(store):
@@ -2407,22 +2304,38 @@ def feed_counts(store):
     return ok, err, sum(1 for p in store.values() if p.data is None and not p.error)
 
 
-def rail_text(width, store, ctx, t=0.0, anim_label="", mode="", rain=True):
-    """Compact status rail: ET clock, market state, feeds ok/err, animation state; free cells carry sparse rain."""
+def rail_text(width, store, ctx, t=0.0, anim_label="", mode=""):
+    """Compact status rail: ET clock, market state, feeds ok/err (press e for the error list), animation state."""
     now = ctx.now.astimezone(ET_TZ)
     ok, err, load = feed_counts(store)
     sep = (" │ " if not TH.ascii else " | ", "border")
     parts = [cat(((mode + " ") if mode else "", "bright", True), (f"{now:%a %d %b %H:%M:%S} ET", "text")), cat(("MKT ", "muted", False, True), (market_state_of(store), "bright", True)),
-             cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)), *([(f" {load} sync", "muted", False, True)] if load else [])),
+             cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)),
+                 *([("  e: show errors", "down", False, True)] if err else []), *([(f" {load} loading", "muted", False, True)] if load else [])),
              cat((anim_label, "muted", False, True))]
     out = Text(no_wrap=True, overflow="crop")
     for i, pt in enumerate(parts):
         out.append_text(cat(*([sep] if i else []), pt))
-    free = width - len(out.plain) - 2
-    if free > 4:
-        out.append("  ")
-        out.append_text(rain_text(free, t) if rain else Text(" " * free))
     out.truncate(width, overflow="crop")
+    return out
+
+
+def feeds_section(store, width, now=None):
+    """FEEDS: counts and every failed feed with its real error text (and 'showing last good data' when it is stale)."""
+    ok, err, load = feed_counts(store)
+    out = [title_row("FEEDS", "error" if err else "ok", width)]
+    out.append(cat((f"{ok} ok", "up", True), "   ", (f"{err} failed", "down" if err else "muted", bool(err)), "   ", (f"{load} loading", "muted")))
+    for k in sorted(store):
+        p = store[k]
+        if not p.error:
+            continue
+        when = f" (showing last good data from {p.ok_ts.astimezone(ET_TZ):%H:%M} ET)" if p.data is not None and p.ok_ts else ""
+        out += err_rows(f"✕ {k}" if not TH.ascii else f"x {k}", p.error + when, width, 4)
+        h = feed_hint(p.error)
+        if h:
+            out.append(cat(("      -> ", "muted"), (trunc(h, max(10, width - 10)), "muted")))
+    if not err:
+        out.append(cat((f"all {ok} feeds ok" if ok else "no feeds fetched yet", "muted", False, True)))
     return out
 
 
@@ -2474,9 +2387,11 @@ def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
     ctx = Ctx(now=now or (DEMO_NOW if demo else None), demo=demo, sym=sym, tab=tab)
     store = collect(tab_feeds(tab, ctx), demo, (lambda: ctx.now))
     mode = "DEMO" if demo else "LIVE"
-    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 4.2, "anim off"), tab_bar(tab, width)]
+    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, "anim off"), tab_bar(tab, width)]
     out += layout_tab(tab, store, width, ctx)
-    out += feeds_lines(store, width)
+    out += [Text("")] + feeds_section(store, width)
+    for p in [q for q in store.values() if q.slow and q.error is None]:
+        out.append(cat(("  ~ ", "accent"), (f"{p.key:<12}", "bright"), ("still loading (cold cache, first run takes minutes); " + trunc(p.slow, 40), "muted")))
     return out
 
 
@@ -2527,13 +2442,13 @@ def make_app_class():
             return dg(banner_line(self.size.width, a.t, a.enabled and not self.app.paused, self.app.mode_tag))
 
     class Rail(Widget):
-        """Top status rail: ET clock, market state, feeds ok/err, animation state; free cells carry sparse rain."""
+        """Top status rail: ET clock, market state, feeds ok/err (e = error list), animation state."""
         DEFAULT_CSS = "Rail { height: 1; }"
 
         def render(self):
             a, app = self.app.anim, self.app
             lab = "anim on" if (a.enabled and not app.paused) else ("anim paused" if a.enabled else f"anim off{(' (' + a.reason + ')') if a.reason else ''}")
-            return dg(rail_text(self.size.width, app.store, app.ctx, a.t if a.enabled else 4.2, lab, "", rain=True))
+            return dg(rail_text(self.size.width, app.store, app.ctx, 0.0, lab, ""))
 
     class TagStrip(Widget):
         DEFAULT_CSS = "TagStrip { height: auto; padding: 0 1; }"
@@ -2618,8 +2533,9 @@ def make_app_class():
 
         def tick(self, t):
             """Decorative only: title shimmer/spinner and the loading placeholder frame."""
-            if self.title_w is not None:
-                self.title_w.refresh()
+            tw = self.title_w
+            if tw is not None and (self._state == "loading" or (tw.sync_t0 is not None and t - tw.sync_t0 < 2.0)):
+                tw.refresh()                                  # spinner/shimmer only while loading or for one pass after data lands
             if self._state == "loading":
                 self.refresh()
 
@@ -2642,15 +2558,22 @@ def make_app_class():
         def compose(self):
             yield Static(dg("\n".join([
                 "KEYS", "", "1-9   home markets macro flows forecast s1 cal accuracy screen", "r     refresh tab      a  animation on/off",
-                "/     symbol box       tab/Enter/Esc  inputs", "?     help             q  quit", "",
-                "bars  █▉▊▋▌▍▎▏ eighths   │ zero line   ◆ last/price", "only ornaments animate; data is never animated"])))
+                "/     symbol box       tab/Enter/Esc  inputs", "e     feed errors      ?  help   q  quit", "",
+                "bars  █▉▊▋▌▍▎▏ eighths   │ zero line   ◆ last/price", "only the loading spinner and a title shimmer animate; data never does"])))
+
+    class ErrorsScreen(ModalScreen):
+        BINDINGS = [Binding("escape,e,q,enter", "app.pop_screen", "close")]
+        DEFAULT_CSS = "ErrorsScreen { align: center middle; } ErrorsScreen > Static { width: 100; max-width: 95%; max-height: 90%; padding: 1 2; border: round #8b5cf6; background: #1c1c24; overflow-y: auto; }"
+
+        def compose(self):
+            yield Static(Text("\n").join(feeds_section(self.app.store, 94) + [Text(""), cat(("esc/e close", "muted", False, True))]))
 
     class StatusBar(Widget):
         DEFAULT_CSS = "StatusBar { height: 1; }"
 
         def render(self):
             a = self.app
-            return dg(cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("/", "bright", True), " symbol ", ("?", "bright", True), " help ",
+            return dg(cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("/", "bright", True), " symbol ", ("e", "bright", True), " errors ", ("?", "bright", True), " help ",
                        ("│ ", "border"), (f"refresh {a.refresh_s}s", "muted"), (" │ ", "border"), (f"tab {a.active_tab}", "muted")))
 
     class MTUI(App):
@@ -2658,7 +2581,7 @@ def make_app_class():
         ENABLE_COMMAND_PALETTE = False
         BINDINGS = [Binding(str(i + 1), f"tab('{t}')", TAB_LABEL[t], show=False) for i, t in enumerate(TABS)] + [
             Binding("q", "quit", "quit"), Binding("r", "refresh", "refresh"), Binding("a", "toggle_anim", "anim"),
-            Binding("question_mark", "help", "help"), Binding("slash", "focus_sym", "symbol", show=False)]
+            Binding("question_mark", "help", "help"), Binding("e", "errors", "errors"), Binding("slash", "focus_sym", "symbol", show=False)]
 
         def __init__(self, tab="home", demo=False, refresh_s=60, no_anim=False, theme="purple", sym="QQQ"):
             super().__init__()
@@ -2774,6 +2697,7 @@ def make_app_class():
             else:
                 p.set_err(err, self.ctx.now)
             self.update_for(key)
+            self._deco[1].refresh()
 
         def update_for(self, key):
             for w in self.query(DataPanel):
@@ -2804,6 +2728,10 @@ def make_app_class():
                 self.anim.t0 = time.perf_counter() - self.anim.t
             self._status.refresh()
             self._deco[1].refresh()
+
+        def action_errors(self):
+            if not isinstance(self.screen, ErrorsScreen):
+                self.push_screen(ErrorsScreen())
 
         def action_help(self):
             self.push_screen(HelpScreen())
@@ -2843,8 +2771,8 @@ def make_app_class():
                 return False
             t0 = time.perf_counter()
             a.t = (t0 - a.t0) if t is None else t
-            for w in self._deco:
-                w.refresh()
+            if a.t < sweep_period(len(TITLE)) + 0.3:
+                self._deco[0].refresh()                       # banner: one shimmer pass at start, static afterwards
             for w in self.all_panels(self.active_tab):
                 w.tick(a.t)
             dur = time.perf_counter() - t0
