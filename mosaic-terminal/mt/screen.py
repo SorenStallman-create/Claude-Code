@@ -916,7 +916,7 @@ def compute_screen(world, label, weights, min_adv=20e6, top=20, tests=None, weig
 
 # ================================================================================ forward ledger
 def ledger_path():
-    P.ensure_data_dir()
+    paths.ensure_data_dir()
     return P.data_dir() / "screen_ledger.jsonl"
 
 
