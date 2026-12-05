@@ -14,15 +14,108 @@ from pathlib import Path
 
 import requests
 
+from . import paths, term
+
 UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) mosaic-terminal/0.1"
-# SEC asks for a descriptive UA with contact; set MT_CONTACT to your own email. Never commit it.
-UA_SEC = f"mosaic-terminal research {os.environ.get('MT_CONTACT', 'noreply@example.com')}"
-CACHE_DIR = Path(os.environ.get("MT_CACHE", Path.home() / ".cache" / "mosaic-terminal"))
+CACHE_DIR = paths.cache_dir()   # MT_CACHE, else per-OS default (mt/paths.py)
 _last_sec = [0.0]
+SEC_UA_DEFAULT = "mosaic-terminal/0.1 research-tool"
+
+
+# ---------- user config (config.json) ----------
+def config_dir():
+    """Per-OS config dir: MT_CONFIG, else %APPDATA%\\mosaic-terminal (Windows) or the home config folder (macOS/Linux); see mt/paths.py."""
+    return paths.config_dir()
+
+
+def config_path():
+    return config_dir() / "config.json"
+
+
+def get_config():
+    """The user config dict (never raises; {} when missing or unreadable)."""
+    try:
+        d = json.loads(paths.read_text(config_path()))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def set_config(key, value):
+    """Set one key (value None removes it) and return the new dict. Written as UTF-8 JSON."""
+    cfg = get_config()
+    if value is None:
+        cfg.pop(key, None)
+    else:
+        cfg[key] = value
+    paths.atomic_write_text(config_path(), json.dumps(cfg, indent=2) + "\n")
+    return cfg
+
+
+def sec_user_agent():
+    """SEC wants a descriptive UA with a contact. Order: env MT_CONTACT, config.json `contact`, neutral default.
+    The contact is only ever sent to sec.gov; it is never printed or logged."""
+    contact = (os.environ.get("MT_CONTACT") or str(get_config().get("contact") or "")).strip()
+    return f"mosaic-terminal research {contact}" if contact else SEC_UA_DEFAULT
+
+
+def has_sec_contact():
+    return sec_user_agent() != SEC_UA_DEFAULT
+
+
+UA_SEC = sec_user_agent()  # import-time snapshot, kept for modules that import the name; get() recomputes per call
 
 
 class MTError(Exception):
-    """User-facing error; cli prints message and exits 1."""
+    """User-facing error; cli prints message and exits 1. Network errors also carry host, HTTP status and a
+    short reason (`rate limited`, `timeout`, `DNS failure` ...) plus a one-line hint, so feeds can show why they failed."""
+
+    def __init__(self, msg="", host=None, status=None, reason=None, hint=None):
+        super().__init__(msg)
+        self.host, self.status, self.reason, self.hint = host, status, reason, hint
+
+
+_REASONS = {400: "bad request", 401: "unauthorized", 403: "forbidden", 404: "not found", 429: "rate limited",
+            500: "server error", 502: "bad gateway", 503: "service unavailable", 504: "gateway timeout"}
+
+
+def _host(url):
+    from urllib.parse import urlsplit
+    return urlsplit(url).hostname or url
+
+
+def _hint(host, status, reason):
+    if host.endswith("sec.gov") and status in (403, 429):
+        return "SEC blocks anonymous clients: run  mosaic config contact you@example.com  (or set MT_CONTACT)"
+    if status == 429:
+        return "rate limited by the source: wait a minute and refresh"
+    if status in (401, 403):
+        return "source refused the request: try again later, or check VPN/proxy"
+    if status and status >= 500:
+        return "source is down or busy: retry later"
+    if reason in ("timeout", "DNS failure", "connection failed", "TLS error"):
+        return "check internet / VPN / proxy / firewall (run  mosaic doctor )"
+    return None
+
+
+def _net_error(url, exc=None, status=None):
+    host = _host(url)
+    if status is not None:
+        reason = _REASONS.get(status) or ("server error" if status >= 500 else "request failed")
+        msg = f"HTTP {status} {reason} from {host}"
+    else:
+        name = type(exc).__name__
+        low = str(exc).lower()
+        if "timeout" in name.lower() or "timed out" in low:
+            reason = "timeout"
+        elif "name resolution" in low or "getaddrinfo" in low or "nodename" in low:
+            reason = "DNS failure"
+        elif "ssl" in name.lower() or "certificate" in low:
+            reason = "TLS error"
+        else:
+            reason = "connection failed"
+        msg = f"{reason} reaching {host}"
+    return MTError(msg, host=host, status=status, reason=reason, hint=_hint(host, status, reason))
 
 
 def _cache_path(url, params):
@@ -33,9 +126,13 @@ def _cache_path(url, params):
 def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2):
     """GET -> response text. ttl = cache seconds (0 = no cache). sec=True uses the SEC UA + 8 req/s limit."""
     p = _cache_path(url, params)
-    if ttl and p.exists() and time.time() - p.stat().st_mtime < ttl:
-        return p.read_text()
-    h = {"User-Agent": UA_SEC if sec else UA_BROWSER, "Accept": "*/*"}
+    if ttl:
+        try:
+            if p.exists() and time.time() - p.stat().st_mtime < ttl:
+                return paths.read_text(p)
+        except (OSError, UnicodeError):   # unreadable/locked cache file (Windows sharing violation): treat as a miss
+            pass
+    h = {"User-Agent": sec_user_agent() if sec else UA_BROWSER, "Accept": "*/*"}
     h.update(headers or {})
     last = None
     for i in range(retries + 1):
@@ -50,16 +147,18 @@ def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2)
                 r.encoding = r.encoding or "utf-8"
                 txt = r.content.decode("utf-8-sig", errors="replace")
                 if ttl:
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    p.write_text(txt)
+                    try:
+                        paths.atomic_write_text(p, txt)
+                    except OSError:       # a cache that cannot be written must never fail the command
+                        pass
                 return txt
-            last = f"HTTP {r.status_code} for {url}"
+            last = _net_error(url, status=r.status_code)
             if r.status_code in (403, 404, 401):
                 break
         except requests.RequestException as e:
-            last = f"{type(e).__name__}: {e}"
+            last = _net_error(url, exc=e)
         time.sleep(0.5 * (i + 1))
-    raise MTError(last or f"failed: {url}")
+    raise last or MTError(f"failed: {_host(url)}", host=_host(url))
 
 
 def get_json(url, params=None, **kw):
@@ -67,10 +166,13 @@ def get_json(url, params=None, **kw):
 
 
 def get_bytes(url, params=None, sec=False, timeout=60):
-    h = {"User-Agent": UA_SEC if sec else UA_BROWSER}
-    r = requests.get(url, params=params, headers=h, timeout=timeout)
+    h = {"User-Agent": sec_user_agent() if sec else UA_BROWSER}
+    try:
+        r = requests.get(url, params=params, headers=h, timeout=timeout)
+    except requests.RequestException as e:
+        raise _net_error(url, exc=e)
     if r.status_code != 200:
-        raise MTError(f"HTTP {r.status_code} for {url}")
+        raise _net_error(url, status=r.status_code)
     return r.content
 
 
@@ -109,12 +211,10 @@ _RESET = "\033[0m"
 
 def color_enabled():
     """MT_COLOR=0 off, MT_COLOR=1 forces on; otherwise on only for a TTY with NO_COLOR unset."""
-    flag = os.environ.get("MT_COLOR")
-    if flag == "0":
-        return False
-    if flag == "1":
-        return True
-    return sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    on = term.color_policy()
+    if on:
+        term.enable_vt()      # Windows console: switch ANSI processing on before any raw escape is printed (no-op elsewhere)
+    return on
 
 
 def color(text, rgb, bold=False):

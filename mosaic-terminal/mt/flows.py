@@ -16,14 +16,13 @@ from xml.etree import ElementTree as ET
 
 import requests
 
+from . import paths
 from .core import (CACHE_DIR, MTError, UA_BROWSER, _cache_path, emit, fmt_num, fmt_pct, get, get_bytes,
                    get_json, header, table)
 
-try:  # US/Eastern for release schedules
-    from zoneinfo import ZoneInfo
-    ET_TZ = ZoneInfo("America/New_York")
-except Exception:  # pragma: no cover - tzdata missing
-    ET_TZ = dt.timezone(dt.timedelta(hours=-5))
+from . import tz as _tz
+
+ET_TZ = _tz.eastern()   # US/Eastern for release schedules (real DST rules even when tzdata is missing, e.g. Windows)
 
 _RETR = []  # unix times of the underlying fetches in this run (cache hits record the cache file's mtime)
 
@@ -434,14 +433,67 @@ def _house_index(year):
     return out, upd
 
 
+_PY_TX = re.compile(r"^(?P<type>S \((?i:partial)\)|P|S|E)\s+(?P<dates>\d{2}/\d{2}/\d{4}\s+\d{2}/\d{2}/\d{4})(?:\s+(?P<amt>.*))?$")
+_PY_INLINE = re.compile(r"^(?P<pre>.+?)\s+(?P<tail>(?:S \((?i:partial)\)|P|S|E)\s+\d{2}/\d{2}/\d{4}\s+\d{2}/\d{2}/\d{4}.*)$")
+_PY_HDR = re.compile(r"^(ID\s+Owner\s+Asset.*|Type|Date|Notification|Date\s+Notification|Amount(\s+Cap\.)?|Cap\.|Gains\s*>|\$200\?)$")
+_PY_OWN = re.compile(r"^(?P<id>\d{6,}\s+)?(?P<own>SP|DC|JT)\s+(?P<rest>.+)$")
+
+
+def _pypdf_layout(text):
+    """pypdf text -> pdftotext -layout shape (what _parse_ptr reads). pypdf prints a row's asset lines BEFORE its
+    `TYPE date date amount` line and has no column layout, so rejoin them: `[id] OWNER   asset   TYPE dates amount`
+    with the asset's other lines under it. Rows are still cross-checked by _parse_ptr's three independent counts."""
+    out, pend = [], []
+    for ln in text.replace("\x00", " ").splitlines():  # pypdf renders the font-garbled labels as NULs
+        t = ln.strip()
+        m = _PY_TX.match(t)
+        im = _PY_INLINE.match(t) if not m else None
+        if _PY_HDR.match(t):  # the table header repeats on every page; it is not part of any row
+            out += ["   " + x for x in pend] + [""]
+            pend = []
+        elif im:  # the whole row on one line: `SP Asset [ST] S 08/04/2026 08/31/2026 $1 -`
+            out += ["   " + x for x in pend]
+            pend = []
+            om = _PY_OWN.match(im.group("pre"))
+            out.append(f"{om.group('id') or ''}{om.group('own')}   {om.group('rest')}   {im.group('tail')}" if om
+                       else f"{im.group('pre')}   {im.group('tail')}")
+        elif m and pend:
+            first = pend[0]
+            om = _PY_OWN.match(first)
+            head = f"{om.group('id') or ''}{om.group('own')}   {om.group('rest')}" if om else first
+            out.append(f"{head}   {m.group('type')}   {m.group('dates')}   {m.group('amt') or ''}".rstrip())
+            out += ["   " + x for x in pend[1:]]
+            pend = []
+        elif (not t or "$" in t or _HDR_RE.search(t) or _TRAIL_RE.match(t) or _FS_RE.match(t) or m
+              or t.startswith(("Name:", "Status:", "State/District:"))):
+            out += ["   " + x for x in pend]
+            pend = []
+            out.append(ln)
+        else:
+            pend.append(t)
+    return "\n".join(out + ["   " + x for x in pend])
+
+
+_EXTRACTOR = ["none"]   # which extractor produced the last _pdf_text result: pdftotext | pypdf | none
+
+
 def _pdf_text(pdf):
+    """pdftotext -layout when present; else pypdf (a pure-Python dependency, the Windows path) reshaped by
+    _pypdf_layout. Returns None when neither can read the PDF. `_EXTRACTOR[0]` records which one was used."""
+    _EXTRACTOR[0] = "none"
     if shutil.which("pdftotext"):
-        p = subprocess.run(["pdftotext", "-layout", "-", "-"], input=pdf, capture_output=True, timeout=60)
-        if p.returncode == 0:
-            return p.stdout.decode("utf-8", "replace")
+        try:
+            p = subprocess.run(["pdftotext", "-layout", "-", "-"], input=pdf, capture_output=True, timeout=60)
+            if p.returncode == 0:
+                _EXTRACTOR[0] = "pdftotext"
+                return p.stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError):
+            pass
     try:
-        import pypdf  # optional; no -layout equivalent, so rows may not parse (the row-count check will say so)
-        return "\n".join((pg.extract_text() or "") for pg in pypdf.PdfReader(io.BytesIO(pdf)).pages)
+        import pypdf
+        pages = [_pypdf_layout((pg.extract_text() or "").replace("\x00", " ")) for pg in pypdf.PdfReader(io.BytesIO(pdf)).pages]
+        _EXTRACTOR[0] = "pypdf"
+        return "\f".join(pages)
     except Exception:
         return None
 
@@ -560,7 +612,7 @@ def _ptr_trades(f):
     """Parse (cached) one filing -> parse result dict + cache time. Never raises."""
     cp = CACHE_DIR / "congress" / f"v{PARSER_V}_{f['year']}_{f['doc_id']}.json"
     if cp.exists():
-        res = json.loads(cp.read_text())
+        res = json.loads(cp.read_text(encoding="utf-8-sig"))
         res["_ts"] = cp.stat().st_mtime
         return res
     try:
@@ -569,9 +621,12 @@ def _ptr_trades(f):
         return {"error": f"download failed: {e}", "trades": [], "warnings": [], "_ts": time.time()}
     text = _pdf_text(pdf)
     if text is None:
-        return {"error": "no pdf text extractor (install poppler pdftotext or pypdf)", "trades": [], "warnings": [],
+        return {"error": "no pdf text extractor (pip install pypdf, or install poppler pdftotext)", "trades": [], "warnings": [],
                 "_ts": time.time()}
     res = _parse_ptr(text)
+    if _EXTRACTOR[0] == "pypdf":   # no column layout: say so instead of implying pdftotext-grade parsing
+        res["warnings"].append("text via pypdf (pdftotext not installed): rows are rebuilt without column layout; "
+                               "the row-count cross-check above is the accuracy test, verify against the PDF")
     if res["text_chars"] < 200:
         res["error"] = "scanned image PDF (no text layer): open the PDF manually"
     elif not res["trades"]:
@@ -581,7 +636,7 @@ def _ptr_trades(f):
     if res["pdf_name"] and _norm(f["last"]) and _norm(f["last"]) not in _norm(res["pdf_name"]):
         res["warnings"].append(f"PDF name '{res['pdf_name']}' does not contain index last name '{f['last']}'")
     cp.parent.mkdir(parents=True, exist_ok=True)
-    cp.write_text(json.dumps(res))
+    paths.atomic_write_text(cp, json.dumps(res))
     res["_ts"] = time.time()
     return res
 
@@ -857,7 +912,7 @@ def _gecko_rows(prm):
             if attempt < 3:
                 time.sleep(5 * (attempt + 1))
     if p.exists():
-        return json.loads(p.read_text()), p.stat().st_mtime, True
+        return json.loads(p.read_text(encoding="utf-8-sig")), p.stat().st_mtime, True
     raise MTError(f"{last} (CoinGecko free-tier rate limit; retry in a minute)")
 
 

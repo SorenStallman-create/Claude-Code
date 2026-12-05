@@ -61,6 +61,7 @@ import numpy as np
 
 from . import core
 from . import predict as P
+from . import paths
 from .core import MTError, PURPLE, color, emit, get_json, table
 from .market import YF, _norm
 
@@ -472,7 +473,7 @@ def load_facts(sym, ttl=FACTS_TTL):
     p = _facts_path(sym)
     if facts_fresh(sym, ttl):
         try:
-            return json.loads(p.read_text())
+            return json.loads(p.read_text(encoding="utf-8-sig"))
         except ValueError:
             pass
     from . import sec
@@ -486,7 +487,7 @@ def load_facts(sym, ttl=FACTS_TTL):
     comp = compact_facts(json.loads(txt), cik)
     del txt
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(comp))
+    paths.atomic_write_text(p, json.dumps(comp))
     return comp
 
 
@@ -799,7 +800,7 @@ def latest_cached_test(label, syms, start):
     if not c:
         return None
     try:
-        t = json.loads(c[-1].read_text())
+        t = json.loads(c[-1].read_text(encoding="utf-8-sig"))
         t["_cache_date"] = c[-1].stem[-10:]
         return t
     except ValueError:
@@ -809,11 +810,11 @@ def latest_cached_test(label, syms, start):
 def get_test(world, label, start=2010, fresh=False, n_boot=2000):
     p = test_cache_path(label, world["syms"], start)
     if p.exists() and not fresh:
-        t = json.loads(p.read_text())
+        t = json.loads(p.read_text(encoding="utf-8-sig"))
     else:
         t = P._py(build_test(world, label, start, n_boot=n_boot))
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(t))
+        paths.atomic_write_text(p, json.dumps(t))
     t["_cache_date"] = dt.date.today().isoformat()
     return t
 
@@ -922,7 +923,7 @@ def read_ledger():
     p = ledger_path()
     out = []
     if p.exists():
-        for line in p.read_text().splitlines():
+        for line in p.read_text(encoding="utf-8-sig").splitlines():
             try:
                 out.append(json.loads(line))
             except ValueError:
@@ -938,10 +939,7 @@ def log_ranking(scr, top):
     for e in read_ledger():
         if (e["as_of"], e["universe"]) == (entry["as_of"], entry["universe"]):
             return e, False
-    p = ledger_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as f:
-        f.write(json.dumps(P._py(entry)) + "\n")
+    paths.append_text(ledger_path(), json.dumps(P._py(entry)) + "\n")
     return entry, True
 
 

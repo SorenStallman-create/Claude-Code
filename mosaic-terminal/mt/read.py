@@ -34,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from . import core
+from . import paths
 from .core import MTError, color, emit, get
 
 SOURCE = ("Yahoo Finance, Treasury.gov, FRED, CFTC COT, BLS + Fed calendars, SEC EDGAR "
@@ -422,13 +423,13 @@ def _disk(name, ttl, fn):
     p = _cache_file(name)
     try:
         if p.exists() and time.time() - p.stat().st_mtime < ttl:
-            return json.loads(p.read_text())
+            return json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         pass
     v = fn()
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(v, default=str))
+        paths.atomic_write_text(p, json.dumps(v, default=str))
     except OSError:
         pass
     return v
@@ -647,7 +648,7 @@ def cached_scorecard():
         fs = sorted(d.glob("scorecard-*.json"), key=lambda p: p.stat().st_mtime)
         if not fs:
             return None
-        sc = json.loads(fs[-1].read_text())
+        sc = json.loads(fs[-1].read_text(encoding="utf-8-sig"))
         return sc if sc.get("rows") else None
     except (OSError, ValueError):
         return None

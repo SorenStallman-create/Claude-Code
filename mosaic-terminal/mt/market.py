@@ -7,11 +7,12 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import paths
 from .core import MTError, emit, fmt_num, fmt_pct, get_json, header, table
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 SRC = "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues)"
-CONFIG = Path(os.environ.get("MT_CONFIG", Path.home() / ".config" / "mosaic-terminal"))
+CONFIG = paths.config_dir()
 WATCH_FILE = CONFIG / "watchlist.json"
 DEFAULT_WATCH = ["SPY", "QQQ", "QLD", "^VIX", "NVDA", "AAPL", "MSFT"]
 
@@ -334,7 +335,7 @@ def cmd_search(a):
 # ---------------- watch ----------------
 def _load_watch():
     try:
-        return json.loads(WATCH_FILE.read_text())
+        return json.loads(WATCH_FILE.read_text(encoding="utf-8-sig"))
     except Exception:
         return list(DEFAULT_WATCH)
 
@@ -346,8 +347,7 @@ def cmd_watch(a):
     if a.rm:
         wl = [s for s in wl if s not in [_norm(x) for x in a.rm]]
     if a.add or a.rm:
-        CONFIG.mkdir(parents=True, exist_ok=True)
-        WATCH_FILE.write_text(json.dumps(wl))
+        paths.atomic_write_text(WATCH_FILE, json.dumps(wl))
     emit(a, quotes(wl), render_quotes)
 
 
@@ -370,5 +370,5 @@ def register(sub):
     p.add_argument("symbols", nargs="+")
     p = mk("search", cmd_search, "find a ticker by company name")
     p.add_argument("query"); p.add_argument("-n", type=int, default=8)
-    p = mk("watch", cmd_watch, "watchlist quotes (stored in ~/.config/mosaic-terminal)", ["w"])
+    p = mk("watch", cmd_watch, "watchlist quotes (stored in the mt config folder)", ["w"])
     p.add_argument("--add", nargs="+"); p.add_argument("--rm", nargs="+")

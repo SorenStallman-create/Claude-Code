@@ -109,6 +109,7 @@ from statistics import NormalDist
 
 import numpy as np
 
+from . import paths
 from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
 from .market import SRC as YAHOO_SRC, YF, _norm
 
@@ -132,7 +133,7 @@ def _now():
 
 
 def data_dir():
-    return Path(os.environ.get("MT_DATA", Path.home() / ".local" / "share" / "mosaic-terminal"))
+    return paths.data_dir()
 
 
 def _py(x):
@@ -649,7 +650,7 @@ def read_trials():
     p = trials_path()
     out = []
     if p.exists():
-        for line in p.read_text().splitlines():
+        for line in p.read_text(encoding="utf-8-sig").splitlines():
             try:
                 out.append(json.loads(line))
             except ValueError:
@@ -670,10 +671,7 @@ def record_trial(rec):
     keys = {_tkey(r) for r in read_trials()}
     if _tkey(rec) in keys:
         return False
-    p = trials_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as f:
-        f.write(json.dumps(_py(rec)) + "\n")
+    paths.append_text(trials_path(), json.dumps(_py(rec)) + "\n")
     return True
 
 
@@ -1355,13 +1353,13 @@ def cached_eval(d, h, min_years=5, method=None):
     p = CACHE_DIR / "predict" / (hashlib.sha1(key.encode()).hexdigest() + ".json")
     try:
         if p.exists():
-            return json.loads(p.read_text())
+            return json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         pass
     ev = _py(evaluate(d, h, min_years, method=method))
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(ev))
+        paths.atomic_write_text(p, json.dumps(ev))
     except OSError:
         pass
     return ev
@@ -1388,7 +1386,7 @@ def read_ledger():
     p = ledger_path()
     out = []
     if p.exists():
-        for line in p.read_text().splitlines():
+        for line in p.read_text(encoding="utf-8-sig").splitlines():
             try:
                 out.append(json.loads(line))
             except ValueError:
@@ -1410,10 +1408,7 @@ def log_forecast(d, h=21, method=None):
     for e in read_ledger():
         if (e["symbol"], e["as_of"], e["h"]) == (entry["symbol"], entry["as_of"], h):
             return entry, False
-    p = ledger_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as fh:
-        fh.write(json.dumps(_py(entry)) + "\n")
+    paths.append_text(ledger_path(), json.dumps(_py(entry)) + "\n")
     return entry, True
 
 
@@ -1471,7 +1466,7 @@ def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed
     cp = CACHE_DIR / "predict" / ("scorecard-" + hashlib.sha1(key.encode()).hexdigest() + ".json")
     if use_cache and cp.exists():
         try:
-            out = json.loads(cp.read_text())
+            out = json.loads(cp.read_text(encoding="utf-8-sig"))
             out["cached"] = True
             return out
         except (OSError, ValueError):
@@ -1523,7 +1518,7 @@ def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed
            "as_of": max(as_ofs) if as_ofs else None, "retrieved_utc": _now(), "cached": False}
     try:
         cp.parent.mkdir(parents=True, exist_ok=True)
-        cp.write_text(json.dumps(_py(out)))
+        paths.atomic_write_text(cp, json.dumps(_py(out)))
     except OSError:
         pass
     return out

@@ -67,10 +67,27 @@ type Run = {
   timedOut: boolean
 }
 
-/** Run `mt <args>` (always read-only; no shell). Never throws. */
+/**
+ * The executable to run: env MT_BIN (a full path, spaces fine, e.g. C:\\Users\\me\\mt\\.venv\\Scripts\\mt.exe), else
+ * `mt` found on PATH (Windows resolves `mt` to `mt.exe`; a `.cmd` shim needs MT_BIN). Never throws.
+ */
+async function mtBin($: Api): Promise<string> {
+  try {
+    const v = (await $.env.get('MT_BIN'))?.trim()
+
+    return v !== undefined && v !== '' ? v : 'mt'
+  } catch {
+    return 'mt'
+  }
+}
+
+/** Child environment: mt prints UTF-8 whatever the host's code page (Windows consoles default to cp1252). */
+const CHILD_ENV = { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' } as const
+
+/** Run `mt <args>` (always read-only; an argv, no shell, so no shell quoting or redirection). Never throws. */
 async function mt($: Api, args: readonly string[], timeoutMs = 60_000): Promise<Run> {
   try {
-    const r = await $.process.run(['mt', ...args], { timeoutMs })
+    const r = await $.process.run([await mtBin($), ...args], { timeoutMs, env: { ...CHILD_ENV } })
     return { ok: r.exitCode === 0, code: r.exitCode, stdout: r.stdout, stderr: r.stderr, missing: false, timedOut: false }
   } catch (error) {
     const kind = classifyRunError(String(error))

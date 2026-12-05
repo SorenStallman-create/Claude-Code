@@ -590,10 +590,12 @@ def test_no_number_truncated_at_80_cols():
 
 # ------------------------------------------------------------------ NO_COLOR / CLI
 def run_cli(*args, env=None):
-    e = dict(os.environ, PYTHONPATH=str(ROOT), MT_CACHE="/tmp/mt-ui-test-cache")
-    e.pop("NO_COLOR", None)
+    import tempfile
+    e = dict(os.environ, PYTHONPATH=str(ROOT), MT_CACHE=os.path.join(tempfile.gettempdir(), "mt-ui-test-cache"), TERM="xterm-256color")
+    for k in ("NO_COLOR", "MT_GLYPHS", "MT_BRAILLE", "WT_SESSION"):   # the goldens are the 'full' tier, whatever the host terminal
+        e.pop(k, None)
     e.update(env or {})
-    return subprocess.run([sys.executable, "-m", "mt", *args], capture_output=True, text=True, timeout=60, env=e, cwd=str(ROOT))
+    return subprocess.run([sys.executable, "-m", "mt", *args], capture_output=True, text=True, encoding="utf-8", timeout=60, env=e, cwd=str(ROOT))
 
 
 def test_no_color_ascii_cli():

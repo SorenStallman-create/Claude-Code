@@ -27,6 +27,7 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from pathlib import Path
 
+from . import term
 from .core import MTError, color_enabled, fmt_num
 
 try:
@@ -65,10 +66,12 @@ GRADE = {"tested": "TESTED", "context": "CONTEXT", "no-edge": "NO EDGE"}
 
 
 class Theme:
-    """name: purple|mono. color False -> no styles at all. ascii True -> ASCII-only bars (NO_COLOR path)."""
+    """name: purple|mono. color False -> no styles at all. ascii True -> ASCII-only bars (NO_COLOR path).
+    tier: glyph tier full|blocks|ascii (mt/term.py); ascii_=True is the same as tier="ascii"."""
 
-    def __init__(self, name="purple", color=True, ascii_=False):
-        self.name, self.color, self.ascii = name, color, ascii_
+    def __init__(self, name="purple", color=True, ascii_=False, tier=None):
+        self.tier = tier if tier in term.TIERS else ("ascii" if ascii_ else "full")
+        self.name, self.color, self.ascii = name, color, self.tier == "ascii"
         self.pal = PALETTES.get(name, PALETTES["purple"])
 
     def hex(self, role):
@@ -92,12 +95,32 @@ class Theme:
 TH = Theme()
 
 
-def set_theme(name="purple", color=None, ascii_=None):
-    """Select palette. Defaults honor NO_COLOR (no color + ASCII bars) and MT_COLOR via core.color_enabled()."""
+def set_theme(name="purple", color=None, ascii_=None, glyphs=None):
+    """Select palette + glyph tier. glyphs=full|blocks|ascii forces a tier; ascii_ True/False forces ascii/full (tests);
+    with neither, the tier comes from term.detect_tier() (MT_GLYPHS, OS, terminal, encoding) and NO_COLOR keeps its old
+    meaning (no color + ASCII bars) unless MT_GLYPHS says otherwise."""
     global TH
     no_color = "NO_COLOR" in os.environ
-    TH = Theme(name, (not no_color) if color is None else color, no_color if ascii_ is None else ascii_)
+    if glyphs is None and ascii_ is None:
+        glyphs = term.detect_tier()
+        if no_color and not os.environ.get("MT_GLYPHS"):
+            glyphs = "ascii"
+    TH = Theme(name, (not no_color) if color is None else color, bool(ascii_), tier=glyphs)
     return TH
+
+
+def dg(t):
+    """Degrade a Text/str to the current glyph tier at the render sink (1 char -> 1 char, so widths and spans hold).
+    No-op on the full tier."""
+    if t is None or TH.tier == "full":
+        return t
+    if isinstance(t, str):
+        return term.degrade(t, TH.tier)
+    p = t.plain
+    q = term.degrade(p, TH.tier)
+    if q != p:
+        t.plain = q
+    return t
 
 
 def tx(s="", role=None, bold=False, dim=False, bg=None):
@@ -181,7 +204,8 @@ def fit(t, width, right=False):
 # =============================================================== 2. bars / gauges / sparklines
 def _eighths(frac, width):
     f = min(1.0, max(0.0, frac))
-    return int(f * width * 8 + 0.5)
+    n = int(f * width * 8 + 0.5)
+    return n if TH.tier == "full" else int(n / 4 + 0.5) * 4        # blocks tier: half-cell resolution (no thin eighth glyphs)
 
 
 def _na(width):
@@ -534,7 +558,7 @@ GRADIENT = ["#8b5cf6", "#a78bfa", "#c084fc", "#e879f9"]   # purple -> violet -> 
 
 
 def spinner_glyph(t, rate=8.0):
-    sp = SPINNER_ASCII if TH.ascii else SPINNER
+    sp = term.spinner_set(TH.tier)
     return sp[int(max(t, 0.0) * rate) % len(sp)]
 
 
@@ -616,7 +640,7 @@ BRAILLE_BITS = {(0, 0): 0x01, (0, 1): 0x02, (0, 2): 0x04, (1, 0): 0x08, (1, 1): 
 def canvas_mode():
     if TH.ascii:
         return "ascii"
-    return "half" if os.environ.get("MT_BRAILLE") == "0" else "braille"
+    return "braille" if term.braille_ok(TH.tier) else "half"
 
 
 class Canvas:
@@ -1030,6 +1054,47 @@ DEFAULT_TIMEOUT = 10
 SLOW = {"cftc": 6, "short": 6, "13f": 12, "congress": 6, "insider": 6, "scorecard": 30, "verify": 30, "screen": 12,
         "forecast": 3, "hist": 3, "ledger": 12}       # refresh multiplier: slow-moving sources are refetched less often
 SHORT_SYMS = ["SPY", "QQQ", "NVDA", "TSLA"]
+COLD_FEEDS = {"screen", "scorecard", "verify"}      # minutes-long on a cold cache: a timeout means "still loading", never an error
+
+
+def feed_hint(msg):
+    """One-line fix for a failed feed, from its message (host / HTTP status / reason as core.MTError words them)."""
+    m = (msg or "").lower()
+    if "sec.gov" in m and ("403" in m or "429" in m):
+        return "SEC blocks anonymous clients: run  mosaic config contact you@example.com"
+    if "429" in m or "rate limited" in m:
+        return "rate limited by the source: wait a minute, then refresh"
+    if "dns failure" in m or "connection failed" in m or "tls error" in m or "reaching" in m:
+        return "no route to the source: check internet / VPN / proxy, then  mosaic doctor"
+    if "timeout" in m:
+        return "source is slow: refresh, or run  mosaic doctor"
+    if "pdf text extractor" in m:
+        return "congress needs a PDF reader: pip install pypdf  (or install poppler)"
+    if "http 5" in m:
+        return "source is down or busy: retry later"
+    if "http 403" in m or "http 401" in m:
+        return "source refused the request: try later, check VPN/proxy"
+    if "not available" in m:
+        return "this mt build lacks that command: reinstall (run the installer again)"
+    return None
+
+
+def feeds_lines(store, width):
+    """FEEDS section for `--once`: every failed feed with its reason and a hint; slow cold feeds as loading."""
+    bad = [p for p in store.values() if p.error]
+    slow = [p for p in store.values() if p.slow and p.error is None]
+    if not bad and not slow:
+        return []
+    ok = sum(1 for p in store.values() if p.data is not None and not p.error)
+    out = [Text(""), cat(("FEEDS ", "muted", True), (f"{ok} ok  {len(bad)} failed" + (f"  {len(slow)} loading" if slow else ""), "down" if bad else "muted"))]
+    for p in bad:
+        out.append(cat(("  x " if TH.ascii else "  \u2715 ", "down"), (f"{p.key:<12}", "bright"), (trunc(p.error, max(10, width - 18)), "down")))
+        h = feed_hint(p.error)
+        if h:
+            out.append(cat(("      -> ", "muted"), (trunc(h, max(10, width - 10)), "muted")))
+    for p in slow:
+        out.append(cat(("  ~ ", "accent"), (f"{p.key:<12}", "bright"), ("still loading (cold cache, first run takes minutes); " + trunc(p.slow, 40), "muted")))
+    return out
 
 
 def feed_args(key):
@@ -1051,7 +1116,7 @@ def load_fixture(key):
     p = fixture_path(key)
     if not p.exists():
         raise FeedError(f"no --demo fixture for {key}")
-    return json.loads(p.read_text())
+    return json.loads(p.read_text(encoding="utf-8-sig"))
 
 
 def _markets_inproc(timeout):
@@ -1078,7 +1143,7 @@ def _markets_inproc(timeout):
 def run_mt(args, timeout):
     """Run `python -m mt ARGS --json` and parse stdout. A non-zero exit with valid JSON (verify FAIL) is still data."""
     try:
-        p = subprocess.run([sys.executable, "-m", "mt", *args, "--json"], capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run([sys.executable, "-m", "mt", *args, "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=term.child_env(), stdin=subprocess.DEVNULL, timeout=timeout)
     except subprocess.TimeoutExpired:
         raise FeedError(f"timeout after {timeout}s")
     try:
@@ -1117,13 +1182,18 @@ class Payload:
 
     def __init__(self, key):
         self.key, self.data, self.error, self.ok_ts, self.try_ts, self.version = key, None, None, None, None, 0
+        self.slow = None        # message of a cold long feed (screen/scorecard/verify) that timed out: still loading, not an error
 
     def set_ok(self, data, now):
-        self.data, self.error, self.ok_ts, self.try_ts = data, None, now, now
+        self.data, self.error, self.slow, self.ok_ts, self.try_ts = data, None, None, now, now
         self.version += 1
 
     def set_err(self, err, now):
-        self.error, self.try_ts = str(err), now
+        msg = str(err)
+        if self.key.split(":")[0] in COLD_FEEDS and msg.startswith("timeout"):
+            self.slow, self.try_ts = msg, now          # its cache is still warming; the next refresh continues from it
+        else:
+            self.error, self.slow, self.try_ts = msg, None, now
         self.version += 1
 
 
@@ -1133,12 +1203,9 @@ class Store(dict):
 
 
 # =============================================================== meta / footer
-ET_TZ = None
-try:
-    from zoneinfo import ZoneInfo
-    ET_TZ = ZoneInfo("America/New_York")
-except Exception:  # pragma: no cover
-    ET_TZ = dt.timezone(dt.timedelta(hours=-5))
+from . import tz as _tz
+
+ET_TZ = _tz.eastern()
 
 
 def parse_utc(s):
@@ -2409,6 +2476,7 @@ def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
     mode = "DEMO" if demo else "LIVE"
     out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 4.2, "anim off"), tab_bar(tab, width)]
     out += layout_tab(tab, store, width, ctx)
+    out += feeds_lines(store, width)
     return out
 
 
@@ -2416,8 +2484,8 @@ def print_once(tab, width, demo, sym="QQQ", theme="purple"):
     set_theme(theme)
     ansi = TH.color and color_enabled()
     if not ansi:
-        set_theme(theme, color=False, ascii_=TH.ascii)      # piped / MT_COLOR=0: no escapes, so shade-by-pattern instead of by color
-    lines = render_once(tab, width, demo, sym)
+        set_theme(theme, color=False, glyphs=TH.tier)      # piped / MT_COLOR=0: no escapes, so shade-by-pattern instead of by color
+    lines = [dg(ln) for ln in render_once(tab, width, demo, sym)]
     con = Console(width=width, force_terminal=ansi, color_system="truecolor" if ansi and os.environ.get("COLORTERM", "") in ("truecolor", "24bit") else ("auto" if ansi else None),
                   no_color=not ansi, highlight=False, legacy_windows=False, emoji=False)
     for ln in lines:
@@ -2456,7 +2524,7 @@ def make_app_class():
 
         def render(self):
             a = self.app.anim
-            return banner_line(self.size.width, a.t, a.enabled and not self.app.paused, self.app.mode_tag)
+            return dg(banner_line(self.size.width, a.t, a.enabled and not self.app.paused, self.app.mode_tag))
 
     class Rail(Widget):
         """Top status rail: ET clock, market state, feeds ok/err, animation state; free cells carry sparse rain."""
@@ -2465,7 +2533,7 @@ def make_app_class():
         def render(self):
             a, app = self.app.anim, self.app
             lab = "anim on" if (a.enabled and not app.paused) else ("anim paused" if a.enabled else f"anim off{(' (' + a.reason + ')') if a.reason else ''}")
-            return rail_text(self.size.width, app.store, app.ctx, a.t if a.enabled else 4.2, lab, "", rain=True)
+            return dg(rail_text(self.size.width, app.store, app.ctx, a.t if a.enabled else 4.2, lab, "", rain=True))
 
     class TagStrip(Widget):
         DEFAULT_CSS = "TagStrip { height: auto; padding: 0 1; }"
@@ -2481,7 +2549,7 @@ def make_app_class():
             return max(1, len(self._lines(width)))
 
         def render(self):
-            return Text("\n").join(self._lines(self.size.width or 40))
+            return dg(Text("\n").join(self._lines(self.size.width or 40)))
 
     class PanelTitle(Widget):
         """Title rule of a panel. Decorative widget: spinner + shimmer while loading, one shimmer pass on data arrival."""
@@ -2494,7 +2562,7 @@ def make_app_class():
         def render(self):
             a = self.app.anim
             on = a.enabled and not self.app.paused
-            return title_row(panel_title(self.panel, self.app.ctx), self.state, self.size.width or 40, a.t if on else 0.0, _h(self.panel.pid) % 97, on, self.sync_t0)
+            return dg(title_row(panel_title(self.panel, self.app.ctx), self.state, self.size.width or 40, a.t if on else 0.0, _h(self.panel.pid) % 97, on, self.sync_t0))
 
     class DataPanel(Widget):
         """Panel body: render_panel() output only."""
@@ -2531,7 +2599,7 @@ def make_app_class():
         def render(self):
             r = self._r(self.size.width or 40)
             self._state = r.state
-            return Text("\n").join(r.all_lines())
+            return dg(Text("\n").join(r.all_lines()))
 
         def on_mount(self):
             self.refresh_state()
@@ -2572,18 +2640,18 @@ def make_app_class():
         DEFAULT_CSS = "HelpScreen { align: center middle; } HelpScreen > Static { width: 62; padding: 1 2; border: round #8b5cf6; background: #1c1c24; }"
 
         def compose(self):
-            yield Static("\n".join([
+            yield Static(dg("\n".join([
                 "KEYS", "", "1-9   home markets macro flows forecast s1 cal accuracy screen", "r     refresh tab      a  animation on/off",
                 "/     symbol box       tab/Enter/Esc  inputs", "?     help             q  quit", "",
-                "bars  █▉▊▋▌▍▎▏ eighths   │ zero line   ◆ last/price", "only ornaments animate; data is never animated"]))
+                "bars  █▉▊▋▌▍▎▏ eighths   │ zero line   ◆ last/price", "only ornaments animate; data is never animated"])))
 
     class StatusBar(Widget):
         DEFAULT_CSS = "StatusBar { height: 1; }"
 
         def render(self):
             a = self.app
-            return cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("/", "bright", True), " symbol ", ("?", "bright", True), " help ",
-                       ("│ ", "border"), (f"refresh {a.refresh_s}s", "muted"), (" │ ", "border"), (f"tab {a.active_tab}", "muted"))
+            return dg(cat((" q", "bright", True), " quit ", ("r", "bright", True), " refresh ", ("a", "bright", True), " anim ", ("/", "bright", True), " symbol ", ("?", "bright", True), " help ",
+                       ("│ ", "border"), (f"refresh {a.refresh_s}s", "muted"), (" │ ", "border"), (f"tab {a.active_tab}", "muted")))
 
     class MTUI(App):
         TITLE = "mt ui"
@@ -2818,6 +2886,13 @@ Toast { background: $raised; }
 
 
 # =============================================================== CLI
+def _term_cols():
+    try:
+        return os.get_terminal_size().columns
+    except OSError:
+        return 120
+
+
 def run_ui(args):
     if Text is None:
         raise MTError("mt ui needs rich: pip install 'mosaic-terminal[ui]'")
@@ -2828,7 +2903,7 @@ def run_ui(args):
         raise MTError(f"unknown tab {args.tab!r}; choose from {', '.join(TABS)}")
     set_theme(args.theme)
     if args.once:
-        width = args.width or int(os.environ.get("COLUMNS", 0) or 0) or (os.get_terminal_size().columns if sys.stdout.isatty() else 120)
+        width = args.width or int(os.environ.get("COLUMNS", 0) or 0) or (_term_cols() if sys.stdout.isatty() else 120)
         print_once(tab, width, args.demo, args.symbol, args.theme)
         return
     try:

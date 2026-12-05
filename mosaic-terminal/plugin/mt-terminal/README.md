@@ -10,7 +10,7 @@ A Claude Code mod that puts the `mt` market terminal in the interface, in blacki
 
 Options: `animation` (default on), `focus` (default QQQ), `insider` (default NVDA). Motifs from Claude Code's own UI: a `·✢✳✶✻✽` spinner on loading sections and the status line, a shimmer over titles, special-character decode and scramble. Decoration only: it never touches a number, redraws at most four times a second, and is off with `animation: false` or on terminals with no color. A forecast block that mt marks `dim` is drawn dimmed and labelled `indicative`; direction with no edge is `[NO EDGE]`.
 
-Everything it runs is a read-only `mt ...` call; it stores only the last display values. `mt` must be on PATH (`pip install -e mosaic-terminal`).
+Everything it runs is a read-only `mt ...` call; it stores only the last display values. `mt` must be on PATH (`pip install -e mosaic-terminal`); on Windows or any install where PATH does not find it, set `MT_BIN` to its full path (e.g. `C:\Users\you\mosaic-terminal\.venv\Scripts\mt.exe`). Arguments go as an argv list (no shell, no quoting), and the child runs with `PYTHONUTF8=1`.
 
 ```
 /plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code

@@ -5,7 +5,7 @@
   mt mosaic [--fresh]                       one-screen morning view
 
 Read-only. Never places orders, never touches credentials. The S1 signal is self-contained (Yahoo chart API, plain
-'close', not adjclose); the Mosaic folder (env MOSAIC_HOME, default /mnt/project-files) is only used for the arms
+'close', not adjclose); the Mosaic folder (env MOSAIC_HOME, per-OS default in mt/paths.py, or `mosaic_home` in config.json) is only used for the arms
 ledgers, doc pointers and the optional --verify cross-check against saber_live/saber_signal.py.
 
 S1 rule (model01/LOCKED_MODELS.md, Saber 1.0): signal series = QQQ price close on the last session of each month.
@@ -24,18 +24,17 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import paths
 from .core import MTError, emit, fmt_num, fmt_pct, get, get_json, header, table
 
-try:
-    from zoneinfo import ZoneInfo
-    ET = ZoneInfo("America/New_York")
-except Exception:  # pragma: no cover
-    ET = None
+from . import tz as _tz
+
+ET = _tz.eastern()   # never None: falls back to built-in US DST rules when tzdata is missing
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 YF2 = "https://query2.finance.yahoo.com/v8/finance/chart/{}"   # second Yahoo host (same vendor)
 NASDAQ = "https://api.nasdaq.com/api/quote/{}/historical"                   # independent second source (RUNBOOK section 2)
-CONFIG = Path(os.environ.get("MT_CONFIG", Path.home() / ".config" / "mosaic-terminal"))
+CONFIG = paths.config_dir()
 HOLDINGS_FILE = CONFIG / "holdings.json"
 
 OUT_DD = -0.20
@@ -69,7 +68,7 @@ ARM_START = {"I": 10000.0}   # every other arm starts at $100,000 paper
 
 
 def home():
-    return Path(os.environ.get("MOSAIC_HOME", "/mnt/project-files"))
+    return paths.mosaic_home()
 
 
 # ---------------------------------------------------------------- time / NYSE calendar
@@ -241,7 +240,7 @@ def load_local_closes(dates):
     pj = home() / LOCAL_NASDAQ_REL
     if pj.exists():
         try:
-            for r in json.loads(pj.read_text())["data"]["tradesTable"]["rows"]:
+            for r in json.loads(pj.read_text(encoding="utf-8-sig"))["data"]["tradesTable"]["rows"]:
                 m, d, y = r["date"].split("/")
                 k = dt.date(int(y), int(m), int(d))
                 if k in dates:
@@ -255,7 +254,7 @@ def load_local_closes(dates):
         pc = home() / LOCAL_DAILY_REL / f"{d.isoformat()}.csv"
         if pc.exists():
             try:
-                with open(pc, newline="") as fh:
+                with open(pc, newline="", encoding="utf-8-sig") as fh:
                     for r in csv.DictReader(fh):
                         if r.get("ticker") == "QQQ" and r.get("px_close"):
                             out[d] = float(r["px_close"])
@@ -638,7 +637,7 @@ def load_holdings():
     if not HOLDINGS_FILE.exists():
         return None
     try:
-        raw = json.loads(HOLDINGS_FILE.read_text())
+        raw = json.loads(HOLDINGS_FILE.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         raise MTError(f"cannot read {HOLDINGS_FILE}: {e}")
     return raw
@@ -700,8 +699,8 @@ def verify_reference(s1):
     if not ref.exists():
         return {"ok": None, "msg": f"reference script not found at {ref}"}
     try:
-        out = subprocess.run([sys.executable, "-I", str(ref), "--no-xcheck"], capture_output=True, text=True,
-                             timeout=120).stdout
+        out = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ref), "--no-xcheck"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=120).stdout
     except (OSError, subprocess.TimeoutExpired) as e:
         return {"ok": None, "msg": f"reference script failed: {e}"}
     g = lambda pat: (re.search(pat, out) or [None, None])[1]
@@ -827,7 +826,7 @@ def read_ledger():
     p = home() / LEDGER_REL
     if not p.exists():
         return None, p
-    with open(p, newline="") as fh:
+    with open(p, newline="", encoding="utf-8-sig") as fh:
         return list(csv.DictReader(fh)), p
 
 
@@ -854,7 +853,7 @@ def compute_arms(want=None, now=None, path=None):
     if path is None:
         rows, path = read_ledger()
     else:
-        with open(path, newline="") as fh:
+        with open(path, newline="", encoding="utf-8-sig") as fh:
             rows = list(csv.DictReader(fh))
     if rows is None:
         d = {"ledger": str(path), "available": False,
@@ -943,7 +942,7 @@ def compute_arms(want=None, now=None, path=None):
         pp = home() / rel
         if pp.exists():
             try:
-                last = [ln for ln in pp.read_text().splitlines() if ln.strip()][-1]
+                last = [ln for ln in pp.read_text(encoding="utf-8-sig").splitlines() if ln.strip()][-1]
             except OSError:
                 last = ""
             other[key] = {"path": str(pp), "last_line": last[:220],

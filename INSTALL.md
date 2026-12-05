@@ -1,0 +1,61 @@
+# Install Mosaic Terminal
+
+One download, one double-click. You do not need git, Homebrew, admin rights, a GitHub token, or Python (the installer fetches its own if yours is missing or too old).
+
+## Mac
+
+1. **Download.** In your browser, sign in to GitHub and open the project page. If you were told a branch name, pick it in the branch drop-down. Click the green **Code** button, then **Download ZIP**.
+2. **Unpack.** Open your Downloads folder and double-click the ZIP. Drag the new folder somewhere permanent (for example Documents). Do not delete it later: the program runs from this folder.
+3. **Install.** Open the folder and double-click **Install-Mac.command**.
+   - If macOS says it "cannot be opened because Apple cannot check it": **right-click** the file, choose **Open**, then click **Open** again. On macOS 15 (Sequoia) and newer the right-click trick is gone: click **Done**, open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** next to Install-Mac.command, and enter your Mac password.
+   - If it says "permission denied" or opens in a text editor (ZIP files can lose the executable flag): open **Terminal** (press Cmd+Space, type `Terminal`, press Return), type `bash ` (with a space after it), drag **install.sh** from the folder into the Terminal window, and press Return.
+4. **Wait** until you see `Done. Type  mosaic  (or double-click Mosaic).` The first run takes a few minutes. Then double-click **Mosaic.command**, or open a new Terminal window and type `mosaic`.
+
+## Windows 10 / 11
+
+1. **Download.** In your browser, sign in to GitHub and open the project page (pick the branch you were told about). Click the green **Code** button, then **Download ZIP**.
+2. **Unpack.** Right-click the ZIP in Downloads, choose **Extract All...**, then **Extract**. Open the new folder. (Do not run anything from inside the ZIP window: it will fail.)
+3. **Install.** Double-click **Install-Windows.bat**.
+   - If a blue **Windows protected your PC** box appears (SmartScreen): click **More info**, then **Run anyway**.
+   - You do not need "Run as administrator", and you do not need to change any PowerShell settings: the installer starts PowerShell with the execution policy bypassed for this one script only. (If you run `install.ps1` by hand and see "running scripts is disabled", use `powershell -ExecutionPolicy Bypass -File .\install.ps1`.)
+4. **Wait** until you see `Done. Type  mosaic  (or double-click Mosaic).` Then double-click **Mosaic.bat**, or open a **new** Windows Terminal / PowerShell / Command Prompt window and type `mosaic`. A new window is needed once so Windows picks up the new command.
+
+For the best look on Windows use **Windows Terminal** (built into Windows 11; free in the Microsoft Store for Windows 10). Details: `mosaic-terminal/docs/WINDOWS.md`.
+
+## Daily use
+
+| Type | What it does |
+|---|---|
+| `mosaic` | open the dashboard (demo data automatically when you are offline) |
+| `mosaic demo` | dashboard on frozen demo data |
+| `mosaic doctor` | checklist of everything that can go wrong, with a one-line fix for each; add `--verify` to cross-check the data sources |
+| `mosaic claude` | Claude Code with the mt-terminal plugin (needs Claude Code installed; see below) |
+| `mosaic update` | update (see the box at the end) |
+| `mosaic config contact you@example.com` | tell SEC who you are; SEC refuses anonymous clients, and filings / insider / 13F panels need it |
+| `mosaic q SPY QQQ` | anything else goes straight to `mt` (quotes, charts, filings, ...) |
+
+Inside the dashboard: `1`-`9` switch tabs, `r` refreshes, `q` quits.
+
+**Claude Code** is separate and optional. `mosaic claude` tells you the official one-line install command if it is missing and never installs it for you. You need a Claude account to log in. Official instructions: <https://code.claude.com/docs/en/setup>.
+
+## If something goes wrong
+
+Run `mosaic doctor` and read the `fix:` lines. The common ones:
+
+- **"Python too old" / `python3` is 3.9 on a Mac**: nothing to do. The installer uses its own Python 3.12 (downloaded with `uv`, into your home folder, no admin).
+- **`git clone` asks for a password or says authentication failed**: skip git. The repository is private and a token is not a username; the ZIP download above avoids all of it.
+- **`mosaic: command not found`**: open a **new** terminal window. Still missing? Run the installer again (safe), or use the double-click files.
+- **Some panels show errors**: they list the reason and a hint. SEC panels: set the contact (table above). `mosaic doctor` shows which websites your network blocks (VPN, school or work Wi-Fi).
+- **Boxes or question marks instead of symbols**: use Windows Terminal, or run `MT_GLYPHS=blocks mosaic` (Windows: `set MT_GLYPHS=blocks` first).
+
+## Update
+
+If the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
+
+## Uninstall
+
+Double-click **Uninstall-Mac.command** or **Uninstall-Windows.bat**, then delete the folder. This removes the `mosaic` command and the private environment. Your settings and caches (`~/.config/mosaic-terminal`, `~/.cache/mosaic-terminal`; Windows: `%APPDATA%` and `%LOCALAPPDATA%` `\mosaic-terminal`) stay until you delete them.
+
+## What the installer touches
+
+Only your own home folder: `<folder>/.venv`, a small `mosaic` launcher (`~/.local/bin` on Mac/Linux, `%USERPROFILE%\.mosaic\bin` on Windows) and a marked block in `~/.zshrc` / `~/.zprofile` / `~/.bashrc` (Windows: your user PATH) so the command is found. If it has to install Python it first installs `uv` from astral.sh into `~/.local/bin`. It never uses `sudo`, never asks for a password, and never handles credentials or places orders.

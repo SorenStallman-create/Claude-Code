@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v mt >/dev/null && mt mosaic || true"
+            "command": "mt mosaic || echo mt not installed"
           }
         ]
       }

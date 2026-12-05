@@ -10,13 +10,14 @@ import re
 import subprocess
 import sys
 
+from . import term
 from .core import MTError, emit, get, get_json, table
 
 TIMEOUT = 90
 
 
 def _mt(*args):
-    p = subprocess.run([sys.executable, "-m", "mt", *args, "--json"], capture_output=True, text=True, timeout=TIMEOUT)
+    p = subprocess.run([sys.executable, "-m", "mt", *args, "--json"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=term.child_env(), stdin=subprocess.DEVNULL, timeout=TIMEOUT)
     if p.returncode != 0:
         raise MTError((p.stderr or p.stdout).strip()[:160])
     return json.loads(p.stdout)
@@ -131,7 +132,7 @@ def thirteen_f():
 
 
 def s1_ref():
-    p = subprocess.run([sys.executable, "-m", "mt", "s1", "--verify"], capture_output=True, text=True, timeout=TIMEOUT)
+    p = subprocess.run([sys.executable, "-m", "mt", "s1", "--verify"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=term.child_env(), stdin=subprocess.DEVNULL, timeout=TIMEOUT)
     out = p.stdout + p.stderr
     if "MATCH" in out and "MISMATCH" not in out:
         return {"status": "PASS", "detail": "S1 state, date, 12m high, 10m average match saber_signal.py"}

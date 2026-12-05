@@ -222,7 +222,7 @@ def test_golden_transitions_full_history():
 
 
 def _load_reference():
-    ref = Path(os.environ.get("MOSAIC_HOME", "/mnt/project-files")) / "model01/saber_live/saber_signal.py"
+    ref = M.home() / "model01/saber_live/saber_signal.py"
     if not ref.exists():
         pytest.skip(f"reference script not found: {ref}")
     spec = importlib.util.spec_from_file_location("saber_ref", ref)
@@ -575,7 +575,7 @@ def test_live_s1_json_is_complete():
 @live
 @pytest.mark.live
 def test_live_state_matches_reference_script():
-    ref = Path(os.environ.get("MOSAIC_HOME", "/mnt/project-files")) / "model01/saber_live/saber_signal.py"
+    ref = M.home() / "model01/saber_live/saber_signal.py"
     if not ref.exists():
         pytest.skip("reference script missing")
     d = M.compute_s1(fresh=True, check=False)

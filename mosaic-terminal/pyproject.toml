@@ -1,16 +1,24 @@
 [project]
 name = "mosaic-terminal"
-version = "0.1.0"
+version = "0.2.0"
 description = "Bloomberg-style market terminal for the command line, built to be driven by Claude Code"
 requires-python = ">=3.10"
-dependencies = ["requests>=2.28"]
+dependencies = [
+    "requests>=2.28",
+    "numpy>=1.24",
+    "textual>=0.80",
+    "rich>=13",
+    "pypdf>=4",
+    "tzdata; platform_system == 'Windows'",
+]
 
 [project.optional-dependencies]
-ui = ["textual>=0.80", "rich>=13"]
+ui = []   # textual + rich are default dependencies now; kept so `pip install -e ".[ui]"` still works
 test = ["pytest"]
 
 [project.scripts]
 mt = "mt.cli:main"
+mosaic = "mt.launcher:main"
 
 [build-system]
 requires = ["setuptools>=61"]

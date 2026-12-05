@@ -167,7 +167,7 @@ export function isCommandAbsent(stderr: string, code: number): boolean {
   return code !== 0 && /invalid choice|unknown command|unrecognized|No module named/i.test(stderr)
 }
 
-export const MT_MISSING_HINT = 'mt not found on PATH: pip install -e mosaic-terminal'
+export const MT_MISSING_HINT = 'mt not found on PATH (or set MT_BIN to its full path): pip install -e mosaic-terminal'
 
 // Symbols are passed as argv (no shell), but still keep them to ticker shapes and
 // never let one look like an option.

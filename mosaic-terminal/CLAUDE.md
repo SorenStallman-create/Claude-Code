@@ -2,7 +2,7 @@
 
 `mt` is a command-line Bloomberg-style terminal. Run it with Bash; add `--json` to any command for stable machine output. Keyless sources only (Yahoo, SEC EDGAR, FRED, CFTC, BLS/Fed, FINRA, House Clerk, CoinGecko). Read-only: never place orders, never store credentials.
 
-Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optional: `MT_CONTACT=you@example.com` (SEC user-agent), `MOSAIC_HOME` (Mosaic project folder, default /mnt/project-files), `MT_CONFIG`, `MT_CACHE`.
+Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optional: `MT_CONTACT=you@example.com` (SEC user-agent), `MOSAIC_HOME` (Mosaic project folder; default /mnt/project-files on macOS/Linux, none on Windows; or `mosaic_home` in config.json), `MT_CONFIG`, `MT_DATA`, `MT_CACHE` (Windows defaults: %APPDATA% and %LOCALAPPDATA%\mosaic-terminal), `MT_GLYPHS=full|blocks|ascii`, `MT_BIN` (plugin: full path to mt).
 
 ## Commands
 | Need | Command |

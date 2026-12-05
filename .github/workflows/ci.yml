@@ -1,0 +1,146 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: mosaic-terminal/pyproject.toml
+      - name: Install
+        run: pip install -e "./mosaic-terminal[test]"
+      - name: Unit tests (offline)
+        working-directory: mosaic-terminal
+        run: pytest -q -m "not live"
+      - name: Dashboard renders one demo frame
+        run: mt ui --once --demo
+      - name: mosaic doctor
+        run: mosaic doctor
+      - name: mt CLI starts
+        run: mt q --help
+
+  lint:
+    name: lint installers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck install.sh uninstall.sh Install-Mac.command Mosaic.command Uninstall-Mac.command
+      - name: PowerShell syntax check
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($f in 'install.ps1', 'uninstall.ps1') {
+            $errs = $null; $tokens = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$tokens, [ref]$errs)
+            if ($errs.Count) { $errs | ForEach-Object { Write-Error "$f`:$($_.Extent.StartLineNumber): $($_.Message)" }; $bad++ }
+            else { Write-Host "$f parses OK" }
+          }
+          if ($bad) { exit 1 }
+      - name: PSScriptAnalyzer (advisory)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          Invoke-ScriptAnalyzer -Path install.ps1, uninstall.ps1 -Severity Error -EnableExit
+
+  install-unix:
+    name: installer (${{ matrix.os }}, ${{ matrix.mode }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        mode: [system-python, uv]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (first run)
+        run: bash install.sh --yes ${{ matrix.mode == 'uv' && '--uv' || '' }}
+      - name: Launcher works
+        run: |
+          ~/.local/bin/mosaic version
+          ~/.local/bin/mosaic doctor
+          ~/.local/bin/mosaic ui --once --demo >/dev/null
+      - name: Install again (idempotent)
+        run: bash install.sh --yes ${{ matrix.mode == 'uv' && '--uv' || '' }}
+      - name: PATH snippet is written once, never twice
+        run: |
+          for f in ~/.bashrc ~/.bash_profile ~/.profile ~/.zshrc ~/.zprofile; do
+            [ -f "$f" ] || continue
+            n=$(grep -c '>>> mosaic-terminal >>>' "$f" || true)
+            echo "$f: $n"
+            [ "$n" -le 1 ]
+          done
+      - name: Uninstall
+        run: |
+          bash uninstall.sh
+          test ! -e ~/.local/bin/mosaic
+          test ! -d .venv
+
+  install-windows:
+    name: installer (windows-latest, ${{ matrix.mode }})
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [system-python, uv]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (first run)
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Yes ${{ matrix.mode == 'uv' && '-UseUv' || '' }}
+      - name: Launcher works
+        shell: cmd
+        run: |
+          call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" version
+          call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" doctor
+          call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" ui --once --demo
+      - name: User PATH contains the launcher folder exactly once
+        shell: pwsh
+        run: |
+          $p = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          $n = @($p | Where-Object { $_ -like '*\.mosaic\bin' }).Count
+          Write-Host "entries: $n"
+          if ($n -ne 1) { exit 1 }
+      - name: Install again (idempotent)
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -Yes ${{ matrix.mode == 'uv' && '-UseUv' || '' }}
+      - name: Still exactly one PATH entry
+        shell: pwsh
+        run: |
+          $n = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -like '*\.mosaic\bin' }).Count
+          if ($n -ne 1) { exit 1 }
+      - name: Uninstall
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File uninstall.ps1
+          if exist "%USERPROFILE%\.mosaic" exit /b 1

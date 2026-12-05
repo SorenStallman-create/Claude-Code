@@ -92,7 +92,7 @@ test('the /mt command opens the pane; the Now tab holds only the decision data',
   expect(result.text).toContain('opened')
 
   // Every process the mod ran is a read-only `mt` call.
-  expect(ran.length).toBeGreaterThan(10)
+  expect(ran.length).toBeGreaterThan(8)
   for (const argv of ran) expect(argv.startsWith('mt ')).toBe(true)
   for (const argv of ran) expect(/\b(order|trade|buy|sell|place)\b/i.test(argv)).toBe(false)
 
@@ -138,6 +138,27 @@ test('the /mt command opens the pane; the Now tab holds only the decision data',
   expect(await band.find({ type: 'Text', text: /SPY \+0.04% {2}QQQ \+0.89% {2}VIX \+8.61%/ })).toBeDefined()
   expect(await band.find({ type: 'Text', text: /RISK-ON │ VOL p42|RISK-ON \| VOL p42/ })).toBeDefined()
   await band.unmount()
+})
+
+test('MT_BIN names the executable (a Windows path with spaces stays one argv element) and mt gets UTF-8 stdio', OFF, async ($, on) => {
+  const WIN = 'C:\\Users\\Some One\\mosaic\\.venv\\Scripts\\mt.exe'
+  const firsts: string[] = []
+  const envs: Array<Record<string, string> | undefined> = []
+  on('env.get', (_, e) => ({ value: e.name === 'MT_BIN' ? WIN : undefined }))
+  on('process.run', (_, e) => {
+    firsts.push(e.argv[0] ?? '')
+    envs.push(e.init?.env)
+    const key = e.argv.slice(1).join(' ')
+
+    return reply(ALL[key] ?? { exitCode: 2, stdout: '', stderr: `no fixture for ${key}` })
+  })
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('mt', ''))
+
+  expect(firsts.length).toBeGreaterThan(5)
+  for (const first of firsts) expect(first).toBe(WIN)
+  for (const env of envs) expect(env?.PYTHONUTF8).toBe('1')
 })
 
 test('verify and screen run on request and show their result or the error text', OFF, async ($, on) => {

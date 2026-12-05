@@ -19,11 +19,9 @@ from urllib.parse import urlparse
 
 from .core import MTError, emit, fmt_num, fmt_pct, get, get_json, header, table
 
-try:
-    from zoneinfo import ZoneInfo
-    ET_TZ = ZoneInfo("America/New_York")
-except Exception:  # pragma: no cover
-    ET_TZ = timezone(timedelta(hours=-5))
+from . import tz as _tz
+
+ET_TZ = _tz.eastern()   # real DST rules even when tzdata is missing (Windows without the `tzdata` package)
 
 FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 TREASURY = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all"
@@ -298,10 +296,7 @@ def yahoo_last(sym, ttl=120):
     j = get_json(YAHOO + sym, {"range": "5d", "interval": "1d"}, ttl=ttl, timeout=20)
     r = j["chart"]["result"][0]
     meta = r.get("meta", {})
-    try:
-        tz = ZoneInfo(meta.get("exchangeTimezoneName") or "America/New_York")
-    except Exception:
-        tz = ET_TZ
+    tz = _tz.get_tz(meta.get("exchangeTimezoneName") or "America/New_York", fallback=ET_TZ)
     ts = r.get("timestamp") or []
     cl = r["indicators"]["quote"][0]["close"]
     pts = [(datetime.fromtimestamp(t, tz).date().isoformat(), c) for t, c in zip(ts, cl) if c is not None]
@@ -668,10 +663,7 @@ def _ics_dt(key, val):
         if t:
             tz = _TZ_ALIASES.get(t.group(1).upper())
             if tz is None:
-                try:
-                    tz = ZoneInfo(t.group(1))
-                except Exception:
-                    tz = ET_TZ
+                tz = _tz.get_tz(t.group(1), fallback=ET_TZ)
         dt = naive.replace(tzinfo=tz).astimezone(ET_TZ)
     return dt, dt.date()
 
