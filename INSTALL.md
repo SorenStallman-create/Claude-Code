@@ -50,7 +50,9 @@ Run `mosaic doctor` and read the `fix:` lines. The common ones:
 
 ## Update
 
-If the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
+**One step (no git, no token):** double-click **update.command** (Mac) or **Update-Windows.bat**. It downloads the latest of the configured branch (default `claude/project-thread-fspb99`; change it by putting another branch name in a file called `update-branch` in this folder, or set `MOSAIC_BRANCH`), copies it over this folder, keeps `holdings.json` and your ledgers, reinstalls only if the dependencies changed, and prints the version and commit. If the repository is private and the download is refused, download the ZIP in your browser once and run the update again: it uses the newest `claude-code*.zip` in Downloads.
+
+Manual alternative: if the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
 
 ## Uninstall
 
