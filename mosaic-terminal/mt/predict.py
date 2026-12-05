@@ -1387,6 +1387,8 @@ def eval_report(d, h, min_years, method=None):
 
 # ============================================================ forward ledger
 def ledger_path():
+    from . import paths as _p
+    _p.ensure_data_dir()
     return data_dir() / "forecast_ledger.jsonl"
 
 

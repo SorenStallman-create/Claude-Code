@@ -11,7 +11,7 @@ from . import term
 from .core import MTError
 
 # module name -> must define register(sub). A module that fails to load is reported loudly, never silently.
-MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict", "ui", "read", "screen", "positions", "rank", "insiderdata", "track"]
+MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict", "ui", "read", "screen", "positions", "rank", "insiderdata", "track", "ledger"]
 # third-party packages every install needs (name as imported)
 DEPENDENCIES = ["requests", "numpy", "textual", "rich", "pypdf"]
 
