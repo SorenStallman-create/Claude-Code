@@ -14,14 +14,16 @@ Decisions
 2. Calm motion (Soren: only Claude Code's own symbols): the ONLY animated glyphs are the spinner `·✢✳✶✻✽` (there and back) while a panel loads, plus a shimmer sweep (bright band, smooth color interpolation): looping on a loading title, ONE pass when data lands and one at banner start. Scrambled `!@#$%^&*` decode, rain, ornaments, glitch and scramble placeholders were removed. Numbers are never animated. <= 10 fps timer, off for `--no-anim`, `MT_ANIM=0`, NO_COLOR, < 80x24.
 3. Layout: no boxes; a title rule per panel (`◆ TITLE ────`), 3-col gutter, negative space between rows, top rail with ET
    clock, market state (from the markets feed, never guessed), feeds ok/err, anim state. Hierarchy: S1 gauge, risk cone, event risk.
-4. Chart probability fields (FORECAST + HOME): cone = 46d history + p05..p95 / p10..p90 / p25..p75 fan from `fan` (day 0 = last close),
-   median, current price marker, -10% / -20% levels; density = half-block histogram of `density`, ▲ at p05/p25/p50/p75/p95, left tail
-   shaded amber (<= -10%) and red (<= -20%) with the probabilities printed; heat strip = share of mass per column; CALIBRATION =
-   reliability diagram (`reliability`, percent), PIT histogram (`pit_hist`, uniform line, chi2), rolling coverage vs nominal,
-   last 36 outcomes vs p05-p95 (red = outside). Fills are truecolor half-blocks; dots are braille; ASCII canvas under NO_COLOR;
-   `MT_BRAILLE=0` forces half-blocks.
+4. Forecast cone (FORECAST tab = one panel; HOME shows it compact): braille price history (46 bars) + braille median into the horizon, nice-tick y axis
+   (`chartkit.nice_ticks`, one `row_of` formula for labels and data), `today / +5d / +10d / +Nd` x axis, ◆ last close, right-edge labels p95 / p50 / p05 with % vs last,
+   dotted -10% / -20% levels only when inside the y range. Bands p05-p95 and p25-p75 are filled at 1/8-cell vertical resolution (lower-eighth glyph, fg + bg from ONE
+   purple ramp mixed from the palette bg and accent: `cone_ramp()`; no grey/navy/black cells). Per-day quantiles come from `fan` (day 0 = last close); if only horizon
+   quantiles exist the paths are price + (q_h - price) * sqrt(day / h) (`source: sqrt-time`), nothing finer is claimed. Beside it ONE strip: the horizon return density
+   (`density`) on the same y scale, same ramp, with P(up) (only when the direction policy shows it), P<=-10% / P<=-20% printed at their price levels (off-scale -> stats line).
+   Below: horizon quantile table, VOL + direction tag, TRACK line (n, coverage, vol skill). The old density / calibration / vol-bar panels were removed as redundant (calibration
+   numbers live in ACCURACY). Tiers: blocks = half-block lines, ascii = pure ASCII (`.` `:` fills); no color = shade glyphs.
 5. `shown_policy` is obeyed: show = full strength; dim = dimmed with the stated reason; hide = not drawn, badge `[NO EDGE]`;
-   tails=dim labels the cone `[INDICATIVE]`. Direction number is never drawn while policy hides it.
+   tails=dim labels the cone `[INDICATIVE]` (the TRACK line carries the numbers; no reason prose). Direction number is never drawn while policy hides it.
 6. ACCURACY tab: `mt verify` rows (PASS/WARN/FAIL), forecast track record (coverage vs nominal, vol skill CI, Brier), forward ledger
    (`mt forecast score`, "need >= 30 matured"), signal scorecard. Tests assert each displayed number equals the JSON.
 7. Honesty: every panel footer = source | as-of | age | warnings; stale -> dim + STALE; failed refresh -> error line and last data

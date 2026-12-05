@@ -258,39 +258,43 @@ def test_arms_numbers():
 
 def test_forecast_numbers_and_honest_labels():
     d = J("forecast_QQQ")
-    allt = "\n".join(ptext(p, 100).plain() for p in ("f_cone", "f_vol", "f_dens"))
+    allt = ptext("f_cone", 100).plain()
     for k, v in d["quantiles"].items():
         assert ui.f_px(v) in allt
     for k, v in d["quantiles_pct"].items():
         assert ui.f_pct(v, 1) in allt
     assert ui.f_lvl(d["vol_ann_pct"], 2) in allt
-    assert ui.f_lvl(d["p_drop10_pct"], 2) in allt and ui.f_lvl(d["p_drop20_pct"], 2) in allt
-    assert ui.f_lvl(d["p_touch10_pct"], 2) in allt and ui.f_lvl(d["p_touch20_pct"], 2) in allt
-    mdd = d["max_drawdown_pct"]
-    assert ui.f_pct(mdd["p50"], 1) in allt and ui.f_pct(mdd["p95"], 1) in allt
-    assert f"n={d['track_record']['n']}" in allt
-    # policy: vol show, tails dim, direction hide -> direction number hidden, badge + stated reason shown
-    assert d["shown_policy"] == {"vol": "show", "tails": "dim", "direction": "hide", "reasons": d["shown_policy"]["reasons"]}
+    assert ui.f_lvl(d["p_drop10_pct"], 1) in allt and ui.f_lvl(d["p_drop20_pct"], 1) in allt
+    tr = d["track_record"]
+    assert f"n={tr['n']}" in allt and f"cov90 {ui.f_lvl(tr['coverage_90_pct'], 1)}" in allt and f"cov50 {ui.f_lvl(tr['coverage_50_pct'], 1)}" in allt
+    # policy: vol show, tails dim, direction hide -> direction number hidden, one short tag each
+    assert d["shown_policy"]["vol"] == "show" and d["shown_policy"]["tails"] == "dim" and d["shown_policy"]["direction"] == "hide"
     assert "[VOL OK]" in allt and "[INDICATIVE]" in allt and "[NO EDGE]" in allt
-    assert "P(UP)" not in allt and ui.f_lvl(d["p_up_pct"], 2) not in allt
-    assert d["shown_policy"]["reasons"]["direction"] in allt and d["shown_policy"]["reasons"]["tails"][:60] in allt
-    assert d["warnings"][1][:30] in ptext("f_vol", 100).plain()                  # MISCALIBRATED warning surfaced
-    spy = ptext("f_vol", 100, "SPY").plain()
+    assert "P(up)" not in allt and ui.f_lvl(d["p_up_pct"], 1) not in allt
+    # the removed panels are gone: the tab is one cone panel
+    assert [p.pid for p in ui.PANELS if p.tab == "forecast"] == ["f_cone"]
+    spy = ptext("f_cone", 100, "SPY").plain()
     assert "[VOL DIM]" in spy and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in spy
-    assert J("forecast_SPY")["shown_policy"]["reasons"]["vol"][:50] in spy
+
+
+def test_forecast_panel_has_no_prose_and_fits():
+    for w in (80, 100, 120, 160):
+        for sym in ("QQQ", "SPY"):
+            r = ptext("f_cone", w, sym)
+            for ln in r.all_lines():
+                assert len(ln.plain) <= w, (w, ln.plain)
+            t = r.plain()
+            assert "walk-forward" not in t and "no demonstrated" not in t and "needs 87" not in t
 
 
 def test_direction_shown_when_policy_shows(monkeypatch):
     d = J("forecast_QQQ")
     d["shown_policy"]["direction"] = "show"
+    d["shown_policy"]["tails"] = "show"
     st, ctx = demo_store("forecast")
     st["forecast:QQQ"].data = d
-    t = ui.render_panel(ui.PANEL_BY_ID["f_vol"], st, 100, ctx).plain()
-    assert "P(UP)" in t and ui.f_lvl(d["p_up_pct"], 2) in t and "[NO EDGE]" not in t
-    d["shown_policy"]["tails"] = "show"
-    st["forecast:QQQ"].data = d
-    t = ui.render_panel(ui.PANEL_BY_ID["f_cone"], st, 100, ctx).plain()
-    assert "[INDICATIVE]" not in t
+    t = ui.render_panel(ui.PANEL_BY_ID["f_cone"], st, 120, ctx).plain()
+    assert f"P(up) {ui.f_lvl(d['p_up_pct'], 1)}" in t and "[NO EDGE]" not in t and "[INDICATIVE]" not in t
 
 
 def test_policy_of_variants():
@@ -301,19 +305,6 @@ def test_policy_of_variants():
     assert ui.policy_of({"shown_policy": {"vol": "weird"}}, "vol")[0] == "dim"                # unknown -> conservative
 
 
-def test_dim_policy_is_dimmed_not_full_strength():
-    r = ptext("f_dens", 100)
-    body = [ln for ln in r.lines if "P(≤-10%)" in ln.plain or "▲" in ln.plain]
-    assert body
-    spy = ptext("f_vol", 100, "SPY")
-    vol_line = next(ln for ln in spy.lines if ln.plain.startswith("VOL ANN"))
-    whole = lambda ln: any("dim" in str(sp.style) and sp.start == 0 and sp.end == len(ln.plain) for sp in ln.spans)
-    assert whole(vol_line)
-    qqq = ptext("f_vol", 100, "QQQ")
-    vl = next(ln for ln in qqq.lines if ln.plain.startswith("VOL ANN"))
-    assert not whole(vl)                                                                           # vol=show is full strength
-
-
 def test_scorecard_counts_and_rows():
     d = J("scorecard")
     t = ptext("acc_score", 116).plain()
@@ -321,28 +312,6 @@ def test_scorecard_counts_and_rows():
     for r in d["rows"]:
         if r["symbol"] == "QQQ":
             assert r["signal"] in t and ui.f_pct(r["unseen_excess_pt"]) in t and ui.f_num(r["p"], 3) in t
-
-
-def test_calibration_panel_numbers_equal_json():
-    d = J("forecast_QQQ")
-    c = d["calibration"]
-    t = ptext("f_calib", 130).plain()
-    for r in c["reliability"]["p_up"][:5]:
-        assert ui.f_lvl(r["p_pred_mean"], 1) in t and ui.f_lvl(r["p_real"], 1) in t and f"n={r['n']}" in t
-    pit = c["pit_hist"]
-    assert f"n={c['n']}" in t and f"chi2 {ui.f_num(pit['chi2'], 1)}" in t and f"{pit['chi2_p']:.1e}" in t and "NOT uniform" in t
-    assert f"uniform = {sum(pit['counts']) / len(pit['counts']):.1f}/bin" in t
-    cr = c["coverage_rolling"]
-    assert f"cov90 {ui.f_lvl(cr[-1]['cov90'], 1)}" in t and f"cov50 {ui.f_lvl(cr[-1]['cov50'], 1)}" in t
-    rb = c["realized_vs_band"]
-    nout = sum(1 for r in rb if not (r["p05"] <= r["realized"] <= r["p95"]))
-    assert f"{nout} of {len(rb)} outside band" in t
-    # without a calibration cache the panel says so instead of inventing a chart
-    st, ctx = demo_store("forecast")
-    dd = J("forecast_QQQ")
-    dd["calibration"] = None
-    st["forecast:QQQ"].data = dd
-    assert "no calibration cache" in ui.render_panel(ui.PANEL_BY_ID["f_calib"], st, 100, ctx).plain()
 
 
 def test_accuracy_panels_numbers_equal_json():
@@ -733,7 +702,7 @@ def test_app_symbol_input_changes_forecast():
             await pilot.pause(0.15)
             await app.workers.wait_for_complete()
             assert app.ctx.sym == "SPY"
-            w = app.query_one("#b-f_vol")
+            w = app.query_one("#b-f_cone")
             assert "SPY" in w._r(80).plain() and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in w._r(80).plain()
             await pilot.press("slash")
             for ch in "zzzz":
@@ -842,58 +811,144 @@ def test_canvas_fill_layers_use_half_blocks_with_color_and_fall_back_without():
     assert set(cv.render(["f"], lambda l, x: "", fills=("f",), fill_hex=lambda l, x: "#102030")[0].plain) <= set(map(chr, range(0x2800, 0x2900)))
 
 
-def test_cone_chart_geometry_and_fan_widening():
+def _cone(width=120, rows=20, tier="full", color=True, fan=True, **kw):
+    ui.set_theme("purple", color=color, ascii_=False, glyphs=tier)
     d = J("forecast_QQQ")
     closes = [b["close"] for b in J("hist_QQQ")["bars"]]
-    lines, meta = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], d["horizon_days"], 100, 12)
-    assert len(lines) == 13 and meta["rows"] == 12 and meta["cols"] == 100 - 8 - 1
-    assert all(len(l.plain) == 8 + 1 + meta["cols"] for l in lines[:12])
-    plain = "\n".join(l.plain for l in lines)
-    assert "◆" in plain and "today" in plain and f"+{d['horizon_days']}d" in plain
-    allp = min(d["fan"]["p05"] + closes + [d["price"]]), max(d["fan"]["p95"] + closes + [d["price"]])
-    assert meta["lo"] <= allp[0] and meta["hi"] >= allp[1]                              # scale covers every plotted value
-    # the filled fan is taller at the right edge than just after "today": count fill cells per column
-    col = lambda c: sum(1 for l in lines[:12] if l.plain[9 + c] not in " ")
-    assert col(meta["cols"] - 1) > col(int(meta["cols"] * 0.74) + 2)
-    # y scale labels are the lo..hi range, top label is the max
-    assert lines[0].plain[:8].strip() == ui._fmt_axis(meta["hi"] - (0 * 4 + 2) / (12 * 4) * (meta["hi"] - meta["lo"]))
-    ui.set_theme("purple", color=True, ascii_=True)
-    l2, m2 = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], d["horizon_days"], 100, 12)
-    assert m2["mode"] == "ascii" and all(ord(ch) < 128 for l in l2 for ch in l.plain)
+    return d, ui.cone_chart(closes, d["fan"] if fan else None, d["price"], d["quantiles"], d["horizon_days"], width, rows, density=d["density"],
+                            qpct=d["quantiles_pct"], probs={"up": None, "d10": d["p_drop10_pct"], "d20": d["p_drop20_pct"]}, **kw)
 
 
-def test_density_chart_tails_and_masses():
-    d = J("forecast_QQQ")
-    dn = d["density"]
-    ms = ui._col_masses(dn["edges_pct"], dn["counts"], 40)
-    assert abs(sum(ms) - sum(dn["counts"])) < 1e-6 and len(ms) == 40
-    qp = d["quantiles_pct"]
-    lines, meta = ui.density_chart(dn["edges_pct"], dn["counts"], 60, 5, {k: qp[k] for k in ("p05", "p25", "p50", "p75", "p95")})
-    assert len(lines) == 7 and all(len(l.plain) == 60 for l in lines)
-    assert lines[5].plain.count("▲") == 5
-    lo, hi = dn["edges_pct"][0], dn["edges_pct"][-1]
-    j05 = int((qp["p05"] - lo) / (hi - lo) * 60)
-    assert lines[5].plain[j05] == "▲"
-    bottom = lines[4]
-    styles = {}
-    for sp in bottom.spans:
-        for i in range(sp.start, sp.end):
-            styles[i] = str(sp.style)
-    pct = lambda j: lo + (j + 0.5) * (hi - lo) / 60
-    assert all(ui.PALETTES["purple"]["warn"] in styles[j] for j in range(60) if -20 < pct(j) <= -10 and j in styles)
-    assert all(ui.PALETTES["purple"]["down"] in styles[j] for j in range(60) if pct(j) <= -20 and j in styles)
-    assert not any(ui.PALETTES["purple"]["warn"] in styles[j] for j in range(60) if pct(j) > -10 and j in styles)
-    assert len(ui.heat_strip(dn["edges_pct"], dn["counts"], 60).plain) == 60
+def _cell_rows(lines, rows):
+    return [ln.plain for ln in lines[:rows]]
 
 
-def test_realized_and_pit_helpers():
-    rb = [{"date": "2026-01", "p05": -10.0, "p95": 10.0, "realized": 3.0}, {"date": "2026-02", "p05": -8.0, "p95": 8.0, "realized": -12.0},
-          {"date": "2026-03", "p05": -9.0, "p95": 9.0, "realized": 20.0}]
-    lines, nout, (lo, hi) = ui.realized_chart(rb, 5)
-    assert nout == 2 and len(lines) == 5 and all(len(l.plain) == 3 for l in lines) and (lo, hi) == (-12.0, 20.0)
-    h = ui.hbars([1, 2, 4], 6, 4, expected=2.0)
-    assert len(h) == 4 and all(len(l.plain) == 6 for l in h) and h[0].plain[4:] == "██" and h[0].plain[:2] == "  "
-    assert ui._unit(25.0) == 0.25 and ui._unit(0.3) == 0.003                              # contract: always percent
+def test_cone_bands_nested_monotone_and_widen():
+    d, (lines, m) = _cone()
+    assert m["source"] == "fan" and len(m["col_vals"]) > 20
+    prev = None
+    for c in sorted(m["col_vals"]):
+        g = m["col_vals"][c]
+        assert g["p05"] <= g["p25"] <= g["p50"] <= g["p75"] <= g["p95"], c
+        w = g["p95"] - g["p05"]
+        assert prev is None or w >= prev - 1e-9                      # widens along the horizon, never narrows
+        prev = w
+    last = m["col_vals"][max(m["col_vals"])]
+    for k in ("p05", "p25", "p50", "p75", "p95"):                     # the last column IS the horizon quantile
+        assert abs(last[k] - d["quantiles"][k]) / d["quantiles"][k] < 2e-3, k
+    # sqrt-time fallback (no per-day fan): nested, monotone in time, equal to the horizon quantiles at h
+    _, (l2, m2) = _cone(fan=False)
+    assert m2["source"] == "sqrt-time"
+    ws = [m2["col_vals"][c]["p95"] - m2["col_vals"][c]["p05"] for c in sorted(m2["col_vals"])]
+    assert ws == sorted(ws) and all(g["p05"] <= g["p25"] <= g["p50"] <= g["p75"] <= g["p95"] for g in m2["col_vals"].values())
+    assert abs(m2["col_vals"][max(m2["col_vals"])]["p05"] - d["quantiles"]["p05"]) / d["quantiles"]["p05"] < 2e-3
+
+
+def test_cone_median_row_matches_axis_and_marker():
+    d, (lines, m) = _cone()
+    ph, gut, pw = m["rows"], m["gutter"], m["cols"]
+    row_of = m["row_of"]
+    assert len(lines) == ph + 2
+    # every axis label sits on the row its value maps to (one formula for labels and data), and reads back to the value
+    for r, v, lab in m["ticks"]:
+        assert row_of(v) == r and lines[r].plain.startswith(lab.rjust(gut - 2)), (r, v, lab)
+    # the last plotted column holds the median glyph within one row of the median's row (and the right label says so)
+    mrow = row_of(d["quantiles"]["p50"])
+    col = gut + pw - 1
+    med_rows = [r for r in range(ph) if len(lines[r].plain) > col and 0x2800 < ord(lines[r].plain[col]) <= 0x28FF and lines[r].plain[col] != "\u2800"]
+    assert med_rows and min(abs(r - mrow) for r in med_rows) <= 1
+    lab_row = next(r for r, t in m["labels"] if t.startswith("p50"))
+    assert abs(lab_row - mrow) <= 1 and f"p50 {ui.f_px(d['quantiles']['p50'])} {ui.f_pct(d['quantiles_pct']['p50'], 1)}" in "\n".join(_cell_rows(lines, ph))
+    # the marker sits on today's column at the last close's row
+    assert lines[m["marker_row"]].plain[gut + m["c_today"]] == "\u25c6" and m["marker_row"] == row_of(d["price"])
+    assert not any("\u25c6" in lines[r].plain for r in range(ph) if r != m["marker_row"])
+    x = "\n".join(l.plain for l in lines[ph:])
+    assert "today" in x and f"+{d['horizon_days']}d" in x and "+5d" in x and "+10d" in x
+
+
+def test_cone_reference_levels_only_inside_range_and_labelled():
+    d, (lines, m) = _cone()
+    names = [n for n, _, _ in m["refs"]]
+    assert names == ["-10%"]                                          # -20% (537.7) is below the y range: not drawn
+    n, lv, r = m["refs"][0]
+    assert abs(lv - d["price"] * 0.9) < 1e-9 and m["lo"] <= lv <= m["hi"] and r == m["row_of"](lv)
+    t = "\n".join(_cell_rows(lines, m["rows"]))
+    assert f"-10% {ui.f_px(lv)}" in t and "-20%" not in t
+    assert any("P\u2264-20%" in x for x in m["p_unplaced"])           # its probability is still shown (off-scale level)
+    # widen the range so -20% is inside: both are drawn and labelled
+    closes = [b["close"] for b in J("hist_QQQ")["bars"]] + [500.0]
+    ui.set_theme("purple", color=True, ascii_=False, glyphs="full")
+    l3, m3 = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], 21, 120, 20, density=d["density"], probs={"d10": 13.9, "d20": 1.7})
+    assert [n for n, _, _ in m3["refs"]] == ["-10%", "-20%"] and "P\u2264-20% 1.7%" in "\n".join(l.plain for l in l3)
+
+
+def test_cone_probability_strip_same_scale_and_masses():
+    d, (lines, m) = _cone()
+    assert m["strip"] and m["strip_cols"] == 9 and len(m["strip_levels"]) == m["rows"]
+    lv = m["strip_levels"]
+    mx = max(range(len(lv)), key=lambda i: lv[i])
+    assert abs(mx - m["row_of"](d["quantiles"]["p50"])) <= 2           # density peak sits at the median level (same y scale)
+    assert lv[mx] == 9 * 8 and all(0 <= x <= 72 for x in lv)
+    t = "\n".join(_cell_rows(lines, m["rows"]))
+    assert f"P\u2264-10% {ui.f_lvl(d['p_drop10_pct'], 1)}" in t
+    r10 = next(r for r in range(m["rows"]) if "P\u2264-10%" in lines[r].plain)
+    assert abs(r10 - m["row_of"](d["price"] * 0.9)) <= 1              # label sits at its own price level
+    # no density -> no strip; narrow width -> no strip, probabilities move to the stats line
+    ui.set_theme("purple", color=True, ascii_=False, glyphs="full")
+    closes = [b["close"] for b in J("hist_QQQ")["bars"]]
+    _, m2 = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], 21, 120, 20, density=None, probs={"d10": 13.9})
+    assert not m2["strip"]
+    _, (l3, m3) = _cone(width=80)
+    assert all(len(l.plain) <= 80 for l in l3) and m3["cols"] >= 30
+
+
+COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def test_cone_uses_only_palette_colors_and_one_purple_ramp():
+    ui.set_theme("purple", color=True, ascii_=False, glyphs="full")
+    allowed = {v.lower() for v in ui.PALETTES["purple"].values()}
+    ramp = ui.cone_ramp()
+    bg, ac = ui.PALETTES["purple"]["bg"], ui.PALETTES["purple"]["accent"]
+    for k, f in (("tail", 0.16), ("outer", 0.36), ("inner", 0.68)):
+        assert ramp[k] == ui.lerp_hex(bg, ac, f)
+    allowed |= {c.lower() for c in ramp.values()}
+    for tier in ("full", "blocks", "ascii"):
+        for width in (80, 100, 120, 160):
+            d, (lines, m) = _cone(width=width, tier=tier)
+            used = set()
+            for ln in lines:
+                assert len(ln.plain) <= width, (tier, width)
+                for sp in ln.spans:
+                    used |= {c.lower() for c in COLOR_RE.findall(str(sp.style))}
+            assert used <= allowed, (tier, width, used - allowed)
+            # every band fill / bg is a ramp step (purple), never grey, navy or black
+            for ln in lines:
+                for sp in ln.spans:
+                    for bgc in re.findall(r"on (#[0-9a-fA-F]{6})", str(sp.style)):
+                        assert bgc.lower() in {c.lower() for c in ramp.values()}, bgc
+    # ascii tier is pure ASCII, with or without color
+    for color in (True, False):
+        d, (lines, m) = _cone(tier="ascii", color=color)
+        assert all(ord(ch) < 128 for ln in lines for ch in ln.plain)
+    # no color: no styles at all, fills are shade glyphs
+    d, (lines, m) = _cone(color=False)
+    assert not any("#" in str(sp.style) or "on " in str(sp.style) for ln in lines for sp in ln.spans) and any("\u2591" in ln.plain for ln in lines)
+    ui.set_theme("purple", color=True, ascii_=False, glyphs="full")
+
+
+def test_cone_edges_are_subcell_not_stairs():
+    """Band edges use eighth blocks: along the p95 edge the partial-height glyphs appear (a half-block canvas could not draw them)."""
+    d, (lines, m) = _cone()
+    txt = "".join(ln.plain for ln in lines[:m["rows"]])
+    assert sum(txt.count(g) for g in "\u2581\u2582\u2583\u2584\u2585\u2586\u2587") >= 8
+    # every cell with a block-eighth glyph carries fg + bg from the ramp/pane only (no stray color)
+
+
+def test_home_cone_is_compact_and_still_renders():
+    t = ptext("risk", 120)
+    assert "p95" in t.plain() and "P(\u2264-10%)" in t.plain() and len(t.lines) < 16
+    assert not any(len(ln.plain) > 120 for ln in t.all_lines())
 
 
 # ------------------------------------------------------------------ v3: POS tab, watchlist, chart tab, precision audit
@@ -1116,8 +1171,8 @@ def test_status_hint_is_one_line_with_the_tab_keys():
         assert k in "\n".join(ui.HELP_LINES), k
 
 
-def test_golden_once_demo_pos_and_chart():
-    for tab in ("pos", "chart"):
+def test_golden_once_demo_pos_chart_forecast():
+    for tab in ("pos", "chart", "forecast"):
         p = run_cli("ui", "--once", "--demo", "--tab", tab, "--width", "120", env={"MT_COLOR": "0", "MT_GLYPHS": "full"})
         assert p.returncode == 0, p.stderr
         assert p.stdout == (FIX / f"golden_{tab}_120.txt").read_text(), tab
@@ -1262,3 +1317,17 @@ def test_app_first_tab_is_pos_and_all_eleven_keys_switch_tabs():
             r = app.query_one("#b-pos_tbl")
         return True
     assert _run(go())
+
+
+def test_cone_full_band_cells_at_line_end_are_not_stripped():
+    """A band cell is a space with a background: it must survive when it is the last cell of a row (compact HOME cone has no labels)."""
+    ui.set_theme("purple", color=True, ascii_=False, glyphs="full")
+    d = J("forecast_QQQ")
+    closes = [b["close"] for b in J("hist_QQQ")["bars"]]
+    lines, m = ui.cone_chart(closes, d["fan"], d["price"], d["quantiles"], 21, 90, 8, compact=True)
+    ramp = {v.lower() for v in ui.cone_ramp().values()}
+    full = {m["row_of"](d["quantiles"]["p50"]) - 1, m["row_of"](d["quantiles"]["p50"]) + 1}
+    for r in full:
+        last = lines[r].spans[-1]
+        assert last.end == len(lines[r].plain) and any(c.lower() in ramp for c in COLOR_RE.findall(str(last.style))), r
+    ui.set_theme("purple", color=True, ascii_=False)

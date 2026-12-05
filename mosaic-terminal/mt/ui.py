@@ -671,307 +671,376 @@ class Canvas:
         return out
 
 
-def _fmt_axis(v):
-    return f"{v:,.0f}" if abs(v) >= 1000 else (f"{v:,.1f}" if abs(v) >= 100 else f"{v:.2f}")
+# ---- forecast cone (FORECAST tab, HOME risk panel)
+CONE_FILL = {"full": " ▁▂▃▄▅▆▇█", "blocks": " ▁▂▃▄▅▆▇█"}          # k/8 of the cell filled from the bottom
+CONE_PATH_KEYS = ("p05", "p25", "p50", "p75", "p95")
 
 
-def cone_chart(hist, fan, price, quant, h, width, rows, dim=False):
-    """Price history (left) + probability cone (right): shaded p05..p95 / p10..p90 / p25..p75 bands widening over h days,
-    median line, ◆ current price, dotted -10%/-20% levels. Returns (lines, meta) where meta has the y-scale for tests.
-    hist: list of closes (oldest first); fan: contract dict {days,p05..p95} or None (then end-of-horizon bands only);
-    quant: {p05..p95} at h (used when fan is None). Numbers on the axis are scale labels, never data values."""
-    AX = 8
-    cols = max(12, width - AX - 1)
-    cv = Canvas(cols, rows)
-    W, H = cv.W, cv.H
-    fill = TH.color and cv.mode != "ascii"
+def cone_ramp():
+    """The one purple ramp of the forecast (cone bands and probability strip): three tints from near-background to the
+    accent, all mixed from the palette's own bg and accent. tail = outside p05-p95 (strip only), outer = p05-p95, inner = p25-p75."""
+    bg, ac = TH.hex("bg"), TH.hex("accent")
+    return {"tail": lerp_hex(bg, ac, 0.16), "outer": lerp_hex(bg, ac, 0.36), "inner": lerp_hex(bg, ac, 0.68)}
+
+
+def cone_paths(fan, price, quant, h):
+    """Quantile paths, one value per day from day 0 (= last close) to the horizon: -> (paths, n_days, source).
+    source 'fan' = the model's own per-day quantiles (day 0 prepended); 'sqrt-time' = only the horizon quantiles exist, so each
+    path is price + (q_h - price) * sqrt(day / h), the diffusion scaling, and nothing finer is claimed; None = no usable data."""
+    if fan and all(isinstance(fan.get(k), list) and fan[k] and all(isnum(v) for v in fan[k]) for k in CONE_PATH_KEYS) and isnum(price):
+        n = min(len(fan[k]) for k in CONE_PATH_KEYS)
+        paths = {k: [price] + list(fan[k][:n]) for k in CONE_PATH_KEYS}
+        return paths, n, "fan"
+    if quant and isnum(price) and all(isnum(quant.get(k)) for k in CONE_PATH_KEYS):
+        n = max(1, int(h or 21))
+        return {k: [price + (quant[k] - price) * math.sqrt(d / n) for d in range(n + 1)] for k in CONE_PATH_KEYS}, n, "sqrt-time"
+    return None, int(h or 21), None
+
+
+def _at_day(arr, day):
+    day = min(max(day, 0.0), len(arr) - 1.0)
+    i = min(int(day), len(arr) - 2)
+    return arr[i] + (arr[i + 1] - arr[i]) * (day - i)
+
+
+def _rebin_mass(edges, counts, a, b):
+    """Histogram mass between a and b (uniform inside each bin); a < b in the same unit as edges."""
+    m = 0.0
+    for e0, e1, c in zip(edges, edges[1:], counts):
+        ov = min(b, e1) - max(a, e0)
+        if ov > 0 and e1 > e0:
+            m += c * ov / (e1 - e0)
+    return m
+
+
+def _cone_cell(t8):
+    """Eight sub-rows of one cell (index 0 = bottom, values 0 none / 1 outer / 2 inner) -> (k, bottom, top): the cell is drawn as
+    the lower k/8 in `bottom` and the rest in `top` (None = pane background), choosing the split with the fewest wrong sub-rows."""
+    def mode(xs):
+        xs = [x for x in xs if x]
+        return max(set(xs), key=xs.count) if xs else None
+    best = None
+    for k in (8, 0, 4, 2, 6, 1, 3, 5, 7):
+        b, t = mode(t8[:k]), mode(t8[k:])
+        err = sum(1 for x in t8[:k] if x != (b or 0)) + sum(1 for x in t8[k:] if x != (t or 0))
+        if best is None or err < best[0]:
+            best = (err, k, b, t)
+    return best[1:]
+
+
+def cone_chart(hist, fan, price, quant, h, width, rows, dim=False, density=None, qpct=None, probs=None, compact=False):
+    """Forecast cone: braille price history, braille median into the horizon, p05-p95 and p25-p75 bands filled at 1/8-cell
+    vertical resolution in one purple ramp, nice-tick y axis, today / +Nd x axis, right-edge labels (p95 / p50 / p05 with % vs last,
+    dotted -10% / -20% levels inside the y range) and, when `density` allows and the width is there, a probability strip: the
+    horizon return density on the SAME y scale with the tail probabilities. Returns (lines, meta); lines = `rows` plot rows,
+    the x axis and its labels. hist: closes oldest first; fan: {days, p05..p95} or None; quant/qpct: horizon quantiles (price / %);
+    probs: {'up', 'd10', 'd20'} percent (None = not drawn). compact (HOME): no strip, no tail labels."""
+    mode, color, tier = canvas_mode(), TH.color, TH.tier
+    hres, vres = {"braille": (2, 4), "half": (1, 2), "ascii": (1, 1)}[mode]
     hist = [x for x in (hist or []) if isnum(x)][-46:]
     nh = len(hist)
-    span_days = max(1, (nh - 1) + h)
-    xd = lambda day: (day + max(nh - 1, 0)) / span_days * (W - 1)
-    vals = list(hist) + [price]
-    if fan:
-        vals += [v for k in ("p05", "p95") for v in fan.get(k, []) if isnum(v)]
-    elif quant:
-        vals += [quant.get("p05"), quant.get("p95")]
-    vals = [v for v in vals if isnum(v)]
-    lo, hi = min(vals), max(vals)
-    pad = (hi - lo) * 0.05 or 1.0
-    lo, hi = lo - pad, hi + pad
-    yv = lambda v: (hi - v) / (hi - lo) * (H - 1)
-    x0 = xd(0)
-    for i in range(nh - 1):
-        cv.line("hist", xd(i - (nh - 1)), yv(hist[i]), xd(i + 1 - (nh - 1)), yv(hist[i + 1]))
-        cv.line("hist", xd(i - (nh - 1)), yv(hist[i]) + 1, xd(i + 1 - (nh - 1)), yv(hist[i + 1]) + 1)
-    def interp(arr, day):
-        i = min(int(day), len(arr) - 2)
-        f = day - i
-        return arr[i] + (arr[i + 1] - arr[i]) * f
-    if fan and fan.get("days") and all(isnum(v) for v in fan.get("p50", [])):
-        fan = {k: ([price] + list(fan[k]) if fan.get("days", [1])[0] == 1 else list(fan[k])) for k in ("p05", "p10", "p25", "p50", "p75", "p90", "p95") if fan.get(k)}
-        h = len(fan["p50"]) - 1
-        for x in range(int(round(x0)), W):
-            day = (x - x0) / max(1.0, (W - 1 - x0)) * h
-            g = {k: interp(fan[k], day) for k in ("p05", "p10", "p25", "p50", "p75", "p90", "p95") if fan.get(k)}
-            cv.vspan("outer", x, yv(g["p95"]), yv(g["p05"]), None if fill else (lambda a, b: a % 2 == 0 and b % 2 == 0))
-            if "p10" in g:
-                cv.vspan("mid", x, yv(g["p90"]), yv(g["p10"]), None if fill else (lambda a, b: (a + b) % 2 == 0))
-            cv.vspan("core", x, yv(g["p75"]), yv(g["p25"]))
-        for x in range(int(round(x0)), W - 1):
-            d1, d2 = (x - x0) / max(1.0, (W - 1 - x0)) * h, (x + 1 - x0) / max(1.0, (W - 1 - x0)) * h
-            cv.line("median", x, yv(interp(fan["p50"], d1)), x + 1, yv(interp(fan["p50"], d2)))
-    elif quant and all(isnum(quant.get(k)) for k in ("p05", "p25", "p50", "p75", "p95")):
-        for x in range(max(0, W - 4), W):
-            cv.vspan("outer", x, yv(quant["p95"]), yv(quant["p05"]), None if fill else (lambda a, b: a % 2 == 0 and b % 2 == 0))
-            cv.vspan("core", x, yv(quant["p75"]), yv(quant["p25"]))
-        cv.line("median", W - 8, yv(quant["p50"]), W - 1, yv(quant["p50"]))
-    for lvl, layer in ((0.9, "t10"), (0.8, "t20")):
-        yy = yv(price * lvl)
-        if 0 <= yy < H:
-            cv.line(layer, x0, yy, W - 1, yy, step=3)
-    cv.line("ref", x0, yv(price), W - 1, yv(price), step=4)
-    order = ["median", "core", "mid", "outer", "t20", "t10", "hist", "ref"]
-    dm = dim
-    _sc = {}
+    paths, H, src = cone_paths(fan, price, quant, h)
+    vals = list(hist) + ([price] if isnum(price) else [])
+    if paths:
+        vals += paths["p05"] + paths["p95"]
+    if not vals:
+        return [cat(("n/a", "muted", False, True))], {"rows": rows, "cols": 0, "source": None}
+    lo, hi = chartkit._y_range(vals)
+    span = hi - lo
+    ph = max(4, rows)
+    R = ph * vres
+    ticks, step, dec = chartkit.nice_ticks(lo, hi, max(2, ph // 3))
 
-    def style(layer, cx):
-        if (layer, cx) not in _sc:
-            _sc[(layer, cx)] = _style(layer, cx)
-        return _sc[(layer, cx)]
+    def row_of(p):
+        return ph - 1 - min(max(int(math.floor((p - lo) / span * ph)), 0), ph - 1)
 
-    def _style(layer, cx):
-        f = cx / max(1, cols - 1)
-        if not TH.color:
-            return ""
-        col = {"hist": TH.hex("bright"), "median": "#ffffff", "t10": TH.hex("warn"), "t20": TH.hex("down"), "ref": TH.hex("border"),
-               "core": grad_at(0.55 + 0.45 * f), "mid": grad_at(0.25 + 0.5 * f), "outer": lerp_hex(grad_at(0.1 + 0.4 * f), "#34344a", 0.35)}[layer]
-        return col + (" dim" if dm and layer in ("core", "mid", "outer", "median") else "")
-    _fc = {}
+    tick_rows = {}
+    for t in ticks:
+        tick_rows.setdefault(row_of(t), t)
+    tlabels = {r: f"{t:,.{dec}f}" for r, t in tick_rows.items()}
+    lw = max(len(s) for s in tlabels.values()) if tlabels else 4
+    gut = lw + 2
+    q = quant or {}
+    have_q = paths is not None and all(isnum(q.get(k)) for k in CONE_PATH_KEYS)
+    pct_of = lambda k: (qpct or {}).get(k) if isnum((qpct or {}).get(k)) else ((q[k] / price - 1) * 100 if isnum(price) and price else None)
+    rlabels = []                                                  # (target row, text, role, bold, priority)
+    if have_q:
+        for k, role, pr in (("p50", "text", 0), ("p95", "bright", 1), ("p05", "bright", 1)):
+            rlabels.append((row_of(q[k]), f"{k} {f_px(q[k])} {f_pct(pct_of(k), 1)}", role, k == "p50", pr))
+    refs = []
+    if isnum(price):
+        for frac, name in ((0.9, "-10%"), (0.8, "-20%")):
+            lv = price * frac
+            if lo <= lv <= hi:
+                refs.append((frac, name, lv, row_of(lv)))
+                rlabels.append((row_of(lv), f"{name} {f_px(lv)}", "muted", False, 2))
+    rw = (max(len(t[1]) for t in rlabels) + 2) if rlabels else 1
+    probs = probs or {}
+    slab = []                                                      # strip labels: (target row, text, key)
+    le = "<=" if tier == "ascii" else "≤"
+    if isnum(price):
+        if isnum(probs.get("up")):
+            slab.append((row_of(price), f"P(up) {f_lvl(probs['up'], 1)}", "up"))
+        for key, name, frac in (("d10", f"P{le}-10%", 0.9), ("d20", f"P{le}-20%", 0.8)):
+            if isnum(probs.get(key)) and lo <= price * frac <= hi:
+                slab.append((row_of(price * frac), f"{name} {f_lvl(probs[key], 1)}", key))
+    lbw = max([len(s[1]) for s in slab] + [12])
+    dn_ok = bool(density and density.get("edges_pct") and density.get("counts") and isnum(price) and not compact)
+    sw = 9
+    cfgs = [(True, True), (True, False), (False, False)] if dn_ok else [(False, False)]
+    for strip, slabs in cfgs:
+        stripw = (1 + sw + (1 + lbw if slabs else 0)) if strip else 0
+        pw = width - gut - rw - stripw
+        if pw >= 34 or (strip, slabs) == cfgs[-1]:
+            break
+    if pw < 16:                                                    # absurdly narrow: drop the right labels
+        rlabels, refs, rw = [], [], 1
+        pw = max(8, width - gut - stripw)
+    W = pw * hres
+    n_all = max(1, (nh - 1) + H)
+    ucol = lambda day: (day + max(nh - 1, 0)) / n_all * (pw - 1)          # day -> cell column (center), may be fractional
+    dayc = lambda u: u / max(1, pw - 1) * n_all - max(nh - 1, 0)           # inverse
+    ydot = lambda p: min(max(int(math.floor((p - lo) / span * R)), 0), R - 1)
+    xdot = lambda u: min(W - 1, max(0, int(u * hres + hres / 2)))
+    c_today = min(pw - 1, max(0, int(round(ucol(0)))))
+    ramp = cone_ramp()
+    bgx = TH.hex("bg")
 
-    def fill_hex(layer, cx):
-        if (layer, cx) not in _fc:
-            _fc[(layer, cx)] = _fill_hex(layer, cx)
-        return _fc[(layer, cx)]
-
-    def _fill_hex(layer, cx):
-        f = cx / max(1, cols - 1)
-        bgc = TH.hex("bg")
-        base, k = {"core": (grad_at(0.5 + 0.5 * f), 0.15), "mid": (grad_at(0.25 + 0.5 * f), 0.52), "outer": (grad_at(0.05 + 0.45 * f), 0.76)}[layer]
-        return lerp_hex(base, bgc, min(0.95, k + (0.3 if dm else 0.0)))
-    body = cv.render(order, style, fills=("core", "mid", "outer"), fill_hex=fill_hex)
-    # price marker (◆) overlays the cell at (today, price)
-    mc, mr = min(cols - 1, int(x0 // cv.px)), min(rows - 1, int(yv(price) // cv.py))
-    if 0 <= mr < rows:
-        t_ = body[mr].copy()
-        plain = t_.plain
-        new = Text(no_wrap=True, overflow="crop")
-        new.append_text(t_[:mc])
-        new.append("*" if TH.ascii else "◆", style=TH.style("text", bold=True))
-        new.append_text(t_[mc + 1:])
-        body[mr] = new
-    lines = []
-    for r, ln in enumerate(body):
-        v = hi - (r * cv.py + cv.py / 2) / H * (hi - lo)
-        lab = _fmt_axis(v) if r in (0, rows // 2, rows - 1) else ""
-        lines.append(cat((lab.rjust(AX), "muted", False, True), " ", ln))
-    # x axis labels
-    xl = [" "] * (AX + 1 + cols)
-    def put(pos, s):
-        pos = max(AX + 1, min(pos, len(xl) - len(s)))
-        for i, ch in enumerate(s):
-            xl[pos + i] = ch
-    if nh:
-        put(AX + 1, f"-{nh - 1}d")
-    put(AX + 1 + int(x0 // cv.px) - 2, "today")
-    put(len(xl) - len(f"+{h}d"), f"+{h}d")
-    lines.append(cat(("".join(xl), "muted", False, True)))
-    return lines, {"lo": lo, "hi": hi, "cols": cols, "rows": rows, "mode": cv.mode}
-
-
-def _col_masses(edges, counts, cols):
-    """Rebin histogram masses to `cols` equal-width columns over [edges[0], edges[-1]] (uniform within a bin)."""
-    lo, hi = edges[0], edges[-1]
-    dx = (hi - lo) / cols
-    out = []
-    for j in range(cols):
-        a, b = lo + j * dx, lo + (j + 1) * dx
-        m = 0.0
-        for e0, e1, c in zip(edges, edges[1:], counts):
-            ov = max(0.0, min(b, e1) - max(a, e0))
-            if ov > 0 and e1 > e0:
-                m += c * ov / (e1 - e0)
-        out.append(m)
-    return out
-
-
-def density_chart(edges, counts, width, rows, marks=None, dim=False):
-    """Return-density histogram (lower-eighth blocks, `rows` high): left tail beyond -10% amber, beyond -20% red.
-    marks: {label: pct} drawn as ▲ ticks under the bars. Returns (lines, meta)."""
-    cols = max(10, width)
-    ms = _col_masses(edges, counts, cols)
-    top = max(ms) or 1.0
-    lo, hi = edges[0], edges[-1]
-    pct_at = lambda j: lo + (j + 0.5) * (hi - lo) / cols
-    levels = [m / top * rows * 8 for m in ms]
-    chars = SPARK_ASCII if TH.ascii else SPARK
-    lines = []
-    for r in range(rows):
-        ln = Text(no_wrap=True, overflow="crop")
-        for j in range(cols):
-            lv = levels[j] - (rows - 1 - r) * 8
-            if lv <= 0.5:
-                ln.append(" ")
+    # ---- fills: per cell, the tier (0 none / 1 outer / 2 inner) of each of its 8 sub-rows
+    fills, col_vals = {}, {}
+    if paths:
+        for c in range(pw):
+            d = dayc(c)
+            if d <= 0.0 or c <= c_today and d < 0.5:
                 continue
-            ch = "█" if lv >= 8 else chars[min(7, int(lv + 0.5) - 1)]
-            if TH.ascii:
-                ch = "#" if lv >= 4 else "."
-            p = pct_at(j)
-            role = "down" if p <= -20 else ("warn" if p <= -10 else None)
-            col = TH.hex(role) if role else grad_at(0.2 + 0.7 * j / max(1, cols - 1))
-            ln.append(ch, style=(col + (" dim" if dim and not role else "")) if TH.color else "")
-        lines.append(ln)
-    tick = [" "] * cols
-    for lab, v in (marks or {}).items():
-        if isnum(v) and lo <= v <= hi:
-            tick[min(cols - 1, int((v - lo) / (hi - lo) * cols))] = "^" if TH.ascii else "▲"
-    lines.append(cat((("".join(tick)), "bright")))
-    ax = [" "] * cols
-    k = int(math.ceil(lo / 10.0) * 10)
-    while k <= hi:
-        s = f"{k:+d}%" if k else "0"
-        pos = int((k - lo) / (hi - lo) * cols) - len(s) // 2
-        pos = max(0, min(pos, cols - len(s)))
-        if all(c == " " for c in ax[max(0, pos - 1):pos + len(s) + 1]):
-            for i, ch in enumerate(s):
-                ax[pos + i] = ch
-        k += 10
-    lines.append(cat(("".join(ax), "muted", False, True)))
-    return lines, {"cols": cols, "levels": levels}
+            g = {k: _at_day(paths[k], d) for k in CONE_PATH_KEYS}
+            col_vals[c] = g
+            r_top, r_bot = row_of(g["p95"]), row_of(g["p05"])
+            for r in range(r_top, r_bot + 1):
+                t8 = []
+                for s in range(8):
+                    v = lo + ((ph - 1 - r) * 8 + s + 0.5) / (ph * 8) * span
+                    t8.append(2 if g["p25"] <= v <= g["p75"] else (1 if g["p05"] <= v <= g["p95"] else 0))
+                if any(t8):
+                    fills[(r, c)] = t8
 
+    # ---- line layers: (priority, hex, ascii glyph, dots)
+    L = {"hist": [3, TH.hex("up" if (hist and hist[-1] >= hist[0]) else "down"), "*", set()],
+         "ref": [1, TH.hex("muted") + " dim", "-", set()],
+         "med": [4, TH.hex("text"), "=", set()]}
+    if nh >= 2:
+        prev = None
+        for i, v in enumerate(hist):
+            pt = (xdot(ucol(i - (nh - 1))), ydot(v))
+            chartkit._seg(*(prev + pt), L["hist"][3]) if prev else L["hist"][3].add(pt)
+            prev = pt
+    if paths:
+        prev = None
+        for x in range(xdot(ucol(0)), W):
+            d = max(0.0, dayc((x - hres / 2) / hres))
+            pt = (x, ydot(_at_day(paths["p50"], d)))
+            chartkit._seg(*(prev + pt), L["med"][3]) if prev else L["med"][3].add(pt)
+            prev = pt
+        for frac, name, lv, _ in refs:
+            yy = ydot(lv)
+            for x in range(xdot(ucol(0)) + 2 * hres, W, 2 * hres + (2 if hres == 2 else 0)):
+                L["ref"][3].add((x, yy))
+    lcell = {}
+    for name, (prio, rgb, ach, dots) in L.items():
+        for x, y in dots:
+            if 0 <= x < W and 0 <= y < R:
+                key = (ph - 1 - y // vres, x // hres)
+                e = lcell.setdefault(key, {"mask": 0, "prio": -1, "rgb": None, "ach": " ", "subs": set()})
+                sub = y % vres
+                e["mask"] |= chartkit._BRL[x % 2][sub] if mode == "braille" else 0
+                e["subs"].add(sub)
+                if prio > e["prio"]:
+                    e["prio"], e["rgb"], e["ach"] = prio, rgb, ach
 
-def heat_strip(edges, counts, width):
-    """One-row probability heat strip: cell intensity = share of the h-day return distribution in that column."""
-    cols = max(10, width)
-    ms = _col_masses(edges, counts, cols)
-    top = max(ms) or 1.0
-    t = Text(no_wrap=True, overflow="crop")
-    ramp = " .:-=+*#%@"
-    for m in ms:
-        f = m / top
-        if TH.ascii:
-            t.append(ramp[min(9, int(f * 9 + 0.5))])
+    def fill_bg(t8):
+        top = max(set(t8), key=t8.count)
+        return ramp["inner" if top == 2 else "outer"] if top else None
+
+    marker = "*" if tier == "ascii" else "◆"
+    mrow = row_of(price) if isnum(price) else None
+    cells = [[(" ", "")] * (gut + pw + rw + 0) for _ in range(ph)]
+    shade = {1: "░", 2: "▒"} if tier != "ascii" else {1: ".", 2: ":"}
+    for r in range(ph):
+        row_cells = cells[r]
+        for c in range(pw):
+            t8 = fills.get((r, c))
+            lc = lcell.get((r, c))
+            ch, st = " ", ""
+            if r == mrow and c == c_today:
+                ch = marker
+                st = _cs(TH.hex("text"), fill_bg(t8) if t8 else None, True)
+            elif lc:
+                if mode == "braille":
+                    ch = chr(0x2800 + lc["mask"])
+                elif mode == "half":
+                    ch = "█" if len(lc["subs"]) > 1 else ("▀" if 1 in lc["subs"] else "▄")
+                else:
+                    ch = lc["ach"]
+                st = _cs(lc["rgb"], fill_bg(t8) if (t8 and mode != "ascii") else None)
+            elif t8:
+                if tier == "ascii" or not color:
+                    top = max(set(t8), key=t8.count)
+                    ch = shade[top] if top else " "
+                    st = _cs(ramp["inner" if top == 2 else "outer"], None) if (color and top) else ""
+                else:
+                    k, b, t = _cone_cell(t8)
+                    cb, ct = (ramp["inner" if b == 2 else "outer"] if b else None), (ramp["inner" if t == 2 else "outer"] if t else None)
+                    if k in (0, 8) or cb == ct:
+                        col = cb or ct
+                        ch, st = (" ", _cs(None, col)) if col else (" ", "")
+                    elif cb is None:
+                        ch, st = CONE_FILL[tier][k], _cs(bgx, ct)
+                    else:
+                        ch, st = CONE_FILL[tier][k], _cs(cb, ct)
+            elif r in tlabels and c % 2 == 0:
+                ch, st = ("." if tier == "ascii" else "·"), _cs(TH.hex("muted") + " dim", None)
+            row_cells[gut + c] = (ch, st)
+        if r in tlabels:
+            lab = tlabels[r]
+            for i, chx in enumerate(lab):
+                row_cells[lw - len(lab) + i] = (chx, _cs(TH.hex("muted"), None))
+        row_cells[lw + 1] = (("┤" if r in tlabels else "│") if tier != "ascii" else ("+" if r in tlabels else "|"), _cs(TH.hex("muted"), None))
+
+    # ---- right-edge labels (nudged off each other by at most two rows; a reference label is dropped rather than moved far)
+    used = set()
+    meta_labels = []
+    for tr, text, role, bold, pr in sorted(rlabels, key=lambda x: x[4]):
+        for sh in (0, 1, -1) + ((2, -2) if pr < 2 else ()):
+            rr = tr + sh
+            if 0 <= rr < ph and rr not in used:
+                used.add(rr)
+                for i, chx in enumerate(text):
+                    cells[rr][gut + pw + 1 + i] = (chx, _cs(TH.hex(role) + (" dim" if role == "muted" else ""), None, bold))
+                meta_labels.append((rr, text))
+                break
+
+    # ---- probability strip
+    strip_rows, p_unplaced = [], []
+    if strip:
+        sx = gut + pw + rw
+        for i in range(ph):
+            cells[i] = cells[i] + [(" ", "")] * (1 + sw + (1 + lbw if slabs else 0))
+        dens = []
+        edges, counts = density["edges_pct"], density["counts"]
+        for r in range(ph):
+            pb, pt_ = lo + (ph - 1 - r) / ph * span, lo + (ph - r) / ph * span
+            dens.append(_rebin_mass(edges, counts, (pb / price - 1) * 100, (pt_ / price - 1) * 100))
+        top = max(dens) or 1.0
+        for r in range(ph):
+            cells[r][sx] = (("│" if tier != "ascii" else "|"), _cs(TH.hex("muted"), None))
+            n8 = int(round(dens[r] / top * sw * 8))
+            pc = lo + (ph - 1 - r + 0.5) / ph * span
+            if have_q:
+                tier_c = ramp["inner"] if q["p25"] <= pc <= q["p75"] else (ramp["outer"] if q["p05"] <= pc <= q["p95"] else ramp["tail"])
+            else:
+                tier_c = ramp["outer"]
+            full, part = divmod(n8, 8)
+            for i in range(sw):
+                if i < full:
+                    cells[r][sx + 1 + i] = ("#" if tier == "ascii" else "█", _cs(tier_c, None))
+                elif i == full and part:
+                    cells[r][sx + 1 + i] = ("+" if tier == "ascii" else BAR_PART[part], _cs(tier_c, None))
+            strip_rows.append(n8)
+        if slabs:
+            used_s = set()
+            for tr, text, key in slab:
+                for sh in (0, 1, -1):
+                    rr = tr + sh
+                    if 0 <= rr < ph and rr not in used_s:
+                        used_s.add(rr)
+                        role = {"up": "text", "d10": "warn", "d20": "down"}[key]
+                        for i, chx in enumerate(text):
+                            cells[rr][sx + 2 + sw + i] = (chx, _cs(TH.hex(role), None))
+                        break
+                else:
+                    p_unplaced.append(text)
         else:
-            t.append("█", style=TH.style(bg="surface") if f < 0.02 else (lerp_hex("#25252f", grad_at(0.3 + 0.7 * f), min(1.0, 0.15 + f * 0.95)) if TH.color else ""))
+            p_unplaced = [s[1] for s in slab]
+    else:
+        p_unplaced = [s[1] for s in slab]
+    for key, name in (("d10", f"P{le}-10%"), ("d20", f"P{le}-20%")):                  # labels whose level is off the y range
+        if isnum(probs.get(key)) and not any(s[2] == key for s in slab):
+            p_unplaced.append(f"{name} {f_lvl(probs[key], 1)}")
+    if isnum(probs.get("up")) and not any(s[2] == "up" for s in slab):
+        p_unplaced.insert(0, f"P(up) {f_lvl(probs['up'], 1)}")
+    p_unplaced = list(dict.fromkeys(p_unplaced))
+
+    # ---- x axis + labels
+    total = gut + pw + rw + (len(cells[0]) - (gut + pw + rw))
+    ax_cells = [(" ", "")] * total
+    lab_cells = [(" ", "")] * total
+    hz, corner, tk, cross = ("-", "+", "+", "+") if tier == "ascii" else ("─", "└", "┬", "┼")
+    ax_cells[lw + 1] = (corner, _cs(TH.hex("muted"), None))
+    for c in range(pw):
+        ax_cells[gut + c] = (hz, _cs(TH.hex("muted"), None))
+    want = [(0, "today", 0)]
+    fstep = 5 if H >= 10 else 1
+    d_ = fstep
+    while d_ < H - 1:
+        want.append((d_, f"+{d_}d", 2))
+        d_ += fstep
+    want.append((H, f"+{H}d", 1))
+    hstep = 10 if nh <= 60 else 20
+    d_ = hstep
+    while nh and d_ <= nh - 1:
+        want.append((-d_, f"-{d_}d", 3))
+        d_ += hstep
+    taken, ticks_x = [], []
+    for day, text, pr in sorted(want, key=lambda x: x[2]):
+        c = min(pw - 1, max(0, int(round(ucol(day)))))
+        if nh < 2 and day < 0:
+            continue
+        a = min(max(0, c - len(text) // 2), pw + rw - len(text))
+        if day == H:
+            a = min(a, pw - len(text)) if pr == 1 else a
+        if any(not (a + len(text) + 2 <= x0 or a >= x1 + 2) for x0, x1 in taken):
+            continue
+        taken.append((a, a + len(text) - 1))
+        ticks_x.append((day, c, text))
+        ax_cells[gut + c] = (cross if day == 0 else tk, _cs(TH.hex("muted"), None))
+        for i, chx in enumerate(text):
+            lab_cells[gut + a + i] = (chx, _cs(TH.hex("text" if day == 0 else "muted"), None, day == 0))
+    if strip:
+        sx = gut + pw + rw
+        ax_cells[sx] = (corner, _cs(TH.hex("muted"), None))
+        for i in range(sw):
+            ax_cells[sx + 1 + i] = (hz, _cs(TH.hex("muted"), None))
+        for i, chx in enumerate(f"+{H}d"):
+            lab_cells[sx + 1 + i] = (chx, _cs(TH.hex("muted"), None))
+    lines = [_cells_text(rc) for rc in cells] + [_cells_text(ax_cells), _cells_text(lab_cells)]
+    meta = {"lo": lo, "hi": hi, "rows": ph, "cols": pw, "gutter": gut, "mode": mode, "tier": tier, "row_of": row_of, "ticks": [(r, tick_rows[r], tlabels[r]) for r in sorted(tick_rows)],
+            "col_vals": col_vals, "source": src, "days": H, "c_today": c_today, "marker_row": mrow, "labels": meta_labels, "strip": strip, "strip_cols": sw if strip else 0,
+            "strip_levels": strip_rows, "p_unplaced": p_unplaced, "ramp": ramp, "refs": [(n, lv, rr) for _, n, lv, rr in refs], "x_ticks": ticks_x, "width": total, "label_w": rw}
+    return lines, meta
+
+
+def _cs(fg, bg=None, bold=False):
+    if not TH.color:
+        return "bold" if bold else ""
+    parts = (["bold"] if bold else []) + ([fg] if fg else []) + (["on " + bg] if bg else [])
+    return " ".join(parts)
+
+
+def _cells_text(cells):
+    cells = list(cells)
+    while cells and cells[-1] == (" ", ""):                 # trailing blanks only; a space with a background is a band cell
+        cells.pop()
+    t = Text(no_wrap=True, overflow="crop")
+    buf, cur = [], None
+    for ch, st in cells:
+        if st != cur and buf:
+            t.append("".join(buf), style=cur or None)
+            buf = []
+        cur = st
+        buf.append(ch)
+    if buf:
+        t.append("".join(buf), style=cur or None)
     return t
-
-
-def hbars(counts, width, rows, expected=None, role="accent"):
-    """Vertical bar chart from counts (lower-eighth blocks). Optional dashed `expected` level (uniform PIT)."""
-    n = len(counts)
-    top = max(max(counts), expected or 0) or 1
-    cw = max(1, width // n)
-    chars = SPARK_ASCII if TH.ascii else SPARK
-    lines = []
-    for r in range(rows):
-        ln = Text(no_wrap=True, overflow="crop")
-        for c in counts:
-            lv = c / top * rows * 8 - (rows - 1 - r) * 8
-            ch = " " if lv <= 0.5 else ("█" if lv >= 8 else chars[min(7, int(lv + 0.5) - 1)])
-            if TH.ascii and ch != " ":
-                ch = "#"
-            ln.append((ch * (cw - 1)) + (" " if cw > 1 else "") if False else ch * cw, style=TH.style(role))
-        lines.append(ln)
-    if expected:
-        lv = expected / top * rows * 8
-        re_ = rows - 1 - int((lv - 0.5) // 8)
-        if 0 <= re_ < rows:
-            old = lines[re_]
-            new = Text(no_wrap=True, overflow="crop")
-            for i, ch in enumerate(old.plain):
-                new.append(ch if ch != " " else ("╌" if not TH.ascii else "-"), style=TH.style("muted", dim=True) if ch == " " else (old.get_style_at_offset(Console(), i) if False else TH.style(role)))
-            lines[re_] = new
-    return lines
-
-
-def _unit(v):
-    """Contract: reliability/realized values are percent."""
-    return v / 100.0 if isnum(v) else v
-
-
-def reliability_chart(series, cols, rows):
-    """Reliability diagram on a square [0, hi] scale: x = predicted probability, y = realized frequency, dotted y=x diagonal.
-    series: [(points [(pred, real) in 0..1], role)]. Returns (lines, hi)."""
-    cv = Canvas(cols, rows)
-    W, H = cv.W, cv.H
-    allv = [v for pts, _ in series for p in pts for v in p if isnum(v)]
-    hi = min(1.0, max(allv + [0.05]) * 1.15)
-    cv.line("diag", 0, H - 1, W - 1, 0, step=2)
-    for si, (pts, _) in enumerate(series):
-        xy = [(p / hi * (W - 1), (1 - q / hi) * (H - 1)) for p, q in sorted(pts)]
-        for a, b in zip(xy, xy[1:]):
-            cv.line(f"rel{si}", a[0], a[1], b[0], b[1])
-        for x, y in xy:
-            for dx in (0, 1):
-                for dy in (0, 1):
-                    cv.dot(f"pt{si}", x + dx, y + dy)
-    order = [f"pt{i}" for i in range(len(series))] + [f"rel{i}" for i in range(len(series))] + ["diag"]
-    def style(layer, cx):
-        if not TH.color:
-            return ""
-        if layer == "diag":
-            return TH.hex("border")
-        role = series[int(layer[-1])][1]
-        return (TH.hex(role) + (" bold" if layer[:2] == "pt" else " dim"))
-    return cv.render(order, style), hi
-
-
-def line_chart(series, cols, rows, y_lo, y_hi, nominals=(), roles=("bright", "pink")):
-    """Time series lines on braille (one or two series) with dotted nominal reference lines."""
-    cv = Canvas(cols, rows)
-    W, H = cv.W, cv.H
-    yv = lambda v: (y_hi - v) / (y_hi - y_lo) * (H - 1)
-    for i, (vals, _) in enumerate(zip(series, roles)):
-        n = len(vals)
-        for k in range(n - 1):
-            cv.line(f"s{i}", k / max(1, n - 1) * (W - 1), yv(vals[k]), (k + 1) / max(1, n - 1) * (W - 1), yv(vals[k + 1]))
-            cv.line(f"s{i}", k / max(1, n - 1) * (W - 1), yv(vals[k]) + 1, (k + 1) / max(1, n - 1) * (W - 1), yv(vals[k + 1]) + 1)
-    for j, nom in enumerate(nominals):
-        if y_lo <= nom <= y_hi:
-            cv.line(f"n{j}", 0, yv(nom), W - 1, yv(nom), step=3)
-    order = [f"s{i}" for i in range(len(series))] + [f"n{j}" for j in range(len(nominals))]
-    def style(layer, cx):
-        if not TH.color:
-            return ""
-        return TH.hex(roles[int(layer[1:])]) if layer[0] == "s" else TH.hex("muted") + " dim"
-    return cv.render(order, style)
-
-
-def realized_chart(rb, rows):
-    """Last outcomes vs their p05-p95 band: one cell per outcome; band = left dot column, realized = right dot pair.
-    Cell is red when the realized value is outside its band. Returns (lines, n_outside)."""
-    n = len(rb)
-    cv = Canvas(n, rows)
-    W, H = cv.W, cv.H
-    vals = [v for r in rb for v in (r["p05"], r["p95"], r["realized"])]
-    lo, hi = min(vals), max(vals)
-    yv = lambda v: (hi - v) / (hi - lo) * (H - 1)
-    outside = set()
-    for i, r in enumerate(rb):
-        x = i * cv.px
-        cv.vspan("band", x, yv(r["p95"]), yv(r["p05"]))
-        y = yv(r["realized"])
-        cv.dot("real", x + 1, y)
-        if cv.px > 1:
-            cv.dot("real", x + 1, y + 1 if y + 1 < H else y - 1)
-        if not (r["p05"] <= r["realized"] <= r["p95"]):
-            outside.add(i)
-    def style(layer, cx):
-        if not TH.color:
-            return ""
-        if cx in outside:
-            return TH.hex("down") + (" dim" if layer == "band" else " bold")
-        return TH.hex("deep") if layer == "band" else TH.hex("up") if False else "#e9d5ff"
-    return cv.render(["real", "band"], style), len(outside), (lo, hi)
 
 
 # =============================================================== 4. data feeds
@@ -2420,27 +2489,40 @@ def hist_closes(F, sym):
     return [b["close"] for b in (h or {}).get("bars", []) if isnum(b.get("close"))]
 
 
-def cone_block(d, closes, w, rows, with_numbers=True):
+def cone_block(d, closes, w, rows, compact=False):
+    """Header, cone (+ probability strip), then at most three lines: horizon quantile table, vol + direction tag, track record.
+    compact (HOME): header + cone only."""
     q, qp = d.get("quantiles") or {}, d.get("quantiles_pct") or {}
-    mode, reason = policy_of(d, "tails")
-    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f"px {f_px(d.get('price'))}", "text"), tx(f"as of {d.get('as_of')}", "muted"),
-                 tx(f"h={d.get('horizon_days')}d", "muted"), mode_badge("tails", mode))]
-    if mode == "hide":
+    tm, _ = policy_of(d, "tails")
+    vm, _ = policy_of(d, "vol")
+    dm, _ = policy_of(d, "direction")
+    h = d.get("horizon_days") or 21
+    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f_px(d.get("price")), "text", bold=True), tx(f"{h}d", "muted"),
+                 mode_badge("tails", tm) if tm != "show" else tx("", "muted"))]
+    if tm == "hide":
         return lines + [tx("cone hidden by policy", "muted", dim=True)]
-    ch, _ = cone_chart(closes, d.get("fan"), d.get("price"), q, d.get("horizon_days") or 21, w, rows, dim=(mode == "dim"))
+    probs = {"up": d.get("p_up_pct") if dm == "show" else None, "d10": d.get("p_drop10_pct"), "d20": d.get("p_drop20_pct")}
+    ch, meta = cone_chart(closes, d.get("fan"), d.get("price"), q, h, w, rows, density=d.get("density"), qpct=qp, probs=probs, compact=compact)
     lines += ch
-    lg = "◆ last close   █ p25-p75   ▒ p10-p90   ░ p05-p95   │ median   ┄ -10% -20% levels" if not TH.ascii else "* last   # p25-p75   + p10-p90   . p05-p95   = median"
-    lines.append(tx(lg, "muted", dim=True))
-    if with_numbers:
-        lines += rowf(w, *[tx(f"{k} {f_px(q.get(k))} ({f_pct(qp.get(k), 1)})", "muted" if k in ("p05", "p95") else "text") for k in ("p05", "p25", "p50", "p75", "p95")])
-    if reason and mode != "show":
-        lines.append(cat((trunc(f"tails: {reason}", w), "warn", False, True)))
+    if compact:
+        return lines
+    lines += rowf(w, *[tx(f"{k} {f_px(q.get(k))} {f_pct(qp.get(k), 1)}", "text" if k == "p50" else "muted", bold=(k == "p50")) for k in CONE_PATH_KEYS], sep="  ")
+    vc, tr = d.get("vol_components") or {}, d.get("track_record") or {}
+    vl = [tx(f"VOL {f_lvl(d.get('vol_ann_pct'), 2)}", "pink", bold=True), mode_badge("vol", vm)]
+    if isnum(vc.get("ewma_ann_pct")) or isnum(vc.get("realized_1y_ann_pct")):
+        vl.append(tx(f"ewma {f_lvl(vc.get('ewma_ann_pct'), 1)}  1y {f_lvl(vc.get('realized_1y_ann_pct'), 1)}", "muted"))
+    vl += [tx(t, "text") for t in meta["p_unplaced"]]
+    vl.append(mode_badge("direction", dm) if dm != "show" else tx("", "muted"))
+    lines += rowf(w, *vl, sep="  ")
+    ci = tr.get("vol_skill_ci_pct") or [None, None]
+    lines += rowf(w, tx(f"TRACK n={tr.get('n')}", "muted"), tx(f"cov90 {f_lvl(tr.get('coverage_90_pct'), 1)} of 90", "text"), tx(f"cov50 {f_lvl(tr.get('coverage_50_pct'), 1)} of 50", "text"),
+                  tx(f"vol skill {f_pct(tr.get('vol_skill_pct'), 1)}", "text"), vol_badge(tr), sep="  ")
     return lines
 
 
 def b_cone(F, w, ctx):
     d = F[f"forecast:{ctx.sym}"]
-    return cone_block(d, hist_closes(F, ctx.sym), w, 13)
+    return cone_block(d, hist_closes(F, ctx.sym), w, 20)
 
 
 def b_risk(F, w, ctx):
@@ -2448,7 +2530,7 @@ def b_risk(F, w, ctx):
     lines = []
     d = F.get("forecast:QQQ")
     if d:
-        lines += cone_block(d, hist_closes(F, "QQQ"), w, 8, with_numbers=False)
+        lines += cone_block(d, hist_closes(F, "QQQ"), w, 8, compact=True)
     for sym in ("QQQ", "SPY"):
         d = F.get(f"forecast:{sym}")
         if not d:
@@ -2464,150 +2546,6 @@ def b_risk(F, w, ctx):
             ln.stylize("dim")
         lines.append(ln)
     return lines
-
-
-def b_vol(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    tr, vc = d.get("track_record") or {}, d.get("vol_components") or {}
-    vm, vr = policy_of(d, "vol")
-    tm, tr_ = policy_of(d, "tails")
-    dm, dr = policy_of(d, "direction")
-    bw = max(8, min(30, w - 40))
-    top = max([x for x in (d.get("vol_ann_pct"), vc.get("ewma_ann_pct"), vc.get("realized_1y_ann_pct")) if isnum(x)] + [1]) * 1.25
-    vb = lambda v, role: bar(v / top if isnum(v) else None, bw, role)
-    lines = [row(w, tx(d.get("symbol"), "bright", bold=True), tx(f"h={d.get('horizon_days')}d", "muted"), tx(f"as of {d.get('as_of')}", "muted"))]
-    vl = [row(w, (tx("VOL ANN", "muted", dim=True), 9), (tx(f_lvl(d.get("vol_ann_pct"), 2), "pink", bold=True), 8, True), (vb(d.get("vol_ann_pct"), "pink"), bw), mode_badge("vol", vm)),
-          row(w, (tx("EWMA", "muted", dim=True), 9), (tx(f_lvl(vc.get("ewma_ann_pct"), 2), "text"), 8, True), (vb(vc.get("ewma_ann_pct"), "accent"), bw)),
-          row(w, (tx("REAL 1Y", "muted", dim=True), 9), (tx(f_lvl(vc.get("realized_1y_ann_pct"), 2), "text"), 8, True), (vb(vc.get("realized_1y_ann_pct"), "accent"), bw)),
-          row(w, (tx("SKILL", "muted", dim=True), 9), (tx(f_lvl(tr.get("vol_skill_pct"), 1), "text"), 8, True), tx(f"vs best naive │ n={tr.get('n')}", "muted"))]
-    lines += vl if vm != "dim" else _dim_lines(vl)
-    if vm != "show" and vr:
-        lines.append(cat((trunc(f"vol: {vr}", w), "warn", False, True)))
-    lines.append(Text(""))
-    pb = lambda v, role: bar(v / 100 if isnum(v) else None, bw, role)
-    tl = [row(w, (tx("P(≤-10%)" if not TH.ascii else "P(<=-10%)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_drop10_pct"), 2), "text", bold=True), 8, True), (pb(d.get("p_drop10_pct"), "warn"), bw)),
-          row(w, (tx("P(≤-20%)" if not TH.ascii else "P(<=-20%)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_drop20_pct"), 2), "text", bold=True), 8, True), (pb(d.get("p_drop20_pct"), "warn"), bw)),
-          row(w, (tx("TOUCH 10", "muted", dim=True), 9), (tx(f_lvl(d.get("p_touch10_pct"), 2), "text"), 8, True), (pb(d.get("p_touch10_pct"), "deep"), bw)),
-          row(w, (tx("TOUCH 20", "muted", dim=True), 9), (tx(f_lvl(d.get("p_touch20_pct"), 2), "text"), 8, True), (pb(d.get("p_touch20_pct"), "deep"), bw))]
-    mdd = d.get("max_drawdown_pct") or {}
-    if mdd:
-        tl.append(row(w, (tx("MAX DD", "muted", dim=True), 9), tx(f"p50 {f_pct(mdd.get('p50'), 1)}", "text"), tx(f"p75 {f_pct(mdd.get('p75'), 1)}", "text"), tx(f"p95 {f_pct(mdd.get('p95'), 1)}", "warn")))
-    lines += tl if tm == "show" else _dim_lines(tl)
-    lines.append(row(w, mode_badge("tails", tm)) if tm != "show" else Text(""))
-    if tm != "show" and tr_:
-        lines.append(cat((trunc(f"tails: {tr_}", w), "warn", False, True)))
-    if dm == "hide":
-        lines.append(row(w, (tx("DIRECTION", "muted", dim=True), 9), tx("hidden", "muted", dim=True), mode_badge("direction", dm)))
-    else:
-        dl = row(w, (tx("P(UP)", "muted", dim=True), 9), (tx(f_lvl(d.get("p_up_pct"), 2), "text"), 8, True), (pb(d.get("p_up_pct"), "deep" if dm == "dim" else "accent"), bw), mode_badge("direction", dm))
-        lines.append(dl if dm == "show" else _dim_lines([dl])[0])
-        lines.append(row(w, (tx("BASE UP", "muted", dim=True), 9), (tx(f_lvl(d.get("base_rate_up_pct"), 2), "muted"), 8, True), (pb(d.get("base_rate_up_pct"), "deep"), bw)))
-    if dr and dm != "show":
-        lines.append(cat((trunc(f"direction: {dr}", w), "muted", False, True)))
-    return lines
-
-
-def b_density(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    dn = d.get("density")
-    tm, tr_ = policy_of(d, "tails")
-    if not dn or not dn.get("edges_pct"):
-        return [tx("n/a (density not in forecast JSON)", "muted", dim=True)]
-    qp = d.get("quantiles_pct") or {}
-    cw = max(20, w)
-    ch, _ = density_chart(dn["edges_pct"], dn["counts"], cw, 5, {k: qp.get(k) for k in ("p05", "p25", "p50", "p75", "p95")}, dim=(tm != "show"))
-    heat = heat_strip(dn["edges_pct"], dn["counts"], cw)
-    lines = rowf(w, tx(f"{d.get('horizon_days')}d RETURN DENSITY", "muted", dim=True), tx(f"paths {f_int(dn.get('n_paths'))}", "muted"), tx(f"mean {f_pct(dn.get('mean_pct'), 2)}", "text"),
-                 tx(f"p50 {f_pct(dn.get('p50_pct'), 2)}", "text"), tx(f"skew {f_num(dn.get('skew'), 2)}", "text"))
-    lines += ch
-    lines.append(heat)
-    lines += rowf(w, *[tx(f"{k} {f_pct(qp.get(k), 1)}", "muted" if k in ("p05", "p95") else "text") for k in ("p05", "p25", "p50", "p75", "p95")])
-    lines.append(row(w, tx("P(≤-10%) " if not TH.ascii else "P(<=-10%) ", "warn"), tx(f_lvl(d.get("p_drop10_pct"), 2), "warn", bold=True),
-                     tx("  P(≤-20%) " if not TH.ascii else "  P(<=-20%) ", "down"), tx(f_lvl(d.get("p_drop20_pct"), 2), "down", bold=True), tx("  ■ ≤-10%  ■ ≤-20%" if not TH.ascii else "", "muted", dim=True)))
-    if tm != "show" and tr_:
-        lines.append(cat((trunc(f"tails: {tr_}", w), "warn", False, True)))
-    return lines
-
-
-def _sub(label, width, extra=""):
-    t = cat((label, "muted", True), (" " + extra if extra else "", "muted", False, True), " ")
-    n = max(0, width - len(t.plain))
-    return cat(t, (("─" if not TH.ascii else "-") * n, "border"))
-
-
-def _hcat(blocks, widths, gutter=3):
-    n = max(len(b) for b in blocks)
-    out = []
-    for i in range(n):
-        ln = Text(no_wrap=True, overflow="crop")
-        for k, (b, wd) in enumerate(zip(blocks, widths)):
-            if k:
-                ln.append(" " * gutter)
-            t = b[i].copy() if i < len(b) else Text("")
-            t.truncate(wd, overflow="crop")
-            ln.append_text(t)
-            ln.append(" " * (wd - len(t.plain)))
-        out.append(ln)
-    return out
-
-
-def calib_blocks(d, wl, wr):
-    c = d.get("calibration")
-    rel = (c.get("reliability") or {})
-    series = []
-    for key, role in (("p_up", "bright"), ("p_drop10", "warn")):
-        pts = [(_unit(r["p_pred_mean"]), _unit(r["p_real"])) for r in rel.get(key, []) if isnum(r.get("p_pred_mean")) and isnum(r.get("p_real"))]
-        if pts:
-            series.append((pts, role))
-    A = [_sub("RELIABILITY", wl, "pred → real")]
-    if series:
-        rl, hi = reliability_chart(series, max(10, wl - 2), 7)
-        A += rl
-        A.append(row(wl, tx("● P(up)", "bright", bold=True), tx("● P(≤-10%)", "warn", bold=True), tx(f"axis 0-{hi * 100:.0f}%  ╌ ideal", "muted", dim=True)) if not TH.ascii else tx("P(up) P(<=-10%)", "muted"))
-        bw = max(6, min(18, (wl - 34) // 2))
-        A.append(row(wl, (tx("P(up) bins", "muted", dim=True), 11), (tx("pred", "muted", dim=True), 6 + bw + 1), tx("real", "muted", dim=True)))
-        for r in rel.get("p_up", [])[:6]:
-            pu, ru = _unit(r.get("p_pred_mean")), _unit(r.get("p_real"))
-            A.append(row(wl, (tx(f"n={r.get('n')}", "muted"), 11), (tx(f_lvl(r.get("p_pred_mean"), 1), "text"), 6, True), (bar(pu / hi if isnum(pu) else None, bw, "deep"), bw),
-                         (tx(f_lvl(r.get("p_real"), 1), "text", bold=True), 6, True), (bar(ru / hi if isnum(ru) else None, bw, "bright"), bw)))
-    else:
-        A.append(tx("n/a", "muted", dim=True))
-    pit = c.get("pit_hist") or {}
-    cnt = pit.get("counts") or []
-    B = [_sub("PIT HISTOGRAM", wr, f"n={c.get('n')}")]
-    if cnt:
-        exp = sum(cnt) / len(cnt)
-        B += hbars(cnt, max(10, (wr // len(cnt)) * len(cnt)), 5, expected=exp)
-        B.append(row(wr, tx(f"uniform = {exp:.1f}/bin", "muted", dim=True), tx(f"chi2 {f_num(pit.get('chi2'), 1)}", "text"), tx(f"p {pit.get('chi2_p'):.1e}" if isnum(pit.get("chi2_p")) else "p n/a", "text"),
-                     tx("uniform" if pit.get("uniform_ok") else "NOT uniform", "up" if pit.get("uniform_ok") else "warn", bold=True)))
-    cr = c.get("coverage_rolling") or []
-    C = [_sub("ROLLING BAND COVERAGE", wl, "vs nominal")]
-    if len(cr) >= 2:
-        s90, s50 = [x["cov90"] for x in cr], [x["cov50"] for x in cr]
-        lo_, hi_ = min(s50 + [50.0]) - 4, max(s90 + [90.0]) + 4
-        C += line_chart([s90, s50], max(10, wl - 2), 5, lo_, hi_, nominals=(90.0, 50.0), roles=("bright", "pink"))
-        C.append(row(wl, tx(f"cov90 {f_lvl(cr[-1]['cov90'], 1)}", "bright", bold=True), tx("nom 90", "muted"), tx(f"cov50 {f_lvl(cr[-1]['cov50'], 1)}", "pink", bold=True), tx("nom 50", "muted"), tx(f"{cr[0]['date'][:4]}-{cr[-1]['date'][:4]}", "muted", dim=True)))
-    D = [_sub("LAST OUTCOMES vs p05-p95", wr)]
-    rb = c.get("realized_vs_band") or []
-    if rb:
-        rc, nout, (lo2, hi2) = realized_chart(rb, 6)
-        pad = " " * max(0, (wr - len(rb)) // 2)
-        D += [cat(pad, x) for x in rc]
-        D += rowf(wr, tx(f"{nout} of {len(rb)} outside band", "down" if nout else "up", bold=True), tx(f"{rb[0]['date'][:7]} → {rb[-1]['date'][:7]}", "muted"), tx(f"scale {f_pct(lo2, 0)}..{f_pct(hi2, 0)}", "muted", dim=True))
-    return A, B, C, D
-
-
-def b_calib(F, w, ctx):
-    d = F[f"forecast:{ctx.sym}"]
-    if not d.get("calibration"):
-        return [tx(f"n/a: no calibration cache for {ctx.sym} (run: mt forecast-eval {ctx.sym})", "muted", dim=True)]
-    two = w >= 96
-    wl = (w - 3) // 2 if two else w
-    wr = w - 3 - wl if two else w
-    A, B, C, D = calib_blocks(d, wl, wr)
-    if two:
-        return _hcat([A, B], [wl, wr]) + [Text("")] + _hcat([C, D], [wl, wr])
-    return A + [Text("")] + B + [Text("")] + C + [Text("")] + D
 
 
 def b_acc_track(F, w, ctx):
@@ -2841,10 +2779,7 @@ PANELS = [
     P("insider", lambda c: f"INSIDER {c.insider}", "flows", lambda c: [f"insider:{c.insider}"], b_insider, rows=6),
     P("congress", "CONGRESS TRADES", "flows", ["congress"], b_congress, rows=8),
     P("13f", lambda c: f"13F {trunc(c.filer.upper(), 14)}", "flows", lambda c: [f"13f:{c.filer}"], b_13f, rows=12),
-    P("f_cone", lambda c: f"PROBABILITY CONE {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_cone, opt=lambda c: [f"hist:{c.sym}"], span=True, rows=16, warn=False),
-    P("f_vol", lambda c: f"VOL + TAIL RISK {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_vol, rows=14),
-    P("f_dens", lambda c: f"RETURN DENSITY {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_density, rows=14, warn=False),
-    P("f_calib", lambda c: f"CALIBRATION {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_calib, span=True, rows=16, warn=False),
+    P("f_cone", lambda c: f"FORECAST {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_cone, opt=lambda c: [f"hist:{c.sym}"], span=True, rows=28, warn=False),
     P("acc_verify", "MT VERIFY (CROSS-SOURCE)", "accuracy", ["verify"], b_verify, span=True, rows=13),
     P("acc_track", "FORECAST TRACK RECORD", "accuracy", ["forecast:QQQ"], b_acc_track, opt=["forecast:SPY"], rows=14, warn=False),
     P("acc_ledger", "FORWARD LEDGER", "accuracy", ["ledger"], b_ledger, rows=6),
