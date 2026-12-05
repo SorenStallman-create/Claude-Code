@@ -163,7 +163,8 @@ def fred_series(sid, since=None, ttl=1800, until=None):
     if until:
         params["coed"] = until
     try:
-        txt = get(FRED, params, ttl=ttl, timeout=15, retries=2, headers=FRED_UA)
+        txt = get(FRED, params, ttl=ttl, timeout=15, retries=2, headers=FRED_UA,
+                  fallbacks=(FRED.replace("https://fred.", "https://alfred."),))
     except MTError as e:
         if "HTTP 404" in str(e) or "HTTP 400" in str(e):
             raise MTError(f"FRED: unknown series {sid}")

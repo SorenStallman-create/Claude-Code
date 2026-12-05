@@ -7,7 +7,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import chartkit, paths, term
+from . import chartkit, core, paths, term
 from .core import MTError, color_enabled, emit, fmt_num, fmt_pct, get_json, header, table
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
@@ -23,13 +23,23 @@ NAME_ALIASES = {
     "BRKB": "BRK-B", "NETFLIX": "NFLX", "TESLA": "TSLA", "AMAZON": "AMZN", "APPLE": "AAPL", "MICROSOFT": "MSFT",
     "NVIDIA": "NVDA", "WALMART": "WMT", "DISNEY": "DIS", "INTEL": "INTC", "JPMORGAN": "JPM", "COKE": "KO",
     "COCACOLA": "KO", "MCDONALDS": "MCD", "EXXON": "XOM", "CHEVRON": "CVX", "BOEING": "BA", "PAYPAL": "PYPL",
-    "SMP": "SPY", "SP500": "^GSPC", "S&P500": "^GSPC", "NASDAQ": "^IXIC", "DOW": "^DJI",
+    "SMP": "SPY", "ORACLE": "ORCL", "SALESFORCE": "CRM", "ADOBE": "ADBE", "BROADCOM": "AVGO", "AIRBNB": "ABNB",
+    "PALANTIR": "PLTR", "SHOPIFY": "SHOP", "SPOTIFY": "SPOT", "STARBUCKS": "SBUX", "NIKE": "NKE", "COSTCO": "COST",
+    "PEPSI": "PEP", "PEPSICO": "PEP", "PFIZER": "PFE", "JOHNSON&JOHNSON": "JNJ", "PROCTERGAMBLE": "PG", "HOMEDEPOT": "HD",
+    "GOLDMANSACHS": "GS", "GOLDMAN": "GS", "MORGANSTANLEY": "MS", "BANKOFAMERICA": "BAC", "WELLSFARGO": "WFC",
+    "CITI": "C", "CITIGROUP": "C", "UNITEDHEALTH": "UNH", "LILLY": "LLY", "ELILILLY": "LLY", "ABBVIE": "ABBV",
+    "CISCO": "CSCO", "QUALCOMM": "QCOM", "MICRON": "MU", "COINBASE": "COIN", "ROBINHOOD": "HOOD", "SNOWFLAKE": "SNOW",
+    "TSMC": "TSM", "ALIBABA": "BABA", "TOYOTA": "TM", "GENERALMOTORS": "GM", "LOCKHEED": "LMT", "CATERPILLAR": "CAT",
+    "NASDAQ100": "^NDX", "RUSSELL2000": "^RUT", "BITCOIN": "BTC-USD", "ETHEREUM": "ETH-USD", "CRUDE": "CL=F",
+    "SILVER": "SI=F", "SP500": "^GSPC", "S&P500": "^GSPC", "NASDAQ": "^IXIC", "DOW": "^DJI",
 }
 
 
 def _norm(sym):
-    s = sym.upper().strip()
-    s = NAME_ALIASES.get(s, s)
+    s = "".join(str(sym).upper().split())            # case + any whitespace
+    s = NAME_ALIASES.get(s, NAME_ALIASES.get(s.replace("-", "").replace("_", "").replace(".", ""), s))
+    if s.endswith("INC") or s.endswith("CORP"):       # "Apple Inc" -> APPLEINC -> APPLE
+        s = NAME_ALIASES.get(s[:-3] if s.endswith("INC") else s[:-4], s)
     if "." in s and not s.endswith((".NYB", ".L", ".TO", ".HK", ".T", ".AX", ".DE", ".PA")) and s.count(".") == 1 and len(s.split(".")[1]) == 1:
         s = s.replace(".", "-")                       # class shares: BRK.B -> BRK-B
     return {"SPX": "^GSPC", "NDX": "^NDX", "VIX": "^VIX", "DJI": "^DJI", "DXY": "DX-Y.NYB",
@@ -42,24 +52,81 @@ def did_you_mean(sym):
     try:
         j = get_json("https://query1.finance.yahoo.com/v1/finance/search", {"q": sym, "quotesCount": 5, "newsCount": 0}, ttl=3600, timeout=8, retries=0)
     except Exception:  # noqa: BLE001  a suggestion must never mask the real error
-        return ""
+        import difflib
+        m = difflib.get_close_matches("".join(str(sym).upper().split()), list(NAME_ALIASES), n=1, cutoff=0.8)
+        return f"; did you mean {NAME_ALIASES[m[0]]} ({m[0].title()})?" if m else ""
     for q in j.get("quotes", []):
         if q.get("quoteType") in ("EQUITY", "ETF", "INDEX", "CRYPTOCURRENCY") and q.get("symbol") and q["symbol"].upper() != sym.upper():
             return f"; did you mean {q['symbol']} ({q.get('shortname') or q.get('longname') or ''})?"
     return ""
 
 
+YF2 = "https://query2.finance.yahoo.com/v8/finance/chart/{}"
+STOOQ = "https://stooq.com/q/d/l/"
+_STOOQ_IDX = {"^GSPC": "^spx", "^IXIC": "^ndq", "^DJI": "^dji", "^NDX": "^ndx", "^VIX": "^vix", "^RUT": "^rut"}
+_RANGE_DAYS = {"5d": 7, "1mo": 31, "3mo": 93, "6mo": 186, "1y": 366, "2y": 731, "5y": 1827, "10y": 3653, "ytd": 366, "max": 40000}
+
+
+def _stooq_symbol(sym):
+    """Yahoo symbol -> Stooq code, or None when Stooq cannot serve it (futures, FX, foreign listings)."""
+    if sym in _STOOQ_IDX:
+        return _STOOQ_IDX[sym]
+    if sym.isupper() and sym.replace("-", "").isalnum() and "=" not in sym and not sym.startswith("^"):
+        return sym.lower() + ".us"
+    return None
+
+
+def stooq_chart(sym, rng="1y", interval="1d"):
+    """Last-resort daily bars from Stooq's keyless CSV, shaped like a Yahoo chart result. Raises MTError when unusable."""
+    code = _stooq_symbol(sym)
+    if interval != "1d" or not code:
+        raise MTError(f"Stooq: cannot serve {sym} at {interval}", host="stooq.com")
+    txt = core.get(STOOQ, {"s": code, "i": "d"}, ttl=3600, timeout=15, retries=1)
+    rows = [r.split(",") for r in txt.strip().splitlines()[1:] if r.count(",") >= 4]
+    cutoff = (dt.date.today() - dt.timedelta(days=_RANGE_DAYS.get(rng, 366))).isoformat()
+    ts, o, h, l, c, v = [], [], [], [], [], []
+    for r in rows:
+        if r[0] < cutoff:
+            continue
+        try:
+            t = int(dt.datetime.strptime(r[0], "%Y-%m-%d").replace(tzinfo=dt.timezone.utc).timestamp()) + 20 * 3600
+            vals = [float(x) for x in r[1:5]]
+            vol = float(r[5]) if len(r) > 5 and r[5] else None
+        except ValueError:
+            continue
+        ts.append(t); o.append(vals[0]); h.append(vals[1]); l.append(vals[2]); c.append(vals[3]); v.append(vol)
+    if not ts:
+        raise MTError(f"Stooq: no rows for {sym}", host="stooq.com")
+    meta = {"symbol": sym, "regularMarketPrice": c[-1], "regularMarketTime": ts[-1], "gmtoffset": 0, "currency": "USD",
+            "mt_source": "Stooq (fallback; daily close)"}
+    return {"meta": meta, "timestamp": ts, "indicators": {"quote": [{"open": o, "high": h, "low": l, "close": c, "volume": v}]}}
+
+
 def chart_raw(sym, rng="1y", interval="1d", ttl=60, prepost=False):
+    """Yahoo chart v8 (query1 -> query2 host -> Stooq daily CSV). Stale cache is served when every source is down;
+    the result's meta then carries mt_stale_as_of (UTC text) and/or mt_source."""
     p = {"range": rng, "interval": interval}
     if prepost:
         p["includePrePost"] = "true"
+    ysym = _norm(sym)
+    url = YF.format(ysym)
     try:
-        j = get_json(YF.format(_norm(sym)), p, ttl=ttl)
+        j = get_json(url, p, ttl=ttl, fallbacks=(YF2.format(ysym),))
+        stale = core.served_stale(url, p)
     except MTError as e:
-        raise MTError(f"{sym}: no data ({e}){did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}")
+        if getattr(e, "status", None) != 404:
+            try:
+                return stooq_chart(ysym, rng, interval)
+            except MTError:
+                pass
+        hint = f" [{e.hint}]" if getattr(e, "hint", None) else ""
+        raise MTError(f"{sym}: no data (Yahoo Finance: {e}){hint}{did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}",
+                      host=e.host, status=e.status, reason=e.reason, hint=e.hint)
     res = (j.get("chart") or {}).get("result")
     if not res:
         raise MTError(f"{sym}: unknown symbol{did_you_mean(sym)}")
+    if stale:
+        res[0]["meta"]["mt_stale_as_of"] = dt.datetime.fromtimestamp(stale, dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return res[0]
 
 
@@ -139,7 +206,8 @@ def quote_one(sym):
         ytd = (px / prior[-1] - 1) * 100
     state, age_min, warns = market_state(meta, b, px)
     return {"symbol": meta.get("symbol", sym.upper()), "name": meta.get("shortName") or meta.get("longName"),
-            "source": SRC, "retrieved_utc": _now(), "market_state": state, "age_min": age_min, "warnings": warns,
+            "source": meta.get("mt_source") or SRC, "stale": bool(meta.get("mt_stale_as_of")),
+            "stale_as_of": meta.get("mt_stale_as_of"), "retrieved_utc": _now(), "market_state": state, "age_min": age_min, "warnings": warns,
             "price": px, "change": chg, "change_pct": (chg / prev * 100) if chg is not None and prev else None,
             "prev_close": prev, "day_low": meta.get("regularMarketDayLow"), "day_high": meta.get("regularMarketDayHigh"),
             "volume": meta.get("regularMarketVolume"), "wk52_low": lo, "wk52_high": hi,
@@ -172,6 +240,11 @@ def render_quotes(rows):
     for r in ok:
         for w in r["warnings"]:
             print(f"WARNING {r['symbol']}: {w}")
+    for r in ok:
+        if r.get("stale"):
+            print(f"STALE {r['symbol']}: Yahoo unreachable, showing cached data from {r['stale_as_of']}")
+        elif "Stooq" in str(r.get("source")):
+            print(f"NOTE {r['symbol']}: Yahoo unreachable, daily close from Stooq")
     if ok:
         states = sorted({r["market_state"] for r in ok})
         print(f"Source: Yahoo Finance | as of {ok[0]['as_of']} | market: {','.join(states)} | change = vs prior session close")

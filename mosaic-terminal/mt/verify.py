@@ -87,6 +87,59 @@ def yields():
     return {"status": st, "detail": f"10y {d}: Treasury.gov {tre[d]:.2f} vs FRED {fr[d]:.2f} ({gap:.1f}bp); mt rates date {m.get('as_of') or m.get('date') or '?'}"}
 
 
+def _treasury(col):
+    y = dt.date.today().year
+    t = get(f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all",
+            {"type": "daily_treasury_yield_curve", "field_tdr_date_value": y, "page": "", "_format": "csv"}, ttl=300)
+    return {dt.datetime.strptime(r["Date"], "%m/%d/%Y").strftime("%Y-%m-%d"): float(r[col])
+            for r in csv.DictReader(io.StringIO(t)) if r.get(col)}
+
+
+def yields_tenor(col, series):
+    """Treasury.gov par yield vs FRED for another tenor (2y, 3m): catches a stale or mis-parsed curve column."""
+    def f():
+        tre, fr = _treasury(col), _fred(series)
+        common = sorted(set(tre) & set(fr))
+        if not common:
+            return {"status": "WARN", "detail": "no common date between Treasury.gov and FRED"}
+        d = common[-1]
+        gap = abs(tre[d] - fr[d]) * 100
+        return {"status": "PASS" if gap <= 0.5 else ("WARN" if gap <= 2 else "FAIL"),
+                "detail": f"{col} {d}: Treasury.gov {tre[d]:.2f} vs FRED {series} {fr[d]:.2f} ({gap:.1f}bp)"}
+    return f
+
+
+def yahoo_tnx_vs_treasury():
+    """Yahoo ^TNX (10y yield index) vs the official Treasury.gov 10y on the same date."""
+    tre = _treasury("10 Yr")
+    d = sorted(tre)[-1]
+    y = _close_on("^TNX", d)
+    if y is None:
+        return {"status": "WARN", "detail": f"Yahoo ^TNX has no bar for {d}"}
+    gap = abs(y - tre[d]) * 100
+    return {"status": "PASS" if gap <= 1.5 else ("WARN" if gap <= 5 else "FAIL"),
+            "detail": f"10y {d}: Yahoo ^TNX {y:.3f} vs Treasury.gov {tre[d]:.2f} ({gap:.1f}bp)"}
+
+
+def stooq_vs_yahoo(sym, tol=0.5):
+    """Price sanity: Stooq daily close vs Yahoo for the same date (two unrelated vendors). Skips if Stooq is unreachable."""
+    def f():
+        try:
+            t = get("https://stooq.com/q/d/l/", {"s": f"{sym.lower()}.us", "i": "d"}, ttl=300, timeout=25, retries=1)
+        except Exception as e:
+            return {"status": "WARN", "detail": f"Stooq unreachable, skipped ({str(e)[:60]})"}
+        rows = list(csv.DictReader(io.StringIO(t)))
+        if not rows or "Close" not in rows[0]:
+            return {"status": "WARN", "detail": "Stooq returned no usable rows (blocked or rate-limited), skipped"}
+        px = {r["Date"]: float(r["Close"]) for r in rows[-10:] if r.get("Close")}
+        for date in sorted(px, reverse=True):
+            y = _close_on(sym, date)
+            if y is not None:
+                return _cmp(y, px[date], tol, f"Yahoo {sym} {date}", "Stooq")
+        return {"status": "WARN", "detail": "no common date between Yahoo and Stooq"}
+    return f
+
+
 def btc():
     q = _mt("quote", "BTC")[0]["price"]
     cg = get_json("https://api.coingecko.com/api/v3/simple/price", {"ids": "bitcoin", "vs_currencies": "usd"}, ttl=30)["bitcoin"]["usd"]
@@ -136,8 +189,10 @@ def thirteen_f():
 def s1_ref():
     p = subprocess.run([sys.executable, "-m", "mt", "s1", "--verify"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=term.child_env(), stdin=subprocess.DEVNULL, timeout=TIMEOUT)
     out = p.stdout + p.stderr
+    if "verify:" in out and "MATCH" not in out:   # reference could not run (e.g. Yahoo query2 unreachable): skip, not fail
+        return {"status": "WARN", "detail": out.split("verify:", 1)[1].strip().splitlines()[0][:120]}
     if "MATCH" in out and "MISMATCH" not in out:
-        return {"status": "PASS", "detail": "S1 state, date, 12m high, 10m average match saber_signal.py"}
+        return {"status": "PASS", "detail": "S1 state, date, 12m high, 10m average match the reference (saber_signal.py or in-package Yahoo query2 replay)"}
     if "not found" in out.lower() or "missing" in out.lower() or "MOSAIC_HOME" in out:
         return {"status": "WARN", "detail": "reference script not available here"}
     return {"status": "FAIL", "detail": out.strip().splitlines()[-1][:120] if out.strip() else "no output"}
@@ -160,13 +215,18 @@ CHECKS = [
     ("Nasdaq-100 close: Yahoo vs FRED NASDAQ100", idx_vs_fred("^NDX", "NASDAQ100")),
     ("VIX close: Yahoo vs FRED VIXCLS", idx_vs_fred("^VIX", "VIXCLS", 0.1)),
     ("10y yield: Treasury.gov vs FRED", yields),
+    ("2y yield: Treasury.gov vs FRED", yields_tenor("2 Yr", "DGS2")),
+    ("3m yield: Treasury.gov vs FRED", yields_tenor("3 Mo", "DGS3MO")),
+    ("10y yield: Yahoo ^TNX vs Treasury.gov", yahoo_tnx_vs_treasury),
+    ("AAPL close: Yahoo vs Stooq", stooq_vs_yahoo("AAPL")),
+    ("SPY close: Yahoo vs Stooq", stooq_vs_yahoo("SPY")),
     ("BTC: Yahoo vs CoinGecko", btc),
     ("QQQ close: query1 vs query2 host", host_vs_host),
     ("QQQ quote vs latest 1-minute bar", quote_vs_1m),
     ("AAPL fundamentals: 4 quarters sum to TTM", fund_sums),
     ("Berkshire 13F total vs SEC summary page", thirteen_f),
     ("CFTC ES asset-manager net vs raw rows", cftc_raw),
-    ("S1 state vs saber_signal.py", s1_ref),
+    ("S1 state vs independent reference", s1_ref),
 ]
 
 

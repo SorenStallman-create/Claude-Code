@@ -123,8 +123,62 @@ def _cache_path(url, params):
     return CACHE_DIR / key[:2] / key
 
 
-def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2):
-    """GET -> response text. ttl = cache seconds (0 = no cache). sec=True uses the SEC UA + 8 req/s limit."""
+STALE = {}   # cache path -> mtime of the stale copy that was served because the live fetch failed (this run)
+_SRC_NAMES = {"yahoo.com": "Yahoo Finance", "stooq.com": "Stooq", "stlouisfed.org": "FRED", "treasury.gov": "US Treasury",
+              "sec.gov": "SEC EDGAR", "bls.gov": "BLS", "cftc.gov": "CFTC"}
+
+
+def source_name(url):
+    h = _host(url)
+    for k, v in _SRC_NAMES.items():
+        if h.endswith(k):
+            return v
+    return h
+
+
+def served_stale(url, params=None):
+    """-> mtime (unix) when get(url, params) last served a stale cache copy in this run, else None."""
+    return STALE.get(str(_cache_path(url, params)))
+
+
+def _retry_after(r):
+    try:
+        return min(10.0, max(0.0, float(r.headers.get("Retry-After", ""))))
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def _fetch(url, params, h, timeout, retries, sec):
+    """One URL with timeouts + retries + backoff (429 honours Retry-After; 401/403/404 are not retried)."""
+    last = None
+    for i in range(retries + 1):
+        if sec:
+            wait = 0.13 - (time.time() - _last_sec[0])
+            if wait > 0:
+                time.sleep(wait)
+            _last_sec[0] = time.time()
+        extra = 0.0
+        try:
+            r = requests.get(url, params=params, headers=h, timeout=timeout)
+            if r.status_code == 200:
+                return r.content.decode("utf-8-sig", errors="replace")
+            last = _net_error(url, status=r.status_code)
+            if r.status_code in (403, 404, 401, 400):
+                break
+            extra = _retry_after(r)
+        except requests.RequestException as e:
+            last = _net_error(url, exc=e)
+        except (ValueError, OSError) as e:      # undecodable body, socket-level failures
+            last = _net_error(url, exc=e)
+        if i < retries:
+            time.sleep(max(extra, 0.5 * (2 ** i)))
+    raise last or MTError(f"failed: {_host(url)}", host=_host(url))
+
+
+def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2, fallbacks=(), stale_ok=True):
+    """GET -> response text. ttl = cache seconds (0 = no cache). sec=True uses the SEC UA + 8 req/s limit.
+    fallbacks: alternate URLs tried in order when `url` fails (same params). With ttl set and stale_ok, a failed
+    fetch serves the last cached copy of any age instead of raising (see served_stale / STALE)."""
     p = _cache_path(url, params)
     if ttl:
         try:
@@ -134,31 +188,31 @@ def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2)
             pass
     h = {"User-Agent": sec_user_agent() if sec else UA_BROWSER, "Accept": "*/*"}
     h.update(headers or {})
-    last = None
-    for i in range(retries + 1):
-        if sec:
-            wait = 0.13 - (time.time() - _last_sec[0])
-            if wait > 0:
-                time.sleep(wait)
-            _last_sec[0] = time.time()
+    err = None
+    for u in (url, *fallbacks):
         try:
-            r = requests.get(url, params=params, headers=h, timeout=timeout)
-            if r.status_code == 200:
-                r.encoding = r.encoding or "utf-8"
-                txt = r.content.decode("utf-8-sig", errors="replace")
-                if ttl:
-                    try:
-                        paths.atomic_write_text(p, txt)
-                    except OSError:       # a cache that cannot be written must never fail the command
-                        pass
+            txt = _fetch(u, params, h, timeout, retries if u == url else min(retries, 1), sec)
+        except MTError as e:
+            err = err or e
+            continue
+        if ttl:
+            try:
+                paths.atomic_write_text(p, txt)
+            except OSError:       # a cache that cannot be written must never fail the command
+                pass
+        STALE.pop(str(p), None)
+        return txt
+    if ttl and stale_ok:
+        try:
+            if p.exists():
+                txt = paths.read_text(p)
+                STALE[str(p)] = p.stat().st_mtime
                 return txt
-            last = _net_error(url, status=r.status_code)
-            if r.status_code in (403, 404, 401):
-                break
-        except requests.RequestException as e:
-            last = _net_error(url, exc=e)
-        time.sleep(0.5 * (i + 1))
-    raise last or MTError(f"failed: {_host(url)}", host=_host(url))
+        except (OSError, UnicodeError):
+            pass
+    if err is not None and not err.hint:
+        err.hint = "no cached copy to fall back on"
+    raise err
 
 
 def get_json(url, params=None, **kw):

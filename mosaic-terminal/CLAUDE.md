@@ -15,7 +15,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Ticker lookup / watchlist | `mt search nvidia` / `mt watch [--add X] [--rm X]` |
 | Fundamentals (SEC XBRL, TTM + 8 quarters) | `mt fund NVDA` |
 | Filings list / text | `mt filings NVDA --form 8-K` / `mt filing URL --grep "guidance"` |
-| Insider trades (Form 4) | `mt insider NVDA --days 180` |
+| Insider trades (Form 4) + tested signal tags | `mt insider NVDA --days 180` / `mt insider-data build\|status\|events SYM` (SEC bulk Form 4 sets; needs a SEC contact: `mosaic config contact EMAIL`) |
 | 13F holdings and changes | `mt 13f berkshire --top 25` (name, alias or CIK) |
 | Congress trades (House PTRs, best effort) | `mt congress --name Pelosi --days 45` |
 | CFTC positioning | `mt cftc` or `mt cftc nasdaq --weeks 12` |
@@ -49,6 +49,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 - `mt forecast log` then `mt forecast score` is the only fully leak-proof test; it needs time (30+ matured forecasts) before concluding anything.
 
 - Screener (2026-12-04, 119 large caps, 6 factors, unseen 2010-26, survivorship-biased): composite FAIL (-1.6 pt/yr, p 0.66); only growth passes before Bonferroni (weak, inflated by bias). Tag: NO-EDGE OOS. Present ranks as a factor screen, not a prediction.
+- Insider signals (2026-12-05, pre-registered I1, tools/insider/, 518 names = S&P 500 + Nasdaq-100, survivorship-biased, events 2014-2026q1): cluster buy, CEO/CFO buy, discretionary selling flag, buy after drawdown: all NO-EDGE OOS (unseen mean net excess -0.75% / -0.31% / -0.23% / -0.24% per event, every 98.75% CI spans zero; develop positives did not carry over). Insider data is shown with that tag; it is context, not a signal.
 - Forecast predict-v4 (2026-12-05): mean-centered, adopted after a fresh pre-registered test (tools/meancenter/, KEEP: unseen pooled pinball +1.01% [0.27, 1.75]; 28 symbols, 2010-26). QQQ walk-forward: 90% band hits 86.0% (was 83.1%), 50% band 47.4% (was 43.4%), quantile pinball skill vs unconditional +4.8% [+2.2, +7.6]. Bands still run slightly narrow. Vol skill: QQQ yes (+19.3%), SPY/IWM not significant. HAR, VIX blend, scale calibration, GPD tails were pre-registered and rejected. Direction: no edge.
 
 ## Interface (Claude Code)

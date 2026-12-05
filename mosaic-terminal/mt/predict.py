@@ -1552,6 +1552,16 @@ def render_forecast(o):
               f"Brier skill vs base rate {_f(tr['brier_skill_pct'], 1, True, '%')}")
     else:
         print("Track record: unavailable")
+    try:
+        from . import track as _tk
+        lk = _tk.lookup(o["symbol"])
+    except Exception:
+        lk = None
+    if lk:
+        print(f"Tested band record ({o['symbol']}, {lk['n']} month-end origins, as of {lk['as_of']}): 90% band hit {lk['cov90']:.1f}%, "
+              f"50% band {lk['cov50']:.1f}% -> {lk['label'].upper()}. Direction: no demonstrated edge (unproven).")
+    else:
+        print("Tested band record: not in the cache (run `mt forecast-table` once).")
     u = o["useful"]
     print(f"Useful: volatility {'YES' if u['vol']['skill'] else 'no'} | tails calibrated {'YES' if u['tails']['calibrated'] else 'no'} "
           f"(90% band within 3 pts and 50% band within 5 pts in walk-forward) | direction edge {'YES' if u['direction']['edge'] else 'no'}")
