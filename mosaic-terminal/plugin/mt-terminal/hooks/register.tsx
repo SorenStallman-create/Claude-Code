@@ -13,7 +13,8 @@ import {
   classifyRunError,
   fitSegs,
   isCommandAbsent,
-  lastLine,
+  errorText,
+  loadFailures,
   parseJson,
   parseScreenArgs,
   parseSymbols,
@@ -27,7 +28,7 @@ import {
   toSlot,
 } from './format.js'
 import type { Fetched, Seg } from './format.js'
-import { TITLE, decodeFrames, headerSegs, rainSegs, restingHeaderSegs, ruleSegs, scrambleRow, shimmerSegs, spinnerGlyph } from './glyph.js'
+import { LOOP_SPEED, PASS_SPEED, TITLE, passFrames, ruleSegs, shimmerSegs, spinnerGlyph } from './glyph.js'
 import { LOOK, unpainted } from './look.js'
 import { TABS, isTab, readPlain, screenPlain, tabSections } from './sections.js'
 
@@ -37,11 +38,10 @@ type RenderE = Parameters<Hook<'ui.render'>>[1]
 const PANE = 'terminal'
 const REFRESH_MS = 5 * 60 * 1000
 const EXTRAS_MS = 15 * 60 * 1000
-/** Decoration clock: four ticks a second while the pane is shown (so at most four redraws a second). */
+/** Decoration clock: four ticks a second at most, only while something moves (a spinner, a shimmer). */
 const TICK_MS = 250
-/** The shimmer sweeps for this many frames after the pane opens: the 13-frame decode, then about 3 s of sweep. */
-const SHIMMER_FRAMES = 25
-const SEED = 7
+/** Frames a one-pass shimmer runs after data arrives: enough for the longest title to be crossed. */
+const SWEEP_FRAMES = passFrames(40)
 const DEFAULT_FOCUS = 'QQQ'
 const DEFAULT_INSIDER = 'NVDA'
 
@@ -56,7 +56,8 @@ const colorlessAtom = atom({ plugin: 'mt-terminal', key: 'isColorless' } as cons
 /** Slash commands the engine refused (a user command of the same name), joined by spaces. */
 const unavailableAtom = atom({ plugin: 'mt-terminal', key: 'unavailable' } as const, '')
 const loadingAtom = atom({ plugin: 'mt-terminal', key: 'isLoading' } as const, false)
-const shimmerAtom = atom({ plugin: 'mt-terminal', key: 'shimmerUntil' } as const, 0)
+/** The frame at which the last data arrived: the one-pass shimmer counts from here. */
+const sweepAtom = atom({ plugin: 'mt-terminal', key: 'sweepFrom' } as const, 0)
 
 type Run = {
   ok: boolean
@@ -96,7 +97,7 @@ async function mt($: Api, args: readonly string[], timeoutMs = 60_000): Promise<
   }
 }
 
-type Got = Fetched & { missing: boolean }
+type Got = Fetched & { missing: boolean; detail: string }
 
 /**
  * `mt <args> --json`, parsed. A failure carries mt's own error text and no values;
@@ -104,24 +105,35 @@ type Got = Fetched & { missing: boolean }
  */
 async function got($: Api, args: readonly string[], errors: string[], name: string, optional = false, timeoutMs = 60_000): Promise<Got> {
   const run = await mt($, [...args, '--json'], timeoutMs)
-  if (run.missing) return { raw: null, absent: false, error: '', missing: true }
-  if (optional && isCommandAbsent(run.stderr, run.code)) return { raw: null, absent: true, error: '', missing: false }
+  // A module that failed to import is named on stderr on every call, even one that succeeds.
+  const loads = loadFailures(run.stderr)
+  for (const l of loads) errors.push(`module: ${l}`)
+  if (run.missing) return { raw: null, absent: false, error: '', missing: true, detail: errorText(run.stderr) }
+  if (optional && isCommandAbsent(run.stderr, run.code)) {
+    // Absent because its module failed to load: say why, in mt's words, instead of "n/a".
+    if (loads.length > 0) return { raw: null, absent: false, error: loads.join('; '), missing: false, detail: '' }
+
+    return { raw: null, absent: true, error: '', missing: false, detail: '' }
+  }
   const raw = parseJson(run.stdout)
   if (raw === null) {
-    const error = run.timedOut ? 'timed out' : lastLine(run.stderr) || `exit ${run.code}`
+    const error = run.timedOut ? 'timed out' : errorText(run.stderr) || `exit ${run.code}`
     errors.push(`${name}: ${error}`)
 
-    return { raw: null, absent: false, error, missing: false }
+    return { raw: null, absent: false, error, missing: false, detail: '' }
   }
   const message = (raw as { error?: unknown }).error
   if (typeof message === 'string' && message !== '') {
     errors.push(`${name}: ${message}`)
 
-    return { raw, absent: false, error: message, missing: false }
+    return { raw, absent: false, error: message, missing: false, detail: '' }
   }
 
-  return { raw, absent: false, error: '', missing: false }
+  return { raw, absent: false, error: '', missing: false, detail: '' }
 }
+
+/** The install hint with the real reason mt could not start (the exception or stderr text). */
+const missingText = (detail: string): string => (detail === '' ? MT_MISSING_HINT : `${MT_MISSING_HINT} (${detail})`)
 
 const symbolOr = (value: unknown, fallback: string): string => {
   const { symbols } = parseSymbols(typeof value === 'string' ? value : '', 1)
@@ -178,6 +190,20 @@ function setStatus($: Api, text: string): void {
 
 async function setLoading($: Api, value: boolean): Promise<void> {
   await update($, loadingAtom, () => value)
+}
+
+/** Data has arrived: the header and titles shimmer once, counting from the current frame. */
+async function markArrival($: Api): Promise<void> {
+  const at = await read($, frameAtom)
+  await update($, sweepAtom, () => at)
+}
+
+/** The shimmer phase of a text `n` characters long: a slow loop while loading, else one pass from `from`, else none. */
+function sweepOf(isAnimated: boolean, isLoop: boolean, frame: number, from: number, n: number): { frame: number; speed: number } | undefined {
+  if (!isAnimated) return undefined
+  if (isLoop) return { frame, speed: LOOP_SPEED }
+  const pf = frame - from
+  return pf >= 0 && pf < passFrames(n) ? { frame: pf, speed: PASS_SPEED } : undefined
 }
 
 async function setColorless($: Api, value: boolean): Promise<void> {
@@ -255,7 +281,7 @@ async function refresh($: Api, isForced = false): Promise<void> {
         tech,
         read: readOut,
         focus,
-        errors: mtMissing ? [] : errors,
+        errors: mtMissing ? [`spawn: ${s1.detail || 'mt could not be started'}`] : [...new Set(errors)],
         ...(prev === null
           ? {}
           : {
@@ -285,6 +311,7 @@ async function refresh($: Api, isForced = false): Promise<void> {
     isRefreshing = false
     try {
       await setLoading($, false)
+      await markArrival($)
       if (lastStatus !== '') $.ui.status(lastStatus)
     } catch {
       // The session is ending: nothing to restore.
@@ -367,17 +394,20 @@ export const register: Register = (on, options) => {
       $.ui.log(`mt-terminal: no refresh timer: ${String(error)}`, { to: 'debug' })
     }
 
-    // Decoration clock: only while animation is on and color can be drawn. It advances a
-    // frame counter that nothing but glyph ornaments, the shimmer and the spinner read: four
-    // a second while the pane is shown, a quarter of that (the band rain alone) otherwise.
-    // The status line gets a spinner mark in front of its text while a refresh runs.
+    // Decoration clock: only while animation is on and color can be drawn, and only while
+    // something moves: the spinner and a slow shimmer loop while a refresh runs, one shimmer
+    // pass when data arrives. Nothing else redraws. The status line gets a spinner mark in
+    // front of its text while a refresh runs; its text is never changed by the clock.
     if (isAnimationOn) {
       try {
         $.clock.every(TICK_MS, async () => {
           if (isColorless) return
           ticks += 1
           if (isRefreshing && lastStatus !== '' && ticks % 2 === 0) $.ui.status(`${spinnerGlyph(ticks / 2)} ${lastStatus}`)
-          if (!(await isPaneShown($)) && ticks % 4 !== 0) return
+          const from = await read($, sweepAtom)
+          const at = await read($, frameAtom)
+          if (!isRefreshing && at - from >= SWEEP_FRAMES) return
+          if (!(await isPaneShown($))) return
           await update($, frameAtom, n => n + 1)
         })
       } catch (error) {
@@ -393,8 +423,6 @@ export const register: Register = (on, options) => {
     if (e.presentation.isColorless === true) await setColorless($, true)
     const opened = await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
     if (opened.isPlaced) {
-      const at = await read($, frameAtom)
-      await update($, shimmerAtom, () => at + SHIMMER_FRAMES)
       // The pane draws what it has at once and redraws when the refresh lands.
       await refresh($, true)
 
@@ -402,7 +430,7 @@ export const register: Register = (on, options) => {
     }
     const run = await mt($, ['mosaic'])
 
-    return { text: run.missing ? MT_MISSING_HINT : run.stdout.trim() || lastLine(run.stderr) }
+    return { text: run.missing ? missingText(errorText(run.stderr)) : run.stdout.trim() || errorText(run.stderr) }
   })
 
   on('command.run', { command: 'mt-quote' }, async ($, e) => {
@@ -411,37 +439,38 @@ export const register: Register = (on, options) => {
       return { text: `Usage: /mt-quote SYM [SYM ...]${rejected.length > 0 ? `  (not a symbol: ${rejected.join(' ')})` : ''}` }
     }
     const run = await mt($, ['q', ...symbols])
-    if (run.missing) return { text: MT_MISSING_HINT }
+    if (run.missing) return { text: missingText(errorText(run.stderr)) }
     const note = rejected.length > 0 ? `\nskipped: ${rejected.join(' ')}` : ''
 
-    return { text: (run.stdout.trim() || lastLine(run.stderr) || `mt q failed (exit ${run.code})`) + note }
+    return { text: (run.stdout.trim() || errorText(run.stderr) || `mt q failed (exit ${run.code})`) + note }
   })
 
   on('command.run', { command: 'mt-forecast' }, async ($, e) => {
     const { symbols } = parseSymbols(e.args, 1)
     const sym = symbols[0] ?? focus
     const run = await mt($, ['forecast', sym])
-    if (run.missing) return { text: MT_MISSING_HINT }
-    if (isCommandAbsent(run.stderr, run.code)) return { text: 'forecast n/a: this mt has no `forecast` command.' }
-    if (!run.ok && run.stdout.trim() === '') return { text: `mt forecast ${sym} failed: ${lastLine(run.stderr) || `exit ${run.code}`}` }
+    if (run.missing) return { text: missingText(errorText(run.stderr)) }
+    const loads = loadFailures(run.stderr)
+    if (isCommandAbsent(run.stderr, run.code)) return { text: loads.length > 0 ? `mt forecast ${sym} failed: ${loads.join('; ')}` : 'forecast n/a: this mt has no `forecast` command.' }
+    if (!run.ok && run.stdout.trim() === '') return { text: `mt forecast ${sym} failed: ${errorText(run.stderr) || `exit ${run.code}`}` }
 
     return { text: run.stdout.trim() }
   })
 
   on('command.run', { command: 'mt-verify' }, async $ => {
     const run = await mt($, ['verify'], 180_000)
-    if (run.missing) return { text: MT_MISSING_HINT }
+    if (run.missing) return { text: missingText(errorText(run.stderr)) }
     const v = verifyVerdict(run.stdout, run.code)
     const head = `mt verify: ${v.verdict}  (${v.pass} pass, ${v.warn} warn, ${v.fail} fail)`
 
-    return { text: `${head}\n${run.stdout.trim() || lastLine(run.stderr)}` }
+    return { text: `${head}\n${run.stdout.trim() || errorText(run.stderr)}` }
   })
 
   on('command.run', { command: 'mt-read' }, async ($, e) => {
     const { symbols } = parseSymbols(e.args, 1)
     const errors: string[] = []
     const result = await got($, ['read', ...(symbols[0] === undefined ? ['--market'] : [symbols[0]])], errors, 'read', true)
-    if (result.missing) return { text: MT_MISSING_HINT }
+    if (result.missing) return { text: missingText(result.detail) }
     const slot = toSlot(result, buildRead)
     if (slot.status === 'absent') return { text: 'read n/a: this mt has no `read` command.' }
     if (slot.status === 'error') return { text: `mt read failed: ${slot.message}` }
@@ -456,7 +485,7 @@ export const register: Register = (on, options) => {
     const { n, factors, rejected } = parseScreenArgs(e.args)
     if (rejected.length > 0) return { text: `Usage: /mt-screen [N] [--factors a,b]  (not accepted: ${rejected.join(' ')})` }
     const result = await runScreen($, factors.length > 0 ? ['--factors', factors.join(',')] : [])
-    if (result.missing) return { text: MT_MISSING_HINT }
+    if (result.missing) return { text: missingText(result.detail) }
     const slot = toSlot(result, buildScreen)
     if (slot.status === 'absent') return { text: 'screen n/a: this mt has no `screen` command.' }
     if (slot.status === 'error') return { text: `mt screen failed: ${slot.message}` }
@@ -479,20 +508,11 @@ export const register: Register = (on, options) => {
     if (e.props.hasSurvey) return next(e)
     const snap = await read($, snapshot)
     const now = await $.clock.now()
-    const isAnimated = isAnimationOn && !(await read($, colorlessAtom))
-    const frame = isAnimated ? await read($, frameAtom) : 0
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box } = $.ui.resolve(e)
     const width = e.props.bodyColumns - 2
 
     return (
       <Box flexDirection="column" backgroundColor={C.surface} paddingX={1}>
-        {isAnimated && (
-          <Text wrap="truncate">
-            {rainSegs(width, Math.floor(frame / 2), SEED).map(s => (
-              <Text color={s.color ?? C.muted}>{s.text}</Text>
-            ))}
-          </Text>
-        )}
         {line($, e, bandSegments(snap, now), width)}
       </Box>
     )
@@ -505,20 +525,19 @@ export const register: Register = (on, options) => {
     const tabValue = await read($, tabAtom)
     const tab = isTab(tabValue) ? tabValue : 'now'
     const isAnimated = isAnimationOn && !(await read($, colorlessAtom))
-    const frame = isAnimated ? await read($, frameAtom) : decodeFrames(TITLE)
+    const frame = isAnimated ? await read($, frameAtom) : 0
+    const from = await read($, sweepAtom)
     const isLoading = await read($, loadingAtom)
     const unavailable = (await read($, unavailableAtom)).split(' ').filter(n => n !== '')
-    const shimmerUntil = await read($, shimmerAtom)
-    const isShimmer = isAnimated && (isLoading || frame < shimmerUntil)
     const now = await $.clock.now()
     const width = Math.max(20, e.props.bodyColumns - 2)
     const row = (segs: readonly Seg[]) => line($, e, segs, width)
+    const sweep = (n: number, isLoop: boolean) => sweepOf(isAnimated, isLoop, frame, from, n)
 
-    // The title decodes in from changing glyphs; once it has, the shimmer sweeps it while loading.
-    const isDecoded = frame >= decodeFrames(TITLE)
-    const titleSegs = !isAnimated ? restingHeaderSegs(TITLE, SEED) : isDecoded && isShimmer ? shimmerSegs(TITLE, frame, true, C.bright) : headerSegs(TITLE, frame, SEED)
+    // A calm title in purple; a spinner and a slow shimmer loop while loading, one shimmer pass when data lands.
     const ageMs = snap === null ? 0 : now - snap.fetchedAt
     const asOf = snap?.meta.s1?.asOf ?? ''
+    const titleSweep = sweep(TITLE.length, isLoading)
     const header = (
       <Text wrap="truncate">
         {isLoading && isAnimated && (
@@ -526,8 +545,8 @@ export const register: Register = (on, options) => {
             {`${spinnerGlyph(frame)} `}
           </Text>
         )}
-        {titleSegs.map(s => (
-          <Text color={s.color ?? C.text} bold={s.bold !== false}>
+        {shimmerSegs(TITLE, titleSweep?.frame ?? 0, titleSweep !== undefined, C.bright, '#ffffff', true, titleSweep?.speed).map(s => (
+          <Text color={s.color ?? C.bright} bold>
             {s.text}
           </Text>
         ))}
@@ -547,42 +566,35 @@ export const register: Register = (on, options) => {
         ))}
       </Box>
     )
+    const notes = unavailable.map(n => (
+      <Text color={C.faint}>{`command /${n} unavailable`}</Text>
+    ))
 
     if (snap === null) {
       return (
         <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
           {header}
           {tabs}
-          {unavailable.map(n => (
-            <Text color={C.faint}>{`command /${n} unavailable`}</Text>
-          ))}
-          {isAnimated
-            ? [0, 1, 2].map(k => (
-                <Text wrap="truncate">
-                  {scrambleRow(Math.min(width, 48 - k * 10), frame + k * 3, SEED).map(s => (
-                    <Text color={s.color ?? C.muted}>{s.text}</Text>
-                  ))}
-                </Text>
-              ))
-            : null}
-          {row(isAnimated ? shimmerSegs('loading mt data', frame, true, C.muted, C.bright, false) : [{ text: 'loading mt data', color: C.muted }])}
+          {notes}
+          {row([{ text: isAnimated ? spinnerGlyph(frame) : '…', color: C.orchid, bold: true }, { text: ' loading', color: C.muted }])}
         </Box>
       )
     }
 
     const sections = snap.mtMissing ? [] : tabSections(tab, snap, { width, nowMs: now, focus, isLoading })
+    // mt's own words for a module that failed to load or an mt that would not start.
+    const failures = snap.errors.filter(m => m.startsWith('module: ') || m.startsWith('spawn: '))
 
     return (
       <Box flexDirection="column" backgroundColor={C.bg} paddingX={1}>
         {header}
         {tabs}
         {snap.mtMissing && <Text color={C.warn}>{MT_MISSING_HINT}</Text>}
-        {unavailable.map(n => (
-          <Text color={C.faint}>{`command /${n} unavailable`}</Text>
-        ))}
+        {failures.map(m => row([{ text: `✖ ${m}`, color: C.down }]))}
+        {notes}
         {sections.map(s => (
           <Box flexDirection="column">
-            {row(ruleSegs(s.title, width, frame, SEED, isAnimated, { isPending: s.pending, isShimmer }))}
+            {row(ruleSegs(s.title, width, frame, isAnimated, { isPending: s.pending, ...(isLoading && !s.pending ? {} : { sweep: sweep(s.title.length, isLoading) }) }))}
             {s.lines.map(l => row(l))}
             {s.foot.map(l => row(l))}
           </Box>

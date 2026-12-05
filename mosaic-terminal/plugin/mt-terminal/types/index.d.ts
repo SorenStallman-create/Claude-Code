@@ -335,8 +335,8 @@ declare module 'claude-code' {
       isLoading: boolean
       /** Slash commands the engine refused to register, by name, space-separated. */
       unavailable: string
-      /** The frame until which the open-time shimmer sweeps. Decoration only. */
-      shimmerUntil: number
+      /** The frame at which data last arrived: the one-pass shimmer counts from it. Decoration only. */
+      sweepFrom: number
     }
   }
 }

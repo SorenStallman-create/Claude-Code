@@ -162,6 +162,27 @@ export function lastLine(text: string): string {
   return lines[lines.length - 1] ?? ''
 }
 
+/** `mt: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'`, one per failed module (without the `mt: ` prefix). */
+export function loadFailures(stderr: string): string[] {
+  const out: string[] = []
+  for (const raw of stderr.split('\n')) {
+    const m = /(?:^|\s)(?:mt:\s*)?(module '[^']+' failed to load:.*)$/.exec(raw.trim())
+    if (m !== null && m[1] !== undefined && !out.includes(m[1].trim())) out.push(m[1].trim())
+  }
+  return out
+}
+
+/** mt's own words for a failure: its `mt: error` line or the exception text, else a failed module's text; never invented. */
+export function errorText(stderr: string): string {
+  const lines = stderr.split('\n').map(l => l.trim()).filter(l => l !== '')
+  const isNoise = (l: string): boolean => /failed to load:|Run `mt doctor`|may belong to a module that failed to load/.test(l)
+  const real = lines.filter(l => !isNoise(l))
+  // argparse prints the usage first and the reason last: the last real line is the reason.
+  const reason = real.filter(l => !/^usage:/i.test(l)).pop()
+  if (reason !== undefined) return reason
+  return loadFailures(stderr)[0] ?? lines[lines.length - 1] ?? ''
+}
+
 /** `mt forecast` is not in this install of mt (argparse says invalid choice). */
 export function isCommandAbsent(stderr: string, code: number): boolean {
   return code !== 0 && /invalid choice|unknown command|unrecognized|No module named/i.test(stderr)

@@ -16,7 +16,9 @@ import {
   fmtBp,
   fmtNum,
   fmtPct,
+  errorText,
   isCommandAbsent,
+  loadFailures,
   parseJson,
   parseSymbols,
   plain,
@@ -177,4 +179,23 @@ test('the arms lines lead with the QQQ yardstick and chunk the arms', () => {
   expect(plain(lines[0] ?? [])).toContain('QQQ -5.4%')
   expect(plain(lines[2] ?? [])).toContain('B -7.2%')
   expect(armsLines(null)[0]?.[0]?.color).toBe(C.muted)
+})
+
+test('a failed import is read from stderr as mt wrote it; errorText gives the real reason, not the hint', () => {
+  const stderr = [
+    "mt: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'",
+    "mt: module 'ui' failed to load: ImportError: cannot import name 'x'",
+    'mt: a module failed to import; install every dependency. Run `mt doctor` for details.',
+    'usage: mt [-h] command ...',
+    "mt: error: argument command: invalid choice: 'forecast'",
+    'mt: that command may belong to a module that failed to load (see above)',
+  ].join('\n')
+  expect(loadFailures(stderr)).toEqual(["module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'", "module 'ui' failed to load: ImportError: cannot import name 'x'"])
+  expect(loadFailures('mt: error: HTTP 503')).toEqual([])
+  expect(errorText(stderr)).toBe("mt: error: argument command: invalid choice: 'forecast'")
+  expect(errorText("mt: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'\nmt: run `mt doctor`. Run `mt doctor` for details.")).toBe("module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'")
+  expect(errorText('Traceback (most recent call last):\n  File "x.py", line 3\nKeyError: close')).toBe('KeyError: close')
+  expect(errorText('')).toBe('')
+  expect(isCommandAbsent(stderr, 2)).toBe(true)
+  expect(classifyRunError('Error: spawn mt ENOENT')).toBe('missing')
 })

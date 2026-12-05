@@ -242,17 +242,25 @@ test('a missing mt shows the install line, never a crash', OFF, async ($, on) =>
   on('process.run', () => {
     throw new Error('spawn mt ENOENT')
   })
-  engine(on)
+  const clock = engine(on)
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.command.run(typed('mt', ''))
+  await clock.settle()
 
   const band = await $.ui.mount({ ...BAND_UI, surface: 'terminal', props: BAND_PROPS })
   expect(await band.find({ type: 'Text', text: /pip install -e mosaic-terminal/ })).toBeDefined()
   await band.unmount()
 
+  // The pane carries the install hint and the real reason the process could not start.
+  const pane = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  expect(await pane.find({ type: 'Text', text: /pip install -e mosaic-terminal/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: /^✖ spawn: \S/ })).toBeDefined()
+  await pane.unmount()
+
   const quote = await $.command.run(typed('mt-quote', 'QQQ'))
   expect(quote.text).toContain('pip install -e mosaic-terminal')
+  expect(quote.text).toMatch(/\(.+\)$/)
   expect((await $.command.run(typed('mt-read', ''))).text).toContain('pip install -e mosaic-terminal')
   expect((await $.command.run(typed('mt-screen', ''))).text).toContain('pip install -e mosaic-terminal')
 })
@@ -413,4 +421,69 @@ test('a slash command the engine refuses is noted in the pane and never aborts t
   await ui.unmount()
   // The commands that did register still answer.
   expect((await $.command.run(typed('mt-quote', ''))).text).toContain('Usage')
+})
+
+const NUMPY = "mt: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'"
+const NUMPY_STDERR = [
+  NUMPY,
+  'mt: a module failed to import; install every dependency: pip install -e mosaic-terminal. Run `mt doctor` for details.',
+  'usage: mt [-h] command ...',
+  "mt: error: argument command: invalid choice: 'forecast' (choose from 'q', 'chart')",
+  'mt: that command may belong to a module that failed to load (see above)',
+].join('\n')
+
+test('a module that failed to import is shown with its real error, not "n/a"', OFF, async ($, on) => {
+  const bad = (key: string): Out => ({ exitCode: 2, stdout: '', stderr: NUMPY_STDERR + `\n(${key})` })
+  const outputs: Outputs = { ...ALL, 'forecast QQQ': bad('forecast'), 'forecast QQQ --json': bad('forecast'), 'hist QQQ --range 6mo -n 70 --json': bad('hist'), 'forecast score --json': bad('score') }
+  // Another command works but its stderr still names the failed module.
+  outputs['macro --json'] = { exitCode: 0, stdout: JSON.stringify(MACRO), stderr: NUMPY + '\n' }
+  serve(on, outputs)
+  const clock = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const opened = await $.command.run(typed('mt', ''))
+  await clock.settle()
+  expect(opened.text).toContain('opened')
+
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  const missingOf = async (q: RegExp) => {
+    const isMissing = (await ui.find({ type: 'Text', text: q })) === undefined
+    if (isMissing && !String(q).includes('n\\/a')) throw new Error(`not drawn: ${String(q)}`)
+    return isMissing
+  }
+  expect(await missingOf(/^✖ module: module 'predict' failed to load: ModuleNotFoundError: No module named/)).toBe(false)
+  expect(await missingOf(/^✖ forecast: module 'predict' failed to load: ModuleNotFoundError: No module named/)).toBe(false)
+  expect(await missingOf(/forecast n\/a/)).toBe(true)
+  await ui.press({ key: 'tab-fcst' })
+  expect(await missingOf(/^✖ forecast: module 'predict' failed to load: ModuleNotFoundError: No module named/)).toBe(false)
+  expect((await ui.findAll({ type: 'Text', text: /^✖ forecast: module 'predict' failed to load/ })).length).toBeGreaterThanOrEqual(2)
+  await ui.press({ key: 'tab-acc' })
+  expect(await missingOf(/^✖ score: module 'predict' failed to load/)).toBe(false)
+  await ui.unmount()
+
+  // The slash command says the same, in mt's words.
+  const text = (await $.command.run(typed('mt-forecast', ''))).text ?? ''
+  expect(text).toBe("mt forecast QQQ failed: module 'predict' failed to load: ModuleNotFoundError: No module named 'numpy'")
+  const band = await $.ui.mount({ ...BAND_UI, surface: 'terminal', props: BAND_PROPS })
+  expect(await band.find({ type: 'Text', text: /⚠ \d+ warnings?/ })).toBeDefined()
+  await band.unmount()
+})
+
+test('a failed command shows the first real stderr line: the exception text, not a generic message', OFF, async ($, on) => {
+  const outputs: Outputs = {
+    ...ALL,
+    'tech QQQ --json': { exitCode: 1, stdout: '', stderr: 'Traceback (most recent call last):\n  File "x.py", line 3\nKeyError: close' },
+    'cftc --json': { exitCode: 1, stdout: '', stderr: 'mt: error: CFTC HTTP 503' },
+  }
+  serve(on, outputs)
+  const clock = engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(typed('mt', ''))
+  await clock.settle()
+  const ui = await $.ui.mount({ ...PANE_UI, surface: 'terminal' })
+  await ui.press({ key: 'tab-mkts' })
+  // The last line of a traceback is the exception type and message.
+  expect(await ui.find({ type: 'Text', text: /^✖ tech: KeyError: close$/ })).toBeDefined()
+  await ui.press({ key: 'tab-flows' })
+  expect(await ui.find({ type: 'Text', text: /^✖ cftc: mt: error: CFTC HTTP 503$/ })).toBeDefined()
+  await ui.unmount()
 })

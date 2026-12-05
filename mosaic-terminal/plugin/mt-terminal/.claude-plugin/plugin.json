@@ -1,13 +1,13 @@
 {
   "name": "mt-terminal",
   "version": "0.3.0",
-  "description": "Purple-on-dark market terminal for Claude Code: tabbed /mt pane with visual percentage bars, glyph-decode header, S1 status line, quote band, mt read tag strip and screen.",
+  "description": "Purple-on-dark market terminal for Claude Code: tabbed /mt pane with visual percentage bars, calm purple header, S1 status line, quote band, mt read tag strip and screen.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "animation": {
       "type": "boolean",
       "title": "Animation",
-      "description": "Glyph decode header, shimmering dividers and band rain. Decoration only; numbers and bars never animate.",
+      "description": "Spinner and shimmer on loading titles and the status line, as in Claude Code's own UI. Off here to freeze them. Numbers and bars never animate.",
       "default": true
     },
     "focus": {
