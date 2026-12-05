@@ -7,8 +7,8 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import paths
-from .core import MTError, emit, fmt_num, fmt_pct, get_json, header, table
+from . import chartkit, paths, term
+from .core import MTError, color_enabled, emit, fmt_num, fmt_pct, get_json, header, table
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
 SRC = "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues)"
@@ -227,25 +227,54 @@ def ascii_chart(series, width=72, height=16, vols=None, labels=None):
     return "\n".join(out)
 
 
+# longer fetch used only to warm up SMA windows (daily bars) before the displayed range starts
+_WARM = {"1d": "5d", "5d": "1mo", "1mo": "1y", "3mo": "2y", "6mo": "2y", "1y": "5y"}
+
+
+def _default_interval(rng, interval):
+    return interval or ("5m" if rng == "1d" else "1d")
+
+
 def cmd_chart(a):
-    meta, b = bars(a.symbol, a.range, a.interval, ttl=120)
+    interval = _default_interval(a.range, a.interval)
+    meta, b = bars(a.symbol, a.range, interval, ttl=120)
     if len(b) < 2:
         raise MTError("not enough data")
     closes = [x["c"] for x in b]
     ch = (closes[-1] / closes[0] - 1) * 100
     first, last = b[0]["t"], b[-1]["t"]
-    fmt = "%Y-%m-%d" if a.interval.endswith(("d", "wk", "mo")) else "%m-%d %H:%M"
-    data = {"symbol": meta.get("symbol"), "range": a.range, "interval": a.interval, "start": first.strftime(fmt),
+    fmt = "%Y-%m-%d" if interval.endswith(("d", "wk", "mo")) else "%m-%d %H:%M"
+    data = {"symbol": meta.get("symbol"), "range": a.range, "interval": interval, "start": first.strftime(fmt),
             "end": last.strftime(fmt), "first": closes[0], "last": closes[-1], "change_pct": ch,
             "high": max(closes), "low": min(closes), "closes": closes, "source": SRC, "as_of": last.strftime(fmt),
             "retrieved_utc": _now(), "price_basis": "split-adjusted close, not dividend-adjusted"}
 
     def render(d):
+        sma = chartkit.parse_sma(a.sma)
+        at = chartkit.resolve_cursor(b, a.at, interval) if a.at is not None else None
+        hist = None
+        if sma and _WARM.get(a.range):
+            try:
+                hist = bars(a.symbol, _WARM[a.range], interval, ttl=300)[1]
+            except MTError:
+                hist = None                        # no warm-up: averages start inside the displayed range
+        vs = None
+        if a.vs:
+            try:
+                vs = bars(a.vs, a.range, interval, ttl=120)[1]
+            except MTError as e:
+                raise MTError(f"--vs {a.vs}: {e}")
+        c = chartkit.render(b, width=a.width, height=a.height, style=a.style, volume=a.volume, sma=sma, sma_history=hist,
+                            vs=vs, vs_label=_norm(a.vs) if a.vs else "VS", rng=a.range, interval=interval, cursor=at,
+                            tier=term.detect_tier(), color=color_enabled())
         print(f"{d['symbol']}  {d['range']}/{d['interval']}  last {d['last']:,.2f}  {fmt_pct(d['change_pct'])}  "
               f"hi {d['high']:,.2f}  lo {d['low']:,.2f}")
-        print(ascii_chart(closes, a.width, a.height, vols=[x["v"] for x in b] if a.volume else None,
-                          labels=(d["start"], d["end"])))
-        print(f"Source: Yahoo Finance | as of {d['end']} | close is split-adjusted, not dividend-adjusted")
+        print(c.legend)
+        print("\n".join(c.lines))
+        if c.readout:
+            print(c.readout)
+        print(f"Source: Yahoo Finance | as of {d['end']} | close is split-adjusted, not dividend-adjusted"
+              + (f" | {_norm(a.vs)} and {d['symbol']} rebased to 100 at first common bar" if a.vs else ""))
     emit(a, data, render)
 
 
@@ -363,9 +392,15 @@ def register(sub):
     p.add_argument("symbol"); p.add_argument("--range", default="3mo"); p.add_argument("--interval", default="1d")
     p.add_argument("-n", type=int, default=30, help="rows to show")
     p = mk("chart", cmd_chart, "terminal chart (ranges 1d 5d 1mo 3mo 6mo 1y 5y max; intervals 1m 5m 1h 1d 1wk 1mo)", ["ch"])
-    p.add_argument("symbol"); p.add_argument("--range", default="6mo"); p.add_argument("--interval", default="1d")
-    p.add_argument("--width", type=int, default=72); p.add_argument("--height", type=int, default=16)
-    p.add_argument("--volume", action="store_true")
+    p.add_argument("symbol"); p.add_argument("--range", default="6mo")
+    p.add_argument("--interval", default=None, help="default 1d (5m for --range 1d)")
+    p.add_argument("--width", type=int, default=None, help="columns (default: terminal width, min 40)")
+    p.add_argument("--height", type=int, default=None, help="rows incl. axis (default: from terminal height, min 10)")
+    p.add_argument("--volume", action="store_true", help="volume sub-pane under the price pane")
+    p.add_argument("--style", choices=chartkit.STYLES, default="area", help="line | area | candle (OHLC)")
+    p.add_argument("--sma", default=None, help="overlay simple moving averages, e.g. 20,50,200")
+    p.add_argument("--vs", default=None, help="comparison symbol; both series rebased to 100")
+    p.add_argument("--at", default=None, help="crosshair: bar index (negative from end) or date YYYY-MM-DD[ HH:MM]; prints O H L C, vol, %% vs first bar")
     p = mk("tech", cmd_tech, "technicals: SMA trend, RSI, ATR, vol, drawdowns, momentum")
     p.add_argument("symbols", nargs="+")
     p = mk("search", cmd_search, "find a ticker by company name")
