@@ -1602,3 +1602,42 @@ def test_series_summary_and_curve_shape_numbers():
     assert ui.series_summary([("2026-01-01", 1.0)], "%") is None
     sp = ui.series_summary([("2026-01-01", 0.1), ("2026-12-01", 0.22)], "bp")
     assert sp["last"] == 22.0 and sp["lo"] == 10.0
+
+
+# ------------------------------------------------------------------ S1 exit / re-entry lines on the POS and S1 charts
+def test_s1_hlines_come_only_from_line_bases():
+    from mt import mosaic
+    ui.set_theme("purple", color=False, glyphs="full")
+    s1 = J("s1")
+    hl = ui.s1_hlines(s1)
+    assert [h[0] for h in hl] == [mosaic.line_bases(s1, "exit")["line_px"], mosaic.line_bases(s1, "reentry")["line_px"]]
+    assert [h[1] for h in hl] == ["exit 591.82", "re-entry 688.50"]
+    assert ui.s1_hlines(None) == [] and ui.s1_hlines({"levels": {"close": 1.0}}) == []
+
+
+@pytest.mark.parametrize("tab,pid", [("pos", "pos_chart"), ("s1", "s1_chart")])
+@pytest.mark.parametrize("tier", ["full", "blocks", "ascii"])
+def test_qqq_chart_panels_draw_both_lines_with_their_labels(tab, pid, tier):
+    ui.set_theme("purple", color=False, glyphs=tier)
+    st, ctx = demo_store(tab)
+    ctx.height = 60
+    ctx.room = 22
+    r = ui.render_panel(ui.PANEL_BY_ID[pid], st, 150, ctx)
+    txt = "\n".join(l.plain for l in r.lines)
+    assert "exit 591.82" in txt and "re-entry 688.50" in txt and "RENDER ERROR" not in txt
+    if tier == "ascii":
+        assert txt.isascii()
+    ui.set_theme("purple", color=True, ascii_=False)
+
+
+def test_s1_tab_gets_the_chart_only_when_rows_are_left():
+    ui.set_theme("purple", color=False, glyphs="full")
+    for h, shown in ((40, False), (50, True), (60, True)):
+        ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="s1")
+        ctx.height = h
+        st = ui.collect(ui.tab_feeds("s1", ctx), True, lambda: ctx.now)
+        out = ui.layout_tab("s1", st, 158, ctx)
+        txt = "\n".join(l.plain for l in out)
+        assert ("S1 EXIT / RE-ENTRY" in txt) == shown, h
+        assert len(out) <= ctx.body_h, (h, len(out))
+    ui.set_theme("purple", color=True, ascii_=False)

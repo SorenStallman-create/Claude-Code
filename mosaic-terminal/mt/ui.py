@@ -2239,14 +2239,31 @@ def b_pos_dd(F, w, ctx):
     return out
 
 
-def b_pos_chart(F, w, ctx):
-    """POS: compact QQQ 1Y price with SMA 50 / 200 (the S1 position's underlying), same chartkit renderer as the CHART tab."""
+def _role_rgb(role):
+    h = str(TH.hex(role)).lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def s1_hlines(s1):
+    """S1 exit / re-entry lines as chartkit reference lines [(price, label, rgb)]. Price and label come from mosaic.line_bases (the single
+    source POS / S1 / `mt read` share; the rule tests a month-end CLOSE against these two prices); nothing is computed here. [] without levels."""
+    lv = (s1 or {}).get("levels") or {}
+    if not all(isnum(lv.get(k)) for k in ("close", "exit_line", "reentry_line")):
+        return []
+    out = []
+    for line, name, role in (("exit", "exit", "down"), ("reentry", "re-entry", "warn")):
+        px = mosaic.line_bases(s1, line)["line_px"]
+        out.append((px, f"{name} {px:,.2f}", _role_rgb(role)))
+    return out
+
+
+def _qqq_chart(F, w, h, sma=(), hlines=()):
+    """QQQ 1Y price through the same chartkit renderer as the CHART tab: h body rows + 1 legend row."""
     d = F["chart:QQQ:1y"]
     bars, warm = chart_bars_from(d)
-    h = max(chartkit.MIN_H, min(14, ctx.chart_h // 2), min(20, ctx.body_h - 29))       # grows with a tall terminal (what the fixed panels above leave)
     try:
-        ch = chartkit.render(bars, width=w, height=h, style="line", volume=False, sma=(50, 200), sma_history=warm, rng="1y", interval=d.get("interval") or "1d",
-                             tier=TH.tier, color=TH.color)
+        ch = chartkit.render(bars, width=w, height=h, style="line", volume=False, sma=sma, sma_history=warm, rng="1y", interval=d.get("interval") or "1d",
+                             tier=TH.tier, color=TH.color, hlines=hlines)
     except MTError as e:
         return [cat(("CHART ", "down", True), (trunc(str(e), w - 6), "down"))]
     out = []
@@ -2255,6 +2272,18 @@ def b_pos_chart(F, w, ctx):
         t.no_wrap, t.overflow = True, "crop"
         out.append(t)
     return out
+
+
+def b_pos_chart(F, w, ctx):
+    """POS: compact QQQ 1Y price with SMA 50 / 200 and the S1 exit / re-entry lines (the position's underlying and its rule)."""
+    h = max(chartkit.MIN_H, min(14, ctx.chart_h // 2), min(20, ctx.body_h - 29))       # grows with a tall terminal (what the fixed panels above leave)
+    return _qqq_chart(F, w, h, sma=(50, 200), hlines=s1_hlines(F.get("s1")))
+
+
+def b_s1_chart(F, w, ctx):
+    """S1 tab (flex): QQQ 1Y with the exit and re-entry lines; takes the rows the fixed panels leave."""
+    room = ctx.room if ctx.room is not None else 12
+    return _qqq_chart(F, w, max(chartkit.MIN_H, room - 1), hlines=s1_hlines(F.get("s1")))
 
 
 # ---------- CHART (chartkit)
@@ -3231,7 +3260,7 @@ PANELS = [
     P("pos_tbl", "POSITIONS", "pos", ["pos"], b_pos_table, opt=["s1"], span=True, rows=5, warn="primary"),
     P("pos_s1", "S1 SIGNAL / DISTANCE TO EXIT", "pos", ["pos"], b_pos_s1, opt=["s1"], rows=7, warn=False),
     P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False),
-    P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, span=True, rows=11),
+    P("pos_chart", "QQQ 1Y  SMA 50 / 200  S1 LINES", "pos", ["chart:QQQ:1y"], b_pos_chart, opt=["s1"], span=True, rows=11, warn="primary"),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
     P("cmp", "3M REBASED TO 100", "markets", ["cmp:3mo"], b_cmp, span=True, rows=12, flex=(7, 24)),
     P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets"], span=True, rows=24),
@@ -3251,6 +3280,7 @@ PANELS = [
     P("s1_full", "S1 EXIT GAUGE", "s1", ["s1"], lambda F, w, c: b_s1_gauge(F, w, c, full=True), rows=9),
     P("s1_next", "NEXT CHECK / DATA", "s1", ["s1"], b_s1_next, rows=7, warn=False),
     P("arms", "ARMS A-I (PAPER)", "s1", ["arms"], b_arms, span=True, rows=10),
+    P("s1_chart", "QQQ 1Y  S1 EXIT / RE-ENTRY", "s1", ["chart:QQQ:1y"], b_s1_chart, opt=["s1"], span=True, rows=12, flex=(11, 30), warn="primary"),
     P("cal", "ECONOMIC CALENDAR 14D", "calendar", ["cal"], b_cal, rows=10),
     P("news", "NEWS", "calendar", ["news"], b_news, rows=8),
     P("screen", "RANKED SCREEN", "screen", ["screen"], b_screen, span=True, rows=14),
