@@ -1,6 +1,6 @@
 MOSAIC TERMINAL ─────────────────────────────────────────────────────────────────────────────────────────────────── DEMO
 Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 3 ok 0 err
- 1 POS   2 HOME   3 MARKETS  [4 CHART]  5 MACRO   6 FLOWS   7 FORECAST   8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
+ 1 POS   2 HOME   3 MKTS  [4 CHART]  5 MACRO   6 FLOWS   7 FCST   8 S1   9 CAL   0 ACC   - SCRN   = RANK
 ▌MIXED | VOL p63 | CURVE +22bp | S1 IN CLOSE=LIVE -11.95% to exit | EVT NFP 12-04
 [TESTED] vol: QQQ 21d vol 32.3 | p05..p95 -15.3..+11.7 | cov90 83% | skill +19%
 ◆ CHART QQQ ────────────────────────────────────────────────────────────────────────────────────────────────────────────

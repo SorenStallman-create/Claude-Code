@@ -1,6 +1,6 @@
 MOSAIC TERMINAL ─────────────────────────────────────────────────────────────────────────────────────────────────── DEMO
 Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 4 ok 0 err
- 1 POS   2 HOME   3 MARKETS   4 CHART   5 MACRO   6 FLOWS  [7 FORECAST]  8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
+ 1 POS   2 HOME   3 MKTS   4 CHART   5 MACRO   6 FLOWS  [7 FCST]  8 S1   9 CAL   0 ACC   - SCRN   = RANK
 ▌QQQ | TREND mixed | VOL21 47 | DD252 -11.5% | VOLFC 32 skill | Direction: no demonstrated edge
 [CONTEXT] risk: TREND mixed | px 672.16 v200d -1.9% v50d -4.0% | dd252 -11.5%
 ◆ FORECAST QQQ ─────────────────────────────────────────────────────────────────────────────────────────────────────────

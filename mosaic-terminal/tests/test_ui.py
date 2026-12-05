@@ -422,6 +422,60 @@ def test_screen():
         assert ui.f_num(r["score"], 2) in t and ui.f_px(r["price"]) in t and ui.f_pct(r["dd_pct"], 1) in t
 
 
+def test_rank_tab():
+    """RANK: every shown number equals the rank.py JSON, UNPROVEN is always present, no n/a, `o` cycles the score."""
+    rk = J("rank")
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="rank")
+    ui.set_theme("purple", color=False, glyphs="full")
+    for i, name in enumerate(ui.RANK_SCORES):
+        ctx.sort = i
+        st = ui.collect(ui.tab_feeds("rank", ctx), True, (lambda: ctx.now))
+        for w in (80, 120):
+            t = "\n".join(l.plain for l in ui.render_panel(ui.PANEL_BY_ID["rank"], st, w, ctx).lines)
+            assert "UNPROVEN" in t and "n/a" not in t and name.upper() in ui.panel_title(ui.PANEL_BY_ID["rank"], ctx)
+            assert all(len(l) <= w for l in t.splitlines())
+            for r in rk["scores"][name]["rows"][:8]:
+                assert r["symbol"] in t and ui.f_num(r["score"], 2) in t and ui.f_num(r["vol_ann_pct"], 1) in t, (name, w, r["symbol"])
+    # a score that rank.py could not test is UNPROVEN, never dressed up; an empty gate says so
+    d = json.loads(json.dumps(rk))
+    d["scores"]["calm"].update(tag="UNPROVEN", test=None, rows=[], eligible_n=0)
+    ctx.sort = 0
+    t = "\n".join(l.plain for l in ui.b_rank({"rank": d}, 100, ctx))
+    assert t.count("UNPROVEN") >= 2 and "no names eligible (0)" in t and "OOS" in t
+
+
+def test_app_rank_tab_key_and_score_cycle():
+    App = ui.make_app_class()
+
+    async def go():
+        app = App(demo=True, no_anim=True)
+        async with app.run_test(size=(80, 30)) as pilot:
+            await pilot.pause(0.6)
+            await app.workers.wait_for_complete()
+            await pilot.press("equals_sign")
+            await pilot.pause(0.3)
+            assert app.active_tab == "rank" and app.ctx.sort % 3 == 0
+            tabs = app.query("Tab")
+            assert len(tabs) == 12 and all(t.region.x >= 0 and t.region.right <= 80 for t in tabs), [(t.label, t.region) for t in tabs]      # all 12 keys visible at 80 columns
+            await pilot.press("o")
+            await pilot.pause(0.2)
+            assert app.ctx.sort == 1
+            await pilot.press("3")
+            await pilot.press("o")                                  # `o` on MARKETS still cycles the watchlist sort, not the rank score
+            assert app.ctx.sort == 2 and app.active_tab == "markets"
+        return True
+    assert _run(go())
+
+
+def test_rank_tab_bar_fits_80_and_keeps_every_key():
+    ui.set_theme("purple", color=False, glyphs="full")
+    for w in (80, 100, 120, 160):
+        for tab in ui.TABS:
+            bar = ui.tab_bar(tab, w).plain
+            assert len(bar) <= w, (w, tab, len(bar))
+            assert all(f"{k} " in bar for k in ui.TAB_KEYS), (w, tab)
+
+
 # ------------------------------------------------------------------ stale / error / loading
 def test_stale_marking_dims_and_labels():
     st, ctx = demo_store("macro")
@@ -1008,8 +1062,9 @@ def pos_store(name="pos"):
 
 
 def test_tabs_and_keys():
-    assert ui.TABS[0] == "pos" and ui.DEFAULT_TAB == "pos" and len(ui.TABS) == len(ui.TAB_KEYS) == 11
-    assert len(set(ui.TAB_KEYS)) == 11 and ui.TABS[ui.TAB_KEYS.index("0")] == "accuracy" and ui.TABS[ui.TAB_KEYS.index("-")] == "screen"
+    assert ui.TABS[0] == "pos" and ui.DEFAULT_TAB == "pos" and len(ui.TABS) == len(ui.TAB_KEYS) == 12
+    assert len(set(ui.TAB_KEYS)) == 12 and ui.TABS[ui.TAB_KEYS.index("0")] == "accuracy" and ui.TABS[ui.TAB_KEYS.index("-")] == "screen" and ui.TABS[ui.TAB_KEYS.index("=")] == "rank"
+    assert ui.TABS[:11] == ["pos", "home", "markets", "chart", "macro", "flows", "forecast", "s1", "calendar", "accuracy", "screen"]     # the 11 original keys never move
     assert ui.feed_args("pos") == ["pos"] and ui.TIMEOUTS["pos"] >= 30
     chart_keys = {k for k, _, _ in ui.CHART_RANGES}
     assert chart_keys == {"d", "w", "m", "y", "f"} and [r for _, r, _ in ui.CHART_RANGES] == ["1d", "5d", "1mo", "1y", "5y"]
@@ -1291,6 +1346,8 @@ def test_every_tab_fits_the_width_and_never_cuts_a_number(width):
             if tab == "screen":
                 for r in J("screen")["rows"]:
                     assert ui.f_num(r["score"], 2) in text and ui.f_px(r["price"]) in text, (tab, width, r["symbol"])
+            if tab == "rank":
+                assert "UNPROVEN" in text and "NO-EDGE" in text and "-15.77" in text and "DUK" in text, (tab, width)
     finally:
         ui.CROP_TRACE = None
 
@@ -1445,7 +1502,7 @@ def test_app_watchlist_select_sort_and_open_chart():
     assert _run(go())
 
 
-def test_app_first_tab_is_pos_and_all_eleven_keys_switch_tabs():
+def test_app_first_tab_is_pos_and_all_twelve_keys_switch_tabs():
     App = ui.make_app_class()
 
     async def go():
@@ -1554,7 +1611,7 @@ def test_rows_without_data_are_hidden_not_n_a():
 
 def test_ascii_tier_is_pure_ascii_on_every_audited_tab():
     ui.set_theme("purple", color=False, glyphs="ascii")
-    for tab in ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen"):
+    for tab in ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen", "rank"):
         for w in (80, 120):
             text = "\n".join(ui.dg(l).plain for l in ui.render_once(tab, w, demo=True))
             bad = sorted({c for c in text if not c.isascii()})

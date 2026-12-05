@@ -32,7 +32,7 @@ Decisions
    Failures show the REAL error (exception type + message, first mt stderr line incl. `module ... failed to load`, host/HTTP status) in a
    wrapped red row in the panel, in the top-rail count (`e` opens the list) and in a FEEDS section of `--once`; never a bare `n/a`.
 
-9. v3 tabs and keys: 11 tabs, keys `1 2 3 4 5 6 7 8 9 0 -` = POS HOME MARKETS CHART MACRO FLOWS FORECAST S1 CAL ACCURACY SCREEN; POS is the landing tab.
+9. v3 tabs and keys: 12 tabs, keys `1 2 3 4 5 6 7 8 9 0 - =` = POS HOME MARKETS CHART MACRO FLOWS FORECAST S1 CAL ACCURACY SCREEN RANK; POS is the landing tab. The first 11 keys never move. RANK = `mt rank --json` (feed `rank`, cold: minutes on a cold cache): strip = `UNPROVEN` badge always (a rank order is never shown as predictive) + each score's own rank.py out-of-sample tag + the test line (excess, p, Bonferroni p, IC); table = symbol, score, vol, p05/p50/p95, P(drop10), ES/vol, own vol-skill, coverage, N, tag; `o` cycles calm > qual_risk > composite; rows without a score are not drawn, no prose, one `src | as of` footer. The tab bar falls back to 3-letter labels (`TAB_TINY`) so all 12 keys fit 80 columns.
    POS = `mt pos --json` (positions, S1 exit-line distance as % / $ / bar, drawdown vs QQQ and SPY since entry and trailing 1y); no holdings file -> the
    path + format line, S1 and benchmark drawdowns still shown. CHART = `mt/chartkit.py` (line | area | candle, volume, SMA, crosshair); bars come from an
    in-process feed `chart:SYM:RANGE` (`--demo`: fixtures `chart_QQQ_*.json`, other symbols a seeded synthetic series labelled DEMO). Chart keys: left/right
