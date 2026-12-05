@@ -1416,7 +1416,7 @@ def parse_utc(s):
 
 
 def short_src(s):
-    s = re.split(r"\s+\(", str(s or ""))[0]
+    s = re.split(r"\s+\(|,\s", str(s or ""))[0]
     return trunc(s, 44)
 
 
@@ -1437,6 +1437,9 @@ def _stale_flag(v):
     return bool(v)
 
 
+SRC_SHORT = {"Treasury.gov": "Treasury", "Yahoo Finance": "Yahoo", "alternative.me": "alt.me"}
+
+
 def meta_of(key, d):
     """Uniform footer metadata from a feed's JSON: source, as_of, retrieved (datetime), warnings (list[str]), stale."""
     name = key.split(":")[0]
@@ -1445,14 +1448,14 @@ def meta_of(key, d):
     as_of = d.get("as_of") or d.get("asof") or d.get("date")
     stale = _stale_flag(d.get("stale"))
     if name == "macro":
-        src = " / ".join(d.get("sources") or [])
+        src = " / ".join(SRC_SHORT.get(x, x) for x in (d.get("sources") or []))
         as_of = d.get("asof")
         if d.get("mixed_dates"):
             as_of = f"{as_of} (oldest {d.get('oldest_value_date')})"
     elif name == "rates":
         pass
     elif name == "cal":
-        src = " + ".join((d.get("sources") or {}).keys()) + " calendars"
+        src = " + ".join((d.get("sources") or {}).keys())
         as_of = f"{d.get('from')}..{d.get('to')}"
     elif name == "news":
         items = d.get("items") or []
@@ -1464,9 +1467,9 @@ def meta_of(key, d):
         if dc.get("status") not in (None, "OK"):
             warns.append(f"DATA CHECK {dc.get('status')}: {dc.get('message', '')}")
         if d.get("provisional"):
-            warns.append(f"provisional month {d.get('provisional_month')}: levels as-if, confirmed at month-end")
+            warns.append(f"provisional {d.get('provisional_month')}: as-if levels until month-end close")
     elif name == "arms":
-        src = ((d.get("sources") or {}).get("arms") or {}).get("source") or src
+        src = "Mosaic arms ledger"
         as_of = d.get("latest_check")
         stale = any(a.get("stale") for a in d.get("arms", [])) or d.get("ledger_status") not in (None, "on schedule")
     elif name == "markets":
@@ -1482,7 +1485,7 @@ def meta_of(key, d):
         src = src or "mt read"
     if any(re.search(r"\bstale\b", w, re.I) for w in warns):
         stale = True
-    return {"source": short_src(src), "as_of": str(as_of or "n/a"), "retrieved": parse_utc(d.get("retrieved_utc")),
+    return {"source": re.sub(r"\s+v\d+$", "", short_src(src)), "as_of": str(as_of or "n/a"), "retrieved": parse_utc(d.get("retrieved_utc")),
             "warnings": warns, "stale": stale}
 
 
@@ -1490,22 +1493,51 @@ def _wrap1(prefix_text, msg, width, role):
     return cat((prefix_text, role), (trunc(msg, max(0, width - len(prefix_text))), "muted"))
 
 
-def footer_lines(metas, width, now, errors=(), extra=None):
-    """Footer: `src | as of | age` then warnings (max 4 shown). errors: [(feed, msg, last_ok_datetime)]."""
+COMPACT_TABS = ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen")     # forecast keeps its full footers
+
+
+def _foot_line(m, width, now, show_src=True, show_asof=True):
+    """`src X │ as of Y │ age Z [STALE]`: pieces only as asked. When all of it does not fit one line the source takes its own
+    line (cut only if it alone is wider than the panel); the dates and the age are never cut."""
+    age = fmt_age((now - m["retrieved"]).total_seconds()) if m["retrieved"] else "n/a"
+    stale = m["stale"]
+    asof_p = cat(("as of ", "muted", False, True), (m["as_of"], "text")) if show_asof else None
+    age_p = cat(("age ", "muted", False, True), (age, "warn" if stale else "text"))
+    stale_p = cat(("STALE", "down", True)) if stale else None
+    rest = flow([x for x in (asof_p, age_p, stale_p) if x is not None], width, sep=" │ ")
+    if not show_src:
+        return rest
+    src_p = cat(("src ", "muted", False, True), (trunc(m["source"], max(8, width - 4)), "bright"))
+    if len(rest) == 1 and len(src_p.plain) + 3 + len(rest[0].plain) <= width:
+        return [cat(src_p, (" │ ", "border"), rest[0])]
+    return [src_p] + rest
+
+
+def footer_lines(metas, width, now, errors=(), extra=None, tab_meta=None):
+    """Footer: `src | as of | age` then warnings (max 2 shown). errors: [(feed, msg, last_ok_datetime)].
+    tab_meta: the tab's own (source, as of); a part equal to it is not repeated here (the tab prints it once at the bottom)."""
     out = []
     for m in metas[:1]:
-        age = fmt_age((now - m["retrieved"]).total_seconds()) if m["retrieved"] else "n/a"
-        stale = m["stale"]
-        tail = (" │ as of " + m["as_of"] + " │ age " + age + ("  STALE" if stale else ""))
-        room = width - len(tail) - 4 - (7 if stale else 0)
-        stale_t = cat("  ", ("STALE", "down", True)) if stale else Text("")
-        asof_t = cat(("as of ", "muted", False, True), (m["as_of"], "text"), (" │ ", "border"), ("age ", "muted", False, True), (age, "warn" if stale else "text"))
-        if room >= 8:
-            line = cat(("src ", "muted", False, True), (trunc(m["source"], room), "bright"), (" │ ", "border"), asof_t, stale_t)
-            out.append(line)
-        else:                                              # too narrow for one line: the source on its own line, dates and age never cut
-            out.append(cat(("src ", "muted", False, True), (trunc(m["source"], max(8, width - 4)), "bright")))
-            out.append(cat(asof_t, stale_t))
+        if tab_meta is None:
+            age = fmt_age((now - m["retrieved"]).total_seconds()) if m["retrieved"] else "n/a"
+            stale = m["stale"]
+            tail = (" │ as of " + m["as_of"] + " │ age " + age + ("  STALE" if stale else ""))
+            room = width - len(tail) - 4 - (7 if stale else 0)
+            stale_t = cat("  ", ("STALE", "down", True)) if stale else Text("")
+            asof_t = cat(("as of ", "muted", False, True), (m["as_of"], "text"), (" │ ", "border"), ("age ", "muted", False, True), (age, "warn" if stale else "text"))
+            if room >= 8:
+                line = cat(("src ", "muted", False, True), (trunc(m["source"], room), "bright"), (" │ ", "border"), asof_t, stale_t)
+                out.append(line)
+            else:                                              # too narrow for one line: the source on its own line, dates and age never cut
+                out.append(cat(("src ", "muted", False, True), (trunc(m["source"], max(8, width - 4)), "bright")))
+                out.append(cat(asof_t, stale_t))
+        else:
+            show_src = m["source"] != tab_meta["source"]
+            show_asof = m["as_of"] != tab_meta["as_of"] and m["as_of"] != "n/a"
+            if show_src or show_asof:
+                out += _foot_line(m, width, now, show_src, show_asof)
+            elif m["stale"]:
+                out += _foot_line(m, width, now, False, False)
         if extra:
             out.append(cat((trunc(extra, width), "muted", False, True)))
     seen = set()
@@ -1523,6 +1555,35 @@ def footer_lines(metas, width, now, errors=(), extra=None):
         when = f" (showing data from {last.astimezone(ET_TZ):%H:%M} ET, STALE)" if last else ""
         out += err_rows(f"FETCH FAILED {fk}", f"{msg}{when}", width, 2)
     return out
+
+
+def tab_primary(tab, store, ctx):
+    """The (source, as of) most panels of the tab share (ties: the earliest panel); None before any data or on tabs that keep full footers."""
+    if tab not in COMPACT_TABS:
+        return None
+    ms = []
+    for p in PANELS:
+        if p.tab != tab:
+            continue
+        keys = p.needs(ctx)
+        pay = store.get(keys[0]) if keys else None
+        if pay is not None and pay.data is not None:
+            ms.append(meta_of(pay.key, pay.data))
+    if not ms:
+        return None
+    cnt = {}
+    for m in ms:
+        cnt[(m["source"], m["as_of"])] = cnt.get((m["source"], m["as_of"]), 0) + 1
+    top = max(cnt.values())
+    return next(m for m in ms if cnt[(m["source"], m["as_of"])] == top)
+
+
+def tab_footer(tab, store, ctx, width):
+    """One `src | as of | age` line at the bottom of the tab: what every panel without its own footer is based on."""
+    m = tab_primary(tab, store, ctx)
+    if m is None:
+        return []
+    return _foot_line(m, width, ctx.now)
 
 
 def now_et(now):
@@ -1611,7 +1672,9 @@ def render_panel(panel, store, width, ctx, t=0.0):
     stale = any(m["stale"] for m in metas[:1]) or bool(errs)
     if not panel.warn:
         metas = [dict(m, warnings=[]) for m in metas]
-    foot = footer_lines(metas, width, ctx.now, errs)
+    elif panel.warn == "primary":                          # an optional side feed adds numbers, not its own caveats
+        metas = [m if i == 0 else dict(m, warnings=[]) for i, m in enumerate(metas)]
+    foot = footer_lines(metas, width, ctx.now, errs, tab_meta=tab_primary(panel.tab, store, ctx))
     if stale:
         lines = [ln.copy() for ln in lines]
         for ln in lines:
@@ -1788,8 +1851,9 @@ def watch_cols(w):
     return layout_cols([
         {"name": "sel", "w": 1, "prio": 9, "req": True}, {"name": "sym", "w": 9, "prio": 9, "req": True},
         {"name": "px", "w": 10, "prio": 9, "req": True}, {"name": "d1", "w": 9, "prio": 9, "req": True},
-        {"name": "w1", "w": 8, "prio": 1}, {"name": "m1", "w": 8, "prio": 7}, {"name": "m3", "w": 8, "prio": 2}, {"name": "ytd", "w": 8, "prio": 6},
-        {"name": "vhi", "w": 7, "prio": 5}, {"name": "rng", "flex": (10, 40), "prio": 4}, {"name": "spk", "flex": (10, 22), "prio": 3}], w)
+        {"name": "w1", "w": 8, "prio": 0}, {"name": "m1", "w": 8, "prio": 7}, {"name": "m3", "w": 8, "prio": 2}, {"name": "ytd", "w": 8, "prio": 6},
+        {"name": "vhi", "w": 7, "prio": 5}, {"name": "rng", "flex": (10, 30), "prio": 4},
+        {"name": "dlo", "w": 10, "prio": 8}, {"name": "dbar", "flex": (10, 28), "prio": 8}, {"name": "dhi", "w": 10, "prio": 8}, {"name": "spk", "flex": (10, 22), "prio": 1}], w)
 
 
 def b_watch(F, w, ctx):
@@ -1800,8 +1864,8 @@ def b_watch(F, w, ctx):
     mark = {"d1": "1D", "w1": "1W", "m1": "1M", "m3": "3M", "ytd": "YTD", "vhi": "52W"}
     arrow = "v" if TH.ascii else "▼"
     lab = {"sym": "SYMBOL", "px": "PRICE", "d1": "1D%", "w1": "1W%", "m1": "1M%", "m3": "3M%", "ytd": "YTD%", "vhi": "VS HI", "rng": "52W LOW ─ HIGH" if not TH.ascii else "52W LOW - HIGH",
-           "spk": "1M TREND", "sel": ""}
-    right = {"px", "d1", "w1", "m1", "m3", "ytd", "vhi"}
+           "dlo": "DAY LOW", "dbar": "", "dhi": "DAY HIGH", "spk": "1M TREND", "sel": ""}
+    right = {"px", "d1", "w1", "m1", "m3", "ytd", "vhi", "dlo", "dhi"}
     hdr = []
     for s, cw in cols:
         t = lab[s["name"]]
@@ -1839,6 +1903,12 @@ def b_watch(F, w, ctx):
                 cells.append((pct_text(r.get("pct_from_52w_high"), 1), cw, True))
             elif n == "rng":
                 cells.append((range_pos(r.get("price"), r.get("wk52_low"), r.get("wk52_high"), cw), cw))
+            elif n == "dlo":
+                cells.append((tx(f_px(r.get("day_low")), "muted"), cw, True))
+            elif n == "dbar":
+                cells.append((range_pos(r.get("price"), r.get("day_low"), r.get("day_high"), cw), cw))
+            elif n == "dhi":
+                cells.append((tx(f_px(r.get("day_high")), "muted"), cw, True))
             elif n == "spk":
                 sp = sparkline(r.get("spark"), cw)
                 sp.stylize("dim")
@@ -1847,42 +1917,6 @@ def b_watch(F, w, ctx):
         if on and TH.color:
             ln.stylize_before(TH.style(bg="raised"))
         lines.append(ln)
-    return lines
-
-
-def b_dayrange(F, w, ctx):
-    d = F["markets"]
-    cols = layout_cols([{"name": "sym", "w": 9, "prio": 9, "req": True}, {"name": "lo", "w": 10, "prio": 8}, {"name": "bar", "flex": (8, 30), "prio": 9},
-                        {"name": "hi", "w": 10, "prio": 8}, {"name": "pos", "w": 5, "prio": 3}], w)
-    names = [s["name"] for s, _ in cols]
-    lab = {"sym": "SYMBOL", "lo": "DAY LOW", "bar": "", "hi": "DAY HIGH", "pos": "POS%"}
-    lines = [head(*[(lab[s["name"]], cw, s["name"] in ("lo", "hi", "pos")) for s, cw in cols], width=w)]
-    for r in quote_rows(d):
-        lo, hi, px = r.get("day_low"), r.get("day_high"), r.get("price")
-        p = (px - lo) / (hi - lo) * 100 if all(isnum(x) for x in (lo, hi, px)) and hi > lo else None
-        cells = []
-        for s, cw in cols:
-            n = s["name"]
-            cells.append({"sym": lambda: (tx(trunc(r["symbol"], cw), "text", bold=True), cw), "lo": lambda: (tx(f_px(lo), "muted"), cw, True),
-                          "bar": lambda: (range_pos(px, lo, hi, cw), cw), "hi": lambda: (tx(f_px(hi), "muted"), cw, True),
-                          "pos": lambda: (tx(f_num(p, 0), "text"), cw, True)}[n]())
-        lines.append(row(w, *cells))
-    return lines
-
-
-def b_movers(F, w, ctx):
-    d = F["markets"]
-    rs = [r for r in quote_rows(d) if isnum(r.get("change_pct"))]
-    rs.sort(key=lambda r: -r["change_pct"])
-    adv = sum(1 for r in rs if r["change_pct"] > 0)
-    dec = sum(1 for r in rs if r["change_pct"] < 0)
-    bw = max(8, min(30, w - 30))
-    lines = [row(w, tx("ADV", "muted", dim=True), tx(str(adv), "up", bold=True), tx("DEC", "muted", dim=True), tx(str(dec), "down", bold=True),
-                 tx("FLAT", "muted", dim=True), tx(str(len(rs) - adv - dec), "text"))]
-    for tag, grp in (("UP", rs[:3]), ("DN", rs[::-1][:3])):
-        for i, r in enumerate(grp):
-            lines.append(row(w, (tx(tag if i == 0 else "", "muted", dim=True), 3), (tx(trunc(r["symbol"], 9), "text", bold=True), 9), (pct_text(r.get("change_pct")), 8, True),
-                             (diverging(r.get("change_pct"), 3.0, bw), bw)))
     return lines
 
 
@@ -1895,12 +1929,13 @@ def _nice_scale(x):
     return float(x)
 
 
-def pos_cols(w):
-    return layout_cols([
-        {"name": "sym", "w": 6, "prio": 9, "req": True}, {"name": "sh", "w": 7, "prio": 8}, {"name": "cost", "w": 10, "prio": 5},
-        {"name": "last", "w": 9, "prio": 6}, {"name": "val", "w": 10, "prio": 9, "req": True}, {"name": "pnl", "w": 10, "prio": 9, "req": True},
-        {"name": "pnlp", "w": 8, "prio": 9, "req": True}, {"name": "day", "w": 9, "prio": 4}, {"name": "dayp", "w": 7, "prio": 7},
-        {"name": "wt", "w": 5, "prio": 6}, {"name": "bar", "flex": (6, 18), "prio": 3}], w)
+def pos_cols(w, tgt=False):
+    specs = [{"name": "sym", "w": 6, "prio": 9, "req": True}, {"name": "sh", "w": 7, "prio": 8}, {"name": "avg", "w": 9, "prio": 1}, {"name": "cost", "w": 10, "prio": 6},
+             {"name": "last", "w": 9, "prio": 5.5}, {"name": "val", "w": 10, "prio": 9, "req": True}, {"name": "pnl", "w": 10, "prio": 9, "req": True},
+             {"name": "pnlp", "w": 8, "prio": 9, "req": True}, {"name": "day", "w": 9, "prio": 4}, {"name": "dayp", "w": 7, "prio": 7}, {"name": "wt", "w": 5, "prio": 6.5}]
+    if tgt:
+        specs += [{"name": "tgt", "w": 5, "prio": 3}, {"name": "drift", "w": 6, "prio": 5}]
+    return layout_cols(specs + [{"name": "bar", "flex": (6, 60), "prio": 2}], w)
 
 
 def _msg_lines(msg, w, role="warn"):
@@ -1919,9 +1954,12 @@ def b_pos_table(F, w, ctx):
     if rows is None:
         return _msg_lines(h.get("message") or "no holdings", w)
     t = d.get("totals") or {}
-    cols = pos_cols(w)
-    lab = {"sym": "SYM", "sh": "SHARES", "cost": "COST", "last": "LAST", "val": "VALUE", "pnl": "P&L$", "pnlp": "P&L%", "day": "DAY$", "dayp": "DAY%", "wt": "WT%", "bar": "WEIGHT"}
-    right = {"sh", "cost", "last", "val", "pnl", "pnlp", "day", "dayp", "wt"}
+    tw = (F.get("s1") or {}).get("target_weights") or {}
+    tw = {k: v for k, v in tw.items() if isnum(v)}
+    cols = pos_cols(w, bool(tw))
+    lab = {"sym": "SYM", "sh": "SHARES", "avg": "AVG", "cost": "COST", "last": "LAST", "val": "VALUE", "pnl": "P&L$", "pnlp": "P&L%", "day": "DAY$", "dayp": "DAY%", "wt": "WT%",
+           "tgt": "TGT%", "drift": "DRIFT", "bar": "WEIGHT"}
+    right = {"sh", "avg", "cost", "last", "val", "pnl", "pnlp", "day", "dayp", "wt", "tgt", "drift"}
     lines.append(head(*[(lab[s["name"]], cw, s["name"] in right) for s, cw in cols], width=w))
 
     def mk(r, total=False, cash=False):
@@ -1929,10 +1967,14 @@ def b_pos_table(F, w, ctx):
         for s, cw in cols:
             n = s["name"]
             b = total
+            sym = r.get("symbol")
+            tg = tw.get(sym) if sym else None
             if n == "sym":
                 c = tx("TOTAL" if total else ("CASH" if cash else r["symbol"]), "bright", bold=True)
             elif n == "sh":
                 c = tx("" if total or cash else f_qty(r.get("shares")), "text")
+            elif n == "avg":
+                c = tx(f_px(r["cost"] / r["shares"]) if not (total or cash) and isnum(r.get("cost")) and isnum(r.get("shares")) and r["shares"] else "", "muted")
             elif n == "cost":
                 c = tx("" if cash else f_px(r.get("cost")), "muted" if not total else "text", bold=b)
             elif n == "last":
@@ -1950,6 +1992,11 @@ def b_pos_table(F, w, ctx):
             elif n == "wt":
                 wv = r.get("weight_pct")
                 c = tx(f_num(wv, 1) if isnum(wv) else "", "text")
+            elif n == "tgt":
+                c = tx(f_num(tg * 100, 1) if isnum(tg) and not (total or cash) else "", "muted")
+            elif n == "drift":
+                wv = r.get("weight_pct")
+                c = tx(f_sgn((wv - tg * 100), 1) if isnum(tg) and isnum(wv) and not (total or cash) else "", "text")
             else:
                 wv = r.get("weight_pct")
                 c = bar(wv / 100 if isnum(wv) else None, cw, "accent") if not total and isnum(wv) else Text("")
@@ -1961,49 +2008,48 @@ def b_pos_table(F, w, ctx):
         lines.append(mk({"value": t["cash"], "weight_pct": (t["cash"] / t["value"] * 100) if t.get("value") else None}, cash=True))
     lines.append(mk({"value": t.get("value"), "cost": t.get("cost"), "pnl": t.get("pnl"), "pnl_pct": t.get("pnl_pct"),
                      "day_chg": t.get("day_chg"), "day_chg_pct": t.get("day_chg_pct"), "weight_pct": None}, total=True))
-    if h.get("entry_date"):
-        lines.append(cat((f"entry {h['entry_date']} │ cost = total USD basis │ day = vs prior close", "muted", False, True)))
     return lines
 
 
 def b_pos_s1(F, w, ctx):
     d = F["pos"]
     s = d.get("s1") or {}
+    lv = (F.get("s1") or {}).get("levels") or {}
     lines = []
     prov = [tx("PROVISIONAL", "warn", bold=True)] if s.get("provisional") else []
     lines.append(row(w, (tx("STATE", "muted", dim=True), 8), state_badge(s.get("state")), tx(f"@{s.get('state_as_of')}", "muted"), *prov,
                      tx("QQQ", "muted", dim=True), tx(f_px(s.get("qqq_last")), "text", bold=True)))
     lines.append(row(w, (tx("NEXT", "muted", dim=True), 8), tx(f"{s.get('next_check_weekday')} {s.get('next_check')}", "bright", bold=True), tx("16:15 ET", "muted"),
                      tx("fill", "muted", dim=True), tx(f"{s.get('fill_date')} open", "text")))
+    if isnum(lv.get("hi12")):
+        lines.append(row(w, (tx("12M HI", "muted", dim=True), 8), (tx(f_px(lv.get("hi12")), "text", bold=True), 9, True), (pct_text(lv.get("dd_pct")), 8, True), tx("QQQ drawdown", "muted", dim=True)))
     pos_usd = s.get("exit_dist_pos_usd")
+    dist = s.get("exit_dist_pct")
+    drole = "down" if isnum(dist) and dist < 2 else ("warn" if isnum(dist) and dist < 5 else sgn_role(dist))      # closeness to the line is the state, not the sign
     lines.append(row(w, (tx("EXIT", "muted", dim=True), 8), (tx(f_px(s.get("exit_line")), "down", bold=True), 9, True),
-                     (tx(f_pct(s.get("exit_dist_pct")), sgn_role(s.get("exit_dist_pct")), bold=True), 8, True),
+                     (tx(f_pct(dist), drole, bold=True), 8, True),
                      (tx(f"${f_px(s.get('exit_dist_usd'))}/sh", "text"), 9, True),
                      (tx(f"pos {'-' if pos_usd < 0 else '+'}${abs(pos_usd):,.0f} est", "warn") if isnum(pos_usd) else Text(""))))
-    dist = s.get("exit_dist_pct")
-    bw = max(10, min(60, w - 36))
-    role = "down" if isnum(dist) and dist < 2 else ("warn" if isnum(dist) and dist < 5 else "accent")
-    lines.append(row(w, (tx("BUFFER", "muted", dim=True), 8), (bar(dist / 25.0 if isnum(dist) else None, bw, role), bw), tx(f_lvl(dist, 1), "text", bold=True),
-                     tx("of 25% scale", "muted", dim=True)))
     pts = [(s.get("exit_line"), "✕" if not TH.ascii else "x", "down"), (s.get("reentry_line"), "▼" if not TH.ascii else "v", "warn"), (s.get("qqq_last"), "◆" if not TH.ascii else "*", "text")]
     vals = [p[0] for p in pts if isnum(p[0])]
     if vals:
+        bw = max(10, min(60, w - 36))
         pad = (max(vals) - min(vals)) * 0.04
         sc = level_scale(pts, bw, min(vals) - pad, max(vals) + pad)[0]
         lines.append(row(w, (tx("LEVELS", "muted", dim=True), 8), (sc, bw), tx("✕ exit  ▼ re-entry  ◆ QQQ" if not TH.ascii else "x exit  v re-entry  * QQQ", "muted", dim=True)))
     lines.append(row(w, (tx("RE-ENTRY", "muted", dim=True), 8), (tx(f_px(s.get("reentry_line")), "warn", bold=True), 9, True),
                      (tx(f_pct(s.get("reentry_dist_pct")), sgn_role(s.get("reentry_dist_pct"))), 8, True), tx("QQQ vs line", "muted", dim=True)))
+    hi, ex, cl = lv.get("hi12"), lv.get("exit_line"), lv.get("close")
+    frac = (hi - cl) / (hi - ex) if all(isnum(x) for x in (hi, ex, cl)) and hi > ex else None
+    if frac is not None:
+        bw = max(8, w - 22)
+        lines.append(row(w, (tx("DD→EXIT" if not TH.ascii else "DD>EXIT", "muted", dim=True), 8), (bar(frac, bw, "warn" if frac >= 0.75 else "accent"), bw), tx(f_lvl(frac * 100, 0), "text")))
     return lines
 
 
-def _dd_block(F, w, key, note):
-    d = F["pos"]
-    win = (d.get("drawdown") or {}).get(key) or {}
-    cols = layout_cols([{"name": "lab", "w": 4, "prio": 9, "req": True}, {"name": "ret", "w": 8, "prio": 9, "req": True}, {"name": "dd", "w": 8, "prio": 9, "req": True},
-                        {"name": "max", "w": 8, "prio": 8}, {"name": "bar", "flex": (9, 20), "prio": 4}], w)
-    lab = {"lab": "", "ret": "RET%", "dd": "DD%", "max": "MAXDD%", "bar": "RET"}
-    lines = [row(w, tx(f"from {win.get('start') or 'n/a'}", "bright", bold=True), tx(note, "muted", dim=True)),
-             head(*[(lab[s["name"]], cw, s["name"] in ("ret", "dd", "max")) for s, cw in cols], width=w)]
+def _dd_section(win, w, label, cols):
+    lab = {"lab": label, "ret": "RET%", "dd": "DD%", "max": "MAXDD%", "bar": "RET"}
+    lines = [head(*[(lab[s["name"]], cw, s["name"] in ("ret", "dd", "max")) for s, cw in cols], width=w)]
     rets = [(win.get(k) or {}).get("ret_pct") for k in ("pos", "QQQ", "SPY")]
     scale = _nice_scale(max([abs(x) for x in rets if isnum(x)] + [1]))
     for name, k in (("POS", "pos"), ("QQQ", "QQQ"), ("SPY", "SPY")):
@@ -2012,7 +2058,7 @@ def _dd_block(F, w, key, note):
         for s, cw in cols:
             n = s["name"]
             if n == "lab":
-                c = tx(name, "bright", bold=True)
+                c = tx("  " + name, "bright", bold=True)
             elif n == "ret":
                 c = tx(f_pct(x and x.get("ret_pct")), sgn_role(x and x.get("ret_pct")), bold=True)
             elif n == "dd":
@@ -2023,18 +2069,23 @@ def _dd_block(F, w, key, note):
                 c = diverging(x and x.get("ret_pct"), scale, cw)
             cells.append((c, cw, n in ("ret", "dd", "max")))
         lines.append(row(w, *cells))
-    for name, k in (("QQQ", "gap_vs_qqq_pts"), ("SPY", "gap_vs_spy_pts")):
-        g = win.get(k)
-        lines.append(row(w, (tx("GAP", "muted", dim=True), 4), (tx(f_sgn(g), sgn_role(g), bold=True), 8, True), tx(f"pts vs {name}", "muted", dim=True)))
+    gq, gs = win.get("gap_vs_qqq_pts"), win.get("gap_vs_spy_pts")
+    lines.append(row(w, (tx("  GAP", "muted", dim=True), 6), (tx(f_sgn(gq), sgn_role(gq), bold=True), 7, True), tx("pts vs QQQ", "muted", dim=True),
+                     (tx(f_sgn(gs), sgn_role(gs), bold=True), 7, True), tx("pts vs SPY", "muted", dim=True)))
     return lines
 
 
-def b_dd_entry(F, w, ctx):
-    return _dd_block(F, w, "since_entry", "entry open; pos from cost")
-
-
-def b_dd_1y(F, w, ctx):
-    return _dd_block(F, w, "trailing_1y", "pos = current shares replayed")
+def b_pos_dd(F, w, ctx):
+    """Position vs QQQ and SPY over two windows (since entry; trailing 1y with today's shares replayed)."""
+    dd = F["pos"].get("drawdown") or {}
+    secs = [(dd.get(key) or {}, f"{name} {(dd.get(key) or {}).get('start') or 'n/a'}{note}") for key, name, note in (("since_entry", "ENTRY", ""), ("trailing_1y", "1Y", " REPLAY"))]
+    lw = max(16, *(len(lb) for _, lb in secs))
+    cols = layout_cols([{"name": "lab", "w": lw, "prio": 9, "req": True}, {"name": "ret", "w": 8, "prio": 9, "req": True}, {"name": "dd", "w": 8, "prio": 9, "req": True},
+                        {"name": "max", "w": 8, "prio": 8}, {"name": "bar", "flex": (9, 40), "prio": 4}], w)
+    out = []
+    for win, label in secs:
+        out += _dd_section(win, w, label, cols)
+    return out
 
 
 def b_pos_chart(F, w, ctx):
@@ -2112,9 +2163,10 @@ def b_chart(F, w, ctx):
         t = Text.from_ansi(ln)
         t.no_wrap, t.overflow = True, "crop"
         lines.append(t)
-    t = Text.from_ansi(ch.legend)
-    t.no_wrap, t.overflow = True, "crop"
-    lines.append(t)
+    if sma:                                                        # a legend only earns its line when overlays need decoding
+        t = Text.from_ansi(ch.legend)
+        t.no_wrap, t.overflow = True, "crop"
+        lines.append(t)
     ro = ch.readout if ch.readout else chartkit.readout(bars, -1, interval=iv, sma=sma, sma_history=warm)
     lines += _readout_lines(ro, w)
     syms = watch_syms(F)
@@ -2126,10 +2178,12 @@ def b_chart(F, w, ctx):
 
 def b_tape(F, w, ctx):
     d = F["markets"]
-    want = ("SPY", "QQQ", "^VIX", "BTC-USD")
+    want = ("QQQ", "QLD", "SPY", "^VIX")
     items = []
-    for r in quote_rows(d):
-        if r["symbol"] in want:
+    by = {r["symbol"]: r for r in quote_rows(d)}
+    for sym in want:
+        r = by.get(sym)
+        if r:
             items.append(cat((r["symbol"], "bright", True), " ", (f_px(r.get("price")), "text"), " ", pct_text(r.get("change_pct"))))
     return flow(items, w) or [tx("n/a", "muted")]
 
@@ -2149,8 +2203,12 @@ def b_s1_gauge(F, w, ctx, full=False):
     d = F["s1"]
     lv = d.get("levels") or {}
     dc = d.get("data_check") or {}
-    lines = [row(w, tx("STATE", "muted", dim=True), state_badge(d.get("state")), tx(f"@{d.get('state_date')}", "muted"),
-                 tx("AS-IF", "muted", dim=True), state_badge(d.get("state_asif")), tx("DATA CHECK", "muted", dim=True), status_badge(dc.get("status", "n/a")))]
+    st1 = [state_badge(d.get("state")), tx(f"@{d.get('state_date')}", "muted")]
+    if d.get("state_asif") not in (None, d.get("state")):
+        st1 += [tx("AS-IF", "muted", dim=True), state_badge(d.get("state_asif"))]
+    if not full:                                                  # the S1 tab shows the check in its own panel
+        st1 += [tx("DATA CHECK", "muted", dim=True), status_badge(dc.get("status", "n/a"))]
+    lines = [row(w, tx("STATE", "muted", dim=True), *st1)]
     lines.append(s1_scale(lv, w))
     lg = tx("✕ exit  ▲ 12m high  ▼ re-entry  ◆ QQQ" if not TH.ascii else "x exit  ^ 12m high  v re-entry  * QQQ", "muted", dim=True)
     lines.append(lg)
@@ -2164,49 +2222,35 @@ def b_s1_gauge(F, w, ctx, full=False):
     bw = max(8, w - 22)
     lines.append(row(w, (tx("DD→EXIT", "muted", dim=True) if not TH.ascii else tx("DD>EXIT", "muted", dim=True), 9),
                      (bar(frac, bw, "warn" if (frac or 0) >= 0.75 else "accent"), bw), tx(f_lvl(frac * 100 if frac is not None else None, 0), "text")))
-    if full:
-        cf = d.get("confirmed_levels") or {}
-        lines.append(row(w, (tx("CONFIRMED", "muted", dim=True), 9), (tx(f_px(cf.get("close")), "text"), 9, True), tx(cf.get("date", "n/a"), "muted"), tx("DD", "muted", dim=True), pct_text(cf.get("dd_pct"))))
-        lines.append(row(w, (tx("", ), 9), (tx("exit away", "muted", dim=True), 9, True), pct_text(cf.get("drop_to_exit_pct")), tx("re-entry away", "muted", dim=True), pct_text(cf.get("rise_to_reentry_pct"))))
-        tw = d.get("target_weights") or {}
-        lines.append(row(w, (tx("WEIGHTS", "muted", dim=True), 9), *[tx(f"{k} {v * 100:.0f}%", "text") for k, v in tw.items()]))
     return lines
 
 
 def b_s1_next(F, w, ctx):
     d = F["s1"]
     nc = d.get("next_check") or {}
+    dc = d.get("data_check") or {}
     lines = [row(w, (tx("NEXT CHECK", "muted", dim=True), 11), tx(f"{nc.get('date')} {nc.get('weekday')}", "bright", bold=True), tx(f"after {nc.get('after_et')} ET", "muted"),
                  tx("EARLY CLOSE", "warn") if nc.get("early_close") else Text(""), tx("DUE NOW", "down", bold=True) if nc.get("due_now") else Text(""))]
     lines.append(row(w, (tx("COUNTDOWN", "muted", dim=True), 11), tx(f"{nc.get('calendar_days')}d", "text", bold=True), tx(f"{nc.get('sessions')} sessions", "muted"),
                      tx("FILL", "muted", dim=True), tx(f"{nc.get('fill_date')} {nc.get('fill_weekday')} {nc.get('fill_at')}", "text")))
-    try:
-        a = dt.date.fromisoformat(d.get("state_date"))
-        b = dt.date.fromisoformat(nc.get("date"))
-        c = ctx.now.astimezone(ET_TZ).date()
-        frac = (c - a).days / (b - a).days
-    except Exception:
-        frac = None
-    bw = max(8, w - 22)
-    lines.append(row(w, (tx("CYCLE", "muted", dim=True), 11), (bar(frac, bw, "bright"), bw), tx(f_lvl(frac * 100 if frac is not None else None, 0), "text")))
+    tw = [(k, v) for k, v in (d.get("target_weights") or {}).items() if isnum(v) and v]
+    if tw:
+        lines.append(row(w, (tx("WEIGHTS", "muted", dim=True), 11), *[tx(f"{k} {v * 100:.0f}%", "text") for k, v in tw]))
     me = d.get("month_ends") or []
     if me:
         vals = [x[1] for x in me]
         sw = len(vals)
         lines.append(row(w, (tx("MONTH-ENDS", "muted", dim=True), 11), (sparkline(vals, sw), sw),
                          tx(f"{me[0][0][5:7]}/{me[0][0][2:4]} {f_px(vals[0])}", "muted"), tx("→", "muted"), tx(f"{me[-1][0][5:7]}-{me[-1][0][8:10]} {f_px(vals[-1])}", "text")))
-    return lines
-
-
-def b_datacheck(F, w, ctx):
-    d = F["s1"]
-    dc = d.get("data_check") or {}
-    lines = [row(w, tx("STATUS", "muted", dim=True), status_badge(dc.get("status", "n/a")), tx(f"bar {dc.get('bar_state')}", "muted"), tx(f"latest {dc.get('latest_bar')}", "muted"),
-                 tx(f"tol ${dc.get('tolerance_usd')}", "muted"))]
-    items = []
-    for name, sr in (dc.get("sources") or {}).items():
-        st = str(sr.get("status", "n/a")).upper()
-        items.append(cat((name + " ", "muted"), status_badge(st), (f" n={sr.get('n_compared')} Δmax {sr.get('max_abs_diff')}", "muted")))
+    cf = d.get("confirmed_levels") or {}
+    if d.get("provisional") and cf:                               # only while the month is provisional do confirmed and as-if levels differ
+        lines.append(row(w, (tx("CONFIRMED", "muted", dim=True), 11), (tx(f_px(cf.get("close")), "text"), 9, True), tx(cf.get("date", "n/a"), "muted"), tx("DD", "muted", dim=True), pct_text(cf.get("dd_pct"))))
+        lines.append(row(w, (tx("", ), 11), tx("exit away", "muted", dim=True), pct_text(cf.get("drop_to_exit_pct")), tx("re-entry away", "muted", dim=True), pct_text(cf.get("rise_to_reentry_pct"))))
+    srcs = dc.get("sources") or {}
+    bad = [(n, sr) for n, sr in srcs.items() if str(sr.get("status", "")).upper() != "OK"]
+    lines.append(row(w, (tx("DATA CHECK", "muted", dim=True), 11), status_badge(dc.get("status", "n/a")), tx(f"bar {dc.get('bar_state')}", "muted"), tx(f"latest {dc.get('latest_bar')}", "muted"),
+                     tx(f"{len(srcs) - len(bad)}/{len(srcs)} sources OK", "muted") if srcs else Text("")))
+    items = [cat((n + " ", "muted"), status_badge(str(sr.get("status", "n/a")).upper()), (f" n={sr.get('n_compared')} Δmax {sr.get('max_abs_diff')}", "muted")) for n, sr in bad]
     lines += flow(items, w)
     for k in ("mismatches", "issues"):
         for x in dc.get(k) or []:
@@ -2216,7 +2260,7 @@ def b_datacheck(F, w, ctx):
 
 def b_arms(F, w, ctx):
     d = F["arms"]
-    cols = layout_cols([{"name": "arm", "w": 3, "prio": 9, "req": True}, {"name": "name", "flex": (8, 24), "prio": 6}, {"name": "state", "w": 6, "prio": 8},
+    cols = layout_cols([{"name": "arm", "w": 3, "prio": 9, "req": True}, {"name": "name", "flex": (8, 40), "prio": 6}, {"name": "state", "w": 6, "prio": 8},
                         {"name": "eq", "w": 11, "prio": 9, "req": True}, {"name": "since", "w": 8, "prio": 8}, {"name": "qqq", "w": 8, "prio": 5},
                         {"name": "xs", "w": 8, "prio": 9, "req": True}, {"name": "bar", "flex": (8, 31), "prio": 2}, {"name": "stale", "w": 5, "prio": 1}], w)
     lab = {"arm": "ARM", "name": "NAME", "state": "STATE", "eq": "EQUITY", "since": "SINCE", "qqq": "QQQ", "xs": "EXCESS", "bar": "◂ -5pt 0 +5pt ▸" if not TH.ascii else "-5 0 +5", "stale": ""}
@@ -2231,68 +2275,71 @@ def b_arms(F, w, ctx):
                           "bar": lambda: (diverging(a.get("excess_vs_qqq_pt"), 5.0, cw), cw),
                           "stale": lambda: (tx("STALE", "down", bold=True) if a.get("stale") else Text(""), cw)}[n]())
         lines.append(row(w, *cells))
-    lines += note_lines(f"ledger {d.get('ledger_status')} │ latest check {d.get('latest_check')} │ start {d.get('start_date')} │ price-only, pre-fill marks", w)
+    ls = d.get("ledger_status")
+    lines += note_lines(("" if ls in (None, "on schedule") else f"ledger {ls} │ ") + f"start {d.get('start_date')} │ price-only, pre-fill marks", w)
     return lines
 
 
 # ---------- MACRO
 def b_curve(F, w, ctx):
     d = F["rates"]
-    cv = d.get("curve", [])
-    bw = max(8, min(22, w - 56))
-    dw = 9
-    lines = [head(("TENOR", 5), ("YIELD", 7, True), ("", bw), ("1M AGO", 7, True), ("Δ1M", 7, True), ("1Y AGO", 7, True), ("Δ1Y", 7, True), ("Δ1Y bar", dw), width=w)]
+    cv = [c for c in d.get("curve", []) if c.get("tenor") not in ("3y", "7y")]          # the two points nobody trades off
+    cols = layout_cols([{"name": "ten", "w": 5, "prio": 9, "req": True}, {"name": "y", "w": 7, "prio": 9, "req": True}, {"name": "bar", "flex": (8, 50), "prio": 3},
+                        {"name": "m1", "w": 7, "prio": 2}, {"name": "d1m", "w": 7, "prio": 6}, {"name": "y1", "w": 7, "prio": 1}, {"name": "d1y", "w": 7, "prio": 8},
+                        {"name": "db", "flex": (9, 30), "prio": 4}], w)
+    lab = {"ten": "TENOR", "y": "YIELD", "bar": "", "m1": "1M AGO", "d1m": "Δ1M", "y1": "1Y AGO", "d1y": "Δ1Y", "db": "Δ1Y bar"}
+    right = {"y", "m1", "d1m", "y1", "d1y"}
+    lines = [head(*[(lab[s_["name"]], cw, s_["name"] in right) for s_, cw in cols], width=w)]
     top = max([c["latest"] for c in cv if isnum(c.get("latest"))] + [6.0])
     for c in cv:
-        lines.append(row(w, (tx(c["tenor"], "bright", bold=True), 5), (tx(f_yld(c.get("latest")), "text", bold=True), 7, True),
-                         (bar(c["latest"] / top if isnum(c.get("latest")) else None, bw, "accent"), bw),
-                         (tx(f_yld(c.get("1m")), "muted"), 7, True), (tx(f_bp(c.get("chg_1m_bp")), sgn_role(c.get("chg_1m_bp"))), 7, True),
-                         (tx(f_yld(c.get("1y")), "muted"), 7, True), (tx(f_bp(c.get("chg_1y_bp")), sgn_role(c.get("chg_1y_bp"))), 7, True),
-                         (diverging(c.get("chg_1y_bp"), 150.0, dw), dw)))
-    lines.append(cat((f"bar scale 0..{top:.0f}% │ Δ1Y bar ±150bp │ compare dates 1m {d.get('actual_dates', {}).get('1m')} 1y {d.get('actual_dates', {}).get('1y')}", "muted", False, True)))
+        cells = []
+        for s_, cw in cols:
+            n = s_["name"]
+            cells.append({"ten": lambda: (tx(c["tenor"], "bright", bold=True), cw), "y": lambda: (tx(f_yld(c.get("latest")), "text", bold=True), cw, True),
+                          "bar": lambda: (bar(c["latest"] / top if isnum(c.get("latest")) else None, cw, "accent"), cw),
+                          "m1": lambda: (tx(f_yld(c.get("1m")), "muted"), cw, True), "d1m": lambda: (tx(f_bp(c.get("chg_1m_bp")), sgn_role(c.get("chg_1m_bp"))), cw, True),
+                          "y1": lambda: (tx(f_yld(c.get("1y")), "muted"), cw, True), "d1y": lambda: (tx(f_bp(c.get("chg_1y_bp")), sgn_role(c.get("chg_1y_bp"))), cw, True),
+                          "db": lambda: (diverging(c.get("chg_1y_bp"), 150.0, cw), cw)}[n]())
+        lines.append(row(w, *cells))
+    ad = d.get("actual_dates") or {}
+    lines.append(cat((f"Δ vs 1m {ad.get('1m')} │ 1y {ad.get('1y')}", "muted", False, True)))
     return lines
 
 
-def b_spreads(F, w, ctx):
+def b_macro_snap(F, w, ctx):
+    """Spreads, policy / credit and the four market drivers in one table (level, change, as-of per row)."""
     d = F["macro"]
+    cols = layout_cols([{"name": "lab", "w": 15, "prio": 9, "req": True}, {"name": "lv", "w": 9, "prio": 9, "req": True}, {"name": "chg", "w": 8, "prio": 9, "req": True},
+                        {"name": "bar", "flex": (8, 40), "prio": 3}, {"name": "asof", "w": 10, "prio": 7}], w)
     sp = d.get("spreads") or {}
-    bw = max(9, w - 30)
-    lines = []
+    items = []                                                   # (label, level text, change text, bar, as_of, stale, flag)
     for k in ("2s10s", "3m10y"):
-        s = sp.get(k)
-        if not s:
-            continue
-        lines.append(row(w, (tx(k, "bright", bold=True), 6), (tx(f_bp(s.get("bp")), sgn_role(s.get("bp")), bold=True), 7, True),
-                         (diverging(s.get("bp"), 100.0, bw), bw), tx(f"Δ{f_bp(s.get('chg_bp'))}", sgn_role(s.get("chg_bp")))))
-        lines.append(cat(("      ", ), (f"as of {s.get('as_of')}", "muted", False, True), ("  inverted" if isnum(s.get("bp")) and s["bp"] < 0 else "", "warn")))
-    lines.append(cat((f"bar scale ±100bp", "muted", False, True)))
-    return lines
-
-
-def b_macro_mkts(F, w, ctx):
-    d = F["macro"]
-    bw = max(9, min(28, w - 52))
-    lines = [head(("", 9), ("LEVEL", 10, True), ("CHG%", 8, True), (("◂ -3% 0 +3% ▸" if not TH.ascii else "-3% 0 +3%") if bw >= 13 else "±3%", bw), ("AS OF", 10), width=w)]
-    for m in d.get("markets", []):
-        stale = tx("STALE", "down", bold=True) if m.get("stale") else Text("")
-        lines.append(row(w, (tx(trunc(m["label"], 9), "bright", bold=True), 9), (tx(f_px(m.get("value")), "text"), 10, True), (pct_text(m.get("chg_pct")), 8, True),
-                         (diverging(m.get("chg_pct"), 3.0, bw), bw), (tx(m.get("as_of") or "n/a", "muted"), 10), stale))
-    return lines
-
-
-def b_macro_rates(F, w, ctx):
-    d = F["macro"]
-    bw = max(8, min(30, w - 56))
-    lines = [head(("", 17), ("LEVEL", 7, True), ("Δbp", 6, True), ("", bw), ("AS OF", 10), width=w)]
+        s_ = sp.get(k)
+        if s_:
+            items.append((k, tx(f_bp(s_.get("bp")), sgn_role(s_.get("bp")), bold=True), tx(f"Δ{f_bp(s_.get('chg_bp'))}", sgn_role(s_.get("chg_bp"))),
+                          lambda cw, s_=s_: diverging(s_.get("bp"), 100.0, cw), s_.get("as_of"), False, "inverted" if isnum(s_.get("bp")) and s_["bp"] < 0 else ""))
     for r in d.get("rates_other", []):
         scale = 10.0 if r["key"] == "hy_oas" else 6.0
-        lines.append(row(w, (tx(trunc(r["label"], 17), "bright"), 17), (tx(f_yld(r.get("value")), "text", bold=True), 7, True),
-                         (tx(f_bp(r.get("chg_bp")), sgn_role(r.get("chg_bp"))), 6, True), (bar(r["value"] / scale if isnum(r.get("value")) else None, bw, "accent"), bw),
-                         (tx(r.get("as_of") or "n/a", "muted"), 10), tx("STALE", "down", bold=True) if r.get("stale") else Text("")))
-    fg = d.get("fear_greed")
-    if fg:
-        lines.append(row(w, (tx("Fear&Greed", "bright"), 17), (tx(f_int(fg.get("value")), "text", bold=True), 7, True), (tx("", ), 6), (pct_gauge(fg.get("value"), bw), bw),
-                         (tx(fg.get("as_of") or "n/a", "muted"), 10), tx(f"{fg.get('label')} ({fg.get('index')})", "muted")))
+        items.append((r["label"], tx(f_yld(r.get("value")), "text", bold=True), tx(f"Δ{f_bp(r.get('chg_bp'))}", sgn_role(r.get("chg_bp"))),
+                      lambda cw, r=r, scale=scale: bar(r["value"] / scale if isnum(r.get("value")) else None, cw, "accent"), r.get("as_of"), r.get("stale"), ""))
+    for m in d.get("markets", []):
+        if m.get("key") == "btc":
+            continue                                             # in the watchlist; not a driver for QQQ / QLD
+        items.append((m["label"], tx(f_px(m.get("value")), "text", bold=True), pct_text(m.get("chg_pct")),
+                      lambda cw, m=m: diverging(m.get("chg_pct"), 3.0, cw), m.get("as_of"), m.get("stale"), ""))
+    lab = {"lab": "", "lv": "LEVEL", "chg": "CHG", "bar": "", "asof": "AS OF"}
+    lines = [head(*[(lab[s_["name"]], cw, s_["name"] in ("lv", "chg")) for s_, cw in cols], width=w)]
+    for label, lv, chg, barf, asof, stale, flag in items:
+        cells = []
+        for s_, cw in cols:
+            n = s_["name"]
+            cells.append({"lab": lambda: (tx(trunc(label, cw), "bright"), cw), "lv": lambda: (lv, cw, True), "chg": lambda: (chg, cw, True),
+                          "bar": lambda: (barf(cw), cw), "asof": lambda: (tx(asof or "n/a", "muted"), cw)}[n]())
+        if stale:
+            cells.append(tx("STALE", "down", bold=True))
+        if flag:
+            cells.append(tx(flag, "warn"))
+        lines.append(row(w, *cells))
     return lines
 
 
@@ -2302,16 +2349,24 @@ GRP = {"AssetMgr": "AM", "LevFunds": "LF", "MgdMoney": "MM", "Prod/Merc": "PM", 
 
 def b_cftc(F, w, ctx):
     d = F["cftc"]
-    gw = max(6, min(24, (w - 38) // 2))
+    gw = max(6, min(44, (w - 38) // 2))
     lines = [head(("CONTRACT", 18), ("GROUP PERCENTILE (3Y, 0-100)", 0), width=w)]
+    others = []
     for c in d.get("contracts", []):
+        if c["label"] not in CFTC_CORE:                       # the rest only when a group is at an extreme (>=90 or <=10)
+            ex = [g for g in c.get("groups", []) if isnum(g.get("pctile_3y")) and (g["pctile_3y"] >= 90 or g["pctile_3y"] <= 10)]
+            if ex:
+                others.append(cat((trunc(c["label"], 14), "text"), *[x for g in ex for x in ((" " + GRP.get(g["group"], g["group"][:2]) + " ", "muted"), _cftc_pct(g["pctile_3y"]))]))
+            continue
         parts = [(tx(trunc(c["label"], 18), "text"), 18)]
         for g in c.get("groups", []):
             p = g.get("pctile_3y")
             tag = GRP.get(g["group"], g["group"][:2])
-            parts += [(tx(tag, "muted"), 2), (pct_gauge(p, gw), gw), (tx(f_num(p, 0) if isnum(p) else "n/a", "pink" if isnum(p) and p >= 90 else ("warn" if isnum(p) and p <= 10 else "text"), bold=isnum(p) and (p >= 90 or p <= 10)), 4, True)]
+            parts += [(tx(tag, "muted"), 2), (pct_gauge(p, gw), gw), (_cftc_pct(p), 4, True)]
         lines.append(row(w, *parts))
-    lines += note_lines(f"report {d.get('report_date')} │ released ~{(d.get('release_est') or '')[:10]} │ next {d.get('next_report_date')} (rel {(d.get('next_release_est') or '')[:10]}) │ ≥90 / ≤10 highlighted", w)
+    if others:
+        lines += flow([tx("OTHER EXTREMES", "muted", dim=True)] + others, w, sep="   ")
+    lines += note_lines(f"next report {d.get('next_report_date')} (release {(d.get('next_release_est') or '')[:10]})", w)
     return lines
 
 
@@ -2327,7 +2382,6 @@ def b_short(F, w, ctx):
         hist = [h["short_ratio_pct"] for h in reversed(t.get("history", []))]
         lines.append(row(w, (tx(t["ticker"], "bright", bold=True), 7), (tx(f_lvl(l.get("short_ratio_pct"), 1), "text", bold=True), 7, True),
                          (bar(l["short_ratio_pct"] / 100.0 if isnum(l.get("short_ratio_pct")) else None, bw, "accent"), bw), (sparkline(hist, 5), 5), (tx(l.get("date") or "n/a", "muted"), 10)))
-    lines.append(cat(("SHORT VOL ÷ TOTAL VOL (FINRA daily) │ NOT SHORT INTEREST", "muted", False, True)))
     return lines
 
 
@@ -2338,23 +2392,18 @@ def b_insider(F, w, ctx):
     buy, sell = s.get("open_mkt_buy_value"), s.get("open_mkt_sell_value")
     top = max([x for x in (buy, sell) if isnum(x)] + [1])
     bw = max(8, min(30, w - 36))
-    lines = [row(w, tx(d.get("ticker", ctx.insider), "bright", bold=True), tx(f"{s.get('window_days')}d", "muted"), tx(f"{s.get('filings_scanned')} filings", "muted"), tx(f"as of {d.get('as_of')}", "muted"))]
+    lines = [row(w, tx(f"{s.get('window_days')}d", "muted"), tx(f"{s.get('filings_scanned')} filings", "muted"), tx("open-market", "muted", dim=True))]
     lines.append(row(w, (tx("BUY", "up", bold=True), 5), (bar(buy / top if isnum(buy) else None, bw, "up"), bw), (tx(f_big(buy), "text"), 10, True), tx(f"n={s.get('buy_count')}", "muted")))
     lines.append(row(w, (tx("SELL", "down", bold=True), 5), (bar(sell / top if isnum(sell) else None, bw, "down"), bw), (tx(f_big(sell), "text"), 10, True), tx(f"n={s.get('sell_count')}", "muted")))
     lines.append(row(w, (tx("NET", "muted", dim=True), 5), (tx(f_big(s.get("net_value")), sgn_role(s.get("net_value")), bold=True), 10), tx(f"10b5-1 sells {f_big(s.get('open_mkt_sell_value_10b5_1'))} ({s.get('sell_count_10b5_1')})", "muted")))
-    for x in (s.get("sellers") or [])[:3]:
-        if isinstance(x, dict):
-            lines.append(row(w, (tx(trunc(str(x.get("insider") or x.get("name") or x), 24), "text"), 24), tx(f_big(x.get("value")), "down")))
-        else:
-            lines.append(row(w, tx("seller", "muted", dim=True), tx(trunc(str(x), w - 8), "text")))
     return lines
 
 
 def b_congress(F, w, ctx):
     d = F["congress"]
-    trades = (d.get("trades") or [])[:9]
+    trades = (d.get("trades") or [])[:12]
     aw = max([len(str(t.get("amount") or "n/a")) for t in trades] + [6])
-    cols = layout_cols([{"name": "date", "w": 10, "prio": 3}, {"name": "member", "flex": (10, 18), "prio": 6}, {"name": "tkr", "w": 6, "prio": 9, "req": True},
+    cols = layout_cols([{"name": "date", "w": 10, "prio": 3}, {"name": "member", "flex": (10, 24), "prio": 6}, {"name": "tkr", "w": 6, "prio": 9, "req": True},
                         {"name": "type", "w": 7, "prio": 8}, {"name": "amt", "w": aw, "prio": 9, "req": True}, {"name": "delay", "w": 5, "prio": 7},
                         {"name": "late", "w": 4, "prio": 2}], w)
     lab = {"date": "TX DATE", "member": "MEMBER", "tkr": "TKR", "type": "TYPE", "amt": "AMOUNT", "delay": "DELAY", "late": ""}
@@ -2372,7 +2421,8 @@ def b_congress(F, w, ctx):
                  "late": lambda: (tx("LATE", "warn", bold=True) if t.get("late") else Text(""), cw)}[n]()
             cells.append(c)
         lines.append(row(w, *cells))
-    lines += note_lines(f"{d.get('trades_total')} trades │ {d.get('parse_failures')} unparsed │ latest {d.get('latest_trade_date')} │ (p)=partial", w)
+    note = f"latest {d.get('latest_trade_date')}" + (f" │ {d.get('parse_failures')} unparsed" if d.get("parse_failures") else "")
+    lines += note_lines(note, w)
     return lines
 
 
@@ -2389,6 +2439,8 @@ def b_13f(F, w, ctx):
         pc = p.get("shares_change_pct")
         role = {"new": "up", "added": "up", "reduced": "down", "trimmed": "down"}.get(ch, "muted")
         chs = ch if not isnum(pc) or ch in ("unchanged", "new") else f"{ch} {pc:+.1f}%"
+        if ch == "unchanged":
+            chs = "-" if TH.ascii else "·"                                              # no change is the common case: say it with one dot, not a word
         cells = []
         for s_, cw in cols:
             n = s_["name"]
@@ -2427,18 +2479,25 @@ def b_track(F, w, ctx):
 def b_scorecard(F, w, ctx):
     d = F["scorecard"]
     rows = [r for r in d.get("rows", []) if r.get("symbol") == ctx.sym]
-    lines = [row(w, tx(f"{d.get('n_pass')} of {d.get('n_trials')} passed", "bright", bold=True), tx(f"~{d.get('expected_by_chance')} by chance", "muted"),
-                 tx(f"Bonferroni survivors: {len(d.get('passed_bonferroni') or [])}", "muted"))]
-    lines.append(head(("SIGNAL", 10), ("UNSEEN XS", 10, True), ("VS B&H", 8, True), ("IN MKT", 7, True), ("p", 7, True), ("p BONF", 7, True), ("VERDICT", 8), width=w))
+    bl = d.get("bottom_line") or f"{d.get('n_pass')} of {d.get('n_trials')} trials passed (about {d.get('expected_by_chance')} expected by chance)"
+    lines = [cat((x, "text" if i == 0 else "muted")) for i, x in enumerate(textwrap.wrap(bl, max(10, w)))]
+    cols = layout_cols([{"name": "sig", "w": 10, "prio": 9, "req": True}, {"name": "xs", "w": 10, "prio": 9, "req": True}, {"name": "bh", "w": 8, "prio": 5},
+                        {"name": "inm", "w": 7, "prio": 2}, {"name": "p", "w": 7, "prio": 8}, {"name": "pb", "w": 7, "prio": 4}, {"name": "v", "w": 8, "prio": 9, "req": True}], w)
+    lab = {"sig": "SIGNAL", "xs": "UNSEEN XS", "bh": "VS B&H", "inm": "IN MKT", "p": "p", "pb": "p BONF", "v": "VERDICT"}
+    lines.append(head(*[(lab[s_["name"]], cw, s_["name"] not in ("sig", "v")) for s_, cw in cols], width=w))
     for r in rows:
         v = r.get("verdict")
-        lines.append(row(w, (tx(r["signal"], "text"), 10), (tx(f_pct(r.get("unseen_excess_pt"), 2), sgn_role(r.get("unseen_excess_pt"))), 10, True),
-                         (tx(f_pct(r.get("unseen_excess_vs_buyhold_pt"), 2), sgn_role(r.get("unseen_excess_vs_buyhold_pt"))), 8, True),
-                         (tx(f_lvl(r.get("time_in_market_pct"), 0), "muted"), 7, True), (tx(f_num(r.get("p"), 3), "text"), 7, True), (tx(f_num(r.get("p_bonferroni"), 3), "muted"), 7, True),
-                         (tx(str(v), "up" if v == "PASS" else "muted", bold=(v == "PASS")), 8)))
+        cells = []
+        for s_, cw in cols:
+            n = s_["name"]
+            cells.append({"sig": lambda: (tx(r["signal"], "text"), cw), "xs": lambda: (tx(f_pct(r.get("unseen_excess_pt"), 2), sgn_role(r.get("unseen_excess_pt"))), cw, True),
+                          "bh": lambda: (tx(f_pct(r.get("unseen_excess_vs_buyhold_pt"), 2), sgn_role(r.get("unseen_excess_vs_buyhold_pt"))), cw, True),
+                          "inm": lambda: (tx(f_lvl(r.get("time_in_market_pct"), 0), "muted"), cw, True), "p": lambda: (tx(f_num(r.get("p"), 3), "text"), cw, True),
+                          "pb": lambda: (tx(f_num(r.get("p_bonferroni"), 3), "muted"), cw, True),
+                          "v": lambda: (tx(str(v), "up" if v == "PASS" else "muted", bold=(v == "PASS")), cw)}[n]())
+        lines.append(row(w, *cells))
     if not rows:
         lines.append(cat((f"no scorecard rows for {ctx.sym} (battery covers: {', '.join(sorted({r['symbol'] for r in d.get('rows', [])}))})", "muted")))
-    lines.append(cat((trunc(d.get("bottom_line") or "", w), "muted", False, True)))
     return lines
 
 
@@ -2559,32 +2618,36 @@ def b_acc_track(F, w, ctx):
         tr = d.get("track_record") or {}
         vm, _ = policy_of(d, "vol")
         tm, _ = policy_of(d, "tails")
-        lines.append(row(w, tx(sym, "bright", bold=True), tx(f"n={tr.get('n')} origins", "muted"), tx(f"{tr.get('first_origin')}..{tr.get('last_origin')}", "muted"), mode_badge("vol", vm), mode_badge("tails", tm)))
+        lines.append(row(w, tx(sym, "bright", bold=True), tx(f"n={tr.get('n')}", "muted"), tx(f"{tr.get('first_origin')}..{tr.get('last_origin')}", "muted"), mode_badge("vol", vm), mode_badge("tails", tm)))
         for k, nom, lab in (("coverage_90_pct", 90.0, "COV 90"), ("coverage_50_pct", 50.0, "COV 50")):
             v = tr.get(k)
-            lines.append(row(w, (tx(lab, "muted", dim=True), 7), (tx(f_lvl(v, 1), "text", bold=True), 7, True), (range_pos(v, 0, 100, bw, "pink") if False else bar(v / 100 if isnum(v) else None, bw, "accent"), bw), tx(f"nominal {nom:.0f}", "muted")))
+            lines.append(row(w, (tx(lab, "muted", dim=True), 7), (tx(f_lvl(v, 1), "text", bold=True), 7, True), (bar(v / 100 if isnum(v) else None, bw, "accent"), bw), tx(f"nominal {nom:.0f}", "muted")))
         ci = tr.get("vol_skill_ci_pct") or [None, None]
-        lines.append(row(w, (tx("VOL SKILL", "muted", dim=True), 10), tx(f_lvl(tr.get("vol_skill_pct"), 1), "text", bold=True), tx(f"CI [{f_num(ci[0], 1)}, {f_num(ci[1], 1)}]", "muted")))
+        lines.append(row(w, (tx("VOL SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("vol_skill_pct"), 1), "text", bold=True), tx(f"CI [{f_num(ci[0], 1)}, {f_num(ci[1], 1)}]", "muted")))
         lines.append(row(w, (tx("BRIER SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("brier_skill_pct"), 1), "text", bold=True), mode_badge("direction", policy_of(d, "direction")[0])))
         lines.append(Text(""))
-    return lines[:-1] if lines else lines
+    if F.get("ledger"):
+        lines += b_ledger(F, w, ctx)
+    elif lines:
+        lines.pop()
+    return lines
 
 
 def b_ledger(F, w, ctx):
     d = F["ledger"]
     nm, npend = d.get("n_matured"), d.get("n_pending")
-    lines = [row(w, tx("MATURED", "muted", dim=True), tx(f_int(nm), "bright", bold=True), tx("PENDING", "muted", dim=True), tx(f_int(npend), "text", bold=True),
-                 tx("need ≥30 matured to conclude", "muted", dim=True) if (nm or 0) < 30 else tx("", "muted"))]
+    lines = rowf(w, tx("FORWARD LEDGER", "muted", dim=True), tx("MATURED", "muted", dim=True), tx(f_int(nm), "bright", bold=True), tx("PENDING", "muted", dim=True), tx(f_int(npend), "text", bold=True),
+                 tx("need ≥30 matured to conclude", "muted", dim=True) if (nm or 0) < 30 else tx("", "muted"))
     rows_ = d.get("rows") or []
     if rows_:
         keys = [k for k, v in rows_[0].items() if not isinstance(v, (dict, list))][:6]
         lines.append(head(*[(k, 11) for k in keys], width=w))
         for r in rows_[:10]:
             lines.append(row(w, *[(tx(trunc(f_num(r.get(k), 2) if isinstance(r.get(k), float) else r.get(k), 11), "text"), 11) for k in keys]))
-    else:
-        lines.append(tx("no scored forecasts yet", "muted", dim=True))
     for p in (d.get("pending") or [])[:6]:
         lines.append(cat((trunc("pending " + " ".join(str(v) for v in p.values() if not isinstance(v, (dict, list))), w), "muted", False, True)))
+    for wmsg in d.get("warnings") or []:                        # the ledger's own caveat is part of its reading, not a footer
+        lines += [cat((("⚠ " if not TH.ascii else "! ") if i == 0 else "  ", "warn"), (x, "warn", False, True)) for i, x in enumerate(textwrap.wrap(wmsg, max(10, w - 2)))]
     return lines
 
 
@@ -2594,7 +2657,7 @@ def b_events(F, w, ctx, days=7):
     lim = today + dt.timedelta(days=days)
     lines = []
     for e in d.get("events", []):
-        if e.get("importance") == "low" or not (today.isoformat() <= e["date"] <= lim.isoformat()):
+        if e.get("importance") != "high" or not (today.isoformat() <= e["date"] <= lim.isoformat()):
             continue
         try:
             when = until(dt.datetime.fromisoformat(e["datetime_et"]), ctx.now)
@@ -2607,7 +2670,7 @@ def b_events(F, w, ctx, days=7):
         if when == "past":
             ln.stylize("dim")
         lines.append(ln)
-    return lines or [tx(f"none in next {days}d (high/medium)", "muted", dim=True)]
+    return lines or [tx(f"no high-impact event in the next {days}d", "muted", dim=True)]
 
 
 def b_regime(F, w, ctx):
@@ -2632,22 +2695,26 @@ def b_regime(F, w, ctx):
     return lines
 
 
-def b_extremes(F, w, ctx):
+CFTC_CORE = ("S&P 500 E-mini", "Nasdaq-100 E-mini", "UST 10Y", "UST 2Y", "VIX", "USD Index")      # what moves a QQQ / QLD holder
+
+
+def _cftc_pct(p):
+    return tx(f_num(p, 0) if isnum(p) else "n/a", "pink" if isnum(p) and p >= 90 else ("warn" if isnum(p) and p <= 10 else "text"), bold=isnum(p) and (p >= 90 or p <= 10))
+
+
+def b_eqpos(F, w, ctx):
+    """HOME: positioning of the contracts that matter for QQQ/QLD (equity index, VIX, front rates, dollar)."""
     d = F["cftc"]
-    ext = []
-    for c in d.get("contracts", []):
+    cs = [c for c in d.get("contracts", []) if c["label"] in CFTC_CORE]
+    lw = 18
+    gw = max(6, min(20, (w - 36) // 2))
+    lines = [head(("CONTRACT", lw), ("GROUP PERCENTILE (3Y)", 0), width=w)]
+    for c in cs:
+        parts = [(tx(trunc(c["label"], lw), "text"), lw)]
         for g in c.get("groups", []):
             p = g.get("pctile_3y")
-            if isnum(p) and (p >= 90 or p <= 10):
-                ext.append((abs(p - 50), c["label"], g["group"], p))
-    ext.sort(reverse=True)
-    bw = max(8, min(30, w - 40))
-    lines = []
-    for _, lab, grp, p in ext[:6]:
-        lines.append(row(w, (tx(trunc(lab, 18), "text"), 18), (tx(GRP.get(grp, grp), "muted"), 3), (tx(f_num(p, 0), "pink" if p >= 90 else "warn", bold=True), 4, True), (pct_gauge(p, bw), bw), tx("HI" if p >= 90 else "LO", "pink" if p >= 90 else "warn", bold=True)))
-    if not ext:
-        lines.append(tx("none ≥90 or ≤10", "muted", dim=True))
-    lines.append(cat((f"{len(ext)} of {sum(len(c.get('groups', [])) for c in d.get('contracts', []))} group readings extreme │ report {d.get('report_date')}", "muted", False, True)))
+            parts += [(tx(GRP.get(g["group"], g["group"][:2]), "muted"), 2), (pct_gauge(p, gw), gw), (_cftc_pct(p), 4, True)]
+        lines.append(row(w, *parts))
     return lines
 
 
@@ -2657,25 +2724,33 @@ def b_cal(F, w, ctx):
     lines = []
     lastd = None
     for e in d.get("events", []):
-        if e["date"] != lastd:
-            lastd = e["date"]
-            lines.append(cat((f"{e['weekday']} {e['date']}", "bright", True)))
         hi = e["importance"]
+        if hi == "low":
+            continue                                            # filler: releases that never moved an index
         try:
             when = until(dt.datetime.fromisoformat(e["datetime_et"]), ctx.now)
         except Exception:
             when = ""
         mark = {"high": ("◆" if not TH.ascii else "*", "pink"), "medium": ("◇" if not TH.ascii else "o", "bright")}.get(hi, ("·", "muted"))
-        lines.append(row(w, tx(" "), (tx(mark[0], mark[1], bold=True), 1), (tx(e.get("time_et") or "--:--", "text"), 5), (tx(e.get("tz") or "", "muted"), 3), (tx(when, "muted"), 6),
-                         tx(trunc(e["title"], max(8, w - 24)), "text", bold=(hi == "high")), tx(e.get("source"), "muted", dim=True)))
-    return lines or [tx("no events", "muted", dim=True)]
+        day = f"{e['weekday']} {e['date'][5:]}" if e["date"] != lastd else ""
+        lastd = e["date"]
+        ln = row(w, (tx(day, "bright", bold=True), 9), (tx(mark[0], mark[1], bold=True), 1), (tx(e.get("time_et") or "--:--", "text"), 5), (tx(when, "warn" if hi == "high" else "muted"), 6),
+                 tx(trunc(e["title"], max(8, w - 25)), "text", bold=(hi == "high")))
+        if when == "past":
+            ln.stylize("dim")
+        lines.append(ln)
+    return lines or [tx("no high or medium events in the window", "muted", dim=True)]
+
+
+def _news_src(src):
+    return re.sub(r"^(www\.|finance\.)|\.(com|org|net)$", "", str(src or ""))
 
 
 def b_news(F, w, ctx):
     d = F["news"]
     lines = []
     for it in d.get("items", []):
-        lines.append(row(w, (tx(f"{it.get('age_hours')}h", "muted"), 6, True), (tx(trunc(it.get("source"), 14), "bright", dim=True), 14), tx(trunc(it.get("title"), max(10, w - 22)), "text")))
+        lines.append(row(w, (tx(f"{it.get('age_hours')}h", "muted"), 5, True), (tx(trunc(_news_src(it.get("source")), 10), "bright", dim=True), 10), tx(trunc(it.get("title"), max(10, w - 17)), "text")))
     return lines or [tx("no items", "muted", dim=True)]
 
 
@@ -2683,10 +2758,10 @@ def b_news(F, w, ctx):
 def b_verify(F, w, ctx):
     d = F["verify"]
     cs = d.get("checks", [])
-    lines = [row(w, tx(f"PASS {d.get('passed')}", "up", bold=True), tx(f"WARN {d.get('warned')}", "warn", bold=True), tx(f"FAIL {d.get('failed')}", "down", bold=True)),
-             seg_bar([(d.get("passed") or 0, "up"), (d.get("warned") or 0, "warn"), (d.get("failed") or 0, "down")], w)]
+    nw = min(44, max([len(c["check"]) for c in cs] + [20]))
+    lines = [row(w, tx(f"PASS {d.get('passed')}", "up", bold=True), tx(f"WARN {d.get('warned')}", "warn", bold=True), tx(f"FAIL {d.get('failed')}", "down", bold=True))]
     for c in cs:
-        lines.append(row(w, (status_badge(c["status"]), 5), (tx(trunc(c["check"], 38), "text"), 38), tx(trunc(c.get("detail"), max(10, w - 46)), "muted")))
+        lines.append(row(w, (status_badge(c["status"]), 5), (tx(trunc(c["check"], nw), "text"), nw), tx(trunc(c.get("detail"), max(10, w - nw - 8)), "muted")))
     return lines
 
 
@@ -2704,9 +2779,9 @@ def b_screen(F, w, ctx):
                  tx("SURVIVORSHIP BIAS", "warn", bold=True) if sk.get("survivorship_bias") else Text(""), tx(f"universe {d.get('universe_n')}", "muted"))
     rows = d.get("rows", [])
     smax = max([abs(r.get("score") or 0) for r in rows] + [1e-9])
-    bw = max(8, min(18, w - 74))
+    bw = max(8, min(30, (w - 74) // 2))
     nm = w >= 100
-    nmw = max(10, min(24, w - 94)) if nm else 0
+    nmw = max(10, min(40, w - 54 - bw - 12)) if nm else 0
     hdr = [("#", 3, True), ("SYMBOL", 7), ("SCORE", 6, True), ("", bw), ("MTLQGV", 6)]
     hdr += [("NAME", nmw)] if nm else []
     lines.append(head(*hdr, ("VOL", 7, True), ("1M", 8, True), ("DD", 8, True), ("PRICE", 9, True), width=w))
@@ -2720,32 +2795,45 @@ def b_screen(F, w, ctx):
         if dim:
             ln.stylize("dim")
         lines.append(ln)
-    lines.append(cat(("M mom12_1  T trend  L lowvol  Q quality  G growth  V value │ z: green +, red -", "muted", False, True)))
+    lines.append(cat(("M mom12_1  T trend  L lowvol  Q quality  G growth  V value │ ! factor data missing", "muted", False, True)))
     return lines
 
 
 # ---------- tag strip (mt read)
-AREAS = {"pos": {"s1", "risk", "events"}, "chart": {"vol", "risk"}, "home": None, "markets": {"risk", "vol", "flow"}, "macro": {"rates", "vol", "risk"}, "flows": {"positioning", "flow"},
-         "forecast": {"vol", "risk"}, "s1": {"s1", "events"}, "calendar": {"events"}, "accuracy": set(), "screen": {"flow", "risk"}}
+def _is(areas=None, cmds=None):
+    return lambda b: (areas is None or b.get("area") in areas) and (cmds is None or str(b.get("source_cmd", "")).startswith(cmds))
+
+
+# tab -> (which `mt read` bullets, how many). The headline already carries S1 and the next event on every tab, so a bullet that
+# repeats a panel's own numbers is left out; what stays is the evidence grade of what the tab shows.
+TAG_SEL = {"pos": (_is({"events", "risk"}), 2), "home": (_is({"events", "vol"}), 2), "markets": (_is({"vol"}, "mt forecast"), 1),
+           "chart": (_is({"vol"}, "mt forecast"), 1), "macro": (_is(None, ("mt macro", "mt rates", "mt fred")), 2), "flows": (_is({"positioning", "flow"}), 2),
+           "forecast": (_is({"vol", "risk"}), 2), "s1": (_is({"events"}), 1), "calendar": (_is({"events"}), 1), "accuracy": (lambda b: False, 0),
+           "screen": (lambda b: False, 0)}
 
 
 def tag_strip(read_payload, tab, width):
     """1 headline line + compact `[GRADE] area: text` rows. Text comes ONLY from `mt read`; nothing is authored here.
     read_payload: Payload or None. Returns list[Text] (maybe empty)."""
+    if tab == "accuracy":
+        return []                                                  # no read feed on this tab: no headline either
     if read_payload is None or (read_payload.data is None and read_payload.error is None):
         return [cat(("TAGS ", "muted", True), ("loading", "muted", False, True))]
     if read_payload.data is None:
         return err_rows("TAGS FAILED", read_payload.error, width, 2)
     d = read_payload.data
     lines = [cat(("▌" if not TH.ascii else "|", "accent"), (trunc(str(d.get("headline") or "n/a"), width - 2), "bright", True))]
-    want = AREAS.get(tab)
-    bl = [b for b in d.get("bullets", []) if want is None or b.get("area") in want]
-    for b in bl[:3 if want is None else 2]:
+    sel, lim = TAG_SEL.get(tab, (lambda b: True, 3))
+    bl = [b for b in d.get("bullets", []) if sel(b)]
+    for b in bl[:lim]:
         g = b.get("grade")
-        ln = cat(grade_badge(g), " ", (str(b.get("area")), "muted"), (": ", "muted"), (trunc(str(b.get("text")), max(8, width - 22)), "text"))
-        if g == "no-edge":
-            ln.stylize("dim")
-        lines.append(ln)
+        pre = cat(grade_badge(g), " ", (str(b.get("area")), "muted"), (": ", "muted"))
+        parts = textwrap.wrap(str(b.get("text")), max(12, width - len(pre.plain)), break_long_words=False, break_on_hyphens=False) or [""]     # wrap, never cut a number off
+        for i, part in enumerate(parts):
+            ln = cat(pre if i == 0 else " " * len(pre.plain), (part, "text"))
+            if g == "no-edge":
+                ln.stylize("dim")
+            lines.append(ln)
     return lines
 
 
@@ -2760,34 +2848,27 @@ PANELS = [
     P("events", "EVENT RISK 7D", "home", ["cal"], b_events, rows=5),
     P("risk", "RISK CONE QQQ / VOL", "home", ["forecast:QQQ"], b_risk, opt=["forecast:SPY", "hist:QQQ"], span=True, rows=13),
     P("regime", "RATES REGIME", "home", ["macro"], b_regime, rows=6),
-    P("extremes", "POSITIONING EXTREMES", "home", ["cftc"], b_extremes, rows=6),
-    P("pos_tbl", "POSITIONS", "pos", ["pos"], b_pos_table, span=True, rows=5),
-    P("pos_s1", "S1 SIGNAL / DISTANCE TO EXIT", "pos", ["pos"], b_pos_s1, rows=6, warn=False),
-    P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, rows=11),
-    P("pos_dd_e", "VS QQQ / SPY SINCE ENTRY", "pos", ["pos"], b_dd_entry, rows=7, warn=False),
-    P("pos_dd_y", "VS QQQ / SPY TRAILING 1Y", "pos", ["pos"], b_dd_1y, rows=7, warn=False),
+    P("eqpos", "EQUITY POSITIONING", "home", ["cftc"], b_eqpos, rows=6),
+    P("pos_tbl", "POSITIONS", "pos", ["pos"], b_pos_table, opt=["s1"], span=True, rows=5, warn="primary"),
+    P("pos_s1", "S1 SIGNAL / DISTANCE TO EXIT", "pos", ["pos"], b_pos_s1, opt=["s1"], rows=7, warn=False),
+    P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False),
+    P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, span=True, rows=11),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
-    P("movers", "MOVERS 1D", "markets", ["markets"], b_movers, rows=7, warn=False),
-    P("dayrange", "DAY RANGE", "markets", ["markets"], b_dayrange, rows=13, warn=False),
     P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets"], span=True, rows=24),
-    P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, span=True, rows=12),
-    P("spreads", "SPREADS", "macro", ["macro"], b_spreads, rows=4, warn=False),
-    P("mmkts", "VIX / DXY / OIL / GOLD / BTC", "macro", ["macro"], b_macro_mkts, rows=6, warn=False),
-    P("mrates", "POLICY / CREDIT / SENTIMENT", "macro", ["macro"], b_macro_rates, span=True, rows=5, warn=False),
+    P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, rows=12),
+    P("macro_snap", "SPREADS / POLICY / MARKETS", "macro", ["macro"], b_macro_snap, rows=10, warn=False),
     P("cftc", "CFTC POSITIONING", "flows", ["cftc"], b_cftc, span=True, rows=14),
-    P("short", "FINRA SHORT RATIO", "flows", ["short"], b_short, rows=5),
+    P("short", "SHORT VOLUME (FINRA, NOT INTEREST)", "flows", ["short"], b_short, rows=5),
     P("insider", lambda c: f"INSIDER {c.insider}", "flows", lambda c: [f"insider:{c.insider}"], b_insider, rows=6),
     P("congress", "CONGRESS TRADES", "flows", ["congress"], b_congress, rows=8),
     P("13f", lambda c: f"13F {trunc(c.filer.upper(), 14)}", "flows", lambda c: [f"13f:{c.filer}"], b_13f, rows=12),
     P("f_cone", lambda c: f"FORECAST {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_cone, opt=lambda c: [f"hist:{c.sym}"], span=True, rows=28, warn=False),
     P("acc_verify", "MT VERIFY (CROSS-SOURCE)", "accuracy", ["verify"], b_verify, span=True, rows=13),
-    P("acc_track", "FORECAST TRACK RECORD", "accuracy", ["forecast:QQQ"], b_acc_track, opt=["forecast:SPY"], rows=14, warn=False),
-    P("acc_ledger", "FORWARD LEDGER", "accuracy", ["ledger"], b_ledger, rows=6),
-    P("acc_score", "SIGNAL SCORECARD", "accuracy", ["scorecard"], b_scorecard, span=True, rows=8),
+    P("acc_track", "FORECAST TRACK RECORD", "accuracy", ["forecast:QQQ"], b_acc_track, opt=["forecast:SPY", "ledger"], rows=14, warn=False),
+    P("acc_score", "SIGNAL SCORECARD", "accuracy", ["scorecard"], b_scorecard, rows=8),
     P("s1_full", "S1 EXIT GAUGE", "s1", ["s1"], lambda F, w, c: b_s1_gauge(F, w, c, full=True), rows=9),
-    P("s1_next", "MONTH-END CHECK", "s1", ["s1"], b_s1_next, rows=5, warn=False),
+    P("s1_next", "NEXT CHECK / DATA", "s1", ["s1"], b_s1_next, rows=7, warn=False),
     P("arms", "ARMS A-I (PAPER)", "s1", ["arms"], b_arms, span=True, rows=10),
-    P("s1_dc", "DATA CHECK", "s1", ["s1"], b_datacheck, span=True, rows=3, warn=False),
     P("cal", "ECONOMIC CALENDAR 14D", "calendar", ["cal"], b_cal, rows=10),
     P("news", "NEWS", "calendar", ["news"], b_news, rows=8),
     P("screen", "RANKED SCREEN", "screen", ["screen"], b_screen, span=True, rows=14),
@@ -2920,6 +3001,7 @@ def rail_text(width, store, ctx, t=0.0, anim_label="", mode=""):
              cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)),
                  *([("  e: show errors", "down", False, True)] if err else []), *([(f" {load} loading", "muted", False, True)] if load else [])),
              cat((anim_label, "muted", False, True))]
+    parts = [pt for pt in parts if pt.plain]
     out = Text(no_wrap=True, overflow="crop")
     for i, pt in enumerate(parts):
         out.append_text(cat(*([sep] if i else []), pt))
@@ -2971,6 +3053,9 @@ def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
             pend = None
     if pend is not None:
         lines += [Text("")] + one(pend, width)
+    foot = tab_footer(tab, store, ctx, width)
+    if foot:
+        lines += [Text("")] + foot
     return lines
 
 
@@ -2994,9 +3079,10 @@ def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
     ctx = Ctx(now=now or (DEMO_NOW if demo else None), demo=demo, sym=sym, tab=tab)
     store = collect(tab_feeds(tab, ctx), demo, (lambda: ctx.now))
     mode = "DEMO" if demo else "LIVE"
-    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, "anim off"), tab_bar(tab, width)]
+    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, ""), tab_bar(tab, width)]
     out += layout_tab(tab, store, width, ctx)
-    out += [Text("")] + feeds_section(store, width)
+    if feed_counts(store)[1]:                              # a healthy run says so in the rail; the list appears only when a feed failed
+        out += [Text("")] + feeds_section(store, width)
     for p in [q for q in store.values() if q.slow and q.error is None]:
         out.append(cat(("  ~ ", "accent"), (f"{p.key:<12}", "bright"), ("still loading (cold cache, first run takes minutes); " + trunc(p.slow, 40), "muted")))
     return out
@@ -3087,6 +3173,23 @@ def make_app_class():
             return tag_strip(self.app.store.get(READ_KEY_FOR_TAB(self.tab, self.app.ctx)), self.tab, max(20, width))
 
         def get_content_height(self, container, viewport, width):
+            return len(self._lines(width))
+
+        def render(self):
+            return dg(Text("\n").join(self._lines(self.size.width or 40)))
+
+    class TabFoot(Widget):
+        """Bottom of a tab: the one `src | as of | age` line every panel without its own footer is based on."""
+        DEFAULT_CSS = "TabFoot { height: auto; padding: 1 2 0 2; }"
+
+        def __init__(self, tab, **kw):
+            super().__init__(**kw)
+            self.tab = tab
+
+        def _lines(self, width):
+            return tab_footer(self.tab, self.app.store, self.app.ctx, max(20, width))
+
+        def get_content_height(self, container, viewport, width):
             return max(1, len(self._lines(width)))
 
         def render(self):
@@ -3123,7 +3226,8 @@ def make_app_class():
             c = a.ctx
             pays = [a.store.get(k) for k in self.keys()]
             loading = not pays or pays[0] is None or (pays[0].data is None and pays[0].error is None)
-            key = (width, tuple((p.version if p else -1) for p in pays), c.sym, c.insider, c.filer, c.vkey(), int(c.now.timestamp() // 15),
+            tabv = tuple((q.version if q else -1) for q in (a.store.get(k) for k in tab_feeds(self.panel.tab, c))) if self.panel.tab in COMPACT_TABS else ()   # footers depend on the whole tab
+            key = (width, tuple((p.version if p else -1) for p in pays), tabv, c.sym, c.insider, c.filer, c.vkey(), int(c.now.timestamp() // 15),
                    int(a.anim.t * 8) if (loading and a.anim.enabled) else 0)
             if self._cache is None or self._cache.get("k") != key[1:]:
                 self._cache = {"k": key[1:]}
@@ -3250,7 +3354,6 @@ def make_app_class():
                             with Horizontal(classes="inrow"):
                                 yield Static("SYMBOL ›", classes="lab")
                                 yield Input(value=self.ctx.chart_sym, placeholder="symbol", id="in-csym", max_length=12)
-                                yield Static("/ focus · Enter apply · [ ] cycle watchlist", classes="hint")
                         if t == "forecast":
                             with Horizontal(classes="inrow"):
                                 yield Static("SYMBOL ›", classes="lab")
@@ -3267,6 +3370,7 @@ def make_app_class():
                                 for p in PANELS:
                                     if p.tab == t:
                                         yield PanelBox(p, id=f"p-{p.pid}", classes="span" if p.span else "")
+                            yield TabFoot(t, id=f"foot-{t}")
             yield StatusBar()
 
         @property
@@ -3377,9 +3481,14 @@ def make_app_class():
             for w in self.query(DataPanel):
                 if key in w.keys():
                     w.refresh_state()
+            for w in self.query(DataPanel):
+                if key not in w.keys() and w.panel.tab in COMPACT_TABS and key in tab_feeds(w.panel.tab, self.ctx):
+                    w.refresh_state()                     # its footer is relative to the tab's own source / date
             for s in self.query(TagStrip):
                 if key == READ_KEY_FOR_TAB(s.tab, self.ctx):
                     s.refresh(layout=True)
+            for f in self.query(TabFoot):
+                f.refresh(layout=True)
 
         # ---- actions
         def action_tab(self, name):
@@ -3558,7 +3667,7 @@ def make_app_class():
             return True
 
     _APP["cls"] = MTUI
-    _APP["classes"] = dict(Banner=Banner, Rail=Rail, DataPanel=DataPanel, PanelTitle=PanelTitle, PanelBox=PanelBox, TagStrip=TagStrip, StatusBar=StatusBar, Anim=Anim)
+    _APP["classes"] = dict(Banner=Banner, Rail=Rail, DataPanel=DataPanel, PanelTitle=PanelTitle, PanelBox=PanelBox, TagStrip=TagStrip, TabFoot=TabFoot, StatusBar=StatusBar, Anim=Anim)
     return MTUI
 
 

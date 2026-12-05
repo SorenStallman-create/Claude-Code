@@ -213,25 +213,33 @@ def test_markets_numbers_match_source():
         assert ui.f_pct(q["change_pct"]) in line
         assert ui.f_pct(q["ret_1m_pct"], 1) in line and ui.f_pct(q["ret_ytd_pct"], 1) in line
         assert ui.f_pct(q["pct_from_52w_high"], 1) in line
-    r2 = ptext("dayrange", 116).plain()
+    r2 = ptext("watch", 120).plain()                                # day range lives in the watchlist table now (one row per symbol)
     for q in d["rows"]:
         for k in ("day_low", "day_high"):
             assert ui.f_px(q[k]) in r2
+    assert "DAY LOW" in r2 and "DAY HIGH" in r2
+    assert "dayrange" not in ui.PANEL_BY_ID and "movers" not in ui.PANEL_BY_ID
 
 
 def test_macro_and_rates_numbers():
     d, rt = J("macro"), J("rates")
     t = ptext("curve", 116).plain()
-    for c in rt["curve"]:
-        assert ui.f_yld(c["latest"]) in t and ui.f_bp(c["chg_1y_bp"]) in t and ui.f_bp(c["chg_1m_bp"]) in t
-    t = ptext("spreads", 70).plain()
+    shown = [c for c in rt["curve"] if c["tenor"] not in ("3y", "7y")]           # the curve panel leaves out 3y and 7y
+    assert len(shown) == len(rt["curve"]) - 2
+    for c in shown:
+        assert c["tenor"] in t and ui.f_yld(c["latest"]) in t and ui.f_bp(c["chg_1y_bp"]) in t and ui.f_bp(c["chg_1m_bp"]) in t
+    assert rt["actual_dates"]["1m"] in t and rt["actual_dates"]["1y"] in t
+    t = ptext("macro_snap", 116).plain()                                          # spreads + policy/credit + markets in one table
     for k in ("2s10s", "3m10y"):
-        assert ui.f_bp(d["spreads"][k]["bp"]) in t
-    t = ptext("mmkts", 70).plain() + ptext("mrates", 116).plain()
+        assert ui.f_bp(d["spreads"][k]["bp"]) in t and d["spreads"][k]["as_of"] in t
     for m in d["markets"]:
-        assert ui.f_px(m["value"]) in t and ui.f_pct(m["chg_pct"]) in t
+        if m["key"] == "btc":                                                     # Bitcoin is in the watchlist, not a macro driver for QQQ / QLD
+            assert ui.f_px(m["value"]) not in t
+        else:
+            assert ui.f_px(m["value"]) in t and ui.f_pct(m["chg_pct"]) in t and m["as_of"] in t
     for r in d["rates_other"]:
-        assert ui.f_yld(r["value"]) in t
+        assert ui.f_yld(r["value"]) in t and r["as_of"] in t
+    assert "Fear" not in t and not {"spreads", "mmkts", "mrates"} & set(ui.PANEL_BY_ID)
 
 
 def test_s1_numbers():
@@ -241,9 +249,15 @@ def test_s1_numbers():
     for v in (lv["close"], lv["hi12"], lv["exit_line"], lv["reentry_line"]):
         assert ui.f_px(v) in t
     assert ui.f_pct(lv["dd_pct"]) in t and ui.f_pct(lv["drop_to_exit_pct"]) in t and ui.f_pct(lv["rise_to_reentry_pct"]) in t
-    assert f"DATA CHECK {d['data_check']['status']}" in t
+    assert "DATA CHECK" not in t and "AS-IF" not in t                      # S1 tab: the check has its own panel; as-if equals the state, so no repeat
+    assert f"DATA CHECK {d['data_check']['status']}" in ptext("s1g", 70).plain()      # HOME keeps the badge in its gauge
     nt = ptext("s1_next", 70).plain()
     assert d["next_check"]["date"] in nt and f"{d['next_check']['calendar_days']}d" in nt
+    assert re.search(rf"DATA CHECK\s+{d['data_check']['status']}", nt) and "4/4 sources OK" in nt
+    assert "TBILL" not in nt and "QQQ 80%" in nt and "QLD 20%" in nt           # zero weights are not listed
+    cf = d["confirmed_levels"]                                              # provisional month: confirmed levels are shown next to the as-if gauge
+    assert ui.f_px(cf["close"]) in nt and ui.f_pct(cf["dd_pct"]) in nt and ui.f_pct(cf["drop_to_exit_pct"]) in nt
+    assert "CYCLE" not in nt and "tol $" not in nt
     # DD->EXIT bar fraction = (hi - close) / (hi - exit)
     frac = (lv["hi12"] - lv["close"]) / (lv["hi12"] - lv["exit_line"])
     assert f"{frac * 100:.0f}%" in t
@@ -308,7 +322,8 @@ def test_policy_of_variants():
 def test_scorecard_counts_and_rows():
     d = J("scorecard")
     t = ptext("acc_score", 116).plain()
-    assert f"{d['n_pass']} of {d['n_trials']} passed" in t
+    assert " ".join(t.split()).startswith(f"{d['n_pass']} of {d['n_trials']} trials passed") and "rsi2/XLK" in t     # the sentence replaces the old count line
+    assert " ".join(t.split()).count(f"{d['n_pass']} of {d['n_trials']}") == 1
     for r in d["rows"]:
         if r["symbol"] == "QQQ":
             assert r["signal"] in t and ui.f_pct(r["unseen_excess_pt"]) in t and ui.f_num(r["p"], 3) in t
@@ -318,27 +333,40 @@ def test_accuracy_panels_numbers_equal_json():
     t = ptext("acc_track", 100).plain()
     for sym in ("QQQ", "SPY"):
         tr = J(f"forecast_{sym}")["track_record"]
-        assert sym in t and f"n={tr['n']} origins" in t and ui.f_lvl(tr["coverage_90_pct"], 1) in t and ui.f_lvl(tr["coverage_50_pct"], 1) in t
+        assert sym in t and f"n={tr['n']} {tr['first_origin']}..{tr['last_origin']}" in t and ui.f_lvl(tr["coverage_90_pct"], 1) in t and ui.f_lvl(tr["coverage_50_pct"], 1) in t
         assert ui.f_lvl(tr["vol_skill_pct"], 1) in t and ui.f_lvl(tr["brier_skill_pct"], 1) in t
         assert f"CI [{ui.f_num(tr['vol_skill_ci_pct'][0], 1)}, {ui.f_num(tr['vol_skill_ci_pct'][1], 1)}]" in t
     lg = J("ledger")
-    t = ptext("acc_ledger", 70).plain()
+    assert "acc_ledger" not in ui.PANEL_BY_ID and "FORWARD LEDGER" in t      # the ledger is the last block of the track-record panel
+    t = ptext("acc_track", 70).plain()
     assert f"MATURED {ui.f_int(lg['n_matured'])}" in t.replace("  ", " ") or ("MATURED" in t and ui.f_int(lg["n_matured"]) in t)
     assert "PENDING" in t and "30 matured" in t and "TOO FEW TO CONCLUDE" in t
     v = J("verify")
     t = ptext("acc_verify", 130).plain()
     assert f"PASS {v['passed']}" in t and f"WARN {v['warned']}" in t and f"FAIL {v['failed']}" in t
     for c in v["checks"]:
-        assert ui.trunc(c["check"], 38) in t and c["status"] in t
+        assert c["check"] in t and c["status"] in t and c["detail"][:40] in t
+    assert "█" not in t and "▒" not in t                                    # no decorative full-width bar under the counts
 
 
 def test_flows_numbers():
     c = J("cftc")
     t = ptext("cftc", 116).plain()
     for k in c["contracts"]:
-        assert ui.trunc(k["label"], 18) in t
-        for g in k["groups"]:
-            assert ui.f_num(g["pctile_3y"], 0) in t
+        core = k["label"] in ui.CFTC_CORE
+        ext = [g for g in k["groups"] if g["pctile_3y"] >= 90 or g["pctile_3y"] <= 10]
+        if core:                                                                  # QQQ / QLD relevant contracts: every group, always
+            assert ui.trunc(k["label"], 18) in t
+            for g in k["groups"]:
+                assert ui.f_num(g["pctile_3y"], 0) in t
+        elif ext:                                                                 # the rest: only the extremes, in one line, with their numbers
+            line = next(l for l in t.splitlines() if "OTHER EXTREMES" in l or ui.trunc(k["label"], 14) in l)
+            assert ui.trunc(k["label"], 14) in t
+            for g in ext:
+                assert ui.f_num(g["pctile_3y"], 0) in t
+        else:
+            assert k["label"] not in t
+    assert "OTHER EXTREMES" in t and "released" not in t and "highlighted" not in t
     s = J("short")
     t = ptext("short", 70).plain()
     for k in s["tickers"]:
@@ -346,14 +374,16 @@ def test_flows_numbers():
     i = J("insider_NVDA")
     t = ptext("insider", 70).plain()
     assert ui.f_big(i["summary"]["open_mkt_sell_value"]) in t and ui.f_big(i["summary"]["net_value"]) in t
+    assert "seller" not in t and f"{i['summary']['filings_scanned']} filings" in t
     f = J("13f_berkshire")
     t = ptext("13f", 70).plain()
     for p in f["positions"][:3]:
         assert ui.f_big(p["value"]) in t and ui.f_lvl(p["pct_portfolio"], 1) in t
     cg = J("congress")
     t = ptext("congress", 70).plain()
-    for tr in cg["trades"][:5]:
-        assert tr["tx_date"] in t
+    for tr in cg["trades"][:12]:
+        assert tr["ticker"] in t and tr["amount"] in t
+    assert "trades │" not in t and "(p)=partial" not in t
 
 
 def test_home_panels_and_calendar():
@@ -362,11 +392,22 @@ def test_home_panels_and_calendar():
     assert ui.f_bp(d["spreads"]["2s10s"]["bp"]) in t
     ev = ptext("events", 70).plain()
     assert "Employment Situation" in ev and "FOMC" in ev
+    assert "Productivity" not in ev and "Real Earnings" not in ev                      # 7d risk list: high impact only
     cal = ptext("cal", 70).plain()
     for e in J("cal")["events"]:
-        assert e["title"][:20] in cal.replace("…", "") or e["title"][:15] in cal
-    ex = ptext("extremes", 116).plain()
-    assert "extreme" in ex
+        if e["importance"] == "low":
+            assert e["title"][:15] not in cal                                         # low-importance releases are filler
+        else:
+            assert e["title"][:20] in cal.replace("…", "") or e["title"][:15] in cal
+    ex = ptext("eqpos", 116).plain()
+    cf = J("cftc")
+    assert "S&P 500 E-mini" in ex and "Nasdaq-100 E-mini" in ex and "Gold" not in ex and "Bitcoin" not in ex
+    for c in cf["contracts"]:
+        if c["label"] in ui.CFTC_CORE:
+            for g in c["groups"]:
+                assert ui.f_num(g["pctile_3y"], 0) in ex
+    tp = ptext("tape", 116).plain()
+    assert "QLD" in tp and "BTC" not in tp
     r = ptext("risk", 70).plain()
     assert ui.f_lvl(J("forecast_QQQ")["vol_ann_pct"], 2) in r and ui.f_lvl(J("forecast_SPY")["vol_ann_pct"], 2) in r
 
@@ -553,7 +594,7 @@ def test_feed_errors_show_real_text_everywhere(monkeypatch):
     monkeypatch.setattr(ui, "fetch_feed", boom)
     out = "\n".join(x.plain for x in ui.render_once("accuracy", 120, demo=True))
     assert "ModuleNotFoundError: No module named 'numpy'" in out and "FEEDS" in out and "failed" in out and "n/a" not in out
-    assert out.count("FETCH FAILED") >= 4
+    assert out.count("FETCH FAILED") >= len([q for q in ui.PANELS if q.tab == "accuracy"])      # every accuracy panel says why it is empty (3 since the ledger joined the track record)
     assert ui.describe_exc(ValueError("x")) == "ValueError: x" and ui.describe_exc("plain") == "plain"
     p = ui.Payload("k")
     p.set_err(KeyError("zz"), ctx.now)
@@ -987,8 +1028,9 @@ def test_pos_numbers_match_json():
         for v in (ui.f_px(x["exit_line"]), ui.f_px(x["reentry_line"]), ui.f_px(x["qqq_last"]), ui.f_pct(x["exit_dist_pct"]), ui.f_px(x["exit_dist_usd"]),
                   ui.f_pct(x["reentry_dist_pct"]), x["next_check"], x["fill_date"], f"{abs(x['exit_dist_pos_usd']):,.0f}"):
             assert v in s1, (width, v)
-        for pid, key in (("pos_dd_e", "since_entry"), ("pos_dd_y", "trailing_1y")):
-            dd = ui.render_panel(ui.PANEL_BY_ID[pid], st, width, ctx).plain()
+        dd = ui.render_panel(ui.PANEL_BY_ID["pos_dd"], st, width, ctx).plain()         # both windows in one panel
+        assert dd.count("RET%") == 2 and "ENTRY" in dd and "1Y" in dd and "REPLAY" in dd
+        for key in ("since_entry", "trailing_1y"):
             w = d["drawdown"][key]
             assert w["start"] in dd and ui.f_sgn(w["gap_vs_qqq_pts"]) in dd and ui.f_sgn(w["gap_vs_spy_pts"]) in dd
             for k in ("pos", "QQQ", "SPY"):
@@ -1003,16 +1045,39 @@ def test_pos_without_holdings_file_still_shows_s1_and_benchmarks():
     assert d["positions"] is None
     s1 = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
     assert ui.f_px(d["s1"]["exit_line"]) in s1
-    dd = ui.render_panel(ui.PANEL_BY_ID["pos_dd_e"], st, 100, ctx).plain()
+    dd = ui.render_panel(ui.PANEL_BY_ID["pos_dd"], st, 100, ctx).plain()
     assert ui.f_pct(d["drawdown"]["since_entry"]["QQQ"]["ret_pct"]) in dd and ui.f_pct(d["drawdown"]["since_entry"]["SPY"]["ret_pct"]) in dd
     assert "n/a" in dd                                                                       # POS row has no data, and says so
 
 
-def test_exit_buffer_bar_scales_with_distance():
+def test_exit_distance_is_colored_by_closeness_not_drawn_as_a_bar():
+    """The old BUFFER bar repeated the EXIT row; closeness to the exit line now shows in the EXIT row's own color (down < 2%, warn < 5%)."""
     st, ctx = pos_store()
-    st["pos"].data["s1"]["exit_dist_pct"] = 3.0
-    t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx)
-    assert "3.0%" in t.plain()
+    assert "BUFFER" not in ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
+    roles = {}
+    for dist in (1.0, 3.0, 13.58):
+        st["pos"].data["s1"]["exit_dist_pct"] = dist
+        t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx)
+        ln = next(l for l in t.lines if l.plain.startswith("EXIT"))
+        assert ui.f_pct(dist) in ln.plain
+        sp = next(sp for sp in ln.spans if ln.plain[sp.start:sp.end].strip() == ui.f_pct(dist))
+        roles[dist] = str(sp.style)
+    assert roles[1.0] == str(ui.TH.style("down", bold=True)) and roles[3.0] == str(ui.TH.style("warn", bold=True))
+    assert roles[13.58] == str(ui.TH.style(ui.sgn_role(13.58), bold=True))
+
+
+def test_pos_table_has_avg_cost_and_drift_vs_s1_target():
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="pos")
+    st = ui.collect(ui.tab_feeds("pos", ctx), True, lambda: ctx.now)
+    d, tw = J("pos"), J("s1")["target_weights"]
+    t = ui.render_panel(ui.PANEL_BY_ID["pos_tbl"], st, 160, ctx).plain()
+    assert "AVG" in t and "TGT%" in t and "DRIFT" in t and "entry 20" not in t and "cost = total" not in t
+    for r in d["positions"]:
+        assert ui.f_px(r["cost"] / r["shares"]) in t and ui.f_num(tw[r["symbol"]] * 100, 1) in t
+        assert ui.f_sgn(r["weight_pct"] - tw[r["symbol"]] * 100, 1) in t
+    assert "provisional" not in t                                                      # the side feed's caveats stay on the S1 panels
+    narrow = ui.render_panel(ui.PANEL_BY_ID["pos_tbl"], st, 80, ctx).plain()
+    assert "4,797.46" in narrow and "-211.46" in narrow                                  # required numbers survive when columns drop
 
 
 def test_watch_sort_orders_and_heat_cells():
@@ -1086,8 +1151,9 @@ def test_chart_panel_header_readout_and_geometry():
     assert "bar 101/252" in t2 and b["t"].strftime("%Y-%m-%d") in t2 and f"O {b['o']:,.2f}" in t2 and f"H {b['h']:,.2f}" in t2 and f"L {b['l']:,.2f}" in t2 and f"C {b['c']:,.2f}" in t2
     assert "% vs first bar" in t2
     # style / volume / sma / range
-    assert "candles" in chart_text(120, chart_style="candle")[0].plain()
-    assert "vol/bar" not in chart_text(120, chart_vol=False)[0].plain() and "vol/bar" in t
+    assert "c candle" in chart_text(120, chart_style="candle")[0].plain()
+    assert "vol/bar" not in t and "── close" not in t                                      # no legend line unless an overlay needs decoding (the chips already say line / vol)
+    assert "vol/bar" in chart_text(120, chart_sma=(50,))[0].plain() and "vol/bar" not in chart_text(120, chart_vol=False, chart_sma=(50,))[0].plain()
     t3 = chart_text(120, chart_sma=(20, 50, 200))[0].plain()
     assert "SMA20" in t3 and "SMA50" in t3 and "SMA200" in t3 and "s sma 20,50,200" in t3
     r5 = chart_text(120, chart_rng="5d")[0]
@@ -1146,6 +1212,37 @@ def test_every_tab_fits_the_width_and_never_cuts_a_number(width):
                     assert v in text, (width, v)
             if tab == "chart":
                 assert "672.16" in text and "C 672.16" in text
+            # audit of the decluttered tabs: the numbers that matter are intact at every width, and no filler is left
+            assert "n/a" not in text and "TAGS loading" not in text and "all " not in "\n".join(l.plain for l in lines if "feeds ok" in l.plain), (tab, width)
+            assert "FEEDS" not in text, (tab, width)                                                   # a healthy run prints no feeds section
+            body = [l.plain.rstrip() for l in lines if l.plain.strip()]
+            assert body[-1].startswith("src ") or body[-1].startswith("as of "), (tab, width, body[-1])   # one source / as-of line closes the tab
+            if tab == "home":
+                for v in ("672.16", "76.45", "591.82", "688.50", "-11.95%", "+2.43%", "19.15", "+22bp"):
+                    assert v in text, (tab, width, v)
+                assert "BTC" not in text.split("RISK CONE")[0] and "POSITIONING EXTREMES" not in text
+            if tab == "macro":
+                for v in ("5.08%", "+22bp", "+74bp", "3.89%", "2.13%", "3.48%", "104.82", "82.27", "3,728.90"):
+                    assert v in text, (tab, width, v)
+                assert "Fear" not in text and "51,785" not in text
+            if tab == "flows":
+                for v in ("S&P 500 E-mini", "Nasdaq-100 E-mini", "43.9%", "47.0%", "304.20B", "75.90B", "1.16B"):
+                    assert v in text, (tab, width, v)
+                assert "OTHER EXTREMES" in text
+            if tab == "s1":
+                for v in ("591.82", "688.50", "672.16", "2026-12-31", "2027-01-04", "94,559.70", "93,157.13", "9,319.41", "-4.21%"):
+                    assert v in text, (tab, width, v)
+                assert "CYCLE" not in text and "TBILL" not in text
+            if tab == "calendar":
+                for v in ("Employment Situation", "FOMC Meeting", "Consumer Price Index", "08:30", "14:00"):
+                    assert v in text, (tab, width, v)
+                assert "Census of Fatal" not in text and "Work Experience" not in text            # low-importance rows are gone
+            if tab == "accuracy":
+                for v in ("PASS 10", "WARN 1", "83.1%", "43.4%", "19.3%", "-5.3%", "0.802", "2 of 77"):
+                    assert v in text, (tab, width, v)
+            if tab == "screen":
+                for r in J("screen")["rows"]:
+                    assert ui.f_num(r["score"], 2) in text and ui.f_px(r["price"]) in text, (tab, width, r["symbol"])
     finally:
         ui.CROP_TRACE = None
 
@@ -1310,7 +1407,7 @@ def test_app_first_tab_is_pos_and_all_eleven_keys_switch_tabs():
             await app.workers.wait_for_complete()
             assert app.active_tab == "pos"
             ids = [w.panel.pid for w in app.query(ui._APP["classes"]["DataPanel"]) if w.panel.tab == "pos"]
-            assert ids == ["pos_tbl", "pos_s1", "pos_chart", "pos_dd_e", "pos_dd_y"]
+            assert ids == ["pos_tbl", "pos_s1", "pos_dd", "pos_chart"]
             for i, tab in enumerate(ui.TABS):
                 await pilot.press(ui.TAB_KEY_NAMES.get(ui.TAB_KEYS[i], ui.TAB_KEYS[i]))
                 assert app.active_tab == tab, (i, tab)
@@ -1331,3 +1428,86 @@ def test_cone_full_band_cells_at_line_end_are_not_stripped():
         last = lines[r].spans[-1]
         assert last.end == len(lines[r].plain) and any(c.lower() in ramp for c in COLOR_RE.findall(str(last.style))), r
     ui.set_theme("purple", color=True, ascii_=False)
+
+
+# ------------------------------------------------------------------ declutter audit: footers, tag strip, hidden rows
+def test_footer_is_printed_once_per_tab_unless_a_panel_differs():
+    ui.set_theme("purple", color=False, glyphs="full")
+    st, ctx = demo_store("pos")
+    prim = ui.tab_primary("pos", st, ctx)
+    assert prim["source"] == "Yahoo Finance chart API" and prim["as_of"] == "2026-12-03 21:00 UTC"
+    for pid in ("pos_tbl", "pos_s1", "pos_dd"):                                       # same source and date as the tab: no footer of their own
+        r = ui.render_panel(ui.PANEL_BY_ID[pid], st, 116, ctx)
+        assert not any(l.plain.startswith("src ") or "as of" in l.plain for l in r.footer), (pid, [l.plain for l in r.footer])
+    ch = ui.render_panel(ui.PANEL_BY_ID["pos_chart"], st, 116, ctx)                    # a different source (demo series) keeps its own line
+    assert any("as of 2026-12-03" in l.plain and "age" in l.plain for l in ch.footer) and any("DEMO synthetic series" in l.plain for l in ch.footer)
+    foot = ui.tab_footer("pos", st, ctx, 116)
+    assert len(foot) == 1 and foot[0].plain == "src Yahoo Finance chart API │ as of 2026-12-03 21:00 UTC │ age 0s"
+    # src text equal but the date differs: only the date + age are repeated, the source is not
+    st2, ctx2 = demo_store("home")
+    g = ui.render_panel(ui.PANEL_BY_ID["s1g"], st2, 116, ctx2)
+    assert any(l.plain.startswith("as of 2026-12-03 final") for l in g.footer) and not any(l.plain.startswith("src ") for l in g.footer)
+    # forecast keeps the full per-panel footers (its panels are owned elsewhere)
+    st3, ctx3 = demo_store("forecast")
+    assert ui.tab_footer("forecast", st3, ctx3, 116) == [] and ui.tab_primary("forecast", st3, ctx3) is None
+    # the footer never cuts the date or the age, the source goes first
+    m = ui.meta_of("rates", J("rates"))
+    narrow = [l.plain for l in ui._foot_line(dict(m, source="S" * 60), 40, ctx.now)]
+    assert narrow[-1].endswith("age 31s") or "age" in narrow[-1]
+    assert any(m["as_of"] in l for l in narrow) and max(len(l) for l in narrow) <= 40
+    # stale stays visible even when the source and date are shared with the tab
+    st["pos"].data["warnings"] = ["SPY: STALE quote 25 min old"]
+    r = ui.render_panel(ui.PANEL_BY_ID["pos_tbl"], st, 116, ctx)
+    assert r.state == "stale" and "STALE" in r.plain() and "quote 25 min old" in r.plain()
+
+
+def test_tag_strip_per_tab_drops_what_the_panels_already_show():
+    p = ui.Payload("read:market")
+    p.set_ok(J("read_market"), ui.DEMO_NOW)
+    head = J("read_market")["headline"]
+    areas = {}
+    for tab in ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "screen", "accuracy"):
+        ls = [l.plain for l in ui.tag_strip(p, tab, 160)]
+        areas[tab] = [l.split(":")[0].split("] ")[1] for l in ls if l.startswith("[")]
+        assert (not ls) if tab == "accuracy" else ls[0].endswith(head)
+        assert "s1" not in areas[tab]                                                     # the headline already carries S1 on every tab
+        assert len(ls) <= 3
+    assert areas["accuracy"] == [] and areas["screen"] == [] and areas["flows"] == []
+    assert areas["pos"] == ["events", "risk"] and areas["s1"] == ["events"] and areas["calendar"] == ["events"] and areas["markets"] == ["vol"]
+    macro = [l.plain for l in ui.tag_strip(p, "macro", 160)]
+    assert "VIX 19.0 p63" in macro[1] and "HY OAS 3.48 p91" in macro[2]
+    # a long bullet wraps instead of being cut: the evidence numbers stay readable
+    lines = [l.plain for l in ui.tag_strip(p, "home", 100)]
+    assert "n=154" in " ".join(lines) and all(len(l) <= 100 for l in lines)
+    # no read feed on ACCURACY: neither a headline nor a 'loading' placeholder
+    assert ui.tag_strip(None, "accuracy", 120) == []
+
+
+def test_rows_without_data_are_hidden_not_n_a():
+    ui.set_theme("purple", color=False, glyphs="full")
+    st, ctx = demo_store("s1")
+    d = J("s1")
+    d["state_asif"] = d["state"]                 # not provisional: as-if equals the state, confirmed equals the live levels
+    d["provisional"] = False
+    st["s1"].data = d
+    g = ui.render_panel(ui.PANEL_BY_ID["s1_full"], st, 100, ctx).plain()
+    n = ui.render_panel(ui.PANEL_BY_ID["s1_next"], st, 100, ctx).plain()
+    assert "AS-IF" not in g and "CONFIRMED" not in n
+    st4, ctx4 = demo_store("accuracy")
+    r = ui.render_panel(ui.PANEL_BY_ID["acc_track"], st4, 100, ctx4)              # the ledger has no as-of date: no `as of n/a`, no 'no scored forecasts' filler
+    assert "no scored forecasts yet" not in r.plain() and not any("n/a" in l.plain for l in r.footer + r.lines)
+    # watchlist: a symbol without 52w / day data keeps the row, the table shows a track, not the word n/a
+    st5, ctx5 = demo_store("markets")
+    st5["markets"].data["rows"][0]["day_low"] = None
+    st5["markets"].data["rows"][0]["wk52_low"] = None
+    t = ui.render_panel(ui.PANEL_BY_ID["watch"], st5, 160, ctx5).plain()
+    assert "SPY" in t and "739.18" in t
+
+
+def test_ascii_tier_is_pure_ascii_on_every_audited_tab():
+    ui.set_theme("purple", color=False, glyphs="ascii")
+    for tab in ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen"):
+        for w in (80, 120):
+            text = "\n".join(ui.dg(l).plain for l in ui.render_once(tab, w, demo=True))
+            bad = sorted({c for c in text if not c.isascii()})
+            assert not bad, (tab, w, bad[:8])

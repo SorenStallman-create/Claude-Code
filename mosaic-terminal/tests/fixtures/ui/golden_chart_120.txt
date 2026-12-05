@@ -1,9 +1,8 @@
 MOSAIC TERMINAL ─────────────────────────────────────────────────────────────────────────────────────────────────── DEMO
-Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 3 ok 0 err │ anim off
+Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 3 ok 0 err
  1 POS   2 HOME   3 MARKETS  [4 CHART]  5 MACRO   6 FLOWS   7 FORECAST   8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
 ▌MIXED | VOL p63 | CURVE +22bp | S1 IN -11.9% to exit | EVT NFP 12-04
 [TESTED] vol: QQQ 21d vol 32.3 | p05..p95 -15.3..+11.7 | cov90 83% | skill +19%
-[CONTEXT] risk: QQQ P(<=-10%) 13.9% P(<=-20%) 1.7% | band narrow
 
 ◆ CHART QQQ ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 QQQ 672.16 -8.84% 1y/1d hi 769.76 lo 553.86                                                                             
@@ -30,11 +29,7 @@ QQQ 672.16 -8.84% 1y/1d hi 769.76 lo 553.86
       │████████████████████████████▆█████████████▆██████████▆██████████▇█▇█▇████▇████▇████████████████████████▆██       
       └┬───────────┬──────────┬───────────┬───────────┬──────────┬───────────┬───────────┬──────────┬───────────┬       
        Dec '25  Jan '26    Mar '26     Apr '26     May '26    Jun '26     Aug '26     Sep '26    Oct '26     Dec '26    
-── close  vol/bar                                                                                                       
 2026-12-03  bar 252/252  O 669.87  H 673.57  L 669.76  C 672.16  vol 27.2M  -8.84% vs first bar                         
 SPY [QQQ] IWM DIA ^VIX BTC-USD GLD TLT QLD NVDA AAPL MSFT                                                               
-src DEMO synthetic series │ as of 2026-12-03 │ age 0s                                                                   
 
-◆ FEEDS ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-3 ok   0 failed   0 loading
-all 3 feeds ok
+src DEMO synthetic series │ as of 2026-12-03 │ age 0s
