@@ -66,6 +66,46 @@ def cache_dir():
     return Path(str(_dirs()["cache"]))
 
 
+LEDGER_FILES = ("forecast_ledger.jsonl", "screen_ledger.jsonl", "trials.jsonl")
+
+
+def legacy_data_dirs():
+    """Older / alternative locations a ledger may live in (macOS Application Support, a bare dotfolder, XDG override)."""
+    h = Path.home()
+    c = [h / "Library" / "Application Support" / APP, h / f".{APP}", h / ".local" / "share" / APP]
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        c.append(Path(xdg) / APP)
+    cur = data_dir()
+    out = []
+    for d in c:
+        if d != cur and d not in out:
+            out.append(d)
+    return out
+
+
+def ensure_data_dir():
+    """Create the data folder (0700 where supported) and, once, copy ledgers found only in a legacy location. Never
+    overwrites or deletes anything; a copy is made only when the current folder lacks that file. -> list of copied files."""
+    d = data_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(d, 0o700)
+    if os.environ.get("MT_DATA"):          # explicit location: never reach into the user's real folders
+        return []
+    copied = []
+    for old in legacy_data_dirs():
+        for name in LEDGER_FILES:
+            src, dst = old / name, d / name
+            if src.is_file() and not dst.exists():
+                try:
+                    atomic_write_text(dst, read_text(src))
+                    copied.append(str(src))
+                except OSError:
+                    pass
+    return copied
+
+
 def config_file():
     return config_dir() / "config.json"
 
@@ -192,6 +232,8 @@ def file_lock(path):
 def append_text(path, text):
     """Append UTF-8 text with LF newlines (JSONL ledgers), under a lock, creating the folder."""
     p = Path(path)
+    if p.parent == data_dir():
+        ensure_data_dir()
     p.parent.mkdir(parents=True, exist_ok=True)
     with file_lock(p):
         _retry(lambda: _append(p, text))

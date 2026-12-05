@@ -739,11 +739,47 @@ def holdings_status(s1, raw, price_fn=None):
 
 
 # ---------------------------------------------------------------- s1 render / command
+def inpackage_reference(s1, closes=None):
+    """Reference S1 computed in-package when saber_signal.py is not installed (any machine without the Mosaic folder).
+    Independent of compute_s1: different Yahoo host (query2), its own month-end grouping and state machine written from
+    the LOCKED rule (OUT at -20% from the 12-month month-end high; back IN above the 10-month average)."""
+    try:
+        if closes is None:
+            closes, _ = fetch_daily("QQQ", "1999-01-01", 180, base=YF2)
+    except Exception as e:  # network / parse
+        return {"ok": None, "msg": f"in-package reference could not fetch Yahoo query2: {str(e)[:100]}"}
+    last = {}
+    for d in sorted(closes):
+        last[(d.year, d.month)] = d          # last session present per month
+    ends = [(last[k], closes[last[k]]) for k in sorted(last)]
+    vals, state = [], None
+    for _d, c in ends:
+        vals.append(c)
+        if len(vals) < 12:
+            continue
+        hi, avg = max(vals[-12:]), sum(vals[-10:]) / 10.0
+        dd = c / hi - 1.0
+        if state is None:
+            state = "OUT" if (dd <= OUT_DD + EPS and c <= avg) else "IN"
+        elif state == "IN":
+            state = "OUT" if dd <= OUT_DD + EPS else "IN"
+        else:
+            state = "IN" if c > avg else "OUT"
+    if state is None:
+        return {"ok": None, "msg": "in-package reference: fewer than 12 month-end closes"}
+    lv = s1["levels"]
+    r = {"state": state, "date": ends[-1][0].isoformat(), "hi12": f"{hi:.2f}", "avg10": f"{avg:.2f}"}
+    ok = (state == s1["state_asif"] and r["date"] == s1["as_of"]
+          and abs(hi - lv["hi12"]) < TOL and abs(avg - lv["reentry_line"]) < TOL)
+    return {"ok": ok, "kind": "in-package (Yahoo query2, independent month-end replay)", "reference": r,
+            "mine": {"state": s1["state_asif"], "date": s1["as_of"], "hi12": lv["hi12"], "avg10": lv["reentry_line"]}}
+
+
 def verify_reference(s1):
     """Run the reference saber_signal.py (if present) and compare. Returns dict."""
     ref = home() / "model01/saber_live/saber_signal.py"
     if not ref.exists():
-        return {"ok": None, "msg": f"reference script not found at {ref}"}
+        return inpackage_reference(s1)
     try:
         out = subprocess.run([sys.executable, "-I", "-X", "utf8", str(ref), "--no-xcheck"], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=120).stdout
@@ -852,7 +888,7 @@ def render_s1(d):
             print(f"verify: {v['msg']}")
         else:
             r = v["reference"]
-            print(f"verify vs saber_signal.py: {'MATCH' if v['ok'] else 'MISMATCH'}  "
+            print(f"verify vs {'in-package reference' if v.get('kind') else 'saber_signal.py'}: {'MATCH' if v['ok'] else 'MISMATCH'}  "
                   f"(ref {r['state']} {r['date']} hi {r['hi12']} avg {r['avg10']}; mine {v['mine']['state']} "
                   f"{v['mine']['date']} hi {v['mine']['hi12']:.2f} avg {v['mine']['avg10']:.2f})")
     extra = ("; user holdings file" if d.get("holdings") else "") + ("; saber_signal.py" if v else "")
