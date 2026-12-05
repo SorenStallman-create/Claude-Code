@@ -27,7 +27,7 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from pathlib import Path
 
-from . import chartkit, mosaic, term
+from . import chartkit, market, mosaic, term
 from .core import MTError, color_enabled, fmt_num
 
 try:
@@ -110,6 +110,12 @@ def set_theme(name="purple", color=None, ascii_=None, glyphs=None):
             glyphs = "ascii"
     TH = Theme(name, (not no_color) if color is None else color, bool(ascii_), tier=glyphs)
     return TH
+
+
+def ticker(s):
+    """Typed symbol -> ticker: upper-cased, company names resolved (VISA -> V), so a feed never asks Yahoo for a name."""
+    u = str(s).strip().upper()
+    return market.NAME_ALIASES.get(u, u)
 
 
 def dg(t):
@@ -1696,8 +1702,8 @@ class Ctx:
     """View state shared by every panel builder: forecast symbol, flows inputs, and the chart / watchlist controls."""
 
     def __init__(self, now=None, demo=False, sym="QQQ", insider="NVDA", filer="berkshire", tab=DEFAULT_TAB):
-        self._now, self.demo, self.sym, self.insider, self.filer, self.tab = now, demo, sym.upper(), insider.upper(), filer, tab
-        self.chart_sym, self.chart_rng, self.chart_style = sym.upper(), "1y", "line"
+        self._now, self.demo, self.sym, self.insider, self.filer, self.tab = now, demo, ticker(sym), insider.upper(), filer, tab
+        self.chart_sym, self.chart_rng, self.chart_style = ticker(sym), "1y", "line"
         self.chart_vol, self.chart_sma, self.cursor, self.chart_h = True, (), None, 22
         self.sort, self.sel_sym = 0, None
         self.height, self.room = DEFAULT_HEIGHT, None      # terminal rows; room = body lines granted to the flex panel being built
@@ -3747,7 +3753,7 @@ def make_app_class():
             self.mode_tag = "DEMO" if demo else "LIVE"
             self.store = Store()
             self.ctx = Ctx(now=DEMO_NOW if demo else None, demo=demo, sym=sym, tab=tab)
-            self.ctx.sel_sym = sym.upper()
+            self.ctx.sel_sym = ticker(sym)
             self.anim = Anim(anim_allowed(no_anim))
             self.paused = False
             self._plans = {}
@@ -3998,7 +4004,7 @@ def make_app_class():
                 self.chart_changed(False)
 
         def set_chart_symbol(self, sym):
-            self.ctx.chart_sym, self.ctx.cursor, self.ctx.sel_sym = sym.upper(), None, sym.upper()
+            self.ctx.chart_sym, self.ctx.cursor, self.ctx.sel_sym = ticker(sym), None, sym.upper()
             try:
                 self.query_one("#in-csym", Input).value = self.ctx.chart_sym
             except Exception:
@@ -4059,7 +4065,7 @@ def make_app_class():
         def input_submitted(self, event):
             v = event.value.strip()
             if event.input.id == "in-sym" and re.fullmatch(r"[A-Za-z0-9^.=\-]{1,12}", v):
-                self.ctx.sym = v.upper()
+                self.ctx.sym = ticker(v)
                 event.input.value = self.ctx.sym
             elif event.input.id == "in-csym" and re.fullmatch(r"[A-Za-z0-9^.=\-]{1,12}", v):
                 self.set_focus(None)

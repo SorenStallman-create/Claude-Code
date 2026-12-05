@@ -84,7 +84,7 @@ PRE-REGISTRATION RESULTS (study run 2026-12-04, 11 symbols, h=21, walk-forward m
   Exploratory, POST-HOC (not a registered candidate, counted as a 5th trial, NOT adopted): centering the standardized distribution on its MEAN
   instead of its median (i.e. not shrinking the drift) improves unseen pinball +2.0% pooled (CI > 0 on 10/11) and coverage to 87.8/45.6.
   Diagnosis: the specified median-drift shrink biases the distribution about 0.8%/month below the historical median return, which is the main
-  source of the band under-coverage. Switching is one flag (`--center mean`) but needs Soren's decision plus a fresh pre-registered confirmation.
+  source of the band under-coverage. Switching is one flag (`--center mean`). ADOPTED 2026-12-05 as predict-v4 after the fresh pre-registered confirmation tools/meancenter/ (KEEP: unseen pooled pinball +1.01% [0.27, 1.75], cov90 87.3->88.1, cov50 47.4->47.8; margins small, bands still narrow).
   Walk-forward v1 coverage (90% / 50% bands): SPY 86.4/43.9, QQQ 83.1/43.4, IWM 87.2/43.8. Vol skill vs the stronger naive baseline (QLIKE):
   SPY +16.3% [-2.1,+32.9] (not significant), QQQ +19.3% [+1.0,+33.9] (significant), IWM +15.5% [-2.9,+34.4] (not significant).
   Drawdown path simulation check (SPY): realized max drawdown exceeded the forecast p95 in 4.9% of origins (nominal 5%); P(touch -10%) forecast
@@ -111,9 +111,9 @@ import numpy as np
 
 from . import paths
 from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
-from .market import SRC as YAHOO_SRC, YF, _norm
+from .market import SRC as YAHOO_SRC, YF, _norm, did_you_mean
 
-VERSION = "predict-v3"
+VERSION = "predict-v4"
 HIST_START = 315532800            # 1980-01-01 UTC; period1/period2 daily bars (range=max would silently give monthly)
 HIST_TTL = 12 * 3600
 LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -218,7 +218,7 @@ def load_series(sym, ttl=HIST_TTL):
     try:
         j = get_json(YF.format(s), {"period1": HIST_START, "period2": 2000000000, "interval": "1d"}, ttl=ttl)
     except MTError as e:
-        raise MTError(f"{sym}: no data ({e})")
+        raise MTError(f"{sym}: no data ({e}){did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}")
     try:
         d = parse_chart(j)
     except MTError as e:
@@ -763,7 +763,7 @@ def s1_crosscheck(d):
 
 
 # ============================================================ forecast core
-METHOD = {"vol": "blend", "cal": False, "tail": "emp"}      # the live method; see PRE-REGISTRATION RESULTS in the docstring
+METHOD = {"vol": "blend", "cal": False, "tail": "emp", "center": "mean"}   # the live method; see PRE-REGISTRATION RESULTS in the docstring
 IV_MAP = {"SPY": "^VIX", "IWM": "^VIX", "QQQ": "^VXN"}
 CAL_MIN_ORIGINS = 60
 

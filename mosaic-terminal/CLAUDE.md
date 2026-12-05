@@ -49,7 +49,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 - `mt forecast log` then `mt forecast score` is the only fully leak-proof test; it needs time (30+ matured forecasts) before concluding anything.
 
 - Screener (2026-12-04, 119 large caps, 6 factors, unseen 2010-26, survivorship-biased): composite FAIL (-1.6 pt/yr, p 0.66); only growth passes before Bonferroni (weak, inflated by bias). Tag: NO-EDGE OOS. Present ranks as a factor screen, not a prediction.
-- Vol forecast: QQQ has skill, SPY/IWM not significant; bands run narrow (QQQ 90% band hits 83%). Four improvement candidates (HAR, VIX blend, scale calibration, GPD tails) were pre-registered and rejected; mean-centering looks better post hoc and needs a fresh pre-registered test before adoption.
+- Forecast predict-v4 (2026-12-05): mean-centered, adopted after a fresh pre-registered test (tools/meancenter/, KEEP: unseen pooled pinball +1.01% [0.27, 1.75]; 28 symbols, 2010-26). QQQ walk-forward: 90% band hits 86.0% (was 83.1%), 50% band 47.4% (was 43.4%), quantile pinball skill vs unconditional +4.8% [+2.2, +7.6]. Bands still run slightly narrow. Vol skill: QQQ yes (+19.3%), SPY/IWM not significant. HAR, VIX blend, scale calibration, GPD tails were pre-registered and rejected. Direction: no edge.
 
 ## Interface (Claude Code)
 - Plugin `mt-terminal` in `plugin/mt-terminal/` (purple on blackish dark gray): `/plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code`, or `claude --plugin-dir mosaic-terminal/plugin/mt-terminal`. Gives status line, quote band, `/mt` pane, `/mt-quote`, `/mt-forecast`, `/mt-verify`.

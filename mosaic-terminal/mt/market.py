@@ -17,11 +17,36 @@ WATCH_FILE = CONFIG / "watchlist.json"
 DEFAULT_WATCH = ["SPY", "QQQ", "QLD", "^VIX", "NVDA", "AAPL", "MSFT"]
 
 
+# company names and common typos -> Yahoo ticker (typed or stored in a watchlist); only exact matches are rewritten
+NAME_ALIASES = {
+    "VISA": "V", "MASTERCARD": "MA", "GOOGLE": "GOOGL", "ALPHABET": "GOOGL", "FACEBOOK": "META", "BERKSHIRE": "BRK-B",
+    "BRKB": "BRK-B", "NETFLIX": "NFLX", "TESLA": "TSLA", "AMAZON": "AMZN", "APPLE": "AAPL", "MICROSOFT": "MSFT",
+    "NVIDIA": "NVDA", "WALMART": "WMT", "DISNEY": "DIS", "INTEL": "INTC", "JPMORGAN": "JPM", "COKE": "KO",
+    "COCACOLA": "KO", "MCDONALDS": "MCD", "EXXON": "XOM", "CHEVRON": "CVX", "BOEING": "BA", "PAYPAL": "PYPL",
+    "SMP": "SPY", "SP500": "^GSPC", "S&P500": "^GSPC", "NASDAQ": "^IXIC", "DOW": "^DJI",
+}
+
+
 def _norm(sym):
     s = sym.upper().strip()
+    s = NAME_ALIASES.get(s, s)
+    if "." in s and not s.endswith((".NYB", ".L", ".TO", ".HK", ".T", ".AX", ".DE", ".PA")) and s.count(".") == 1 and len(s.split(".")[1]) == 1:
+        s = s.replace(".", "-")                       # class shares: BRK.B -> BRK-B
     return {"SPX": "^GSPC", "NDX": "^NDX", "VIX": "^VIX", "DJI": "^DJI", "DXY": "DX-Y.NYB",
             "RUT": "^RUT", "10Y": "^TNX", "BTC": "BTC-USD", "ETH": "ETH-USD",
             "OIL": "CL=F", "GOLD": "GC=F"}.get(s, s)
+
+
+def did_you_mean(sym):
+    """One-line suggestion for a symbol Yahoo does not know: Yahoo's own search for the typed text ('' if none or offline)."""
+    try:
+        j = get_json("https://query1.finance.yahoo.com/v1/finance/search", {"q": sym, "quotesCount": 5, "newsCount": 0}, ttl=3600, timeout=8, retries=0)
+    except Exception:  # noqa: BLE001  a suggestion must never mask the real error
+        return ""
+    for q in j.get("quotes", []):
+        if q.get("quoteType") in ("EQUITY", "ETF", "INDEX", "CRYPTOCURRENCY") and q.get("symbol") and q["symbol"].upper() != sym.upper():
+            return f"; did you mean {q['symbol']} ({q.get('shortname') or q.get('longname') or ''})?"
+    return ""
 
 
 def chart_raw(sym, rng="1y", interval="1d", ttl=60, prepost=False):
@@ -31,10 +56,10 @@ def chart_raw(sym, rng="1y", interval="1d", ttl=60, prepost=False):
     try:
         j = get_json(YF.format(_norm(sym)), p, ttl=ttl)
     except MTError as e:
-        raise MTError(f"{sym}: no data ({e})")
+        raise MTError(f"{sym}: no data ({e}){did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}")
     res = (j.get("chart") or {}).get("result")
     if not res:
-        raise MTError(f"{sym}: unknown symbol")
+        raise MTError(f"{sym}: unknown symbol{did_you_mean(sym)}")
     return res[0]
 
 
@@ -364,9 +389,15 @@ def cmd_search(a):
 # ---------------- watch ----------------
 def _load_watch():
     try:
-        return json.loads(WATCH_FILE.read_text(encoding="utf-8-sig"))
+        raw = json.loads(WATCH_FILE.read_text(encoding="utf-8-sig"))
     except Exception:
         return list(DEFAULT_WATCH)
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        n = _norm(str(x))                               # a stored name or typo (VISA) resolves to its ticker (V), no duplicates
+        if n and n not in out:
+            out.append(n)
+    return out or list(DEFAULT_WATCH)
 
 
 def cmd_watch(a):
