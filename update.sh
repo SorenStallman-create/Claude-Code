@@ -45,7 +45,7 @@ main() {
     ZIP="$TMP/latest.zip"
     say "Downloading $URL"
     CODE="$(curl -sSL -m 180 -o "$ZIP" -w '%{http_code}' "$URL" 2>/dev/null || echo 000)"
-    if [ "$CODE" != "200" ] || ! unzip -tq "$ZIP" >/dev/null 2>&1; then
+    if { [ "$CODE" != "200" ] && [ "${URL#file:}" = "$URL" ]; } || ! unzip -tq "$ZIP" >/dev/null 2>&1; then
       say "  No direct download (HTTP $CODE). The repository is probably private, so there is no public ZIP link."
       DL="${MOSAIC_DOWNLOADS:-$HOME/Downloads}"
       FOUND="$(ls -t "$DL"/claude-code*.zip 2>/dev/null | head -n1 || true)"
