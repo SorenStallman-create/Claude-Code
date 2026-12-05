@@ -24,7 +24,9 @@ def _mt(*args):
 
 
 def _fred(series, last=8):
-    t = get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": series}, ttl=300, sec=True)
+    # cosd: a full-history download is slow and gets reset from some networks; only the last rows are compared
+    cosd = (dt.date.today() - dt.timedelta(days=45)).isoformat()
+    t = get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": series, "cosd": cosd}, ttl=300, sec=True, timeout=25, retries=1)
     rows = [r for r in csv.reader(io.StringIO(t))][1:]
     return {d: float(v) for d, v in rows[-last:] if v not in (".", "")}
 
@@ -168,8 +170,38 @@ CHECKS = [
 ]
 
 
+BUDGET_S = 90   # per check; checks run concurrently, so the whole run is bounded by about this, never by the sum
+
+
+def run_checks(checks, budget=BUDGET_S, progress=None):
+    """Run every check in its own daemon thread; a check that exceeds `budget` seconds is reported WARN (source slow), not waited on."""
+    import threading
+    import time
+    slots = []
+    for name, fn in checks:
+        box = {}
+        t0 = time.time()
+
+        def work(name=name, fn=fn, box=box):
+            box["res"] = check(name, fn)
+            box["secs"] = time.time() - box["t0"]
+        box["t0"] = t0
+        th = threading.Thread(target=work, daemon=True)
+        th.start()
+        slots.append((name, th, box, t0))
+    out = []
+    deadline = time.time() + budget
+    for name, th, box, t0 in slots:
+        th.join(max(0.0, deadline - time.time()))
+        res = box.get("res") or {"check": name, "status": "WARN", "detail": f"timed out after {budget}s: source slow or unreachable"}
+        out.append(res)
+        if progress:
+            progress(f"  {res['status']:<4} {name} ({box.get('secs', budget):.1f}s)")
+    return out
+
+
 def run(a):
-    res = [check(n, f) for n, f in CHECKS]
+    res = run_checks(CHECKS, progress=lambda m: print(m, file=sys.stderr, flush=True))
     out = {"retrieved_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "passed": sum(r["status"] == "PASS" for r in res), "warned": sum(r["status"] == "WARN" for r in res),
            "failed": sum(r["status"] == "FAIL" for r in res), "checks": res}

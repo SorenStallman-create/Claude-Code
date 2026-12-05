@@ -180,6 +180,8 @@ def main(argv=None):
         args.func(args)
     except MTError as e:
         print(f"mt: {e}", file=sys.stderr)
+        if getattr(e, "hint", None):
+            print(f"mt: hint: {e.hint}", file=sys.stderr)
         return 1
     except BrokenPipeError:
         try:
