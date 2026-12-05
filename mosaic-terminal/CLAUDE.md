@@ -2,7 +2,7 @@
 
 `mt` is a command-line Bloomberg-style terminal. Run it with Bash; add `--json` to any command for stable machine output. Keyless sources only (Yahoo, SEC EDGAR, FRED, CFTC, BLS/Fed, FINRA, House Clerk, CoinGecko). Read-only: never place orders, never store credentials.
 
-Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optional: `MT_CONTACT=you@example.com` (SEC user-agent), `MOSAIC_HOME` (Mosaic project folder; default /mnt/project-files on macOS/Linux, none on Windows; or `mosaic_home` in config.json), `MT_CONFIG`, `MT_DATA`, `MT_CACHE` (Windows defaults: %APPDATA% and %LOCALAPPDATA%\mosaic-terminal), `MT_GLYPHS=full|blocks|ascii`, `MT_BIN` (plugin: full path to mt).
+Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: requests, numpy, textual, rich, pypdf; then `mt doctor` imports every module and shows real errors). Optional: `MT_CONTACT=you@example.com` (SEC user-agent), `MOSAIC_HOME` (Mosaic project folder; default /mnt/project-files on macOS/Linux, none on Windows; or `mosaic_home` in config.json), `MT_CONFIG`, `MT_DATA`, `MT_CACHE` (Windows defaults: %APPDATA% and %LOCALAPPDATA%\mosaic-terminal), `MT_GLYPHS=full|blocks|ascii`, `MT_BIN` (plugin: full path to mt).
 
 ## Commands
 | Need | Command |
@@ -33,7 +33,7 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | Whole battery, one verdict table | `mt scorecard` |
 | Terse regime/risk read with evidence grades (no advice) | `mt read [SYM]` / `mt brief` (`--all`, `--why`, `--rules`) |
 | Ranked stock screen + its out-of-sample skill tag | `mt screen --top 20` / `mt screen-test` / `mt screen log` + `mt screen score` |
-| Full-screen dashboard (purple/dark-gray, glyph decode style) | `mt ui` (`--once`, `--demo`, `--no-anim`; needs `pip install -e ".[ui]"`) |
+| Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
 ## Accuracy rules
