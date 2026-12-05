@@ -27,7 +27,7 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from pathlib import Path
 
-from . import chartkit, term
+from . import chartkit, mosaic, term
 from .core import MTError, color_enabled, fmt_num
 
 try:
@@ -41,10 +41,12 @@ TITLE = "MOSAIC TERMINAL"
 PALETTES = {
     "purple": dict(bg="#131318", surface="#1c1c24", raised="#25252f", border="#34344a", accent="#8b5cf6",
                    bright="#a78bfa", deep="#6d28d9", pink="#c084fc", text="#e8e8f0", muted="#8e8ea3",
-                   up="#4ade80", down="#f87171", warn="#fbbf24"),
+                   up="#4ade80", down="#f87171", warn="#fbbf24",
+                   c1="#a78bfa", c2="#e8e8f0", c3="#5eead4", c4="#7dd3fc", c5="#fcd34d"),      # c1..c5: series in multi-line charts
     "mono": dict(bg="#101010", surface="#181818", raised="#222222", border="#3a3a3a", accent="#b0b0b0",
                  bright="#e0e0e0", deep="#707070", pink="#d0d0d0", text="#e8e8e8", muted="#8a8a8a",
-                 up="#e8e8e8", down="#9a9a9a", warn="#c8c8c8"),
+                 up="#e8e8e8", down="#9a9a9a", warn="#c8c8c8",
+                 c1="#ffffff", c2="#c8c8c8", c3="#a0a0a0", c4="#d8d8d8", c5="#808080"),
 }
 BAR_PART = " ▏▎▍▌▋▊▉█"          # index = eighths of a cell
 SPARK = "▁▂▃▄▅▆▇█"
@@ -59,6 +61,9 @@ TAB_KEY_NAMES = {"-": "minus"}                 # Textual key names that differ f
 DEFAULT_TAB = "pos"
 FIXDIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "ui"
 DEMO_NOW = dt.datetime(2026, 12, 4, 14, 0, 0, tzinfo=dt.timezone.utc)  # frozen clock for --demo (matches fixtures)
+DEFAULT_HEIGHT = 40      # --once without a TTY, and tests
+CHROME_ROWS = 5          # banner, rail, tab bar (+ underline), status bar
+FLOW_FOOT = 2            # a flex panel's footer lines are budgeted at this
 MARKET_SYMS = ["SPY", "QQQ", "IWM", "DIA", "^VIX", "BTC-USD", "GLD", "TLT"]
 GRADE = {"tested": "TESTED", "context": "CONTEXT", "no-edge": "NO EDGE"}
 
@@ -585,6 +590,7 @@ class Canvas:
         self.px, self.py = self.DIMS[self.mode]
         self.W, self.H = cols * self.px, rows * self.py
         self.layers = {}
+        self.ascii_ch = {}                           # layer -> glyph on the ascii canvas (multi-line charts)
 
     def dot(self, layer, x, y):
         if 0 <= x < self.W and 0 <= y < self.H:
@@ -661,7 +667,7 @@ class Canvas:
                     up, lo = (0, 0) in pts, (0, 1) in pts
                     ch = "█" if up and lo else ("▀" if up else "▄")
                 else:
-                    ch = {"median": "=", "hist": "*", "core": "#", "mid": "+", "outer": ".", "diag": ".", "pt": "o"}.get(topl, ":")
+                    ch = self.ascii_ch.get(topl) or {"median": "=", "hist": "*", "core": "#", "mid": "+", "outer": ".", "diag": ".", "pt": "o"}.get(topl, ":")
                 st = style_of(topl, cx)
                 if f and any(cols_):
                     have = [x for x in cols_ if x]
@@ -1053,7 +1059,7 @@ CHART_RANGE_LABEL = {"1d": "1D", "5d": "5D", "1mo": "1M", "1y": "1Y", "5y": "5Y"
 CHART_WARM = {"1d": ("5d", "5m"), "5d": ("1mo", "15m"), "1mo": ("1y", "1d"), "1y": ("5y", "1d")}   # longer series: SMA warm-up only
 CHART_STYLES = ["line", "area", "candle"]
 CHART_SMA = [(), (20,), (20, 50), (20, 50, 200)]
-TIMEOUTS = {"chart": 25, "pos": 45, "markets": 10, "read": 45, "cftc": 30, "short": 30, "insider": 45, "13f": 45, "congress": 45, "forecast": 45,
+TIMEOUTS = {"chart": 25, "cmp": 25, "series": 30, "pos": 45, "markets": 10, "read": 45, "cftc": 30, "short": 30, "insider": 45, "13f": 45, "congress": 45, "forecast": 45,
             "scorecard": 150, "verify": 150, "screen": 300, "news": 15, "s1": 25, "arms": 15, "hist": 20, "ledger": 30}
 DEFAULT_TIMEOUT = 10
 SLOW = {"cftc": 6, "short": 6, "13f": 12, "congress": 6, "insider": 6, "scorecard": 30, "verify": 30, "screen": 12,
@@ -1104,7 +1110,7 @@ def feeds_lines(store, width):
 
 def feed_args(key):
     name, _, p = key.partition(":")
-    return {"macro": ["macro"], "rates": ["rates"], "cal": ["cal", "--days", "14"], "news": ["news", "-n", "8"],
+    return {"macro": ["macro"], "rates": ["rates"], "cal": ["cal", "--days", "14"], "news": ["news", "-n", "16"],
             "s1": ["s1"], "arms": ["arms"], "cftc": ["cftc"], "short": ["short", *SHORT_SYMS],
             "insider": ["insider", p or "NVDA", "--days", "180"], "13f": ["13f", p or "berkshire", "--top", "12"],
             "congress": ["congress", "--days", "45"], "forecast": ["forecast", p or "QQQ"],
@@ -1122,6 +1128,10 @@ def load_fixture(key):
     if not p.exists():
         if key.startswith("chart:"):
             return demo_chart(key)             # deterministic synthetic series for any symbol/range (--demo only)
+        if key.startswith("cmp:"):
+            return demo_cmp()
+        if key.startswith("series:"):
+            return demo_series()
         raise FeedError(f"no --demo fixture for {key}")
     return json.loads(p.read_text(encoding="utf-8-sig"))
 
@@ -1253,6 +1263,97 @@ def demo_chart(key):
             "cols": ["t", "o", "h", "l", "c", "v"], "bars": bars, "warm": warm}
 
 
+def demo_cmp():
+    """cmp:3mo demo feed: the five comparison symbols as seeded random walks anchored to the markets fixture (last close = its price,
+    first close of the window = price / (1 + its 3M return)), so the chart agrees with the watchlist's 3M column. Labelled DEMO."""
+    rows = {r["symbol"]: r for r in (load_fixture("markets").get("rows") or [])}
+    end = dt.date(2026, 12, 3)
+    start = (end - dt.timedelta(days=CMP_DAYS)).isoformat()
+    series = {}
+    for sym in CMP_SYMS:
+        q = rows.get(sym) or {}
+        price = q.get("price") or 100.0
+        daily = _demo_daily(sym, price, q.get("wk52_low") or price * 0.8, q.get("wk52_high") or price * 1.2, prev=q.get("prev_close"))
+        win = [(b[0], b[4]) for b in daily if b[0] >= start]
+        r3 = q.get("ret_3m_pct")
+        if isnum(r3) and len(win) > 2:
+            f0 = price / (1 + r3 / 100.0) / win[0][1]                     # first close -> price / (1 + 3M return), last close unchanged
+            n = len(win) - 1
+            win = [(t, round(c * math.exp(math.log(f0) * (1 - i / n)), 2)) for i, (t, c) in enumerate(win)]
+        series[sym] = [[t, c] for t, c in win]
+    return {"range": "3mo", "interval": "1d", "symbols": list(CMP_SYMS), "series": series, "source": "DEMO synthetic series (seeded random walk, not market data)",
+            "as_of": end.isoformat(), "retrieved_utc": DEMO_NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "warnings": [],
+            "price_basis": "split-adjusted close, NOT dividend-adjusted"}
+
+
+def _cmp_inproc():
+    """Live cmp:3mo feed: 3 months of daily closes per comparison symbol, fetched in parallel; a symbol that fails is a warning."""
+    from . import market
+
+    def one(sym):
+        try:
+            _, b = market.bars(sym, "3mo", "1d", ttl=120)
+            return sym, [[x["t"].strftime("%Y-%m-%d"), x["c"]] for x in b if x.get("c") is not None], None
+        except Exception as e:
+            return sym, [], describe_exc(e)
+    with ThreadPoolExecutor(5) as ex:
+        res = list(ex.map(one, CMP_SYMS))
+    series = {s: v for s, v, _ in res if len(v) >= 2}
+    if len(series) < 2:
+        raise FeedError("; ".join(f"{s}: {e}" for s, _, e in res if e) or "not enough comparison data")
+    last = max(v[-1][0] for v in series.values())
+    return {"range": "3mo", "interval": "1d", "symbols": [s for s in CMP_SYMS if s in series], "series": series, "source": market.SRC, "as_of": last,
+            "retrieved_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "warnings": [f"{s}: {e}" for s, _, e in res if e], "price_basis": "split-adjusted close, NOT dividend-adjusted"}
+
+
+def demo_series():
+    """series:1y demo feed: five key macro series as seeded walks ending at the macro fixture's latest values. Labelled DEMO."""
+    import random
+    m = load_fixture("macro")
+    other = {o["series"]: o["value"] for o in m.get("rates_other", [])}
+    ten = next((y["yield"] for y in m.get("yields", []) if y["tenor"] == "10y"), 4.5)
+    end_v = {"T10Y2Y": (m.get("spreads", {}).get("2s10s", {}).get("bp") or 20.0) / 100.0, "DGS10": ten, "BAMLH0A0HYM2": other.get("BAMLH0A0HYM2", 3.4),
+             "T10YIE": other.get("T10YIE", 2.2), "DFF": other.get("DFF", 4.0),
+             "DFII10": round(ten - other.get("T10YIE", 2.2), 2), "VIXCLS": next((x["value"] for x in m.get("markets", []) if x.get("key") == "vix"), 18.0)}
+    vol = {"T10Y2Y": 0.025, "DGS10": 0.045, "DFII10": 0.04, "BAMLH0A0HYM2": 0.035, "T10YIE": 0.018, "DFF": 0.004, "VIXCLS": 0.9}
+    days = _bdays(dt.date(2026, 12, 3), 252)
+    out = {}
+    for sid, label, unit in SERIES_DEF:
+        rnd = random.Random(zlib.crc32(sid.encode()))
+        x, walk = 0.0, []
+        for _ in days:
+            x += rnd.gauss(0, vol[sid])
+            walk.append(x)
+        n = len(walk) - 1
+        walk = [w - walk[-1] * i / n for i, w in enumerate(walk)]         # bridge: the series ends exactly at the fixture's latest value
+        pts = [[d.isoformat(), round(end_v[sid] + w, 3)] for d, w in zip(days, walk)]
+        out[sid] = {"label": label, "unit": unit, "pts": pts}
+    return {"series": out, "source": "DEMO synthetic series (seeded random walk, not market data)", "as_of": days[-1].isoformat(),
+            "retrieved_utc": DEMO_NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "warnings": []}
+
+
+def _series_inproc():
+    """Live series:1y feed: the key FRED series over ~13 months, in parallel; a series that fails is a warning."""
+    from . import macro
+    since = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+
+    def one(item):
+        sid, label, unit = item
+        try:
+            return sid, label, unit, macro.fred_series(sid, since), None
+        except Exception as e:
+            return sid, label, unit, [], describe_exc(e)
+    with ThreadPoolExecutor(5) as ex:
+        res = list(ex.map(one, SERIES_DEF))
+    series = {sid: {"label": lb, "unit": un, "pts": [[d, v] for d, v in pts]} for sid, lb, un, pts, _ in res if len(pts) >= 2}
+    if not series:
+        raise FeedError("; ".join(f"{sid}: {e}" for sid, _, _, _, e in res if e) or "no FRED data")
+    return {"series": series, "source": "FRED", "as_of": max(v["pts"][-1][0] for v in series.values()),
+            "retrieved_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "warnings": [f"{sid}: {e}" for sid, _, _, _, e in res if e]}
+
+
 def chart_bars_from(d):
     """Feed JSON -> (bars, warm) lists of chartkit dicts with datetime t."""
     def conv(rows):
@@ -1359,9 +1460,9 @@ def fetch_feed(key, demo=False):
                 raise FeedError(f"timeout after {timeout}s")
             except MTError as e:
                 raise FeedError(str(e))
-    if name == "chart":
+    if name in ("chart", "cmp", "series"):
         with ThreadPoolExecutor(1) as ex:
-            fut = ex.submit(_chart_inproc, key)
+            fut = ex.submit({"chart": lambda: _chart_inproc(key), "cmp": _cmp_inproc, "series": _series_inproc}[name])
             try:
                 return fut.result(timeout=timeout)
             except FutTimeout:
@@ -1599,10 +1700,16 @@ class Ctx:
         self.chart_sym, self.chart_rng, self.chart_style = sym.upper(), "1y", "line"
         self.chart_vol, self.chart_sma, self.cursor, self.chart_h = True, (), None, 22
         self.sort, self.sel_sym = 0, None
+        self.height, self.room = DEFAULT_HEIGHT, None      # terminal rows; room = body lines granted to the flex panel being built
+
+    @property
+    def body_h(self):
+        """Rows left for the tab body: terminal height minus banner, rail, tab bar, status bar."""
+        return max(0, int(self.height or DEFAULT_HEIGHT) - CHROME_ROWS)
 
     def vkey(self):
         """Everything besides data and width that changes what a panel draws (part of the render cache key)."""
-        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.sort, self.sel_sym)
+        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.sort, self.sel_sym, self.height)
 
     @property
     def now(self):
@@ -1610,9 +1717,11 @@ class Ctx:
 
 
 class Panel:
-    def __init__(self, pid, title, tab, needs, build, opt=(), span=False, rows=8, warn=True):
-        self.pid, self.title, self.tab, self._needs, self.build, self._opt, self.span, self.rows, self.warn = \
-            pid, title, tab, needs, build, opt, span, rows, warn
+    def __init__(self, pid, title, tab, needs, build, opt=(), span=False, rows=8, warn=True, flex=None):
+        self.pid, self.title, self.tab, self._needs, self.build, self._opt, self.span, self.rows, self.warn, self.flex = \
+            pid, title, tab, needs, build, opt, span, rows, warn, flex
+        # flex = (min, max) body lines: the panel takes the room the tab leaves below its fixed panels (ctx.room) and is dropped
+        # when less than min is left (a short terminal loses the extra panel instead of overflowing). Flex panels come last in PANELS.
 
     def needs(self, ctx):
         return self._needs(ctx) if callable(self._needs) else list(self._needs)
@@ -2011,25 +2120,61 @@ def b_pos_table(F, w, ctx):
     return lines
 
 
+def _mmdd(x):
+    return str(x)[5:10] if x and len(str(x)) >= 10 and str(x)[4] == "-" else str(x or "n/a")
+
+
+def exit_basis_rows(bases, w, lab_w=8, usd_pos=None):
+    """Distance to the exit line on two labelled bases as aligned columns (header + LIVE + CLOSE, or one `CLOSE = LIVE` row).
+    `bases` is mosaic.line_bases(): the same dict `mt pos --json` carries, so every number here is that JSON's.
+    CLOSE is the month-end rule basis. Returns list[Text]."""
+    if not bases or not bases.get("close"):
+        return []
+    same = bases.get("same")
+    lw = 12
+    arrow = "→" if not TH.ascii else ">"
+    cols = [(lw, False), (8, True), (8, True), (9, True), (9, True)]
+    heads = ["", "PRICE", "ABOVE", f"FALL{arrow}LINE", "$/SH"]
+    show_date = w >= sum(c for c, _ in cols) + len(cols) + 6
+    out = [row(w, *[(tx(h, "muted", dim=True), cw, r) for h, (cw, r) in zip(heads, cols)], *([tx("AS OF", "muted", dim=True)] if show_date else []))]
+
+    def one(label, k, role):
+        v = bases[k]
+        fall = v.get("fall_pct")
+        drole = "down" if isnum(fall) and fall > -10 else ("warn" if isnum(fall) and fall > -20 else "text")
+        cells = [(tx(label, role, bold=True), lw, False), (tx(f_px(v.get("price")), "text", bold=True), 8, True),
+                 (tx(f_pct(v.get("above_pct")), sgn_role(v.get("above_pct"))), 8, True),
+                 (tx(f_pct(fall), drole, bold=True), 9, True),
+                 (tx(f_px(abs(v["usd_per_share"])) if isnum(v.get("usd_per_share")) else "n/a", "text"), 9, True)]
+        if show_date:
+            cells.append(tx(_mmdd(v.get("as_of")) if k == "close" else "now", "muted"))
+        return row(w, *cells)
+    if same:
+        out.append(one("CLOSE = LIVE", "close", "accent"))
+    else:
+        out.append(one("LIVE", "live", "bright"))
+        out.append(one("CLOSE (rule)", "close", "accent"))
+    return out
+
+
 def b_pos_s1(F, w, ctx):
     d = F["pos"]
     s = d.get("s1") or {}
     lv = (F.get("s1") or {}).get("levels") or {}
+    bases = {"same": s.get("same"), "live": s.get("live"), "close": s.get("close")} if s.get("close") else None
     lines = []
     prov = [tx("PROVISIONAL", "warn", bold=True)] if s.get("provisional") else []
     lines.append(row(w, (tx("STATE", "muted", dim=True), 8), state_badge(s.get("state")), tx(f"@{s.get('state_as_of')}", "muted"), *prov,
-                     tx("QQQ", "muted", dim=True), tx(f_px(s.get("qqq_last")), "text", bold=True)))
+                     tx("QQQ" if s.get("same") else "LIVE", "muted", dim=True), tx(f_px(s.get("qqq_last")), "text", bold=True)))
     lines.append(row(w, (tx("NEXT", "muted", dim=True), 8), tx(f"{s.get('next_check_weekday')} {s.get('next_check')}", "bright", bold=True), tx("16:15 ET", "muted"),
                      tx("fill", "muted", dim=True), tx(f"{s.get('fill_date')} open", "text")))
     if isnum(lv.get("hi12")):
         lines.append(row(w, (tx("12M HI", "muted", dim=True), 8), (tx(f_px(lv.get("hi12")), "text", bold=True), 9, True), (pct_text(lv.get("dd_pct")), 8, True), tx("QQQ drawdown", "muted", dim=True)))
     pos_usd = s.get("exit_dist_pos_usd")
-    dist = s.get("exit_dist_pct")
-    drole = "down" if isnum(dist) and dist < 2 else ("warn" if isnum(dist) and dist < 5 else sgn_role(dist))      # closeness to the line is the state, not the sign
     lines.append(row(w, (tx("EXIT", "muted", dim=True), 8), (tx(f_px(s.get("exit_line")), "down", bold=True), 9, True),
-                     (tx(f_pct(dist), drole, bold=True), 8, True),
-                     (tx(f"${f_px(s.get('exit_dist_usd'))}/sh", "text"), 9, True),
+                     tx("rule: month-end close", "muted"),
                      (tx(f"pos {'-' if pos_usd < 0 else '+'}${abs(pos_usd):,.0f} est", "warn") if isnum(pos_usd) else Text(""))))
+    lines += exit_basis_rows(bases, w)
     pts = [(s.get("exit_line"), "✕" if not TH.ascii else "x", "down"), (s.get("reentry_line"), "▼" if not TH.ascii else "v", "warn"), (s.get("qqq_last"), "◆" if not TH.ascii else "*", "text")]
     vals = [p[0] for p in pts if isnum(p[0])]
     if vals:
@@ -2038,7 +2183,7 @@ def b_pos_s1(F, w, ctx):
         sc = level_scale(pts, bw, min(vals) - pad, max(vals) + pad)[0]
         lines.append(row(w, (tx("LEVELS", "muted", dim=True), 8), (sc, bw), tx("✕ exit  ▼ re-entry  ◆ QQQ" if not TH.ascii else "x exit  v re-entry  * QQQ", "muted", dim=True)))
     lines.append(row(w, (tx("RE-ENTRY", "muted", dim=True), 8), (tx(f_px(s.get("reentry_line")), "warn", bold=True), 9, True),
-                     (tx(f_pct(s.get("reentry_dist_pct")), sgn_role(s.get("reentry_dist_pct"))), 8, True), tx("QQQ vs line", "muted", dim=True)))
+                     (tx(f_pct(s.get("reentry_dist_pct")), sgn_role(s.get("reentry_dist_pct"))), 8, True), tx("QQQ vs line" if s.get("same") else "LIVE vs line", "muted", dim=True)))
     hi, ex, cl = lv.get("hi12"), lv.get("exit_line"), lv.get("close")
     frac = (hi - cl) / (hi - ex) if all(isnum(x) for x in (hi, ex, cl)) and hi > ex else None
     if frac is not None:
@@ -2092,7 +2237,7 @@ def b_pos_chart(F, w, ctx):
     """POS: compact QQQ 1Y price with SMA 50 / 200 (the S1 position's underlying), same chartkit renderer as the CHART tab."""
     d = F["chart:QQQ:1y"]
     bars, warm = chart_bars_from(d)
-    h = max(chartkit.MIN_H, min(14, ctx.chart_h // 2))
+    h = max(chartkit.MIN_H, min(14, ctx.chart_h // 2), min(20, ctx.body_h - 29))       # grows with a tall terminal (what the fixed panels above leave)
     try:
         ch = chartkit.render(bars, width=w, height=h, style="line", volume=False, sma=(50, 200), sma_history=warm, rng="1y", interval=d.get("interval") or "1d",
                              tier=TH.tier, color=TH.color)
@@ -2215,7 +2360,13 @@ def b_s1_gauge(F, w, ctx, full=False):
     lines.append(row(w, (tx("QQQ", "muted", dim=True), 9), (tx(f_px(lv.get("close")), "text", bold=True), 9, True), tx("12M HI", "muted", dim=True), tx(f_px(lv.get("hi12")), "text"), tx("DD", "muted", dim=True), pct_text(lv.get("dd_pct"))))
     ex_away = lv.get("drop_to_exit_pct")
     re_away = lv.get("rise_to_reentry_pct")
-    lines.append(row(w, (tx("EXIT", "muted", dim=True), 9), (tx(f_px(lv.get("exit_line")), "down", bold=True), 9, True), pct_text(ex_away), tx("away", "muted", dim=True)))
+    bs = mosaic.line_bases(d) if lv.get("close") is not None and lv.get("exit_line") is not None else None
+    if bs and not bs["same"]:
+        lines.append(row(w, (tx("EXIT", "muted", dim=True), 9), (tx(f_px(lv.get("exit_line")), "down", bold=True), 9, True), tx("fall", "muted", dim=True),
+                         tx("LIVE", "muted", dim=True), pct_text(bs["live"]["fall_pct"]), tx("CLOSE", "muted", dim=True), pct_text(bs["close"]["fall_pct"])))
+    else:
+        lines.append(row(w, (tx("EXIT", "muted", dim=True), 9), (tx(f_px(lv.get("exit_line")), "down", bold=True), 9, True), tx("fall", "muted", dim=True),
+                         tx("CLOSE = LIVE", "muted", dim=True), pct_text(ex_away)))
     lines.append(row(w, (tx("RE-ENTRY", "muted", dim=True), 9), (tx(f_px(lv.get("reentry_line")), "warn", bold=True), 9, True), pct_text(re_away), tx("away", "muted", dim=True)))
     hi, ex, cl = lv.get("hi12"), lv.get("exit_line"), lv.get("close")
     frac = (hi - cl) / (hi - ex) if all(isnum(x) for x in (hi, ex, cl)) and hi > ex else None
@@ -2340,6 +2491,228 @@ def b_macro_snap(F, w, ctx):
         if flag:
             cells.append(tx(flag, "warn"))
         lines.append(row(w, *cells))
+    return lines
+
+
+# ---------- multi-series charts (MARKETS compare, MACRO curve shape): one nice-tick axis, direct end labels, no legend box
+SERIES_ROLES = ["c1", "c2", "c3", "c4", "c5"]
+
+
+def _spread_rows(want, lo, hi):
+    """Unique label rows for series ends: each wants a row; collisions are nudged down, then up, keeping the order of `want`."""
+    order = sorted(range(len(want)), key=lambda i: (want[i], i))
+    out, used = {}, set()
+    for i in order:
+        r = want[i]
+        for cand in sorted(range(lo, hi + 1), key=lambda x: (abs(x - r), x)):
+            if cand not in used:
+                out[i] = cand
+                used.add(cand)
+                break
+    return out
+
+
+def multi_chart(series, width, rows, xlabels, base=None, unit_fmt=None, end_text=None, xs=None):
+    """series: [{name, vals (list of numbers, same length), role, bold}]. One braille canvas, y axis with nice ticks (chartkit.nice_ticks),
+    `base` = optional reference level drawn dotted (100 for rebased charts), each series labelled at its right end with end_text(s) -> str.
+    xlabels: [(fraction 0..1, text)] placed under the axis. xs: optional x positions (0..1) per point (default evenly spaced).
+    Returns (lines, meta) with rows + 2 lines (plot, axis, labels)."""
+    mode = canvas_mode()
+    hres, vres = {"braille": (2, 4), "half": (1, 2), "ascii": (1, 1)}[mode]
+    vals = [v for s in series for v in s["vals"] if isnum(v)] + ([base] if isnum(base) else [])
+    if not vals:
+        return [cat(("n/a", "muted", False, True))], {"rows": rows}
+    lo, hi = chartkit._y_range(vals)
+    span = hi - lo
+    ph = max(4, rows)
+    ticks, step, dec = chartkit.nice_ticks(lo, hi, max(2, ph // 2))
+
+    def row_of(p):
+        return ph - 1 - min(max(int(math.floor((p - lo) / span * ph)), 0), ph - 1)
+    fmt = unit_fmt or (lambda x: f"{x:,.{dec}f}")
+    tick_rows = {}
+    for t in ticks:
+        tick_rows.setdefault(row_of(t), t)
+    tl = {r: fmt(t) for r, t in tick_rows.items()}
+    lw = max(len(x) for x in tl.values()) if tl else 4
+    ends = [(s["vals"][-1] if s["vals"] else None) for s in series]
+    lab_txt = [end_text(s) if end_text else s["name"] for s in series]
+    rw = max([len(x) for x in lab_txt] + [3]) + 2
+    pw = max(8, width - lw - 2 - rw)
+    cv = Canvas(pw, ph, mode)
+    W, H = cv.W, cv.H
+    for s in series:
+        cv.ascii_ch[s["name"]] = s["name"].lstrip("^")[:1]
+    if isnum(base) and lo < base < hi:
+        by = int(round((hi - base) / span * (H - 1)))
+        for x in range(0, W, 3):
+            cv.dot("base", x, by)
+    for s in series:
+        v = s["vals"]
+        n = len(v)
+        pts = [((xs[i] if xs else (i / (n - 1) if n > 1 else 0.0)) * (W - 1), (hi - x) / span * (H - 1)) for i, x in enumerate(v) if isnum(x)]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            cv.line(s["name"], x0, y0, x1, y1)
+        if len(pts) == 1:
+            cv.dot(s["name"], *pts[0])
+    order = [s["name"] for s in series] + ["base"]
+    role_of = {s["name"]: s.get("role", "text") for s in series}
+    plot = cv.render(order, lambda layer, cx: TH.style(role_of.get(layer, "muted"), dim=(layer == "base")))
+    ver = "│" if not TH.ascii else "|"
+    want = [row_of(e) if isnum(e) else ph - 1 for e in ends]
+    place = _spread_rows(want, 0, ph - 1)
+    byrow = {place[i]: i for i in place}
+    lines = []
+    for r in range(ph):
+        lab = tl.get(r)
+        left = cat((lab.rjust(lw) if lab else " " * lw, "muted"), (" " + ("┤" if lab and not TH.ascii else ("+" if lab else ver)), "border")) if True else Text("")
+        ln = cat(left, plot[r])
+        i = byrow.get(r)
+        if i is not None:
+            ln.append_text(cat(" ", (lab_txt[i], series[i].get("role", "text"), bool(series[i].get("bold")))))
+        lines.append(ln)
+    axis = cat((" " * lw + " ", "border"), (("└" if not TH.ascii else "+") + ("─" if not TH.ascii else "-") * pw, "border"))
+    lines.append(axis)
+    xl = [" "] * (lw + 2 + pw + 1)
+    last_end = -2
+    for f, t in sorted(xlabels):
+        c0 = lw + 2 + int(round(f * (pw - 1)))
+        c0 = max(lw + 2, min(lw + 2 + pw - len(t), c0 - len(t) // 2))        # centred on its tick, kept inside the plot
+        if c0 < last_end + 1:
+            continue                                                         # never print two labels into each other
+        for k, chx in enumerate(t):
+            xl[c0 + k] = chx
+        last_end = c0 + len(t)
+    lines.append(tx("".join(xl).rstrip(), "muted"))
+    return lines, {"rows": ph, "lo": lo, "hi": hi, "pw": pw}
+
+
+CMP_SYMS = ["QQQ", "SPY", "IWM", "TLT", "GLD"]
+CMP_DAYS = 91
+
+
+def cmp_rebased(d):
+    """cmp feed -> [(sym, dates, rebased closes)] on the dates every series has (rebased to 100 at the first common date,
+    the same rule as `mt chart --vs`), or [] when there is no common history."""
+    ser = {k: dict((str(t)[:10], c) for t, c in v if isnum(c)) for k, v in (d.get("series") or {}).items()}
+    names = [s for s in (d.get("symbols") or list(ser)) if s in ser and len(ser[s]) >= 2]
+    if len(names) < 2:
+        return []
+    common = sorted(set.intersection(*[set(ser[n]) for n in names]))
+    if len(common) < 5:
+        return []
+    return [(n, common, [ser[n][t] / ser[n][common[0]] * 100.0 for t in common]) for n in names]
+
+
+def b_cmp(F, w, ctx):
+    d = F["cmp:3mo"]
+    rb = cmp_rebased(d)
+    if not rb:
+        return [cat(("no common history for the comparison", "muted", False, True))]
+    rows = (ctx.room if ctx.room is not None else 11) - 2
+    series = [{"name": n, "vals": v, "role": SERIES_ROLES[i % len(SERIES_ROLES)], "bold": i == 0} for i, (n, _, v) in enumerate(rb)]
+    dates = rb[0][1]
+    xl = [(0.0, dt.date.fromisoformat(dates[0]).strftime("%b %d")), (1.0, dt.date.fromisoformat(dates[-1]).strftime("%b %d"))]
+    lines, _ = multi_chart(series, w, rows, xl, base=100.0, unit_fmt=lambda x: f"{x:,.0f}",
+                           end_text=lambda s: f"{s['name'].lstrip('^'):<4}{f_pct(s['vals'][-1] - 100, 1)}")
+    return lines
+
+
+def _mmm(txt):
+    return txt
+
+
+CURVE_TENORS = ["1m", "3m", "6m", "1y", "2y", "5y", "10y", "20y", "30y"]
+
+
+def b_curve_shape(F, w, ctx):
+    """Yield by tenor now vs 1 month and 1 year ago (x = tenor, y = yield %), from the same `mt rates` feed as the table."""
+    d = F["rates"]
+    cv = {c["tenor"]: c for c in d.get("curve", [])}
+    ten = [t for t in CURVE_TENORS if t in cv and isnum(cv[t].get("latest"))]
+    if len(ten) < 3:
+        return [cat(("no curve", "muted", False, True))]
+    ad = d.get("actual_dates") or {}
+    spec = [("now", "latest", "c1", True, d.get("date") or d.get("as_of")), ("1M", "1m", "c4", False, ad.get("1m")), ("1Y", "1y", "c5", False, ad.get("1y"))]
+    series = []
+    for name, key, role, bold, when in spec:
+        vals = [cv[t].get(key) for t in ten]
+        if sum(isnum(v) for v in vals) >= 3:
+            series.append({"name": name, "vals": vals, "role": role, "bold": bold})
+    rows = (ctx.room if ctx.room is not None else 9) - 2
+    xs = [i / (len(ten) - 1) for i in range(len(ten))]
+    pw = max(8, w - 4 - 2 - 12)
+    step = 1 if pw >= 5 * (len(ten) - 1) else 2
+    xl = [(xs[i], t) for i, t in enumerate(ten) if i % step == 0 or i == len(ten) - 1]
+    lines, _ = multi_chart(series, w, rows, xl, unit_fmt=lambda x: f"{x:.1f}%", xs=xs,
+                           end_text=lambda s: f"{s['name']:<4}{f_yld(next((v for v in reversed(s['vals']) if isnum(v)), None))}")
+    return lines
+
+
+def mini_line(vals, width, rows, role="accent"):
+    """A `rows`-tall braille line of `vals` scaled to its own min..max (taller sparkline): list[Text] of exactly `width` cells."""
+    good = [v for v in vals if isnum(v)]
+    cv = Canvas(width, rows, "braille")
+    lo, hi = min(good), max(good)
+    span = (hi - lo) or 1.0
+    n = len(vals)
+    pts = [(i / (n - 1) * (cv.W - 1), (hi - v) / span * (cv.H - 1)) for i, v in enumerate(vals) if isnum(v)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        cv.line("v", x0, y0, x1, y1)
+    return cv.render(["v"], lambda layer, cx: TH.style(role))
+
+
+SERIES_DEF = [("T10Y2Y", "2s10s", "bp"), ("DGS10", "10y", "%"), ("DFII10", "10y real", "%"), ("T10YIE", "10y BE", "%"), ("BAMLH0A0HYM2", "HY OAS", "%"),
+              ("DFF", "Fed funds", "%"), ("VIXCLS", "VIX", "")]
+
+
+def series_summary(pts, unit):
+    """[(date, value)] -> {last, lo, hi, d1m (change over ~1 month, bp for % series), n}; None when fewer than 2 points."""
+    pts = [(str(t)[:10], v) for t, v in pts if isnum(v)]
+    if len(pts) < 2:
+        return None
+    last_d = dt.date.fromisoformat(pts[-1][0])
+    prior = [v for t, v in pts if t <= (last_d - dt.timedelta(days=30)).isoformat()]
+    scale = 100.0 if unit in ("bp", "%") else 1.0                      # % series change in bp; VIX in points
+    vals = [v for _, v in pts]
+    return {"last": vals[-1] * (100.0 if unit == "bp" else 1.0), "lo": min(vals) * (100.0 if unit == "bp" else 1.0),
+            "hi": max(vals) * (100.0 if unit == "bp" else 1.0), "d1m": (vals[-1] - prior[-1]) * scale if prior else None, "n": len(vals), "date": pts[-1][0]}
+
+
+def b_series(F, w, ctx):
+    """Key macro series, 1 year: line (1 row, or 2 rows when the terminal is tall), last, 1-month change, where the last sits in its 1Y range."""
+    d = F["series:1y"]
+    ser = d.get("series") or {}
+    cols = layout_cols([{"name": "lab", "w": 9, "prio": 9, "req": True}, {"name": "spark", "flex": (12, 44), "prio": 8},
+                        {"name": "last", "w": 7, "prio": 9, "req": True}, {"name": "d1m", "w": 7, "prio": 6},
+                        {"name": "rng", "flex": (19, 30), "prio": 3}], w)
+    lab = {"lab": "", "spark": "1Y", "last": "LAST", "d1m": "Δ1M", "rng": "1Y LOW ─ HIGH"}
+    lines = [head(*[(lab[s_["name"]], cw, s_["name"] in ("last", "d1m")) for s_, cw in cols], width=w)]
+    items = [(sid, name, unit, (ser.get(sid) or {}).get("pts") or []) for sid, name, unit in SERIES_DEF]
+    items = [(sid, name, unit, pts, series_summary(pts, unit)) for sid, name, unit, pts in items]
+    items = [it for it in items if it[4]]
+    tall = ctx.room is not None and canvas_mode() != "ascii" and ctx.room >= 2 * len(items) + 1
+    for sid, name, unit, pts, sm in items:
+        vals = [v * (100.0 if unit == "bp" else 1.0) for _, v in pts if isnum(v)]
+        fmtv = (lambda x: f"{x:+.0f}bp") if unit == "bp" else (f_yld if unit == "%" else f_px)
+
+        def rng(cw):
+            bw = max(5, cw - 14)
+            return cat(fit(tx(fmtv(sm["lo"]), "muted"), 6, right=True), " ", range_pos(sm["last"], sm["lo"], sm["hi"], bw), " ", tx(fmtv(sm["hi"]), "muted"))
+        sp = {s_["name"]: cw for s_, cw in cols}.get("spark")
+        mini = mini_line(vals, sp, 2) if tall and sp else None
+        cells = []
+        for s_, cw in cols:
+            n = s_["name"]
+            cells.append({"lab": lambda: (tx(name, "bright", bold=True), cw), "spark": lambda: ((mini[0] if mini else sparkline(vals, cw, "accent")), cw),
+                          "last": lambda: (tx(fmtv(sm["last"]), "text", bold=True), cw, True),
+                          "d1m": lambda: (tx(f_bp(sm["d1m"]) if unit else f_sgn(sm["d1m"], 2), sgn_role(sm["d1m"])), cw, True),
+                          "rng": lambda: (rng(cw), cw)}[n]())
+        lines.append(row(w, *cells))
+        if mini:
+            lines.append(row(w, *[(tx("", None), cw) if s_["name"] != "spark" else (mini[1], cw) for s_, cw in cols]))
+    if len(lines) == 1:
+        return [cat(("no series data", "muted", False, True))]
     return lines
 
 
@@ -2581,7 +2954,7 @@ def cone_block(d, closes, w, rows, compact=False):
 
 def b_cone(F, w, ctx):
     d = F[f"forecast:{ctx.sym}"]
-    return cone_block(d, hist_closes(F, ctx.sym), w, 20)
+    return cone_block(d, hist_closes(F, ctx.sym), w, max(20, min(40, ctx.body_h - 15)))      # 20 rows at 40 terminal rows, taller on tall terminals
 
 
 def b_risk(F, w, ctx):
@@ -2854,9 +3227,12 @@ PANELS = [
     P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False),
     P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, span=True, rows=11),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
+    P("cmp", "3M REBASED TO 100", "markets", ["cmp:3mo"], b_cmp, span=True, rows=12, flex=(7, 24)),
     P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets"], span=True, rows=24),
     P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, rows=12),
     P("macro_snap", "SPREADS / POLICY / MARKETS", "macro", ["macro"], b_macro_snap, rows=10, warn=False),
+    P("curve_shape", "CURVE NOW / 1M / 1Y", "macro", ["rates"], b_curve_shape, rows=10, flex=(7, 16), warn=False),
+    P("series", "KEY SERIES 1Y", "macro", ["series:1y"], b_series, rows=8, flex=(8, 16)),
     P("cftc", "CFTC POSITIONING", "flows", ["cftc"], b_cftc, span=True, rows=14),
     P("short", "SHORT VOLUME (FINRA, NOT INTEREST)", "flows", ["short"], b_short, rows=5),
     P("insider", lambda c: f"INSIDER {c.insider}", "flows", lambda c: [f"insider:{c.insider}"], b_insider, rows=6),
@@ -3028,8 +3404,10 @@ def feeds_section(store, width, now=None):
     return out
 
 
-def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
-    """Whole tab as list[Text] (used by --once and tests): tag strip, then panels in 1 or 2 columns."""
+def _layout(tab, store, width, ctx, t=0.0, anim=False, plan=None):
+    """Whole tab as list[Text]: tag strip, then panels in 1 or 2 columns. plan {pid: room | None} grants a flex panel its body
+    lines; a flex panel missing from the plan (or None) is not drawn."""
+    plan = plan or {}
     lines = list(tag_strip(store.get(READ_KEY_FOR_TAB(tab, ctx)), tab, width))
     wide = width >= 120
     colw = (width - GUT) // 2
@@ -3037,8 +3415,12 @@ def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
     pend = None
 
     def one(p, w):
-        return panel_block(panel_title(p, ctx), render_panel(p, store, w, ctx, t), w, t, seed=_h(p.pid) % 97, anim=anim)
-    for p in [q for q in PANELS if q.tab == tab]:
+        ctx.room = plan.get(p.pid) if p.flex else None
+        try:
+            return panel_block(panel_title(p, ctx), render_panel(p, store, w, ctx, t), w, t, seed=_h(p.pid) % 97, anim=anim)
+        finally:
+            ctx.room = None
+    for p in [q for q in PANELS if q.tab == tab and (not q.flex or plan.get(q.pid) is not None)]:
         if not wide:
             lines += [Text("")] + one(p, width)
         elif p.span:
@@ -3059,6 +3441,30 @@ def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
     return lines
 
 
+def flex_plan(tab, store, width, ctx):
+    """Body lines each flex panel of the tab may use: what is left of the terminal after the tab's fixed panels. {pid: room | None}
+    (None = too little room, the panel is dropped). Pairs on a wide terminal share the room; stacked panels use it up in order."""
+    flex = [q for q in PANELS if q.tab == tab and q.flex]
+    if not flex:
+        return {}
+    avail = ctx.body_h - len(_layout(tab, store, width, ctx, plan={}))
+    wide, plan, i = width >= 120, {}, 0
+    while i < len(flex):
+        pair = flex[i:i + 2] if wide and not flex[i].span and i + 1 < len(flex) and not flex[i + 1].span else flex[i:i + 1]
+        body = avail - 2 - FLOW_FOOT                        # blank row + title rule + footer
+        shown = [q for q in pair if body >= q.flex[0]]
+        for q in pair:
+            plan[q.pid] = min(body, q.flex[1]) if q in shown else None
+        if shown:
+            avail -= 2 + FLOW_FOOT + max(plan[q.pid] for q in shown)
+        i += len(pair)
+    return plan
+
+
+def layout_tab(tab, store, width, ctx, t=0.0, anim=False):
+    return _layout(tab, store, width, ctx, t, anim, flex_plan(tab, store, width, ctx))
+
+
 def collect(keys, demo, now_fn=None):
     """Blocking parallel fetch of feeds -> Store (for --once)."""
     store = Store()
@@ -3075,8 +3481,10 @@ def collect(keys, demo, now_fn=None):
     return store
 
 
-def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
+def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None, height=None):
     ctx = Ctx(now=now or (DEMO_NOW if demo else None), demo=demo, sym=sym, tab=tab)
+    ctx.height = height or DEFAULT_HEIGHT
+    ctx.chart_h = max(ctx.chart_h, min(40, ctx.height - 21))                  # same rule as the app's fit_chart, never below the 22-row default
     store = collect(tab_feeds(tab, ctx), demo, (lambda: ctx.now))
     mode = "DEMO" if demo else "LIVE"
     out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, ""), tab_bar(tab, width)]
@@ -3088,12 +3496,12 @@ def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None):
     return out
 
 
-def print_once(tab, width, demo, sym="QQQ", theme="purple"):
+def print_once(tab, width, demo, sym="QQQ", theme="purple", height=None):
     set_theme(theme)
     ansi = TH.color and color_enabled()
     if not ansi:
         set_theme(theme, color=False, glyphs=TH.tier)      # piped / MT_COLOR=0: no escapes, so shade-by-pattern instead of by color
-    lines = [dg(ln) for ln in render_once(tab, width, demo, sym)]
+    lines = [dg(ln) for ln in render_once(tab, width, demo, sym, height=height)]
     con = Console(width=width, force_terminal=ansi, color_system="truecolor" if ansi and os.environ.get("COLORTERM", "") in ("truecolor", "24bit") else ("auto" if ansi else None),
                   no_color=not ansi, highlight=False, legacy_windows=False, emoji=False)
     for ln in lines:
@@ -3227,14 +3635,22 @@ def make_app_class():
             pays = [a.store.get(k) for k in self.keys()]
             loading = not pays or pays[0] is None or (pays[0].data is None and pays[0].error is None)
             tabv = tuple((q.version if q else -1) for q in (a.store.get(k) for k in tab_feeds(self.panel.tab, c))) if self.panel.tab in COMPACT_TABS else ()   # footers depend on the whole tab
+            room = a.tab_room(self.panel) if self.panel.flex else None
             key = (width, tuple((p.version if p else -1) for p in pays), tabv, c.sym, c.insider, c.filer, c.vkey(), int(c.now.timestamp() // 15),
-                   int(a.anim.t * 8) if (loading and a.anim.enabled) else 0)
+                   int(a.anim.t * 8) if (loading and a.anim.enabled) else 0, room)
             if self._cache is None or self._cache.get("k") != key[1:]:
                 self._cache = {"k": key[1:]}
             hit = self._cache.get(width)
             if hit is not None:
                 return hit
-            r = render_panel(self.panel, a.store, max(10, width), c, a.anim.t if a.anim.enabled else 0.0)
+            if self.panel.flex and room is None:                       # no room on this terminal: the panel is dropped (its box is hidden)
+                r = Rendered("ok", [], [])
+            else:
+                c.room = room
+                try:
+                    r = render_panel(self.panel, a.store, max(10, width), c, a.anim.t if a.anim.enabled else 0.0)
+                finally:
+                    c.room = None
             self._cache[width] = r
             return r
 
@@ -3259,6 +3675,8 @@ def make_app_class():
                 self.title_w.state = r.state
                 self.title_w.sync_t0 = self.app.anim.t if (r.state in ("ok", "stale") and self.app.anim.enabled) else None
                 self.title_w.refresh()
+            if self.panel.flex and self.parent is not None:
+                self.parent.display = self.app.tab_room(self.panel) is not None
             self.refresh(layout=True)
             if self.parent is not None:
                 self.parent.refresh(layout=True)            # PanelBox is height:auto: re-measure it, or the last (footer) line is clipped
@@ -3332,6 +3750,7 @@ def make_app_class():
             self.ctx.sel_sym = sym.upper()
             self.anim = Anim(anim_allowed(no_anim))
             self.paused = False
+            self._plans = {}
             self._deco = []
             self._inflight, self._last = set(), {}
             self.theme_name = theme
@@ -3384,6 +3803,7 @@ def make_app_class():
             self.stylesheet.add_source(self.css_text, read_from=("mt-ui", "css"))
             self.stylesheet.reparse()
             self.screen.set_class(self.size.width >= 120, "wide")
+            self.ctx.height = self.size.height
             self.fit_chart()
             self.relabel_tabs()
             self._deco = [self.query_one(Banner), self.query_one(Rail)]
@@ -3396,8 +3816,23 @@ def make_app_class():
         def on_resize(self, event):
             self.screen.set_class(event.size.width >= 120, "wide")
             self.paused = event.size.width < 80 or event.size.height < 24
+            self.ctx.height = event.size.height
+            self._plans = {}
             self.fit_chart()
             self.relabel_tabs()
+            for tab in {p.tab for p in PANELS if p.flex}:
+                self.refresh_tab_panels(tab)            # flex panels take the new room (or are dropped / come back)
+
+        def tab_room(self, panel):
+            """Body lines the flex `panel` may use on this terminal (None = dropped): flex_plan of its tab, cached per data version and size."""
+            tab = panel.tab
+            key = (self.size.width, self.ctx.height, tuple((self.store[k].version if k in self.store else -1) for k in tab_feeds(tab, self.ctx) if not k.startswith(("cmp", "series"))),
+                   self.ctx.vkey())
+            hit = self._plans.get(tab)
+            if hit is None or hit[0] != key:
+                hit = (key, flex_plan(tab, self.store, max(20, self.size.width - 2), self.ctx))
+                self._plans[tab] = hit
+            return hit[1].get(panel.pid)
 
         def fit_chart(self):
             """Chart height follows the terminal height (price pane + volume + axis); the width follows its panel."""
@@ -3482,8 +3917,8 @@ def make_app_class():
                 if key in w.keys():
                     w.refresh_state()
             for w in self.query(DataPanel):
-                if key not in w.keys() and w.panel.tab in COMPACT_TABS and key in tab_feeds(w.panel.tab, self.ctx):
-                    w.refresh_state()                     # its footer is relative to the tab's own source / date
+                if key not in w.keys() and (w.panel.tab in COMPACT_TABS and key in tab_feeds(w.panel.tab, self.ctx) or w.panel.flex and w.panel.tab == self.active_tab):
+                    w.refresh_state()                     # its footer is relative to the tab's own source / date; a flex panel's room follows the others
             for s in self.query(TagStrip):
                 if key == READ_KEY_FOR_TAB(s.tab, self.ctx):
                     s.refresh(layout=True)
@@ -3705,6 +4140,13 @@ def _term_cols():
         return 120
 
 
+def _term_rows():
+    try:
+        return os.get_terminal_size().lines
+    except OSError:
+        return DEFAULT_HEIGHT
+
+
 def run_ui(args):
     if Text is None:
         raise MTError("mt ui needs rich: pip install 'mosaic-terminal[ui]'")
@@ -3717,7 +4159,8 @@ def run_ui(args):
     set_theme(args.theme)
     if args.once:
         width = args.width or int(os.environ.get("COLUMNS", 0) or 0) or (_term_cols() if sys.stdout.isatty() else 120)
-        print_once(tab, width, args.demo, args.symbol, args.theme)
+        height = args.height or int(os.environ.get("LINES", 0) or 0) or (_term_rows() if sys.stdout.isatty() else DEFAULT_HEIGHT)
+        print_once(tab, width, args.demo, args.symbol, args.theme, height)
         return
     try:
         cls = make_app_class()
@@ -3735,6 +4178,7 @@ def register(sub):
     p.add_argument("--theme", choices=["purple", "mono"], default="purple")
     p.add_argument("--demo", action="store_true", help="use saved fixture data (no network)")
     p.add_argument("--width", type=int, default=0, help="--once width (default terminal width or 120)")
+    p.add_argument("--height", type=int, default=0, help="--once terminal rows (default terminal height or 40): flex panels use the room left, or drop when short")
     p.add_argument("--symbol", default="QQQ", help="forecast and chart tab symbol")
     p.add_argument("--json", action="store_true", help=argparse_suppress())
     p.set_defaults(func=run_ui)

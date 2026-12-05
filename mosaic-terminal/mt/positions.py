@@ -19,7 +19,11 @@ Drawdown math: drawdown(series) -> (current_dd_pct, max_dd_pct) over a list of v
   totals     {value, cost, pnl, pnl_pct, day_chg, day_chg_pct, cash}
   s1         {state, state_as_of, provisional, qqq_last, exit_line, exit_dist_pct (live vs line, +above), exit_dist_usd
               (per QQQ share), exit_dist_pos_usd (estimated position $ change at the line; QQQ 1x, QLD 2x),
-              reentry_line, reentry_dist_pct, next_check, next_check_weekday, fill_date}
+              reentry_line, reentry_dist_pct, next_check, next_check_weekday, fill_date,
+              same (live == last close and the bar is final), bar_state, rule ("month-end close"),
+              live, close}: each {price, as_of, above_pct (+ above the exit line), fall_pct (fall from that price that hits
+              the line), usd_per_share}; both from mosaic.line_bases, so `mt s1`, `mt read` and this view cannot disagree.
+              The exit_dist_* keys above are the LIVE basis (kept for compatibility). The S1 rule tests the month-end CLOSE.
   drawdown   {since_entry, trailing_1y}: each {start, pos, QQQ, SPY, gap_vs_qqq_pts, gap_vs_spy_pts}
               with pos/QQQ/SPY = {ret_pct, dd_pct (current, from peak), max_dd_pct} or null
               since_entry: return from entry-day open (position: from cost basis); trailing_1y: from first bar of the
@@ -196,19 +200,22 @@ def positions_view(holdings, quotes, bars_map, s1, now=None, origin=None):
               "pnl_pct": _r((total_val / tcost - 1) * 100) if costed else None,
               "day_chg": _r(total_day), "day_chg_pct": _r(total_day / prev * 100) if rows and prev else None}
 
-    # ---- S1 (values come from mosaic.compute_s1; only the live-price distance is computed here)
+    # ---- S1 (every distance comes from mosaic.line_bases: one code path for live and close, shared with `mt s1` / `mt read`)
     lv, nc = s1["levels"], s1["next_check"]
-    live = s1.get("qqq_live") or lv["close"]
+    qq = qm.get("QQQ") or {}
+    bases = mosaic.line_bases(s1, "exit", qq.get("as_of"))
+    live = bases["live"]["price"]
     exit_line = lv["exit_line"]
-    exit_pct = (live / exit_line - 1) * 100
     drop = exit_line / live - 1
     pos_usd = sum(sh * (qm.get(s, {}).get("price") or 0) * BETA[s] * drop for s, sh in shares.items() if s in BETA)
     s1v = {"state": s1["state"], "state_as_of": s1.get("state_date"), "provisional": bool(s1.get("provisional")),
-           "qqq_last": _r(live), "exit_line": exit_line, "exit_dist_pct": _r(exit_pct),
-           "exit_dist_usd": _r(live - exit_line),
+           "qqq_last": _r(live), "exit_line": exit_line, "exit_dist_pct": bases["live"]["above_pct"],
+           "exit_dist_usd": bases["live"]["usd_per_share"],
            "exit_dist_pos_usd": _r(pos_usd) if any(s in BETA for s in shares) else None,
            "reentry_line": lv["reentry_line"], "reentry_dist_pct": _r((live / lv["reentry_line"] - 1) * 100),
-           "next_check": nc["date"], "next_check_weekday": nc["weekday"], "fill_date": nc["fill_date"]}
+           "next_check": nc["date"], "next_check_weekday": nc["weekday"], "fill_date": nc["fill_date"],
+           "same": bases["same"], "bar_state": bases["bar_state"], "rule": "month-end close",
+           "live": bases["live"], "close": bases["close"]}
 
     # ---- drawdown vs benchmarks
     ref = bars_map.get("QQQ") or next((b for b in bars_map.values() if b), [])
@@ -294,9 +301,10 @@ def render_positions(d):
     header("S1 signal")
     prov = " (provisional month)" if s["provisional"] else ""
     print(f"state {s['state']}{prov}  state as of {s['state_as_of']}  QQQ live {_n(s['qqq_last'])}")
-    print(f"exit line     {_n(s['exit_line']):>9}  QQQ {_n(s['exit_dist_pct'], 2, True)}% above"
-          f"  {_n(s['exit_dist_usd'])} $/sh"
+    print(f"exit line     {_n(s['exit_line']):>9}  QQQ"
           + (f"  pos {_n(s['exit_dist_pos_usd'], 0, True)} $ est" if s["exit_dist_pos_usd"] is not None else ""))
+    for ln in mosaic.basis_lines({"same": s["same"], "live": s["live"], "close": s["close"]}, "exit"):
+        print(f"  {ln}")
     print(f"re-entry line {_n(s['reentry_line']):>9}  QQQ {_n(s['reentry_dist_pct'], 2, True)}% vs line")
     print(f"next check    {s['next_check']} {s['next_check_weekday']} after 16:15 ET  fill {s['fill_date']} open")
 

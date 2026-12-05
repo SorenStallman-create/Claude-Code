@@ -350,6 +350,52 @@ def _lines(m):
     }
 
 
+def line_bases(s1, line="exit", live_as_of=None):
+    """The ONE place S1 line distances are computed, on two labelled bases (every view reads this, none recompute):
+    live  = QQQ regularMarketPrice now; close = last daily bar close (the month-end rule only ever tests a CLOSE).
+    -> {line, line_px, same, bar_state, live, close}; live/close = {price, as_of, above_pct (price vs line, + above),
+    fall_pct (move from price that hits the line), usd_per_share (price - line)}. `same` = live equals the close (market
+    closed and bar final, or live missing) and the bar is not still forming. line is "exit" or "reentry"."""
+    lv = s1["levels"]
+    px = lv["exit_line" if line == "exit" else "reentry_line"]
+    close = lv["close"]
+    live = s1.get("qqq_live") or close
+
+    def base(p, as_of):
+        return {"price": round(p, 2), "as_of": as_of, "above_pct": round((p / px - 1) * 100, 2),
+                "fall_pct": round((px / p - 1) * 100, 2), "usd_per_share": round(p - px, 2)}
+    same = round(live, 2) == round(close, 2) and s1.get("bar_state") != "intraday"
+    return {"line": line, "line_px": px, "same": same, "bar_state": s1.get("bar_state"),
+            "live": base(live, live_as_of or s1.get("clock_et")), "close": base(close, s1.get("as_of"))}
+
+
+RULE_TXT = "rule: month-end close"
+
+
+def basis_lines(b, noun="exit"):
+    """Plain-text rows (<= 76 wide) for line_bases(): LIVE and CLOSE, or one CLOSE = LIVE row, then the rule label."""
+    def mmdd(x):
+        return x[5:10] if x and len(x) >= 10 and x[4] == "-" else (x or "-")
+
+    def seg(k):
+        v = b[k]
+        return (f"{v['price']:.2f}", f"{fmt_pct(v['above_pct'])} above" if noun == "exit" else f"{fmt_pct(v['above_pct'])} vs line",
+                f"{'fall' if noun == 'exit' else 'rise'} {fmt_pct(v['fall_pct'])} to line", f"${abs(v['usd_per_share']):.2f}/sh")
+    if b["same"]:
+        c = seg("close")
+        return ["CLOSE = LIVE %s (%s)  %s  %s  %s" % (c[0], mmdd(b["close"]["as_of"]), c[1], c[2], c[3]), RULE_TXT]
+    lv, c = seg("live"), seg("close")
+    return ["LIVE  %s  %s  %s  %s" % lv, "CLOSE %s (%s)  %s  %s  %s" % (c[0], mmdd(b["close"]["as_of"]), c[1], c[2], c[3]), RULE_TXT]
+
+
+def exit_tag(s1):
+    """Compact `live +10.58% / close +13.58%` (or `close=live +13.58%`) from line_bases, for one-line views."""
+    b = line_bases(s1)
+    if b["same"]:
+        return f"close=live {fmt_pct(b['close']['above_pct'])}"
+    return f"live {fmt_pct(b['live']['above_pct'])} / close {fmt_pct(b['close']['above_pct'])}"
+
+
 def next_check(now):
     """Next month-end check (last session of the month, after 16:15 ET) and the session its order fills at."""
     today = now.date()
@@ -771,8 +817,9 @@ def render_s1(d):
     tag = f"provisional {d['provisional_month']}" if d["provisional"] else "month-end final"
     print(f"QQQ          {lv['close']:.2f}  ({d['as_of']} close, {tag}; live {d['qqq_live']:.2f})")
     print(f"12m high     {lv['hi12']:.2f}  drawdown {fmt_pct(lv['dd_pct'])}")
-    print(f"EXIT line    {lv['exit_line']:.2f}  (month-end close <= 0.80 x high)  QQQ is {fmt_pct(lv['exit_margin_pct'])} above it; "
-          f"a {fmt_pct(lv['drop_to_exit_pct'])} fall hits it")
+    print(f"EXIT line    {lv['exit_line']:.2f}  (month-end close <= 0.80 x high)")
+    for ln in basis_lines(line_bases(d), "exit"):
+        print(f"  {ln}")
     side = "IN-trigger" if d["state"] == "OUT" else "n/a while IN"
     print(f"RE-ENTRY     {lv['reentry_line']:.2f}  (10m avg; month-end close > avg)  QQQ is {fmt_pct(lv['reentry_margin_pct'])} vs it  [{side}]")
     cdue = " (DUE NOW: close is final)" if nc["due_now"] else ""
@@ -1079,7 +1126,7 @@ def render_mosaic(d):
         lv, nc, dc = s["levels"], s["next_check"], s.get("data_check")
         asif = f", as-if {s['state_asif']}" if s["asif_differs"] else ""
         print(f"S1  {s['state']}{asif} | QQQ {lv['close']:.2f} ({s['as_of']}{', prov.' if s['provisional'] else ''}, {s['bar_state']}) "
-              f"dd {fmt_pct(lv['dd_pct'])} | exit {lv['exit_line']:.2f} ({fmt_pct(lv['exit_margin_pct'])} away) | "
+              f"dd {fmt_pct(lv['dd_pct'])} | exit {lv['exit_line']:.2f} ({exit_tag(s)} above) | "
               f"re-entry {lv['reentry_line']:.2f} ({fmt_pct(lv['reentry_margin_pct'])}) | "
               f"next check {nc['weekday']} {nc['date']}, fill {nc['fill_weekday']} {nc['fill_date']}")
         if dc:

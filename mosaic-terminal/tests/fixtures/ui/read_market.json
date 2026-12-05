@@ -1,9 +1,9 @@
 {
  "scope": "market",
- "headline": "MIXED | VOL p63 | CURVE +22bp | S1 IN -11.9% to exit | EVT NFP 12-04",
+ "headline": "MIXED | VOL p63 | CURVE +22bp | S1 IN CLOSE=LIVE -11.95% to exit | EVT NFP 12-04",
  "bullets": [
   {
-   "text": "S1 IN prov | exit 591.82 -11.9% | dd12m -9.1% | chk 12-31 18s",
+   "text": "S1 IN prov | exit 591.82 CLOSE=LIVE -11.95% | dd12m -9.1% | chk 12-31 18s",
    "grade": "context",
    "area": "s1",
    "source_cmd": "mt s1",

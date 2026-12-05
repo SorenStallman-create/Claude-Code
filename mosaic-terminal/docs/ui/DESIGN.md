@@ -49,3 +49,7 @@ Links
 - k9s: https://github.com/derailed/k9s   lazygit: https://github.com/jesseduffield/lazygit
 - Textual Sparkline: https://textual.textualize.io/widgets/sparkline/   workers: https://textual.textualize.io/guide/workers/
 - terminaltexteffects: https://github.com/ChrisBuilds/terminaltexteffects (decrypt: https://chrisbuilds.github.io/terminaltexteffects/effects/decrypt)
+
+v3.1
+- S1 exit distance is shown on two labelled bases everywhere from ONE helper (`mosaic.line_bases`): LIVE (QQQ now) and CLOSE (last bar, "rule: month-end close"); equal prices collapse to one `CLOSE = LIVE` row. `mt pos --json` s1 gains `live` / `close` {price, as_of, above_pct, fall_pct, usd_per_share} (old keys = live basis).
+- Flex panels (`Panel(flex=(min, max))`): MARKETS 3M rebased compare chart, MACRO curve shape (now / 1M / 1Y) and key series. They take the rows the tab leaves (`flex_plan`, `Ctx.height`, `mt ui --once --height N`) and are dropped when a terminal is too short.

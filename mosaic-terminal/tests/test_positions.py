@@ -254,3 +254,39 @@ def test_registered_in_cli():
     ap, failed = cli.build()
     assert "positions" not in failed
     assert ap.parse_args(["pos", "--s1-default", "--json"]).func is P.cmd_pos
+
+
+# ---------------------------------------------------------------- two labelled bases (live vs month-end close)
+def _s1_live_ne_close():
+    s = s1_stub(exit_line=591.82, live=654.41)
+    s["levels"]["close"] = 672.16
+    s["bar_state"], s["clock_et"] = "final", "2026-12-04 10:00"
+    return s
+
+
+def test_exit_distance_live_and_close_bases_differ():
+    s = view(s1=_s1_live_ne_close())["s1"]
+    assert (s["live"]["price"], s["live"]["above_pct"], s["live"]["fall_pct"], s["live"]["usd_per_share"]) == (654.41, 10.58, -9.56, 62.59)
+    assert (s["close"]["price"], s["close"]["above_pct"], s["close"]["fall_pct"], s["close"]["usd_per_share"]) == (672.16, 13.58, -11.95, 80.34)
+    assert s["close"]["as_of"] == "2026-11-05" and s["same"] is False and s["rule"] == "month-end close"
+    assert s["exit_dist_pct"] == s["live"]["above_pct"] and s["exit_dist_usd"] == s["live"]["usd_per_share"]     # old keys = live basis, kept
+
+
+def test_exit_distance_close_equals_live():
+    s = view()["s1"]
+    assert s["same"] is True and s["live"]["fall_pct"] == s["close"]["fall_pct"] == -20.0
+
+
+def test_text_prints_both_bases_and_headline_uses_the_same_numbers(capsys):
+    from mt import read
+    s1 = _s1_live_ne_close()
+    d = view(s1=s1)
+    out = render(d, capsys)
+    assert "LIVE  654.41  +10.58% above  fall -9.56% to line  $62.59/sh" in out
+    assert "CLOSE 672.16 (11-05)  +13.58% above  fall -11.95% to line  $80.34/sh" in out and "rule: month-end close" in out
+    assert max(len(ln) for ln in out.splitlines()) <= 80
+    h = read._bases_txt(s1, "exit")
+    assert h == f"LIVE {d['s1']['live']['fall_pct']:+.2f}% CLOSE {d['s1']['close']['fall_pct']:+.2f}%"
+    out2 = render(view(), capsys)
+    assert "CLOSE = LIVE 770.00" in out2 and "LIVE  " not in out2.replace("CLOSE = LIVE", "")
+    assert read._bases_txt(s1_stub(), "exit") == "CLOSE=LIVE -20.00%"

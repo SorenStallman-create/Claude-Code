@@ -724,6 +724,16 @@ def _forecast_bullets(sym, fc, prio_v, prio_t):
     return [v, t]
 
 
+def _bases_txt(s1, line):
+    """Distance to the S1 line on its two bases, from mosaic.line_bases (the single source the POS tab and `mt pos` also use):
+    `LIVE -9.56% CLOSE -11.95%`, or `CLOSE=LIVE -11.95%` when they are the same price. Fall (exit) / rise (re-entry) needed."""
+    from . import mosaic
+    b = mosaic.line_bases(s1, line)
+    if b["same"]:
+        return f"CLOSE=LIVE {b['close']['fall_pct']:+.2f}%"
+    return f"LIVE {b['live']['fall_pct']:+.2f}% CLOSE {b['close']['fall_pct']:+.2f}%"
+
+
 def market_bullets(f, now_date=None):
     today = _d(f.get("today") or dt.date.today().isoformat())
     B = []
@@ -731,9 +741,9 @@ def market_bullets(f, now_date=None):
     if s1:
         lv, nc, st = s1["levels"], s1["next_check"], s1.get("stats") or {}
         if s1["state"] == "IN":
-            core_txt = f"exit {lv['exit_line']:.2f} {lv['drop_to_exit_pct']:+.1f}%"
+            core_txt = f"exit {lv['exit_line']:.2f} {_bases_txt(s1, 'exit')}"
         else:
-            core_txt = f"re-entry {lv['reentry_line']:.2f} {lv['rise_to_reentry_pct']:+.1f}%"
+            core_txt = f"re-entry {lv['reentry_line']:.2f} {_bases_txt(s1, 'reentry')}"
         flags = (" prov" if s1.get("provisional") else "") + (f" asif {s1['state_asif']}" if s1.get("asif_differs") else "")
         near = abs(lv["drop_to_exit_pct"]) < 5 or nc["sessions"] <= 3
         B.append(mk(f"S1 {s1['state']}{flags} | {core_txt} | dd12m {lv['dd_pct']:+.1f}% | chk {mmdd(nc['date'])} {nc['sessions']}s",
@@ -870,8 +880,8 @@ def market_headline(f):
     if sp:
         parts.append(f"CURVE {sp['bp']:+.0f}bp")
     if s1:
-        parts.append(f"S1 {s1['state']} {s1['levels']['drop_to_exit_pct']:+.1f}% to exit" if s1["state"] == "IN"
-                     else f"S1 OUT {s1['levels']['rise_to_reentry_pct']:+.1f}% to re-entry")
+        parts.append(f"S1 {s1['state']} {_bases_txt(s1, 'exit')} to exit" if s1["state"] == "IN"
+                     else f"S1 OUT {_bases_txt(s1, 'reentry')} to re-entry")
     ev = f.get("events") or {}
     today = _d(f.get("today") or dt.date.today().isoformat())
     lab = {"FOMC Meeting": "FOMC", "Consumer Price Index": "CPI", "Employment Situation": "NFP"}

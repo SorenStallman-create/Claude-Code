@@ -1051,19 +1051,65 @@ def test_pos_without_holdings_file_still_shows_s1_and_benchmarks():
 
 
 def test_exit_distance_is_colored_by_closeness_not_drawn_as_a_bar():
-    """The old BUFFER bar repeated the EXIT row; closeness to the exit line now shows in the EXIT row's own color (down < 2%, warn < 5%)."""
+    """The old BUFFER bar repeated the EXIT row; closeness to the exit line is the color of the fall-to-line number (down < 10%, warn < 20%)."""
     st, ctx = pos_store()
     assert "BUFFER" not in ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
     roles = {}
-    for dist in (1.0, 3.0, 13.58):
-        st["pos"].data["s1"]["exit_dist_pct"] = dist
+    for fall in (-5.0, -15.0, -25.0):
+        st["pos"].data["s1"]["close"]["fall_pct"] = fall
         t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx)
-        ln = next(l for l in t.lines if l.plain.startswith("EXIT"))
-        assert ui.f_pct(dist) in ln.plain
-        sp = next(sp for sp in ln.spans if ln.plain[sp.start:sp.end].strip() == ui.f_pct(dist))
-        roles[dist] = str(sp.style)
-    assert roles[1.0] == str(ui.TH.style("down", bold=True)) and roles[3.0] == str(ui.TH.style("warn", bold=True))
-    assert roles[13.58] == str(ui.TH.style(ui.sgn_role(13.58), bold=True))
+        ln = next(l for l in t.lines if l.plain.startswith("CLOSE"))
+        sp = next(sp for sp in ln.spans if ln.plain[sp.start:sp.end].strip() == ui.f_pct(fall))
+        roles[fall] = str(sp.style)
+    assert roles[-5.0] == str(ui.TH.style("down", bold=True)) and roles[-15.0] == str(ui.TH.style("warn", bold=True))
+    assert roles[-25.0] == str(ui.TH.style("text", bold=True))
+
+
+def _s1_bases_store(live):
+    """pos + s1 + read feeds whose S1 numbers all derive from ONE s1 dict with QQQ live = `live` (close stays the fixture's 672.16)."""
+    from mt import mosaic, read
+    st, ctx = pos_store()
+    s1 = dict(J("s1"), qqq_live=live)
+    b = mosaic.line_bases(s1, "exit", J("pos")["as_of"])
+    st["pos"].data["s1"].update(same=b["same"], live=b["live"], close=b["close"], qqq_last=b["live"]["price"])
+    st["s1"] = ui.Payload("s1")
+    st["s1"].set_ok(s1, ui.DEMO_NOW)
+    rd = dict(J("read_market"))
+    rd["headline"] = rd["headline"].split(" | S1 ")[0] + f" | S1 IN {read._bases_txt(s1, 'exit')} to exit"
+    st["read:market"] = ui.Payload("read:market")
+    st["read:market"].set_ok(rd, ui.DEMO_NOW)
+    return st, ctx, b
+
+
+def test_pos_exit_distance_shows_live_and_close_bases_when_they_differ():
+    st, ctx, b = _s1_bases_store(654.41)
+    assert not b["same"]
+    t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
+    lv, cl = b["live"], b["close"]
+    live_row = next(l for l in t.splitlines() if l.startswith("LIVE"))
+    close_row = next(l for l in t.splitlines() if l.startswith("CLOSE (rule)"))
+    for row_, v in ((live_row, lv), (close_row, cl)):
+        for x in (ui.f_px(v["price"]), ui.f_pct(v["above_pct"]), ui.f_pct(v["fall_pct"]), ui.f_px(v["usd_per_share"])):
+            assert x in row_, (row_, x)
+    assert (lv["price"], cl["price"], lv["fall_pct"], cl["fall_pct"]) == (654.41, 672.16, -9.56, -11.95)
+    assert "12-03" in close_row and "rule: month-end close" in t and "CLOSE = LIVE" not in t
+    # the headline strip carries exactly the panel's fall numbers
+    strip = "\n".join(l.plain for l in ui.tag_strip(st["read:market"], "pos", 120))
+    assert f"LIVE {ui.f_pct(lv['fall_pct'])} CLOSE {ui.f_pct(cl['fall_pct'])}" in strip
+    # the S1 gauge (HOME / S1 tabs) shows the same two numbers from the same helper
+    g = ui.render_panel(ui.PANEL_BY_ID["s1g"], st, 100, ctx).plain()
+    assert ui.f_pct(lv["fall_pct"]) in g and ui.f_pct(cl["fall_pct"]) in g
+
+
+def test_pos_exit_distance_is_one_close_equals_live_row_when_equal():
+    st, ctx, b = _s1_bases_store(672.16)
+    assert b["same"]
+    t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
+    rows = [l for l in t.splitlines() if l.startswith("CLOSE = LIVE")]
+    assert len(rows) == 1 and not any(l.startswith("LIVE") for l in t.splitlines())
+    assert ui.f_pct(b["close"]["fall_pct"]) in rows[0] and ui.f_pct(b["close"]["above_pct"]) in rows[0]
+    strip = "\n".join(l.plain for l in ui.tag_strip(st["read:market"], "pos", 120))
+    assert f"CLOSE=LIVE {ui.f_pct(b['close']['fall_pct'])}" in strip
 
 
 def test_pos_table_has_avg_cost_and_drift_vs_s1_target():
@@ -1511,3 +1557,48 @@ def test_ascii_tier_is_pure_ascii_on_every_audited_tab():
             text = "\n".join(ui.dg(l).plain for l in ui.render_once(tab, w, demo=True))
             bad = sorted({c for c in text if not c.isascii()})
             assert not bad, (tab, w, bad[:8])
+
+
+# ------------------------------------------------------------------ no dead space: flex panels (MARKETS compare, MACRO curve shape / key series)
+def _once_lines(tab, width, height):
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab=tab)
+    ctx.height = height
+    st = ui.collect(ui.tab_feeds(tab, ctx), True, lambda: ctx.now)
+    return [l.plain for l in ui.layout_tab(tab, st, width, ctx)], ctx
+
+
+@pytest.mark.parametrize("tab", ["markets", "macro"])
+@pytest.mark.parametrize("width,height", [(120, 40), (160, 50)])
+def test_markets_and_macro_fill_the_body(tab, width, height):
+    lines, ctx = _once_lines(tab, width, height)
+    assert len(lines) <= ctx.body_h, (len(lines), ctx.body_h)                                     # never overflows
+    assert len(lines) >= 0.7 * ctx.body_h, (tab, len(lines), ctx.body_h)
+
+
+def test_flex_panels_drop_on_a_short_terminal_instead_of_overflowing():
+    for tab, pid, title in (("markets", "cmp", "REBASED"), ("macro", "series", "KEY SERIES")):
+        tall, _ = _once_lines(tab, 120, 50)
+        short, ctx = _once_lines(tab, 120, 24)
+        assert any(title in l for l in tall) and not any(title in l for l in short)
+    assert ui.PANEL_BY_ID["cmp"].flex and ui.PANEL_BY_ID["series"].flex and ui.PANEL_BY_ID["curve_shape"].flex
+
+
+def test_compare_chart_end_labels_equal_the_watchlist_3m_column():
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="markets")
+    ctx.height = 46
+    st = ui.collect(ui.tab_feeds("markets", ctx), True, lambda: ctx.now)
+    txt = "\n".join(l.plain for l in ui.layout_tab("markets", st, 120, ctx))
+    rows = {r["symbol"]: r for r in J("markets")["rows"]}
+    for sym in ui.CMP_SYMS:
+        assert f"{sym:<4}{ui.f_pct(rows[sym]['ret_3m_pct'], 1)}" in txt, sym
+    rb = ui.cmp_rebased(st["cmp:3mo"].data)
+    assert all(abs(v[0] - 100.0) < 1e-9 for _, _, v in rb)                                         # rebased to 100 at the first common date
+
+
+def test_series_summary_and_curve_shape_numbers():
+    pts = [("2026-01-01", 4.0), ("2026-11-01", 4.2), ("2026-12-01", 4.5)]
+    sm = ui.series_summary(pts, "%")
+    assert sm["last"] == 4.5 and sm["lo"] == 4.0 and sm["hi"] == 4.5 and round(sm["d1m"]) == 30      # +30 bp vs the point on/before 30 days earlier
+    assert ui.series_summary([("2026-01-01", 1.0)], "%") is None
+    sp = ui.series_summary([("2026-01-01", 0.1), ("2026-12-01", 0.22)], "bp")
+    assert sp["last"] == 22.0 and sp["lo"] == 10.0

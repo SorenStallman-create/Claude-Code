@@ -337,7 +337,7 @@ def test_market_default_is_capped_and_all_shows_everything(mf):
 
 def test_market_headline_is_a_tag_line(mf):
     h = read.market_headline(mf)
-    assert re.fullmatch(r"(RISK-ON|RISK-OFF|MIXED) \| VOL p\d+ \| CURVE [+-]\d+bp \| S1 (IN [+-]\d+\.\d% to exit|OUT [+-]\d+\.\d% to re-entry)( \| EVT [A-Z]+ \d\d-\d\d)?", h), h
+    assert re.fullmatch(r"(RISK-ON|RISK-OFF|MIXED) \| VOL p\d+ \| CURVE [+-]\d+bp \| S1 (IN (CLOSE=LIVE|LIVE [+-]\d+\.\d\d% CLOSE) [+-]\d+\.\d\d% to exit|OUT (CLOSE=LIVE|LIVE [+-]\d+\.\d\d% CLOSE) [+-]\d+\.\d\d% to re-entry)( \| EVT [A-Z]+ \d\d-\d\d)?", h), h
 
 
 def test_bullets_terse_no_sentences_and_within_110(mf, sf):
@@ -386,7 +386,7 @@ def test_positioning_bullets_context_until_test_says_otherwise(mf):
 def test_s1_bullet_values_come_from_s1_levels(mf):
     b = next(x for x in read.market_bullets(mf) if x["area"] == "s1")
     lv = mf["s1"]["levels"]
-    assert f"exit {lv['exit_line']:.2f} {lv['drop_to_exit_pct']:+.1f}%" in b["text"] and b["grade"] == "context"
+    assert f"exit {lv['exit_line']:.2f} " in b["text"] and f"{lv['drop_to_exit_pct']:+.2f}%" in b["text"] and b["grade"] == "context"
     mf2 = copy.deepcopy(mf)
     mf2["s1"]["state"] = "OUT"
     assert "re-entry" in next(x for x in read.market_bullets(mf2) if x["area"] == "s1")["text"]
@@ -530,3 +530,21 @@ def test_live_market_read_end_to_end_contract():
     assert all(len(b["text"]) <= 110 and not read.forbidden_words(b["text"] + b["evidence"]) for b in d["bullets"])
     up = f["events"]["uplift"]["ALL"] if f.get("events") else None
     assert up is None or up["n"] >= 40                                                      # >= ~3y of FOMC/CPI/NFP days measured
+
+
+def test_s1_headline_and_bullet_show_live_and_close_bases(mf):
+    """live != close -> both labelled; live == close -> one CLOSE=LIVE; numbers equal mosaic.line_bases (same source as `mt pos`)."""
+    from mt import mosaic
+    m2 = copy.deepcopy(mf)
+    m2["s1"]["qqq_live"] = 654.41
+    m2["s1"]["levels"].update(close=672.16, exit_line=591.82)
+    b = mosaic.line_bases(m2["s1"])
+    assert not b["same"] and (b["live"]["fall_pct"], b["close"]["fall_pct"]) == (-9.56, -11.95)
+    h = read.market_headline(m2)
+    assert "S1 IN LIVE -9.56% CLOSE -11.95% to exit" in h
+    assert "exit 591.82 LIVE -9.56% CLOSE -11.95%" in next(x for x in read.market_bullets(m2) if x["area"] == "s1")["text"]
+    m3 = copy.deepcopy(m2)
+    m3["s1"]["qqq_live"] = 672.16
+    m3["s1"]["bar_state"] = "final"
+    assert "S1 IN CLOSE=LIVE -11.95% to exit" in read.market_headline(m3)
+    assert len(read.market_headline(m2)) <= 110
