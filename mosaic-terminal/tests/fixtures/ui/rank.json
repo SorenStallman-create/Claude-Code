@@ -1,0 +1,935 @@
+{
+ "as_of": "2026-12-04",
+ "universe": "all",
+ "universe_n": 100,
+ "h": 21,
+ "scores": {
+  "calm": {
+   "tag": "no-edge",
+   "definition": "lowest forecast vol among names with verified vol skill (CI>0) and 90% coverage in 87-93",
+   "test": {
+    "excess_pct_yr": -6.37,
+    "p": 0.93,
+    "p_bonferroni": 1.0,
+    "ic": -0.035,
+    "n_months": 81,
+    "develop_excess_pct_yr": -3.27,
+    "vol_ratio_unseen": 0.82,
+    "trials": 2,
+    "verdict": "FAIL",
+    "oos": true,
+    "survivorship_bias": true,
+    "gate_replayed": false
+   },
+   "eligible_n": 67,
+   "rows": [
+    {
+     "symbol": "DUK",
+     "vol_ann_pct": 15.77,
+     "p05_pct": -7.28,
+     "p50_pct": 0.14,
+     "p95_pct": 6.86,
+     "p_drop10_pct": 1.9,
+     "es5_to_vol": 2.13,
+     "track": {
+      "vol_skill_pct": 14.1832,
+      "vol_skill_ci_pct": [
+       0.3019,
+       26.1201
+      ],
+      "coverage_90_pct": 87.8,
+      "n": 500
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.578,
+     "score": -15.77,
+     "rank": 1,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "KO",
+     "vol_ann_pct": 18.46,
+     "p05_pct": -8.04,
+     "p50_pct": 0.23,
+     "p95_pct": 8.13,
+     "p_drop10_pct": 2.75,
+     "es5_to_vol": 2.1,
+     "track": {
+      "vol_skill_pct": 22.4681,
+      "vol_skill_ci_pct": [
+       11.5479,
+       34.7815
+      ],
+      "coverage_90_pct": 88.4462,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.963,
+     "score": -18.46,
+     "rank": 2,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "LIN",
+     "vol_ann_pct": 18.73,
+     "p05_pct": -7.8,
+     "p50_pct": 0.55,
+     "p95_pct": 7.61,
+     "p_drop10_pct": 2.37,
+     "es5_to_vol": 1.96,
+     "track": {
+      "vol_skill_pct": 22.6301,
+      "vol_skill_ci_pct": [
+       6.5869,
+       36.4888
+      ],
+      "coverage_90_pct": 88.9518,
+      "n": 353
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.71,
+     "score": -18.73,
+     "rank": 3,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "PG",
+     "vol_ann_pct": 19.76,
+     "p05_pct": -8.48,
+     "p50_pct": 0.2,
+     "p95_pct": 8.62,
+     "p_drop10_pct": 3.11,
+     "es5_to_vol": 2.03,
+     "track": {
+      "vol_skill_pct": 19.2105,
+      "vol_skill_ci_pct": [
+       7.4344,
+       32.9388
+      ],
+      "coverage_90_pct": 88.0478,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.704,
+     "score": -19.76,
+     "rank": 4,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "COST",
+     "vol_ann_pct": 19.79,
+     "p05_pct": -8.46,
+     "p50_pct": 0.13,
+     "p95_pct": 9.12,
+     "p_drop10_pct": 3.17,
+     "es5_to_vol": 2.08,
+     "track": {
+      "vol_skill_pct": 30.2235,
+      "vol_skill_ci_pct": [
+       17.487,
+       40.1981
+      ],
+      "coverage_90_pct": 90.3302,
+      "n": 424
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.642,
+     "score": -19.79,
+     "rank": 5,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "PFE",
+     "vol_ann_pct": 21.94,
+     "p05_pct": -9.53,
+     "p50_pct": -0.16,
+     "p95_pct": 9.74,
+     "p_drop10_pct": 4.27,
+     "es5_to_vol": 1.98,
+     "track": {
+      "vol_skill_pct": 24.6234,
+      "vol_skill_ci_pct": [
+       5.7751,
+       40.9153
+      ],
+      "coverage_90_pct": 89.6414,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.675,
+     "score": -21.94,
+     "rank": 6,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "PEP",
+     "vol_ann_pct": 22.14,
+     "p05_pct": -9.23,
+     "p50_pct": 0.06,
+     "p95_pct": 9.47,
+     "p_drop10_pct": 4.09,
+     "es5_to_vol": 1.98,
+     "track": {
+      "vol_skill_pct": 16.0447,
+      "vol_skill_ci_pct": [
+       2.8911,
+       30.3229
+      ],
+      "coverage_90_pct": 88.8446,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": -0.086,
+     "score": -22.14,
+     "rank": 7,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "GD",
+     "vol_ann_pct": 22.28,
+     "p05_pct": -10.34,
+     "p50_pct": 0.63,
+     "p95_pct": 10.24,
+     "p_drop10_pct": 5.45,
+     "es5_to_vol": 2.28,
+     "track": {
+      "vol_skill_pct": 28.9505,
+      "vol_skill_ci_pct": [
+       19.467,
+       38.0298
+      ],
+      "coverage_90_pct": 91.0359,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.17,
+     "score": -22.28,
+     "rank": 8,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "USB",
+     "vol_ann_pct": 22.7,
+     "p05_pct": -10.58,
+     "p50_pct": 0.06,
+     "p95_pct": 11.51,
+     "p_drop10_pct": 5.69,
+     "es5_to_vol": 2.26,
+     "track": {
+      "vol_skill_pct": 29.3615,
+      "vol_skill_ci_pct": [
+       10.7566,
+       44.1925
+      ],
+      "coverage_90_pct": 92.8287,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.407,
+     "score": -22.7,
+     "rank": 9,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MCD",
+     "vol_ann_pct": 22.74,
+     "p05_pct": -9.65,
+     "p50_pct": 0.32,
+     "p95_pct": 10.22,
+     "p_drop10_pct": 4.62,
+     "es5_to_vol": 2.03,
+     "track": {
+      "vol_skill_pct": 28.9868,
+      "vol_skill_ci_pct": [
+       9.8635,
+       48.9051
+      ],
+      "coverage_90_pct": 90.239,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": -0.031,
+     "score": -22.74,
+     "rank": 10,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "CL",
+     "vol_ann_pct": 22.8,
+     "p05_pct": -9.86,
+     "p50_pct": 0.46,
+     "p95_pct": 9.55,
+     "p_drop10_pct": 4.85,
+     "es5_to_vol": 1.99,
+     "track": {
+      "vol_skill_pct": 29.6472,
+      "vol_skill_ci_pct": [
+       15.9257,
+       41.0619
+      ],
+      "coverage_90_pct": 87.4502,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.658,
+     "score": -22.8,
+     "rank": 11,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "UNP",
+     "vol_ann_pct": 22.87,
+     "p05_pct": -9.89,
+     "p50_pct": 0.35,
+     "p95_pct": 10.04,
+     "p_drop10_pct": 4.87,
+     "es5_to_vol": 1.94,
+     "track": {
+      "vol_skill_pct": 26.2071,
+      "vol_skill_ci_pct": [
+       17.6361,
+       35.8067
+      ],
+      "coverage_90_pct": 87.251,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.715,
+     "score": -22.87,
+     "rank": 12,
+     "tag": "no-edge"
+    }
+   ]
+  },
+  "qual_risk": {
+   "tag": "no-edge",
+   "definition": "screen composite / forecast vol (higher = better)",
+   "test": {
+    "excess_pct_yr": -4.04,
+    "p": 0.8961,
+    "p_bonferroni": 1.0,
+    "ic": -0.014,
+    "n_months": 81,
+    "develop_excess_pct_yr": -2.59,
+    "vol_ratio_unseen": 0.86,
+    "trials": 2,
+    "verdict": "FAIL",
+    "oos": true,
+    "survivorship_bias": true,
+    "gate_replayed": false
+   },
+   "eligible_n": 100,
+   "rows": [
+    {
+     "symbol": "KO",
+     "vol_ann_pct": 18.46,
+     "p05_pct": -8.04,
+     "p50_pct": 0.23,
+     "p95_pct": 8.13,
+     "p_drop10_pct": 2.75,
+     "es5_to_vol": 2.1,
+     "track": {
+      "vol_skill_pct": 22.4681,
+      "vol_skill_ci_pct": [
+       11.5479,
+       34.7815
+      ],
+      "coverage_90_pct": 88.4462,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.963,
+     "score": 5.2167,
+     "rank": 1,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "TGT",
+     "vol_ann_pct": 31.95,
+     "p05_pct": -13.62,
+     "p50_pct": 0.09,
+     "p95_pct": 15.89,
+     "p_drop10_pct": 11.15,
+     "es5_to_vol": 2.03,
+     "track": {
+      "vol_skill_pct": 31.3693,
+      "vol_skill_ci_pct": [
+       19.0472,
+       42.022
+      ],
+      "coverage_90_pct": 90.0398,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 1.408,
+     "score": 4.4069,
+     "rank": 2,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "SPG",
+     "vol_ann_pct": 18.78,
+     "p05_pct": -8.27,
+     "p50_pct": 0.26,
+     "p95_pct": 8.24,
+     "p_drop10_pct": 2.54,
+     "es5_to_vol": 2.02,
+     "track": {
+      "vol_skill_pct": 7.5676,
+      "vol_skill_ci_pct": [
+       -19.1007,
+       35.3944
+      ],
+      "coverage_90_pct": 88.3582,
+      "n": 335
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -19.1..+35.4 includes 0",
+     "composite": 0.822,
+     "score": 4.377,
+     "rank": 3,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "V",
+     "vol_ann_pct": 23.36,
+     "p05_pct": -8.32,
+     "p50_pct": 0.72,
+     "p95_pct": 9.33,
+     "p_drop10_pct": 2.82,
+     "es5_to_vol": 1.72,
+     "track": {
+      "vol_skill_pct": 21.2824,
+      "vol_skill_ci_pct": [
+       -0.5431,
+       39.7597
+      ],
+      "coverage_90_pct": 86.5854,
+      "n": 164
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -0.5..+39.8 includes 0",
+     "composite": 0.909,
+     "score": 3.8913,
+     "rank": 4,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "LIN",
+     "vol_ann_pct": 18.73,
+     "p05_pct": -7.8,
+     "p50_pct": 0.55,
+     "p95_pct": 7.61,
+     "p_drop10_pct": 2.37,
+     "es5_to_vol": 1.96,
+     "track": {
+      "vol_skill_pct": 22.6301,
+      "vol_skill_ci_pct": [
+       6.5869,
+       36.4888
+      ],
+      "coverage_90_pct": 88.9518,
+      "n": 353
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.71,
+     "score": 3.7907,
+     "rank": 5,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "DUK",
+     "vol_ann_pct": 15.77,
+     "p05_pct": -7.28,
+     "p50_pct": 0.14,
+     "p95_pct": 6.86,
+     "p_drop10_pct": 1.9,
+     "es5_to_vol": 2.13,
+     "track": {
+      "vol_skill_pct": 14.1832,
+      "vol_skill_ci_pct": [
+       0.3019,
+       26.1201
+      ],
+      "coverage_90_pct": 87.8,
+      "n": 500
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.578,
+     "score": 3.6652,
+     "rank": 6,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "PG",
+     "vol_ann_pct": 19.76,
+     "p05_pct": -8.48,
+     "p50_pct": 0.2,
+     "p95_pct": 8.62,
+     "p_drop10_pct": 3.11,
+     "es5_to_vol": 2.03,
+     "track": {
+      "vol_skill_pct": 19.2105,
+      "vol_skill_ci_pct": [
+       7.4344,
+       32.9388
+      ],
+      "coverage_90_pct": 88.0478,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.704,
+     "score": 3.5628,
+     "rank": 7,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "CVX",
+     "vol_ann_pct": 23.81,
+     "p05_pct": -10.38,
+     "p50_pct": 0.27,
+     "p95_pct": 10.43,
+     "p_drop10_pct": 5.39,
+     "es5_to_vol": 2.08,
+     "track": {
+      "vol_skill_pct": 7.6617,
+      "vol_skill_ci_pct": [
+       -12.291,
+       27.581
+      ],
+      "coverage_90_pct": 87.0518,
+      "n": 502
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -12.3..+27.6 includes 0",
+     "composite": 0.817,
+     "score": 3.4313,
+     "rank": 8,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MET",
+     "vol_ann_pct": 23.41,
+     "p05_pct": -9.95,
+     "p50_pct": 0.56,
+     "p95_pct": 9.42,
+     "p_drop10_pct": 4.93,
+     "es5_to_vol": 2.18,
+     "track": {
+      "vol_skill_pct": 11.2921,
+      "vol_skill_ci_pct": [
+       -7.6957,
+       31.7007
+      ],
+      "coverage_90_pct": 85.7143,
+      "n": 259
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -7.7..+31.7 includes 0",
+     "composite": 0.79,
+     "score": 3.3746,
+     "rank": 9,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "GILD",
+     "vol_ann_pct": 27.69,
+     "p05_pct": -10.75,
+     "p50_pct": 0.15,
+     "p95_pct": 12.26,
+     "p_drop10_pct": 5.92,
+     "es5_to_vol": 1.76,
+     "track": {
+      "vol_skill_pct": 37.2111,
+      "vol_skill_ci_pct": [
+       27.6859,
+       44.6908
+      ],
+      "coverage_90_pct": 88.5475,
+      "n": 358
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.922,
+     "score": 3.3297,
+     "rank": 10,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MO",
+     "vol_ann_pct": 25.35,
+     "p05_pct": -11.95,
+     "p50_pct": 0.26,
+     "p95_pct": 11.96,
+     "p_drop10_pct": 7.9,
+     "es5_to_vol": 2.27,
+     "track": {
+      "vol_skill_pct": 29.4251,
+      "vol_skill_ci_pct": [
+       16.5117,
+       41.1898
+      ],
+      "coverage_90_pct": 85.0598,
+      "n": 502
+     },
+     "vol_verified": false,
+     "vol_verified_why": "90% coverage 85.1 outside 87-93",
+     "composite": 0.826,
+     "score": 3.2584,
+     "rank": 11,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "COST",
+     "vol_ann_pct": 19.79,
+     "p05_pct": -8.46,
+     "p50_pct": 0.13,
+     "p95_pct": 9.12,
+     "p_drop10_pct": 3.17,
+     "es5_to_vol": 2.08,
+     "track": {
+      "vol_skill_pct": 30.2235,
+      "vol_skill_ci_pct": [
+       17.487,
+       40.1981
+      ],
+      "coverage_90_pct": 90.3302,
+      "n": 424
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.642,
+     "score": 3.2441,
+     "rank": 12,
+     "tag": "no-edge"
+    }
+   ]
+  },
+  "composite": {
+   "tag": "no-edge",
+   "definition": "plain screen composite",
+   "test": {
+    "excess_pct_yr": -0.0499,
+    "p": 0.5167,
+    "p_bonferroni": 1.0,
+    "ic": -0.0116,
+    "n_months": 81,
+    "source": "mt screen-test",
+    "oos": true
+   },
+   "eligible_n": 100,
+   "rows": [
+    {
+     "symbol": "TGT",
+     "vol_ann_pct": 31.95,
+     "p05_pct": -13.62,
+     "p50_pct": 0.09,
+     "p95_pct": 15.89,
+     "p_drop10_pct": 11.15,
+     "es5_to_vol": 2.03,
+     "track": {
+      "vol_skill_pct": 31.3693,
+      "vol_skill_ci_pct": [
+       19.0472,
+       42.022
+      ],
+      "coverage_90_pct": 90.0398,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 1.408,
+     "score": 1.408,
+     "rank": 1,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "KO",
+     "vol_ann_pct": 18.46,
+     "p05_pct": -8.04,
+     "p50_pct": 0.23,
+     "p95_pct": 8.13,
+     "p_drop10_pct": 2.75,
+     "es5_to_vol": 2.1,
+     "track": {
+      "vol_skill_pct": 22.4681,
+      "vol_skill_ci_pct": [
+       11.5479,
+       34.7815
+      ],
+      "coverage_90_pct": 88.4462,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.963,
+     "score": 0.963,
+     "rank": 2,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "GILD",
+     "vol_ann_pct": 27.69,
+     "p05_pct": -10.75,
+     "p50_pct": 0.15,
+     "p95_pct": 12.26,
+     "p_drop10_pct": 5.92,
+     "es5_to_vol": 1.76,
+     "track": {
+      "vol_skill_pct": 37.2111,
+      "vol_skill_ci_pct": [
+       27.6859,
+       44.6908
+      ],
+      "coverage_90_pct": 88.5475,
+      "n": 358
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.922,
+     "score": 0.922,
+     "rank": 3,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "V",
+     "vol_ann_pct": 23.36,
+     "p05_pct": -8.32,
+     "p50_pct": 0.72,
+     "p95_pct": 9.33,
+     "p_drop10_pct": 2.82,
+     "es5_to_vol": 1.72,
+     "track": {
+      "vol_skill_pct": 21.2824,
+      "vol_skill_ci_pct": [
+       -0.5431,
+       39.7597
+      ],
+      "coverage_90_pct": 86.5854,
+      "n": 164
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -0.5..+39.8 includes 0",
+     "composite": 0.909,
+     "score": 0.909,
+     "rank": 4,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "AMGN",
+     "vol_ann_pct": 31.0,
+     "p05_pct": -13.25,
+     "p50_pct": -0.02,
+     "p95_pct": 16.0,
+     "p_drop10_pct": 10.22,
+     "es5_to_vol": 1.87,
+     "track": {
+      "vol_skill_pct": 35.1566,
+      "vol_skill_ci_pct": [
+       25.4986,
+       43.3599
+      ],
+      "coverage_90_pct": 89.154,
+      "n": 461
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.896,
+     "score": 0.896,
+     "rank": 5,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MO",
+     "vol_ann_pct": 25.35,
+     "p05_pct": -11.95,
+     "p50_pct": 0.26,
+     "p95_pct": 11.96,
+     "p_drop10_pct": 7.9,
+     "es5_to_vol": 2.27,
+     "track": {
+      "vol_skill_pct": 29.4251,
+      "vol_skill_ci_pct": [
+       16.5117,
+       41.1898
+      ],
+      "coverage_90_pct": 85.0598,
+      "n": 502
+     },
+     "vol_verified": false,
+     "vol_verified_why": "90% coverage 85.1 outside 87-93",
+     "composite": 0.826,
+     "score": 0.826,
+     "rank": 6,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "SPG",
+     "vol_ann_pct": 18.78,
+     "p05_pct": -8.27,
+     "p50_pct": 0.26,
+     "p95_pct": 8.24,
+     "p_drop10_pct": 2.54,
+     "es5_to_vol": 2.02,
+     "track": {
+      "vol_skill_pct": 7.5676,
+      "vol_skill_ci_pct": [
+       -19.1007,
+       35.3944
+      ],
+      "coverage_90_pct": 88.3582,
+      "n": 335
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -19.1..+35.4 includes 0",
+     "composite": 0.822,
+     "score": 0.822,
+     "rank": 7,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "CVX",
+     "vol_ann_pct": 23.81,
+     "p05_pct": -10.38,
+     "p50_pct": 0.27,
+     "p95_pct": 10.43,
+     "p_drop10_pct": 5.39,
+     "es5_to_vol": 2.08,
+     "track": {
+      "vol_skill_pct": 7.6617,
+      "vol_skill_ci_pct": [
+       -12.291,
+       27.581
+      ],
+      "coverage_90_pct": 87.0518,
+      "n": 502
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -12.3..+27.6 includes 0",
+     "composite": 0.817,
+     "score": 0.817,
+     "rank": 8,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MRK",
+     "vol_ann_pct": 29.8,
+     "p05_pct": -13.18,
+     "p50_pct": 0.36,
+     "p95_pct": 14.26,
+     "p_drop10_pct": 9.59,
+     "es5_to_vol": 2.07,
+     "track": {
+      "vol_skill_pct": 10.5045,
+      "vol_skill_ci_pct": [
+       -16.7171,
+       32.836
+      ],
+      "coverage_90_pct": 90.239,
+      "n": 502
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -16.7..+32.8 includes 0",
+     "composite": 0.794,
+     "score": 0.794,
+     "rank": 9,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MET",
+     "vol_ann_pct": 23.41,
+     "p05_pct": -9.95,
+     "p50_pct": 0.56,
+     "p95_pct": 9.42,
+     "p_drop10_pct": 4.93,
+     "es5_to_vol": 2.18,
+     "track": {
+      "vol_skill_pct": 11.2921,
+      "vol_skill_ci_pct": [
+       -7.6957,
+       31.7007
+      ],
+      "coverage_90_pct": 85.7143,
+      "n": 259
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -7.7..+31.7 includes 0",
+     "composite": 0.79,
+     "score": 0.79,
+     "rank": 10,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "ABBV",
+     "vol_ann_pct": 24.29,
+     "p05_pct": -11.93,
+     "p50_pct": 0.21,
+     "p95_pct": 12.34,
+     "p_drop10_pct": 7.09,
+     "es5_to_vol": 2.17,
+     "track": {
+      "vol_skill_pct": -0.8455,
+      "vol_skill_ci_pct": [
+       -26.5851,
+       21.8893
+      ],
+      "coverage_90_pct": 85.8491,
+      "n": 106
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -26.6..+21.9 includes 0",
+     "composite": 0.786,
+     "score": 0.786,
+     "rank": 11,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MA",
+     "vol_ann_pct": 23.42,
+     "p05_pct": -9.23,
+     "p50_pct": 0.98,
+     "p95_pct": 9.87,
+     "p_drop10_pct": 4.01,
+     "es5_to_vol": 1.85,
+     "track": {
+      "vol_skill_pct": 20.6707,
+      "vol_skill_ci_pct": [
+       4.2803,
+       34.3954
+      ],
+      "coverage_90_pct": 90.3226,
+      "n": 186
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.75,
+     "score": 0.75,
+     "rank": 12,
+     "tag": "no-edge"
+    }
+   ]
+  }
+ },
+ "bottom_line": "Nothing here beat plain vol / equal-weight in the walk-forward test (or was not tested): these are sort orders by measured risk, not forecasts of return. Direction is not claimed.",
+ "version": "rank-v1",
+ "warnings": [],
+ "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues) + SEC EDGAR XBRL (screen composite)",
+ "retrieved_utc": "2026-12-04T14:11:04Z"
+}

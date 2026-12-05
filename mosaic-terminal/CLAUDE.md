@@ -34,7 +34,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Whole battery, one verdict table | `mt scorecard` |
 | Terse regime/risk read with evidence grades (no advice) | `mt read [SYM]` / `mt brief` (`--all`, `--why`, `--rules`) |
 | Ranked stock screen + its out-of-sample skill tag | `mt screen --top 20` / `mt screen-test` / `mt screen log` + `mt screen score` |
-| Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN; chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
+| Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN = RANK (`o` cycles its score; always UNPROVEN, a sort order not a forecast); chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
 ## Accuracy rules

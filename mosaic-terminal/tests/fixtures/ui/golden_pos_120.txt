@@ -1,6 +1,6 @@
 MOSAIC TERMINAL ─────────────────────────────────────────────────────────────────────────────────────────────────── DEMO
 Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 5 ok 0 err
-[1 POS]  2 HOME   3 MARKETS   4 CHART   5 MACRO   6 FLOWS   7 FORECAST   8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
+[1 POS]  2 HOME   3 MKTS   4 CHART   5 MACRO   6 FLOWS   7 FCST   8 S1   9 CAL   0 ACC   - SCRN   = RANK
 ▌MIXED | VOL p63 | CURVE +22bp | S1 IN CLOSE=LIVE -11.95% to exit | EVT NFP 12-04
 [TESTED] events: NFP 12-04 | FOMC 12-09 14:00 | CPI 12-10 | SPY |ret| 0.98% vs 0.75% CI +0.09..+0.37 n=154
 [CONTEXT] risk: QQQ P(<=-10%) 13.9% P(<=-20%) 1.7% | band narrow

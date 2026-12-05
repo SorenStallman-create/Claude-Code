@@ -51,13 +51,14 @@ PALETTES = {
 BAR_PART = " ▏▎▍▌▋▊▉█"          # index = eighths of a cell
 SPARK = "▁▂▃▄▅▆▇█"
 SPARK_ASCII = "_.-~=+*#"
-TABS = ["pos", "home", "markets", "chart", "macro", "flows", "forecast", "s1", "calendar", "accuracy", "screen"]
+TABS = ["pos", "home", "markets", "chart", "macro", "flows", "forecast", "s1", "calendar", "accuracy", "screen", "rank"]
 TAB_LABEL = {"pos": "POS", "home": "HOME", "markets": "MARKETS", "chart": "CHART", "macro": "MACRO", "flows": "FLOWS",
-             "forecast": "FORECAST", "s1": "S1/ARMS", "calendar": "CAL/NEWS", "accuracy": "ACCURACY", "screen": "SCREEN"}
+             "forecast": "FORECAST", "s1": "S1/ARMS", "calendar": "CAL/NEWS", "accuracy": "ACCURACY", "screen": "SCREEN", "rank": "RANK"}
 TAB_SHORT = {"pos": "POS", "home": "HOME", "markets": "MKTS", "chart": "CHART", "macro": "MACRO", "flows": "FLOWS",
-             "forecast": "FCST", "s1": "S1", "calendar": "CAL", "accuracy": "ACC", "screen": "SCRN"}
-TAB_KEYS = "1234567890-"                       # tab i is opened by TAB_KEYS[i]
-TAB_KEY_NAMES = {"-": "minus"}                 # Textual key names that differ from the character
+             "forecast": "FCST", "s1": "S1", "calendar": "CAL", "accuracy": "ACC", "screen": "SCRN", "rank": "RANK"}
+TAB_TINY = {**TAB_SHORT, "markets": "MKT", "chart": "CHT", "macro": "MAC", "flows": "FLW", "forecast": "FC", "screen": "SCR"}   # last resort at 80 columns
+TAB_KEYS = "1234567890-="                      # tab i is opened by TAB_KEYS[i]
+TAB_KEY_NAMES = {"-": "minus", "=": "equals_sign"}                 # Textual key names that differ from the character
 DEFAULT_TAB = "pos"
 FIXDIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "ui"
 DEMO_NOW = dt.datetime(2026, 12, 4, 14, 0, 0, tzinfo=dt.timezone.utc)  # frozen clock for --demo (matches fixtures)
@@ -1066,12 +1067,12 @@ CHART_WARM = {"1d": ("5d", "5m"), "5d": ("1mo", "15m"), "1mo": ("1y", "1d"), "1y
 CHART_STYLES = ["line", "area", "candle"]
 CHART_SMA = [(), (20,), (20, 50), (20, 50, 200)]
 TIMEOUTS = {"chart": 25, "cmp": 25, "series": 30, "pos": 45, "markets": 10, "read": 45, "cftc": 30, "short": 30, "insider": 45, "13f": 45, "congress": 45, "forecast": 45,
-            "scorecard": 150, "verify": 150, "screen": 300, "news": 15, "s1": 25, "arms": 15, "hist": 20, "ledger": 30}
+            "scorecard": 150, "verify": 150, "screen": 300, "rank": 300, "news": 15, "s1": 25, "arms": 15, "hist": 20, "ledger": 30}
 DEFAULT_TIMEOUT = 10
-SLOW = {"cftc": 6, "short": 6, "13f": 12, "congress": 6, "insider": 6, "scorecard": 30, "verify": 30, "screen": 12,
+SLOW = {"cftc": 6, "short": 6, "13f": 12, "congress": 6, "insider": 6, "scorecard": 30, "verify": 30, "screen": 12, "rank": 12,
         "forecast": 3, "hist": 3, "ledger": 12}       # refresh multiplier: slow-moving sources are refetched less often
 SHORT_SYMS = ["SPY", "QQQ", "NVDA", "TSLA"]
-COLD_FEEDS = {"screen", "scorecard", "verify"}      # minutes-long on a cold cache: a timeout means "still loading", never an error
+COLD_FEEDS = {"screen", "rank", "scorecard", "verify"}      # minutes-long on a cold cache: a timeout means "still loading", never an error
 
 
 def feed_hint(msg):
@@ -1120,7 +1121,7 @@ def feed_args(key):
             "s1": ["s1"], "arms": ["arms"], "cftc": ["cftc"], "short": ["short", *SHORT_SYMS],
             "insider": ["insider", p or "NVDA", "--days", "180"], "13f": ["13f", p or "berkshire", "--top", "12"],
             "congress": ["congress", "--days", "45"], "forecast": ["forecast", p or "QQQ"],
-            "scorecard": ["scorecard"], "verify": ["verify"], "screen": ["screen"],
+            "scorecard": ["scorecard"], "verify": ["verify"], "screen": ["screen"], "rank": ["rank", "--top", str(RANK_TOP)],
             "hist": ["hist", p or "QQQ", "--range", "6mo", "-n", "70"], "ledger": ["forecast", "score"], "pos": ["pos"],
             "read": ["read", "--market"] if p in ("", "market") else ["read", p]}.get(name)
 
@@ -1600,7 +1601,7 @@ def _wrap1(prefix_text, msg, width, role):
     return cat((prefix_text, role), (trunc(msg, max(0, width - len(prefix_text))), "muted"))
 
 
-COMPACT_TABS = ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen")     # forecast keeps its full footers
+COMPACT_TABS = ("pos", "home", "markets", "chart", "macro", "flows", "s1", "calendar", "accuracy", "screen", "rank")     # forecast keeps its full footers
 
 
 def _foot_line(m, width, now, show_src=True, show_asof=True):
@@ -3178,6 +3179,59 @@ def b_screen(F, w, ctx):
     return lines
 
 
+# ---------- RANK (mt rank): sort orders by measured risk; NEVER a return forecast
+RANK_SCORES = ("calm", "qual_risk", "composite")
+RANK_TOP = 15
+RANK_TAG = {"no-edge": "NO-EDGE", "weak": "WEAK", "tested": "TESTED"}
+
+
+def _rk(x, d=1, sign=False):
+    return "-" if not isnum(x) else (f"{x:+.{d}f}" if sign else f"{x:.{d}f}")
+
+
+def b_rank(F, w, ctx):
+    d = F["rank"]
+    sc = d.get("scores") or {}
+    name = RANK_SCORES[ctx.sort % len(RANK_SCORES)]
+    s = sc.get(name) or {}
+    t = s.get("test") or {}
+    tag = lambda k: RANK_TAG.get((sc.get(k) or {}).get("tag"), "UNPROVEN")
+    # strip 1: UNPROVEN always (a rank direction is never shown as predictive) + each score's own out-of-sample tag from rank.py
+    items = [tx(" UNPROVEN ", "bg", bold=True, bg="warn") if TH.color else tx("[UNPROVEN]", "warn", bold=True)]
+    for k in RANK_SCORES:
+        on = k == name
+        items.append(cat((k.upper(), "bright" if on else "muted", on), (" ", "muted"), (tag(k) + (" OOS" if tag(k) != "UNPROVEN" else ""), "text" if on else "muted")))
+    items += [tx("SURVIVORSHIP BIAS", "warn", bold=True) if t.get("survivorship_bias") else Text(""), tx(f"universe {d.get('universe_n')}", "muted"), tx(f"h {d.get('h')}d", "muted")]
+    lines = rowf(w, *items, sep="  ")
+    if isnum(t.get("excess_pct_yr")):
+        bits = [tx(f"EXCESS {_rk(t.get('excess_pct_yr'), 2, True)} pt/yr", "text"), tx(f"p {_rk(t.get('p'), 3)}", "text"), tx(f"p(Bonf) {_rk(t.get('p_bonferroni'), 3)}", "text"),
+                tx(f"IC {_rk(t.get('ic'), 3, True)}", "text"), tx(f"n={t.get('n_months')}m", "muted")]
+        if isnum(t.get("vol_ratio_unseen")):
+            bits.append(tx(f"VOL x{_rk(t.get('vol_ratio_unseen'), 2)} vs EW", "muted"))
+        lines += rowf(w, *bits, sep="  ")
+    rows = [r for r in s.get("rows") or [] if isnum(r.get("score")) and isnum(r.get("vol_ann_pct"))]
+    if not rows:
+        return lines + [cat((f"no names eligible ({s.get('eligible_n', 0)})", "muted"))]
+    trk = lambda r, k: (r.get("track") or {}).get(k)
+    cols = [dict(name="#", w=3, prio=9, req=True), dict(name="SYMBOL", w=6, prio=9, req=True), dict(name="SCORE", w=7, prio=8, req=True), dict(name="VOL%", w=5, prio=8),
+            dict(name="P05%", w=6, prio=6), dict(name="P50%", w=6, prio=3), dict(name="P95%", w=6, prio=6), dict(name="DROP10%", w=7, prio=5), dict(name="ES/VOL", w=6, prio=4),
+            dict(name="SKILL%", w=6, prio=5), dict(name="COV90", w=5, prio=4), dict(name="N", w=4, prio=2), dict(name="TAG", w=8, prio=7)]
+    use = layout_cols(cols, w)
+    lines.append(head(*[(c["name"], cw, c["name"] not in ("SYMBOL", "TAG")) for c, cw in use], width=w))
+    val = {"#": lambda r: tx(str(r.get("rank")), "muted"), "SYMBOL": lambda r: tx(r["symbol"], "bright", bold=True), "SCORE": lambda r: tx(_rk(r.get("score"), 2), "text"),
+           "VOL%": lambda r: tx(_rk(r.get("vol_ann_pct"), 1), "text"), "P05%": lambda r: tx(_rk(r.get("p05_pct"), 1, True), "text"), "P50%": lambda r: tx(_rk(r.get("p50_pct"), 1, True), "muted"),
+           "P95%": lambda r: tx(_rk(r.get("p95_pct"), 1, True), "text"), "DROP10%": lambda r: tx(_rk(r.get("p_drop10_pct"), 1), "text"), "ES/VOL": lambda r: tx(_rk(r.get("es5_to_vol"), 2), "muted"),
+           "SKILL%": lambda r: tx(_rk(trk(r, "vol_skill_pct"), 0, True), "text"), "COV90": lambda r: tx(_rk(trk(r, "coverage_90_pct"), 0), "text"),
+           "N": lambda r: tx(str(trk(r, "n") or "-"), "muted"), "TAG": lambda r: tx(tag(name), "warn" if tag(name) == "UNPROVEN" else "muted")}
+    dim = tag(name) in ("NO-EDGE", "WEAK", "UNPROVEN")
+    for r in rows:
+        ln = row(w, *[(val[c["name"]](r), cw, c["name"] not in ("SYMBOL", "TAG")) for c, cw in use])
+        if dim:
+            ln.stylize("dim")
+        lines.append(ln)
+    return lines
+
+
 # ---------- tag strip (mt read)
 def _is(areas=None, cmds=None):
     return lambda b: (areas is None or b.get("area") in areas) and (cmds is None or str(b.get("source_cmd", "")).startswith(cmds))
@@ -3188,7 +3242,7 @@ def _is(areas=None, cmds=None):
 TAG_SEL = {"pos": (_is({"events", "risk"}), 2), "home": (_is({"events", "vol"}), 2), "markets": (_is({"vol"}, "mt forecast"), 1),
            "chart": (_is({"vol"}, "mt forecast"), 1), "macro": (_is(None, ("mt macro", "mt rates", "mt fred")), 2), "flows": (_is({"positioning", "flow"}), 2),
            "forecast": (_is({"vol", "risk"}), 2), "s1": (_is({"events"}), 1), "calendar": (_is({"events"}), 1), "accuracy": (lambda b: False, 0),
-           "screen": (lambda b: False, 0)}
+           "screen": (lambda b: False, 0), "rank": (lambda b: False, 0)}
 
 
 def tag_strip(read_payload, tab, width):
@@ -3254,6 +3308,7 @@ PANELS = [
     P("cal", "ECONOMIC CALENDAR 14D", "calendar", ["cal"], b_cal, rows=10),
     P("news", "NEWS", "calendar", ["news"], b_news, rows=8),
     P("screen", "RANKED SCREEN", "screen", ["screen"], b_screen, span=True, rows=14),
+    P("rank", lambda c: f"RANK  {RANK_SCORES[c.sort % len(RANK_SCORES)].upper()}", "rank", ["rank"], b_rank, span=True, rows=RANK_TOP + 5),
 ]
 PANEL_BY_ID = {p.pid: p for p in PANELS}
 READ_KEY_FOR_TAB = lambda tab, ctx: f"read:{ctx.sym}" if tab == "forecast" else "read:market"
@@ -3311,9 +3366,9 @@ def status_hint(tab, width, refresh_s=60):
     """One-line key hint for the status bar: this tab's keys first, then the global ones, as many as fit."""
     L, R, U, D = ("<", ">", "^", "v") if TH.ascii else ("←", "→", "↑", "↓")
     per = {"chart": [(f"{L}{R}", "bar"), ("[ ]", "sym"), ("d w m y f", "range"), ("c", "style"), ("v", "vol"), ("s", "sma"), ("/", "box")],
-           "markets": [(f"{U}{D}", "select"), ("enter", "chart"), ("o", "sort")],
+           "markets": [(f"{U}{D}", "select"), ("enter", "chart"), ("o", "sort")], "rank": [("o", "score")],
            "forecast": [("/", "symbol")], "flows": [("tab", "inputs")]}.get(tab, [])
-    extra = [("1-0 -", "tabs"), ("r", "refresh"), ("a", "anim"), ("e", "errors")]
+    extra = [("1-0 - =", "tabs"), ("r", "refresh"), ("a", "anim"), ("e", "errors")]
     tail = cat(("?", "bright", True), " ", ("help", "muted"), "  ", ("q", "bright", True), " ", ("quit", "muted"), "  ")
     out = Text(no_wrap=True, overflow="crop")
     out.append(" ")
@@ -3337,7 +3392,7 @@ def tab_bar(active, width):
             else:
                 parts.append(tx(" " * pad + lab + " " * pad, "muted"))
         return cat(*[p for pp in parts for p in (pp, " ")])
-    for labels, pad in ((TAB_LABEL, 1), (TAB_SHORT, 1), (TAB_SHORT, 0)):
+    for labels, pad in ((TAB_LABEL, 1), (TAB_SHORT, 1), (TAB_SHORT, 0), (TAB_TINY, 0)):
         bar_ = build(labels, pad)
         bar_.rstrip()
         if len(bar_.plain) <= width:
@@ -3518,7 +3573,7 @@ def print_once(tab, width, demo, sym="QQQ", theme="purple", height=None):
 HELP_LINES = [
     "KEYS", "",
     "GLOBAL",
-    "  1-9 0 -   pos home markets chart macro flows forecast s1 cal accuracy screen",
+    "  1-9 0 - =   pos home markets chart macro flows forecast s1 cal accuracy screen rank",
     "  r refresh tab    a animation on/off    e feed errors    ? help    q quit",
     "  /         symbol box (chart tab: chart symbol, else forecast symbol)", "",
     "CHART",
@@ -3528,6 +3583,8 @@ HELP_LINES = [
     "  c style line > area > candle    v volume    s SMA off > 20 > 20,50 > 20,50,200", "",
     "MARKETS",
     "  up down select a row    enter open it in CHART    o sort LIST > 1D > 1M > YTD > 52W > SYM", "",
+    "RANK",
+    "  o   score calm > qual_risk > composite    (every score is UNPROVEN as a predictor: a sort order, not a forecast)", "",
     "FLOWS / FORECAST   tab, Enter, Esc move between inputs", "",
     "READING",
     "  bars  eighth blocks    | zero line    heat cells: shade = size of the move",
@@ -3851,9 +3908,9 @@ def make_app_class():
             """Short tab names when the full ones would not fit on one row (Textual scrolls tabs; never hide the keys)."""
             try:
                 tabs = self.query_one(TabbedContent)
-                full = sum(len(f"{TAB_KEYS[i]} {TAB_LABEL[t]}") + 2 for i, t in enumerate(TABS)) <= self.size.width - 2
+                lab = next((L for L in (TAB_LABEL, TAB_SHORT) if sum(len(f"{TAB_KEYS[i]} {L[t]}") + 2 for i, t in enumerate(TABS)) <= self.size.width - 2), TAB_TINY)
                 for i, t in enumerate(TABS):
-                    tabs.get_tab(f"tab-{t}").label = f"{TAB_KEYS[i]} {(TAB_LABEL if full else TAB_SHORT)[t]}"
+                    tabs.get_tab(f"tab-{t}").label = f"{TAB_KEYS[i]} {lab[t]}"
             except Exception:
                 pass
 
@@ -3864,7 +3921,7 @@ def make_app_class():
             if action in ("cursor", "cursor_edge", "cursor_clear", "sym", "range", "chart_style", "chart_vol", "chart_sma"):
                 ok = tab == "chart"
             elif action in ("sel", "open_chart", "sort"):
-                ok = tab == "markets"
+                ok = tab == "markets" or (action == "sort" and tab == "rank")
             else:
                 return True
             return ok and not isinstance(self.focused, Input) and not isinstance(self.screen, ModalScreen)
@@ -4051,8 +4108,9 @@ def make_app_class():
             self.refresh_tab_panels("markets")
 
         def action_sort(self):
-            self.ctx.sort = (self.ctx.sort + 1) % len(SORTS)
-            self.refresh_tab_panels("markets")
+            rank = self.active_tab == "rank"
+            self.ctx.sort = (self.ctx.sort + 1) % (len(RANK_SCORES) if rank else len(SORTS))
+            self.refresh_tab_panels("rank" if rank else "markets")
 
         def action_open_chart(self):
             syms = [r["symbol"] for r in self.market_rows() if "error" not in r]
