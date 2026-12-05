@@ -1620,7 +1620,7 @@ def _foot_line(m, width, now, show_src=True, show_asof=True):
     return [src_p] + rest
 
 
-def footer_lines(metas, width, now, errors=(), extra=None, tab_meta=None):
+def footer_lines(metas, width, now, errors=(), extra=None, tab_meta=None, max_warn=2):
     """Footer: `src | as of | age` then warnings (max 2 shown). errors: [(feed, msg, last_ok_datetime)].
     tab_meta: the tab's own (source, as of); a part equal to it is not repeated here (the tab prints it once at the bottom)."""
     out = []
@@ -1654,10 +1654,14 @@ def footer_lines(metas, width, now, errors=(), extra=None, tab_meta=None):
             if w not in seen:
                 seen.add(w)
                 warns.append(w)
-    for w in warns[:2]:
-        out.append(cat(("⚠ " if not TH.ascii else "! ", "warn"), (trunc(w, width - 2), "warn", False, True)))
-    if len(warns) > 2:
-        out.append(cat((f"  +{len(warns) - 2} more warnings", "warn", False, True)))
+    if max_warn == 1 and len(warns) > 1:                    # compact: the first warning keeps its row, the rest is a count at its end
+        more = f" (+{len(warns) - 1})"
+        out.append(cat(("⚠ " if not TH.ascii else "! ", "warn"), (trunc(warns[0], max(8, width - 2 - len(more))), "warn", False, True), (more, "warn", True)))
+    else:
+        for w in warns[:max_warn]:
+            out.append(cat(("⚠ " if not TH.ascii else "! ", "warn"), (trunc(w, width - 2), "warn", False, True)))
+        if len(warns) > max_warn:
+            out.append(cat((f"  +{len(warns) - max_warn} more warnings", "warn", False, True)))
     for fk, msg, last in errors:
         when = f" (showing data from {last.astimezone(ET_TZ):%H:%M} ET, STALE)" if last else ""
         out += err_rows(f"FETCH FAILED {fk}", f"{msg}{when}", width, 2)
@@ -1695,6 +1699,11 @@ def tab_footer(tab, store, ctx, width):
 
 def now_et(now):
     return now.astimezone(ET_TZ)
+
+
+def by_level(ctx, *vals):
+    """Per-tier setting: by_level(ctx, roomy, snug, compact, mini); a short list repeats its last value."""
+    return vals[min(ctx.level, len(vals) - 1)]
 
 
 def level_of(height):
@@ -1739,11 +1748,19 @@ class Ctx:
 
 
 class Panel:
-    def __init__(self, pid, title, tab, needs, build, opt=(), span=False, rows=8, warn=True, flex=None):
-        self.pid, self.title, self.tab, self._needs, self.build, self._opt, self.span, self.rows, self.warn, self.flex = \
-            pid, title, tab, needs, build, opt, span, rows, warn, flex
+    def __init__(self, pid, title, tab, needs, build, opt=(), span=False, rows=8, warn=True, flex=None, hide=None, unspan=None):
+        self.pid, self.title, self.tab, self._needs, self.build, self._opt, self.span, self.rows, self.warn, self.flex, self.hide, self.unspan = \
+            pid, title, tab, needs, build, opt, span, rows, warn, flex, hide, unspan
+        # hide = Ctx.level from which the panel is not drawn at all (a secondary panel on a compact terminal); None = always drawn.
         # flex = (min, max) body lines: the panel takes the room the tab leaves below its fixed panels (ctx.room) and is dropped
         # when less than min is left (a short terminal loses the extra panel instead of overflowing). Flex panels come last in PANELS.
+
+    def spans(self, ctx):
+        """Full-width on a wide terminal; `unspan` = Ctx.level from which it shares a row with the next panel (saves rows on a 120x40)."""
+        return self.span and (self.unspan is None or ctx.level < self.unspan)
+
+    def shown(self, ctx):
+        return self.hide is None or ctx.level < self.hide
 
     def needs(self, ctx):
         return self._needs(ctx) if callable(self._needs) else list(self._needs)
@@ -1805,7 +1822,7 @@ def render_panel(panel, store, width, ctx, t=0.0):
         metas = [dict(m, warnings=[]) for m in metas]
     elif panel.warn == "primary":                          # an optional side feed adds numbers, not its own caveats
         metas = [m if i == 0 else dict(m, warnings=[]) for i, m in enumerate(metas)]
-    foot = footer_lines(metas, width, ctx.now, errs, tab_meta=tab_primary(panel.tab, store, ctx))
+    foot = footer_lines(metas, width, ctx.now, errs, tab_meta=tab_primary(panel.tab, store, ctx), max_warn=by_level(ctx, 2, 1))
     if stale:
         lines = [ln.copy() for ln in lines]
         for ln in lines:
@@ -2250,7 +2267,7 @@ def b_pos_dd(F, w, ctx):
     cols = layout_cols([{"name": "lab", "w": lw, "prio": 9, "req": True}, {"name": "ret", "w": 8, "prio": 9, "req": True}, {"name": "dd", "w": 8, "prio": 9, "req": True},
                         {"name": "max", "w": 8, "prio": 8}, {"name": "bar", "flex": (9, 40), "prio": 4}], w)
     out = []
-    for win, label in secs:
+    for win, label in secs[:1] if ctx.level >= 2 else secs:                # compact: since entry only
         out += _dd_section(win, w, label, cols)
     return out
 
@@ -2378,7 +2395,9 @@ def b_s1_gauge(F, w, ctx, full=False):
     lines = [row(w, tx("STATE", "muted", dim=True), *st1)]
     lines.append(s1_scale(lv, w))
     lg = tx("✕ exit  ▲ 12m high  ▼ re-entry  ◆ QQQ" if not TH.ascii else "x exit  ^ 12m high  v re-entry  * QQQ", "muted", dim=True)
-    lines.append(lg)
+    cmp_ = ctx.level >= 2 and not full                            # compact HOME: scale + the three levels; legend and DD bar are on the S1 tab
+    if not cmp_:
+        lines.append(lg)
     lines.append(row(w, (tx("QQQ", "muted", dim=True), 9), (tx(f_px(lv.get("close")), "text", bold=True), 9, True), tx("12M HI", "muted", dim=True), tx(f_px(lv.get("hi12")), "text"), tx("DD", "muted", dim=True), pct_text(lv.get("dd_pct"))))
     ex_away = lv.get("drop_to_exit_pct")
     re_away = lv.get("rise_to_reentry_pct")
@@ -2393,6 +2412,8 @@ def b_s1_gauge(F, w, ctx, full=False):
     hi, ex, cl = lv.get("hi12"), lv.get("exit_line"), lv.get("close")
     frac = (hi - cl) / (hi - ex) if all(isnum(x) for x in (hi, ex, cl)) and hi > ex else None
     bw = max(8, w - 22)
+    if cmp_:
+        return lines
     lines.append(row(w, (tx("DD→EXIT", "muted", dim=True) if not TH.ascii else tx("DD>EXIT", "muted", dim=True), 9),
                      (bar(frac, bw, "warn" if (frac or 0) >= 0.75 else "accent"), bw), tx(f_lvl(frac * 100 if frac is not None else None, 0), "text")))
     return lines
@@ -2747,7 +2768,10 @@ def b_cftc(F, w, ctx):
     gw = max(6, min(44, (w - 38) // 2))
     lines = [head(("CONTRACT", 18), ("GROUP PERCENTILE (3Y, 0-100)", 0), width=w)]
     others = []
+    keep = CFTC_CORE if ctx.level < 2 else CFTC_CORE[:2] + ("VIX",)          # compact: equity index and VIX
     for c in d.get("contracts", []):
+        if c["label"] not in keep and ctx.level >= 1:
+            continue                                          # snug and smaller: core contracts only, no extremes line
         if c["label"] not in CFTC_CORE:                       # the rest only when a group is at an extreme (>=90 or <=10)
             ex = [g for g in c.get("groups", []) if isnum(g.get("pctile_3y")) and (g["pctile_3y"] >= 90 or g["pctile_3y"] <= 10)]
             if ex:
@@ -2761,7 +2785,8 @@ def b_cftc(F, w, ctx):
         lines.append(row(w, *parts))
     if others:
         lines += flow([tx("OTHER EXTREMES", "muted", dim=True)] + others, w, sep="   ")
-    lines += note_lines(f"next report {d.get('next_report_date')} (release {(d.get('next_release_est') or '')[:10]})", w)
+    if ctx.level < 1:
+        lines += note_lines(f"next report {d.get('next_report_date')} (release {(d.get('next_release_est') or '')[:10]})", w)
     return lines
 
 
@@ -2769,7 +2794,7 @@ def b_short(F, w, ctx):
     d = F["short"]
     bw = max(8, min(30, w - 40))
     lines = [head(("TICKER", 7), ("SHORT%", 7, True), ("", bw), ("5D", 5), ("DATE", 10), width=w)]
-    for t in d.get("tickers", []):
+    for t in d.get("tickers", [])[:by_level(ctx, 9, 4, 2)]:
         l = t.get("latest")
         if not l:
             lines.append(row(w, (tx(t["ticker"], "bright", bold=True), 7), tx("n/a", "muted")))
@@ -2787,16 +2812,16 @@ def b_insider(F, w, ctx):
     buy, sell = s.get("open_mkt_buy_value"), s.get("open_mkt_sell_value")
     top = max([x for x in (buy, sell) if isnum(x)] + [1])
     bw = max(8, min(30, w - 36))
-    lines = [row(w, tx(f"{s.get('window_days')}d", "muted"), tx(f"{s.get('filings_scanned')} filings", "muted"), tx("open-market", "muted", dim=True))]
+    lines = [row(w, tx(f"{s.get('window_days')}d", "muted"), tx(f"{s.get('filings_scanned')} filings", "muted"), tx("open-market", "muted", dim=True))] if ctx.level < 2 else []
     lines.append(row(w, (tx("BUY", "up", bold=True), 5), (bar(buy / top if isnum(buy) else None, bw, "up"), bw), (tx(f_big(buy), "text"), 10, True), tx(f"n={s.get('buy_count')}", "muted")))
     lines.append(row(w, (tx("SELL", "down", bold=True), 5), (bar(sell / top if isnum(sell) else None, bw, "down"), bw), (tx(f_big(sell), "text"), 10, True), tx(f"n={s.get('sell_count')}", "muted")))
-    lines.append(row(w, (tx("NET", "muted", dim=True), 5), (tx(f_big(s.get("net_value")), sgn_role(s.get("net_value")), bold=True), 10), tx(f"10b5-1 sells {f_big(s.get('open_mkt_sell_value_10b5_1'))} ({s.get('sell_count_10b5_1')})", "muted")))
+    lines.append(row(w, (tx("NET", "muted", dim=True), 5), (tx(f_big(s.get("net_value")), sgn_role(s.get("net_value")), bold=True), 10), *([tx(f"{s.get('window_days')}d", "muted")] if ctx.level >= 2 else []), tx(f"10b5-1 sells {f_big(s.get('open_mkt_sell_value_10b5_1'))} ({s.get('sell_count_10b5_1')})", "muted")))
     return lines
 
 
 def b_congress(F, w, ctx):
     d = F["congress"]
-    trades = (d.get("trades") or [])[:12]
+    trades = (d.get("trades") or [])[:by_level(ctx, 12, 5, 3)]
     aw = max([len(str(t.get("amount") or "n/a")) for t in trades] + [6])
     cols = layout_cols([{"name": "date", "w": 10, "prio": 3}, {"name": "member", "flex": (10, 24), "prio": 6}, {"name": "tkr", "w": 6, "prio": 9, "req": True},
                         {"name": "type", "w": 7, "prio": 8}, {"name": "amt", "w": aw, "prio": 9, "req": True}, {"name": "delay", "w": 5, "prio": 7},
@@ -2817,7 +2842,8 @@ def b_congress(F, w, ctx):
             cells.append(c)
         lines.append(row(w, *cells))
     note = f"latest {d.get('latest_trade_date')}" + (f" │ {d.get('parse_failures')} unparsed" if d.get("parse_failures") else "")
-    lines += note_lines(note, w)
+    if ctx.level < 2:
+        lines += note_lines(note, w)
     return lines
 
 
@@ -2829,7 +2855,7 @@ def b_13f(F, w, ctx):
     lab = {"n": "#", "iss": "ISSUER", "val": "VALUE", "pct": "% PORT", "bar": "", "chg": "CHG"}
     lines.append(head(*[(lab[s_["name"]], cw, s_["name"] in ("n", "val", "pct")) for s_, cw in cols], width=w))
     top = max([p.get("pct_portfolio") or 0 for p in d.get("positions", [])] + [1])
-    for i, p in enumerate(d.get("positions", []), 1):
+    for i, p in enumerate(d.get("positions", [])[:by_level(ctx, 12, 5, 3)], 1):
         ch = p.get("change") or ""
         pc = p.get("shares_change_pct")
         role = {"new": "up", "added": "up", "reduced": "down", "trimmed": "down"}.get(ch, "muted")
@@ -2983,8 +3009,8 @@ def b_risk(F, w, ctx):
     """HOME: QQQ cone (compact) + vol/tail lines for QQQ and SPY. Policy decides what is full strength."""
     lines = []
     d = F.get("forecast:QQQ")
-    if d:
-        lines += cone_block(d, hist_closes(F, "QQQ"), w, 8, compact=True)
+    if d and ctx.level < 2:                                        # compact: the numbers below, not the drawing
+        lines += cone_block(d, hist_closes(F, "QQQ"), w, 6, compact=True)
     for sym in ("QQQ", "SPY"):
         d = F.get(f"forecast:{sym}")
         if not d:
@@ -3065,7 +3091,7 @@ def b_events(F, w, ctx, days=7):
         if when == "past":
             ln.stylize("dim")
         lines.append(ln)
-    return lines or [tx(f"no high-impact event in the next {days}d", "muted", dim=True)]
+    return (lines[:by_level(ctx, 9, 9, 3, 2)] if lines else [tx(f"no high-impact event in the next {days}d", "muted", dim=True)])
 
 
 def b_regime(F, w, ctx):
@@ -3085,6 +3111,9 @@ def b_regime(F, w, ctx):
     if hy:
         lines.append(row(w, (tx("HY OAS", "bright", bold=True), 6), (tx(f_yld(hy.get("value")), "text", bold=True), 7, True), (bar(hy["value"] / 10.0 if isnum(hy.get("value")) else None, bw, "accent"), bw), tx(f"Δ{f_bp(hy.get('chg_bp'))}", sgn_role(hy.get("chg_bp")))))
     vx = next((m for m in d.get("markets", []) if m["key"] == "vix"), None)
+    if ctx.level >= 2:                                             # compact: 2s10s and 10y (the curve and the level)
+        keep = [ln for ln in lines if ln.plain.startswith(("2s10s", "10y"))]
+        return keep or lines[:2]
     if vx:
         lines.append(row(w, (tx("VIX", "bright", bold=True), 6), (tx(f_px(vx.get("value")), "text", bold=True), 7, True), (bar(vx["value"] / 40.0 if isnum(vx.get("value")) else None, bw, "pink"), bw), pct_text(vx.get("chg_pct"), 1)))
     return lines
@@ -3258,16 +3287,16 @@ def P(*a, **k):
 
 
 PANELS = [
-    P("tape", "TAPE", "home", ["markets"], b_tape, span=True, rows=1, warn=False),
+    P("tape", "TAPE", "home", ["markets"], b_tape, span=True, rows=1, warn=False, hide=3),
     P("s1g", "S1 EXIT GAUGE", "home", ["s1"], b_s1_gauge, rows=7),
     P("events", "EVENT RISK 7D", "home", ["cal"], b_events, rows=5),
-    P("risk", "RISK CONE QQQ / VOL", "home", ["forecast:QQQ"], b_risk, opt=["forecast:SPY", "hist:QQQ"], span=True, rows=13),
-    P("regime", "RATES REGIME", "home", ["macro"], b_regime, rows=6),
-    P("eqpos", "EQUITY POSITIONING", "home", ["cftc"], b_eqpos, rows=6),
+    P("risk", "RISK CONE QQQ / VOL", "home", ["forecast:QQQ"], b_risk, opt=["forecast:SPY", "hist:QQQ"], span=True, rows=13, unspan=1),
+    P("regime", "RATES REGIME", "home", ["macro"], b_regime, rows=6, hide=3),
+    P("eqpos", "EQUITY POSITIONING", "home", ["cftc"], b_eqpos, rows=6, hide=1),
     P("pos_tbl", "POSITIONS", "pos", ["pos"], b_pos_table, opt=["s1"], span=True, rows=5, warn="primary"),
     P("pos_s1", "S1 SIGNAL / DISTANCE TO EXIT", "pos", ["pos"], b_pos_s1, opt=["s1"], rows=7, warn=False),
-    P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False),
-    P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, span=True, rows=11),
+    P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False, hide=3),
+    P("pos_chart", "QQQ 1Y  SMA 50 / 200", "pos", ["chart:QQQ:1y"], b_pos_chart, span=True, rows=11, hide=2),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
     P("cmp", "3M REBASED TO 100", "markets", ["cmp:3mo"], b_cmp, span=True, rows=12, flex=(7, 24)),
     P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets"], span=True, rows=24),
@@ -3278,8 +3307,8 @@ PANELS = [
     P("cftc", "CFTC POSITIONING", "flows", ["cftc"], b_cftc, span=True, rows=14),
     P("short", "SHORT VOLUME (FINRA, NOT INTEREST)", "flows", ["short"], b_short, rows=5),
     P("insider", lambda c: f"INSIDER {c.insider}", "flows", lambda c: [f"insider:{c.insider}"], b_insider, rows=6),
-    P("congress", "CONGRESS TRADES", "flows", ["congress"], b_congress, rows=8),
-    P("13f", lambda c: f"13F {trunc(c.filer.upper(), 14)}", "flows", lambda c: [f"13f:{c.filer}"], b_13f, rows=12),
+    P("congress", "CONGRESS TRADES", "flows", ["congress"], b_congress, rows=8, hide=2),
+    P("13f", lambda c: f"13F {trunc(c.filer.upper(), 14)}", "flows", lambda c: [f"13f:{c.filer}"], b_13f, rows=12, hide=2),
     P("f_cone", lambda c: f"FORECAST {c.sym}", "forecast", lambda c: [f"forecast:{c.sym}"], b_cone, opt=lambda c: [f"hist:{c.sym}"], span=True, rows=28, warn=False),
     P("acc_verify", "MT VERIFY (CROSS-SOURCE)", "accuracy", ["verify"], b_verify, span=True, rows=13),
     P("acc_track", "FORECAST TRACK RECORD", "accuracy", ["forecast:QQQ"], b_acc_track, opt=["forecast:SPY", "ledger"], rows=14, warn=False),
@@ -3490,10 +3519,10 @@ def _layout(tab, store, width, ctx, t=0.0, anim=False, plan=None):
         lines += (gap if started else []) + block
         started = True
     started = False
-    for p in [q for q in PANELS if q.tab == tab and (not q.flex or plan.get(q.pid) is not None)]:
+    for p in [q for q in PANELS if q.tab == tab and q.shown(ctx) and (not q.flex or plan.get(q.pid) is not None)]:
         if not wide:
             add(one(p, width))
-        elif p.span:
+        elif p.spans(ctx):
             if pend is not None:
                 add(one(pend, width))
                 pend = None
@@ -3514,13 +3543,13 @@ def _layout(tab, store, width, ctx, t=0.0, anim=False, plan=None):
 def flex_plan(tab, store, width, ctx):
     """Body lines each flex panel of the tab may use: what is left of the terminal after the tab's fixed panels. {pid: room | None}
     (None = too little room, the panel is dropped). Pairs on a wide terminal share the room; stacked panels use it up in order."""
-    flex = [q for q in PANELS if q.tab == tab and q.flex]
+    flex = [q for q in PANELS if q.tab == tab and q.flex and q.shown(ctx)]
     if not flex:
         return {}
     avail = ctx.body_h - len(_layout(tab, store, width, ctx, plan={}))
     wide, plan, i = width >= 120, {}, 0
     while i < len(flex):
-        pair = flex[i:i + 2] if wide and not flex[i].span and i + 1 < len(flex) and not flex[i + 1].span else flex[i:i + 1]
+        pair = flex[i:i + 2] if wide and not flex[i].spans(ctx) and i + 1 < len(flex) and not flex[i + 1].spans(ctx) else flex[i:i + 1]
         body = avail - 1 - ctx.gap - FLOW_FOOT              # gap rows + title rule + footer
         shown = [q for q in pair if body >= q.flex[0]]
         for q in pair:
@@ -3747,8 +3776,8 @@ def make_app_class():
                 self.title_w.state = r.state
                 self.title_w.sync_t0 = self.app.anim.t if (r.state in ("ok", "stale") and self.app.anim.enabled) else None
                 self.title_w.refresh()
-            if self.panel.flex and self.parent is not None:
-                self.parent.display = self.app.tab_room(self.panel) is not None
+            if (self.panel.flex or self.panel.hide) and self.parent is not None:
+                self.parent.display = self.app.panel_visible(self.panel)
             self.refresh(layout=True)
             if self.parent is not None:
                 self.parent.refresh(layout=True)            # PanelBox is height:auto: re-measure it, or the last (footer) line is clipped
@@ -3854,13 +3883,13 @@ def make_app_class():
                             with Horizontal(classes="inrow"):
                                 yield Static("INSIDER ›", classes="lab")
                                 yield Input(value=self.ctx.insider, placeholder="ticker", id="in-insider", max_length=12)
-                                yield Static("13F FILER ›", classes="lab")
-                                yield Input(value=self.ctx.filer, placeholder="name or CIK", id="in-filer", max_length=40)
+                                yield Static("13F FILER ›", classes="lab f13")
+                                yield Input(value=self.ctx.filer, placeholder="name or CIK", id="in-filer", max_length=40, classes="f13")
                         with VerticalScroll():
                             with Grid(classes="grid"):
                                 for p in PANELS:
                                     if p.tab == t:
-                                        yield PanelBox(p, id=f"p-{p.pid}", classes="span" if p.span else "")
+                                        yield PanelBox(p, id=f"p-{p.pid}", classes="span" if p.spans(self.ctx) else "")
                             yield TabFoot(t, id=f"foot-{t}")
             yield StatusBar()
 
@@ -3906,6 +3935,14 @@ def make_app_class():
                 w.refresh(layout=True)
             for w in list(self.query(Rail)) + list(self.query(TabFoot)):
                 w.refresh(layout=True)
+            for w in self.query(PanelBox):
+                if w.panel.hide:
+                    w.display = w.panel.shown(self.ctx)
+                if w.panel.unspan:
+                    w.set_class(w.panel.spans(self.ctx), "span")
+
+        def panel_visible(self, panel):
+            return panel.shown(self.ctx) and (not panel.flex or self.tab_room(panel) is not None)
 
         def tab_room(self, panel):
             """Body lines the flex `panel` may use on this terminal (None = dropped): flex_plan of its tab, cached per data version and size."""
@@ -4209,6 +4246,7 @@ Underline > .underline--bar { color: $accent; background: $border; }
 .inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
 Screen.lv2 .inrow { margin: 0; }
 Screen.lv2 Banner { display: none; }
+Screen.lv2 .f13 { display: none; }               /* the 13F panel is hidden on compact terminals, so is its input */
 Screen.lv2 TabFoot { padding: 0 2; }
 .inrow .lab { width: auto; color: $bright; text-style: bold; padding: 0 1 0 0; }
 .inrow .hint { width: auto; color: $muted; padding: 0 0 0 1; }
