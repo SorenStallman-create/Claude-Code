@@ -1,0 +1,14 @@
+{
+  "retrieved": "2026-12-05",
+  "wiki_sp500_last_edited": "8 November 2026",
+  "wiki_ndx_last_edited": "24 October 2026",
+  "nasdaq_api_date": "Dec 4, 2026",
+  "n_sp500": 503,
+  "n_ndx_wiki": 101,
+  "n_ndx_api": 101,
+  "n_ndx_union": 101,
+  "n_union": 518,
+  "ndx_only_in_wiki": [],
+  "ndx_only_in_api": [],
+  "caveat": "CURRENT constituents applied to 2014-2026 history: survivorship-biased"
+}

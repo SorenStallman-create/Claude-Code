@@ -19,7 +19,7 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | Ticker lookup / watchlist | `mt search nvidia` / `mt watch [--add X] [--rm X]` |
 | Fundamentals (SEC XBRL, TTM + 8 quarters) | `mt fund NVDA` |
 | Filings list / text | `mt filings NVDA --form 8-K` / `mt filing URL --grep "guidance"` |
-| Insider trades (Form 4) | `mt insider NVDA --days 180` |
+| Insider trades (Form 4) + tested signal tags | `mt insider NVDA --days 180` / `mt insider-data build\|status\|events SYM` (SEC bulk Form 4 sets; needs a SEC contact: `mosaic config contact EMAIL`) |
 | 13F holdings and changes | `mt 13f berkshire --top 25` (name, alias or CIK) |
 | Congress trades (House PTRs, best effort) | `mt congress --name Pelosi --days 45` |
 | CFTC positioning | `mt cftc` or `mt cftc nasdaq --weeks 12` |
