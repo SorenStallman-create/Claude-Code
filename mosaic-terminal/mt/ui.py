@@ -3306,6 +3306,8 @@ def b_rank(F, w, ctx):
     rows = [r for r in s.get("rows") or [] if isnum(r.get("score")) and isnum(r.get("vol_ann_pct"))]
     if not rows:
         return lines + [cat((f"no names eligible ({s.get('eligible_n', 0)})", "muted"))]
+    if ctx.level >= 2:                                           # compact: the ranks that fit under the header
+        rows = rows[:max(4, ctx.body_h - 6)]
     trk = lambda r, k: (r.get("track") or {}).get(k)
     cols = [dict(name="#", w=3, prio=9, req=True), dict(name="SYMBOL", w=6, prio=9, req=True), dict(name="SCORE", w=7, prio=8, req=True), dict(name="VOL%", w=5, prio=8),
             dict(name="P05%", w=6, prio=6), dict(name="P50%", w=6, prio=3), dict(name="P95%", w=6, prio=6), dict(name="DROP10%", w=7, prio=5), dict(name="ES/VOL", w=6, prio=4),
