@@ -273,6 +273,7 @@ if (-not $verOk) { Fail 'The mosaic command did not start.' @('Run Install-Windo
 Write-Host ''
 Write-Host 'Done. Type  mosaic  (or double-click Mosaic).' -ForegroundColor Green
 if ($pathChanged) { Write-Host '    Open a NEW Command Prompt / PowerShell / Windows Terminal window first so the command is found.' }
-Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update'
+Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule'
+Write-Host '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on'
 Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
 exit 0

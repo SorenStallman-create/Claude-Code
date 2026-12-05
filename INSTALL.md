@@ -32,11 +32,22 @@ For the best look on Windows use **Windows Terminal** (built into Windows 11; fr
 | `mosaic claude` | Claude Code with the mt-terminal plugin (needs Claude Code installed; see below) |
 | `mosaic update` | update (see the box at the end) |
 | `mosaic config contact you@example.com` | tell SEC who you are; SEC refuses anonymous clients, and filings / insider / 13F panels need it |
+| `mosaic schedule on` | optional, off by default: every weekday at 16:40 New York time (after the US close) log the forward forecast and screen ledgers and score the matured ones, so evidence accumulates by itself. `mosaic schedule status` shows the next and last run, `mosaic schedule off` removes it, `mosaic schedule run` does the job once now |
 | `mosaic q SPY QQQ` | anything else goes straight to `mt` (quotes, charts, filings, ...) |
 
 Inside the dashboard: `1`-`9` switch tabs, `r` refreshes, `q` quits.
 
 **Claude Code** is separate and optional. `mosaic claude` tells you the official one-line install command if it is missing and never installs it for you. You need a Claude account to log in. Official instructions: <https://code.claude.com/docs/en/setup>.
+
+## Automatic daily ledger (optional)
+
+`mosaic schedule on` sets up one job that runs Monday to Friday at 16:40 New York time, converted to your computer's clock. It runs `mt forecast log` for SPY, QQQ, IWM, your holdings (`holdings.json`) and your watchlist, then `mt screen log`, then scores whatever has matured, and appends one summary line to `schedule.log` in the mosaic data folder (`~/.local/share/mosaic-terminal`; Windows `%LOCALAPPDATA%\mosaic-terminal`). Logging the same day twice never duplicates. If the network is down the job exits quietly and the next run catches up.
+
+- **Mac:** a launchd agent `~/Library/LaunchAgents/com.mosaic.terminal.log.plist` (your user only, no admin). The Mac must be awake at that time (launchd runs a missed job when it wakes). `mosaic schedule off` removes it.
+- **Windows:** a Task Scheduler task `MosaicTerminalLog` (runs while you are logged on; best effort, not tested on every Windows version).
+- **Linux:** mosaic prints a crontab line for you to add; it never edits your crontab.
+- The clock time is fixed when you turn it on. If your time zone does not change its clocks on the same dates as New York, the run drifts by an hour for part of the year: run `mosaic schedule on` again after a clock change.
+- It never places orders, stores credentials, or uses `sudo`. Turn off: `mosaic schedule off`.
 
 ## If something goes wrong
 
@@ -50,7 +61,9 @@ Run `mosaic doctor` and read the `fix:` lines. The common ones:
 
 ## Update
 
-If the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
+**One step (no git, no token):** double-click **update.command** (Mac) or **Update-Windows.bat**. It downloads the latest of the configured branch (default `claude/project-thread-fspb99`; change it by putting another branch name in a file called `update-branch` in this folder, or set `MOSAIC_BRANCH`), copies it over this folder, keeps `holdings.json` and your ledgers, reinstalls only if the dependencies changed, and prints the version and commit. If the repository is private and the download is refused, download the ZIP in your browser once and run the update again: it uses the newest `claude-code*.zip` in Downloads.
+
+Manual alternative: if the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
 
 ## Uninstall
 

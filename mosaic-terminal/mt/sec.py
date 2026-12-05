@@ -916,8 +916,26 @@ def _insider_data(ticker, n, days, max_filings, deriv):
     return _insider_from_filings(cik, ticker, fl, dropped, days, n, deriv, cutoff)
 
 
+def _signal_tags(ticker):
+    """Verdict lines of the locked insider protocol I1 (mt/insiderdata.py); [] when its results are not present. Never fails the command."""
+    try:
+        from . import insiderdata
+        return insiderdata.signal_tags(ticker)
+    except Exception:  # noqa: BLE001  an optional annotation must never break `mt insider`
+        return []
+
+
+def _signal_tag_line(ticker):
+    try:
+        from . import insiderdata
+        return insiderdata.signal_tag(ticker)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def run_insider(args):
     data = _insider_data(args.ticker, args.n, args.days, args.max_filings, args.deriv)
+    data["signal_tags"] = _signal_tags(args.ticker)
 
     def render(d):
         header(f"{d['ticker']} insider transactions (Form 4, last {d['summary']['window_days']}d)")
@@ -937,6 +955,9 @@ def run_insider(args):
         print(f"Open-market (P/S) over {s['window_days']}d: BUY ${fmt_num(s['open_mkt_buy_value'], 1)} ({s['buy_count']})  "
               f"SELL ${fmt_num(s['open_mkt_sell_value'], 1)} ({s['sell_count']})  NET ${fmt_num(s['net_value'], 1)}")
         print("Codes: P buy, S sell, A grant, M option exercise, F tax withholding, G gift, D disposed to issuer")
+        tag = _signal_tag_line(d["ticker"]) if d.get("signal_tags") else ""
+        if tag:
+            print(tag)
         for w in d["warnings"]:
             print(f"  ! {w}")
 

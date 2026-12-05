@@ -418,7 +418,24 @@ def test_verify_reference_parses_and_compares(tmp_path, monkeypatch):
     (ref / "saber_signal.py").write_text(body % ("739.77", "700.00", "IN"))
     assert M.verify_reference(d)["ok"] is False
     (ref / "saber_signal.py").unlink()
-    assert M.verify_reference(d)["ok"] is None
+
+    def boom(*a, **k):
+        raise M.MTError("offline")
+    monkeypatch.setattr(M, "fetch_daily", boom)
+    r = M.verify_reference(d)          # no reference script: in-package fallback, offline -> skipped (None), not an error
+    assert r["ok"] is None and "in-package" in r["msg"]
+
+
+def test_inpackage_reference_matches_rule():
+    import datetime as dtm
+    closes = {}
+    for i in range(14):                 # 14 months, flat 100 then a final month at 70 (-30% from high): OUT
+        m = i % 12 + 1
+        y = 2025 + i // 12
+        closes[dtm.date(y, m, 28)] = 100.0 if i < 13 else 70.0
+    s1 = {"state_asif": "OUT", "as_of": "2026-02-28", "levels": {"hi12": 100.0, "reentry_line": 97.0}}
+    r = M.inpackage_reference(s1, closes=closes)
+    assert r["reference"]["state"] == "OUT" and r["ok"] is True
 
 
 # ---------------------------------------------------------------- holdings drift (hand-computed)

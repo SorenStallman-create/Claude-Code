@@ -1103,7 +1103,7 @@ def forecast(d, h=21, track=None, method=None):
            "p_up_pct": _r(f["p_up"] * 100), "p_drop10_pct": _r(f["p_d10"] * 100), "p_drop20_pct": _r(f["p_d20"] * 100),
            "p_touch10_pct": _r(ps["touch10"] * 100), "p_touch20_pct": _r(ps["touch20"] * 100),
            "max_drawdown_pct": {"mean": _r(-ps["mdd_mean"]), "p50": _r(-ps["mdd_p50"]), "p75": _r(-ps["mdd_p75"]), "p95": _r(-ps["mdd_p95"])},
-           "track_record": tr, "useful": useful, "verdict": verdict, "method": method_label(m),
+           "track_record": tr, "tested_band_record": _band_record(d["symbol"]), "useful": useful, "verdict": verdict, "method": method_label(m),
            "vol_components": {"ewma_ann_pct": _r(f["ewma_ann"] * 100), "realized_1y_ann_pct": _r(f["rv_ann"] * 100)},
            "drift_ann_pct": _r(f["mu_ann"] * 100), "dividend_drag_ann_pct": _r(f["drag_ann"] * 100),
            "scale_calibration_c": _r(f["scale_c"], 3), "fan": fan, "density": dens,
@@ -1111,6 +1111,14 @@ def forecast(d, h=21, track=None, method=None):
            "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": YAHOO_SRC + " (adjclose = dividend-adjusted)",
            "retrieved_utc": d.get("retrieved_utc", _now()), "warnings": warns}
     return out
+
+
+def _band_record(sym):
+    try:
+        from . import track as _tk
+        return _tk.lookup(sym)
+    except Exception:
+        return None
 
 
 def shown_policy(track):
@@ -1379,6 +1387,8 @@ def eval_report(d, h, min_years, method=None):
 
 # ============================================================ forward ledger
 def ledger_path():
+    from . import paths as _p
+    _p.ensure_data_dir()
     return data_dir() / "forecast_ledger.jsonl"
 
 
@@ -1552,6 +1562,12 @@ def render_forecast(o):
               f"Brier skill vs base rate {_f(tr['brier_skill_pct'], 1, True, '%')}")
     else:
         print("Track record: unavailable")
+    lk = o.get("tested_band_record")
+    if lk:
+        print(f"Tested band record ({o['symbol']}, {lk['n']} month-end origins, as of {lk['as_of']}): 90% band hit {lk['cov90']:.1f}%, "
+              f"50% band {lk['cov50']:.1f}% -> {lk['label'].upper()}. Direction: no demonstrated edge (unproven).")
+    else:
+        print("Tested band record: not in the cache (run `mt forecast-table` once).")
     u = o["useful"]
     print(f"Useful: volatility {'YES' if u['vol']['skill'] else 'no'} | tails calibrated {'YES' if u['tails']['calibrated'] else 'no'} "
           f"(90% band within 3 pts and 50% band within 5 pts in walk-forward) | direction edge {'YES' if u['direction']['edge'] else 'no'}")
