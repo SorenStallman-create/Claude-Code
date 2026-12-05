@@ -310,6 +310,78 @@
      "score": -22.87,
      "rank": 12,
      "tag": "no-edge"
+    },
+    {
+     "symbol": "AAPL",
+     "vol_ann_pct": 22.96,
+     "p05_pct": -10.73,
+     "p50_pct": 0.61,
+     "p95_pct": 11.96,
+     "p_drop10_pct": 6.01,
+     "es5_to_vol": 2.23,
+     "track": {
+      "vol_skill_pct": 37.3939,
+      "vol_skill_ci_pct": [
+       24.9704,
+       46.8881
+      ],
+      "coverage_90_pct": 92.057,
+      "n": 491
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.58,
+     "score": -22.96,
+     "rank": 13,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "BAC",
+     "vol_ann_pct": 23.15,
+     "p05_pct": -11.33,
+     "p50_pct": 0.32,
+     "p95_pct": 11.53,
+     "p_drop10_pct": 6.79,
+     "es5_to_vol": 2.31,
+     "track": {
+      "vol_skill_pct": 22.4733,
+      "vol_skill_ci_pct": [
+       8.6284,
+       35.2039
+      ],
+      "coverage_90_pct": 91.2351,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": -0.364,
+     "score": -23.15,
+     "rank": 14,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "BNY",
+     "vol_ann_pct": 23.26,
+     "p05_pct": -10.62,
+     "p50_pct": 0.42,
+     "p95_pct": 10.9,
+     "p_drop10_pct": 5.92,
+     "es5_to_vol": 2.14,
+     "track": {
+      "vol_skill_pct": 25.0266,
+      "vol_skill_ci_pct": [
+       14.8779,
+       35.0964
+      ],
+      "coverage_90_pct": 89.8406,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.656,
+     "score": -23.26,
+     "rank": 15,
+     "tag": "no-edge"
     }
    ]
   },
@@ -619,6 +691,78 @@
      "score": 3.2441,
      "rank": 12,
      "tag": "no-edge"
+    },
+    {
+     "symbol": "ABBV",
+     "vol_ann_pct": 24.29,
+     "p05_pct": -11.93,
+     "p50_pct": 0.21,
+     "p95_pct": 12.34,
+     "p_drop10_pct": 7.09,
+     "es5_to_vol": 2.17,
+     "track": {
+      "vol_skill_pct": -0.8455,
+      "vol_skill_ci_pct": [
+       -26.5851,
+       21.8893
+      ],
+      "coverage_90_pct": 85.8491,
+      "n": 106
+     },
+     "vol_verified": false,
+     "vol_verified_why": "vol skill CI -26.6..+21.9 includes 0",
+     "composite": 0.786,
+     "score": 3.2359,
+     "rank": 13,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "MA",
+     "vol_ann_pct": 23.42,
+     "p05_pct": -9.23,
+     "p50_pct": 0.98,
+     "p95_pct": 9.87,
+     "p_drop10_pct": 4.01,
+     "es5_to_vol": 1.85,
+     "track": {
+      "vol_skill_pct": 20.6707,
+      "vol_skill_ci_pct": [
+       4.2803,
+       34.3954
+      ],
+      "coverage_90_pct": 90.3226,
+      "n": 186
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.75,
+     "score": 3.2024,
+     "rank": 14,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "JNJ",
+     "vol_ann_pct": 23.39,
+     "p05_pct": -9.99,
+     "p50_pct": 0.15,
+     "p95_pct": 11.11,
+     "p_drop10_pct": 4.99,
+     "es5_to_vol": 1.98,
+     "track": {
+      "vol_skill_pct": 24.3191,
+      "vol_skill_ci_pct": [
+       13.5413,
+       35.0723
+      ],
+      "coverage_90_pct": 88.0478,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.749,
+     "score": 3.2022,
+     "rank": 15,
+     "tag": "no-edge"
     }
    ]
   },
@@ -922,6 +1066,78 @@
      "composite": 0.75,
      "score": 0.75,
      "rank": 12,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "JNJ",
+     "vol_ann_pct": 23.39,
+     "p05_pct": -9.99,
+     "p50_pct": 0.15,
+     "p95_pct": 11.11,
+     "p_drop10_pct": 4.99,
+     "es5_to_vol": 1.98,
+     "track": {
+      "vol_skill_pct": 24.3191,
+      "vol_skill_ci_pct": [
+       13.5413,
+       35.0723
+      ],
+      "coverage_90_pct": 88.0478,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.749,
+     "score": 0.749,
+     "rank": 13,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "COP",
+     "vol_ann_pct": 30.26,
+     "p05_pct": -13.04,
+     "p50_pct": 0.48,
+     "p95_pct": 13.84,
+     "p_drop10_pct": 9.56,
+     "es5_to_vol": 1.97,
+     "track": {
+      "vol_skill_pct": 21.2008,
+      "vol_skill_ci_pct": [
+       6.957,
+       33.6016
+      ],
+      "coverage_90_pct": 87.8914,
+      "n": 479
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.724,
+     "score": 0.724,
+     "rank": 14,
+     "tag": "no-edge"
+    },
+    {
+     "symbol": "UNP",
+     "vol_ann_pct": 22.87,
+     "p05_pct": -9.89,
+     "p50_pct": 0.35,
+     "p95_pct": 10.04,
+     "p_drop10_pct": 4.87,
+     "es5_to_vol": 1.94,
+     "track": {
+      "vol_skill_pct": 26.2071,
+      "vol_skill_ci_pct": [
+       17.6361,
+       35.8067
+      ],
+      "coverage_90_pct": 87.251,
+      "n": 502
+     },
+     "vol_verified": true,
+     "vol_verified_why": "ok",
+     "composite": 0.715,
+     "score": 0.715,
+     "rank": 15,
      "tag": "no-edge"
     }
    ]

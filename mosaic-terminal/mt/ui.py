@@ -3909,6 +3909,7 @@ def make_app_class():
             try:
                 tabs = self.query_one(TabbedContent)
                 lab = next((L for L in (TAB_LABEL, TAB_SHORT) if sum(len(f"{TAB_KEYS[i]} {L[t]}") + 2 for i, t in enumerate(TABS)) <= self.size.width - 2), TAB_TINY)
+                self.screen.set_class(lab is TAB_TINY, "tight")             # tiny labels: one cell of padding per tab, so all 12 keys stay on screen at 80 columns
                 for i, t in enumerate(TABS):
                     tabs.get_tab(f"tab-{t}").label = f"{TAB_KEYS[i]} {lab[t]}"
             except Exception:
@@ -4184,6 +4185,7 @@ TabPane { padding: 0; background: $bg; }
 Tabs { background: $bg; }
 Tab { color: $muted; background: $bg; }
 Tab.-active { color: $bright; text-style: bold; background: $raised; }
+Screen.tight Tab { padding: 0 0 0 1; }
 Underline > .underline--bar { color: $accent; background: $border; }
 .inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
 .inrow .lab { width: auto; color: $bright; text-style: bold; padding: 0 1 0 0; }

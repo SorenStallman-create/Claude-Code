@@ -453,6 +453,8 @@ def test_app_rank_tab_key_and_score_cycle():
             await pilot.press("equals_sign")
             await pilot.pause(0.3)
             assert app.active_tab == "rank" and app.ctx.sort % 3 == 0
+            tabs = app.query("Tab")
+            assert len(tabs) == 12 and all(t.region.x >= 0 and t.region.right <= 80 for t in tabs), [(t.label, t.region) for t in tabs]      # all 12 keys visible at 80 columns
             await pilot.press("o")
             await pilot.pause(0.2)
             assert app.ctx.sort == 1
