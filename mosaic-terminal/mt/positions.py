@@ -263,7 +263,7 @@ def _grid(heads, rows, signed=(), sep=" "):
 
 
 def _wrap(text, width=80):
-    return textwrap.fill(text, width, subsequent_indent="  ", break_long_words=False, break_on_hyphens=False)
+    return textwrap.fill(text, width, subsequent_indent="  ", break_long_words=True, break_on_hyphens=False)
 
 
 def render_positions(d):
