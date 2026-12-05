@@ -1,0 +1,62 @@
+{
+ "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues); S1 via mt.mosaic (QQQ plain close); drawdown on adjusted daily closes",
+ "as_of": "2026-12-03 21:00 UTC",
+ "retrieved_utc": "2026-12-04T14:00:00Z",
+ "warnings": [],
+ "holdings": {
+  "origin": null,
+  "entry_date": null,
+  "message": "no holdings file: ~/.config/mosaic-terminal/holdings.json\nformat: {\"QQQ\": 6, \"QLD\": 10, \"cost\": {\"QQQ\": 4171.92, \"QLD\": 837.00}, \"cash\": 0, \"entry_date\": \"2026-11-02\"}  (cost = total USD per ticker)\n--s1-default uses the built-in S1 entry instead"
+ },
+ "positions": null,
+ "totals": null,
+ "s1": {
+  "state": "IN",
+  "state_as_of": "2026-11-30",
+  "provisional": false,
+  "qqq_last": 672.16,
+  "exit_line": 591.82,
+  "exit_dist_pct": 13.58,
+  "exit_dist_usd": 80.34,
+  "exit_dist_pos_usd": null,
+  "reentry_line": 688.5,
+  "reentry_dist_pct": -2.37,
+  "next_check": "2026-12-31",
+  "next_check_weekday": "Thu",
+  "fill_date": "2027-01-04"
+ },
+ "drawdown": {
+  "since_entry": {
+   "start": "2026-11-02",
+   "QQQ": {
+    "ret_pct": -3.33,
+    "dd_pct": -6.11,
+    "max_dd_pct": -17.36
+   },
+   "SPY": {
+    "ret_pct": -2.67,
+    "dd_pct": -2.78,
+    "max_dd_pct": -8.41
+   },
+   "pos": null,
+   "gap_vs_qqq_pts": null,
+   "gap_vs_spy_pts": null
+  },
+  "trailing_1y": {
+   "start": "2025-12-03",
+   "QQQ": {
+    "ret_pct": -8.84,
+    "dd_pct": -11.89,
+    "max_dd_pct": -27.17
+   },
+   "SPY": {
+    "ret_pct": 0.85,
+    "dd_pct": -5.43,
+    "max_dd_pct": -17.5
+   },
+   "pos": null,
+   "gap_vs_qqq_pts": null,
+   "gap_vs_spy_pts": null
+  }
+ }
+}

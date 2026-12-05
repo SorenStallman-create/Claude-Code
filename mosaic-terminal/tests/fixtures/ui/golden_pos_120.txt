@@ -1,0 +1,43 @@
+MOSAIC TERMINAL ─────────────────────────────────────────────────────────────────────────────────────────────────── DEMO
+Fri 04 Dec 09:00:00 ET │ MKT PRE │ feeds 4 ok 0 err │ anim off
+[1 POS]  2 HOME   3 MARKETS   4 CHART   5 MACRO   6 FLOWS   7 FORECAST   8 S1/ARMS   9 CAL/NEWS   0 ACCURACY   - SCREEN
+▌MIXED | VOL p63 | CURVE +22bp | S1 IN -11.9% to exit | EVT NFP 12-04
+[CONTEXT] s1: S1 IN prov | exit 591.82 -11.9% | dd12m -9.1% | chk 12-31 18s
+[TESTED] events: NFP 12-04 | FOMC 12-09 14:00 | CPI 12-10 | SPY |ret| 0.98% vs 0.75% CI +0.09..+0.37 n=154
+
+◆ POSITIONS ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+SYM     SHARES       COST      LAST      VALUE       P&L$     P&L%      DAY$    DAY%   WT% WEIGHT                       
+QQQ          6   4,171.92    672.16   4,032.96    -138.96   -3.33%    +35.40  +0.89%  84.1 ███████████████▏             
+QLD         10     837.00     76.45     764.50     -72.50   -8.66%    +13.40  +1.78%  15.9 ██▉                          
+TOTAL            5,008.92             4,797.46    -211.46   -4.22%    +48.80  +1.03%                                    
+entry 2026-11-02 │ cost = total USD basis │ day = vs prior close                                                        
+src Yahoo Finance chart API │ as of 2026-12-03 21:00 UTC │ age 0s                                                       
+
+◆ S1 SIGNAL / DISTANCE TO EXIT ───────────────────────────   ◆ QQQ 1Y  SMA 50 / 200 ────────────────────────────────────
+STATE     IN  @2026-11-30 QQQ 672.16                             │                   ⣶⢰      ⡄⢀                         
+NEXT     Thu 2026-12-31 16:15 ET fill 2027-01-04 open            │⣟⣖⣦⣀⣀  ⡄        ⢀⢰⣸⢿⣿⡄     ⡇⢸⡆⢀                       
+EXIT        591.82  +13.58% $80.34/sh pos -$665 est          700 ┤⠸⢱⡆⣼⣾⡙⣯⣗⠒⠦⡤⡤⣤⣀⣀⣀⣸⣇⣏⣘⣟⣿⣤⣤⣀ ·⣧⠛⣇⣾⡇· · ·⡀· · · ·⣧⡆       
+BUFFER   ████████████           13.6% of 25% scale               │ ⢸⡇⡏⣿⢧⣿⡇⠱⢄⣿⣿⡇⣧⣆⡿⠙⣇⡵⠉  ⣷⡆⠈⠫⢭⣏⣉⣹⠙⡟⣖⠲⢤⢤⣰⣇⣀      ⡿⣧◂672.16
+LEVELS   ─✕───────────────◆──▼─ ✕ exit  ▼ re-entry  ◆ QQQ        │ ⢸⢱⠇⠃⠸⠻⢸⡄⠈⣿⠋⠋⢻⠻⠊⠉⠁    ⡟⢇ ⢀⣿  ⠈⠉⡟⣿⢺⠉⠉⢻⢳⣌⠉⠉⣗⠒⠒⢦⠗⠚       
+RE-ENTRY    688.50   -2.37% QQQ vs line                          │  ⢸     ⣇⣸⢸           ⠇⢸ ⢸⠉    ⢻ ⣿⣾ ⡇⢸⣶⠙⣴⣿⣆ ⢸⢀⣀       
+src Yahoo Finance c… │ as of 2026-12-03 21:00 UTC │ age 0s   600 ┤· · · · ⠹⣿· · · · · · ·⢸⡄⣸· · ·⠘·⡏⠙⡿⠇⠈⢿ ⢸⠸⡷⣩⣿⠁·       
+                                                                 │         ⠋             ⠘⢻⡏       ⠇ ⠁   ⣷⣼ ⠁⣿⠻         
+                                                                 │                                       ⠸⠃             
+                                                                 └┬───────────┬──────────┬──────────┬───────────┬       
+                                                                  Dec '25  Mar '26    Jun '26    Sep '26     Dec '26    
+                                                             ── close  ── SMA50 623.72  ── SMA200 661.76                
+                                                             src DEMO synthetic series │ as of 2026-12-03 │ age 0s      
+
+◆ VS QQQ / SPY SINCE ENTRY ───────────────────────────────   ◆ VS QQQ / SPY TRAILING 1Y ────────────────────────────────
+from 2026-11-02 entry open; pos from cost                    from 2025-12-03 pos = current shares replayed              
+         RET%      DD%   MAXDD% RET                                   RET%      DD%   MAXDD% RET                        
+POS    -4.22%   -7.18%  -19.68%  ▍███████│                   POS   -16.22%  -17.28%  -33.00%  ▊███████│                 
+QQQ    -3.33%   -6.11%  -17.36%    ██████│                   QQQ    -8.84%  -11.89%  -27.17%      ████│                 
+SPY    -2.67%   -2.78%   -8.41%     ▎████│                   SPY    +0.85%   -5.43%  -17.50%          │▍                
+GAP     -0.89 pts vs QQQ                                     GAP     -7.38 pts vs QQQ                                   
+GAP     -1.55 pts vs SPY                                     GAP    -17.07 pts vs SPY                                   
+src Yahoo Finance c… │ as of 2026-12-03 21:00 UTC │ age 0s   src Yahoo Finance ch… │ as of 2026-12-03 21:00 UTC │ age 0s
+
+◆ FEEDS ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+4 ok   0 failed   0 loading
+all 4 feeds ok

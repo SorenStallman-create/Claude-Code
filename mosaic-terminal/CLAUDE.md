@@ -8,7 +8,8 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Need | Command |
 |---|---|
 | Quotes (aliases SPX NDX VIX DXY BTC OIL GOLD 10Y) | `mt q SPY QQQ NVDA` |
-| Chart in terminal | `mt chart QQQ --range 6mo [--volume]` (ranges 1d 5d 1mo 3mo 6mo 1y 5y max) |
+| Chart (braille/half-block, axes, crosshair) | `mt chart QQQ --range 6mo [--style line\|area\|candle] [--volume] [--sma 20,50,200] [--vs SPY] [--at N\|DATE]` (ranges 1d 5d 1mo 3mo 6mo 1y 5y max) |
+| My positions: P&L, S1 exit distance, drawdown vs QQQ/SPY | `mt pos [--s1-default]` (reads ~/.config/mosaic-terminal/holdings.json, never committed) |
 | OHLCV bars | `mt hist QQQ --range 3mo -n 30` |
 | Technicals (SMA trend, RSI, ATR, vol, drawdown) | `mt tech QQQ NVDA` |
 | Ticker lookup / watchlist | `mt search nvidia` / `mt watch [--add X] [--rm X]` |
@@ -33,7 +34,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Whole battery, one verdict table | `mt scorecard` |
 | Terse regime/risk read with evidence grades (no advice) | `mt read [SYM]` / `mt brief` (`--all`, `--why`, `--rules`) |
 | Ranked stock screen + its out-of-sample skill tag | `mt screen --top 20` / `mt screen-test` / `mt screen log` + `mt screen score` |
-| Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
+| Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN; chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
 ## Accuracy rules

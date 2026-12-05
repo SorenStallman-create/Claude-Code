@@ -2,6 +2,7 @@
 animation boundedness, NO_COLOR, layout, stale handling, golden `--once --demo` frame. All offline (< 15 s)."""
 import asyncio
 import json
+import re
 import math
 import os
 import subprocess
@@ -204,17 +205,17 @@ def test_format_rules():
 
 # ------------------------------------------------------------------ numbers in panels == source JSON
 def test_markets_numbers_match_source():
-    r = ptext("quotes", 116)
-    lines = {ln.plain.split()[1] if ln.plain.startswith(("●", "o")) else "": ln.plain for ln in r.lines}
+    r = ptext("watch", 160)
     d = J("markets")
     for q in d["rows"]:
-        line = lines[q["symbol"]] if q["symbol"] in lines else next(l for l in r.lines if q["symbol"] in l.plain).plain
+        line = next(l for l in r.lines if (" " + q["symbol"] + " ") in (l.plain + " ")).plain
         assert ui.f_px(q["price"]) in line
         assert ui.f_pct(q["change_pct"]) in line
+        assert ui.f_pct(q["ret_1m_pct"], 1) in line and ui.f_pct(q["ret_ytd_pct"], 1) in line
         assert ui.f_pct(q["pct_from_52w_high"], 1) in line
-    r2 = ptext("ranges", 116).plain()
+    r2 = ptext("dayrange", 116).plain()
     for q in d["rows"]:
-        for k in ("wk52_low", "wk52_high"):
+        for k in ("day_low", "day_high"):
             assert ui.f_px(q[k]) in r2
 
 
@@ -592,7 +593,7 @@ def test_feed_errors_show_real_text_everywhere(monkeypatch):
 
 def test_no_number_truncated_at_80_cols():
     st, ctx = demo_store("markets")
-    t = ui.render_panel(ui.PANEL_BY_ID["quotes"], st, 76, ctx).plain()
+    t = ui.render_panel(ui.PANEL_BY_ID["watch"], st, 76, ctx).plain()
     for q in J("markets")["rows"]:
         assert ui.f_px(q["price"]) in t and ui.f_pct(q["change_pct"]) in t
 
@@ -648,14 +649,14 @@ def test_app_all_tabs_render_and_animation_never_touches_data():
         app = App(tab="home", demo=True, no_anim=False)
         async with app.run_test(size=(140, 46)) as pilot:
             await pilot.pause(0.2)
-            for i, tab in enumerate(ui.TABS, 1):
+            for i, tab in enumerate(ui.TABS):
                 if tab in ("calendar", "macro", "s1", "screen", "flows"):      # these are covered by the pure-render tests above
                     continue
-                await pilot.press(str(i))
+                await pilot.press(ui.TAB_KEY_NAMES.get(ui.TAB_KEYS[i], ui.TAB_KEYS[i]))
                 await pilot.pause(0.05)
             await app.workers.wait_for_complete()
             await pilot.pause(0.1)
-            await pilot.press("5")
+            await pilot.press(ui.TAB_KEYS[ui.TABS.index("forecast")])
             await pilot.pause(0.1)
             states = {w.panel.pid: ui.render_panel(w.panel, app.store, 80, app.ctx).state for w in app.query(DP)
                       if w.panel.tab in ("home", "markets", "forecast", "accuracy")}
@@ -893,3 +894,371 @@ def test_realized_and_pit_helpers():
     h = ui.hbars([1, 2, 4], 6, 4, expected=2.0)
     assert len(h) == 4 and all(len(l.plain) == 6 for l in h) and h[0].plain[4:] == "██" and h[0].plain[:2] == "  "
     assert ui._unit(25.0) == 0.25 and ui._unit(0.3) == 0.003                              # contract: always percent
+
+
+# ------------------------------------------------------------------ v3: POS tab, watchlist, chart tab, precision audit
+WIDTHS = (80, 100, 120, 160)
+
+
+def pos_store(name="pos"):
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="pos")
+    st = ui.Store()
+    p = ui.Payload("pos")
+    p.set_ok(J(name), ctx.now)
+    st["pos"] = p
+    return st, ctx
+
+
+def test_tabs_and_keys():
+    assert ui.TABS[0] == "pos" and ui.DEFAULT_TAB == "pos" and len(ui.TABS) == len(ui.TAB_KEYS) == 11
+    assert len(set(ui.TAB_KEYS)) == 11 and ui.TABS[ui.TAB_KEYS.index("0")] == "accuracy" and ui.TABS[ui.TAB_KEYS.index("-")] == "screen"
+    assert ui.feed_args("pos") == ["pos"] and ui.TIMEOUTS["pos"] >= 30
+    chart_keys = {k for k, _, _ in ui.CHART_RANGES}
+    assert chart_keys == {"d", "w", "m", "y", "f"} and [r for _, r, _ in ui.CHART_RANGES] == ["1d", "5d", "1mo", "1y", "5y"]
+    assert chart_keys.isdisjoint({"q", "r", "a", "e", "c", "v", "s", "o"})               # existing and chart/markets keys stay distinct
+
+
+def test_pos_numbers_match_json():
+    d = J("pos")
+    for width in (80, 100, 160):
+        st, ctx = pos_store()
+        t = ui.render_panel(ui.PANEL_BY_ID["pos_tbl"], st, width, ctx).plain()
+        for r in d["positions"]:
+            assert r["symbol"] in t and ui.f_px(r["value"]) in t and ui.f_sgn(r["pnl"]) in t and ui.f_pct(r["pnl_pct"]) in t
+        tot = d["totals"]
+        assert ui.f_px(tot["value"]) in t and ui.f_sgn(tot["pnl"]) in t and ui.f_pct(tot["pnl_pct"]) in t
+        s1 = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, width, ctx).plain()
+        x = d["s1"]
+        for v in (ui.f_px(x["exit_line"]), ui.f_px(x["reentry_line"]), ui.f_px(x["qqq_last"]), ui.f_pct(x["exit_dist_pct"]), ui.f_px(x["exit_dist_usd"]),
+                  ui.f_pct(x["reentry_dist_pct"]), x["next_check"], x["fill_date"], f"{abs(x['exit_dist_pos_usd']):,.0f}"):
+            assert v in s1, (width, v)
+        for pid, key in (("pos_dd_e", "since_entry"), ("pos_dd_y", "trailing_1y")):
+            dd = ui.render_panel(ui.PANEL_BY_ID[pid], st, width, ctx).plain()
+            w = d["drawdown"][key]
+            assert w["start"] in dd and ui.f_sgn(w["gap_vs_qqq_pts"]) in dd and ui.f_sgn(w["gap_vs_spy_pts"]) in dd
+            for k in ("pos", "QQQ", "SPY"):
+                assert ui.f_pct(w[k]["ret_pct"]) in dd and ui.f_pct(w[k]["dd_pct"]) in dd and ui.f_pct(w[k]["max_dd_pct"]) in dd
+
+
+def test_pos_without_holdings_file_still_shows_s1_and_benchmarks():
+    st, ctx = pos_store("pos_nohold")
+    t = ui.render_panel(ui.PANEL_BY_ID["pos_tbl"], st, 100, ctx).plain()
+    assert "no holdings file" in t and "holdings.json" in t and "format:" in t and '"QQQ": 6' in t and "4,797" not in t
+    d = J("pos_nohold")
+    assert d["positions"] is None
+    s1 = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx).plain()
+    assert ui.f_px(d["s1"]["exit_line"]) in s1
+    dd = ui.render_panel(ui.PANEL_BY_ID["pos_dd_e"], st, 100, ctx).plain()
+    assert ui.f_pct(d["drawdown"]["since_entry"]["QQQ"]["ret_pct"]) in dd and ui.f_pct(d["drawdown"]["since_entry"]["SPY"]["ret_pct"]) in dd
+    assert "n/a" in dd                                                                       # POS row has no data, and says so
+
+
+def test_exit_buffer_bar_scales_with_distance():
+    st, ctx = pos_store()
+    st["pos"].data["s1"]["exit_dist_pct"] = 3.0
+    t = ui.render_panel(ui.PANEL_BY_ID["pos_s1"], st, 100, ctx)
+    assert "3.0%" in t.plain()
+
+
+def test_watch_sort_orders_and_heat_cells():
+    d = J("markets")
+    names = [n for n, _ in ui.SORTS]
+    assert names == ["LIST", "1D", "1M", "YTD", "52W", "SYM"]
+    base = [r["symbol"] for r in ui.watch_rows(d, 0)]
+    assert base == [r["symbol"] for r in d["rows"]]
+    one_d = [r["change_pct"] for r in ui.watch_rows(d, 1)]
+    assert one_d == sorted(one_d, reverse=True)
+    ytd = [r["ret_ytd_pct"] for r in ui.watch_rows(d, 3)]
+    assert ytd == sorted(ytd, reverse=True)
+    hi = [r["pct_from_52w_high"] for r in ui.watch_rows(d, 4)]
+    assert hi == sorted(hi, reverse=True)                                                    # closest to its high first
+    sy = [r["symbol"].lstrip("^") for r in ui.watch_rows(d, 5)]
+    assert sy == sorted(sy)
+    # heat: background shade grows with |x|, red for losses, green for gains, none without color
+    small, big, neg = ui.heat_cell(0.3, 2, 3.0, 9), ui.heat_cell(2.9, 2, 3.0, 9), ui.heat_cell(-2.9, 2, 3.0, 9)
+    bg = lambda t: str(t.style).split(" on ")[1]
+    assert ui.lerp_hex(ui.TH.hex("bg"), bg(small), 1) == bg(small) and bg(small) != bg(big) and bg(big) != bg(neg)
+    g = lambda h: int(h[3:5], 16) - int(h[1:3], 16)
+    assert g(bg(big)) > 0 > g(bg(neg)) and g(bg(big)) > g(bg(small)) > 0                      # greener with size; red side reversed
+    assert small.plain.strip() == "+0.30%" and len(small.plain) == 9
+    ui.set_theme("purple", color=False, ascii_=False)
+    assert "on" not in str(ui.heat_cell(2.9, 2, 3.0, 9).style)
+
+
+def test_watchlist_selection_marker_and_sort_header():
+    st, ctx = demo_store("markets")
+    ctx.sort, ctx.sel_sym = 1, "GLD"
+    r = ui.render_panel(ui.PANEL_BY_ID["watch"], st, 120, ctx)
+    marked = [l.plain for l in r.lines if l.plain.startswith("▸")]
+    assert len(marked) == 1 and "GLD" in marked[0]
+    assert "1D%▼" in r.lines[0].plain and ui.panel_title(ui.PANEL_BY_ID["watch"], ctx).endswith("sort 1D")
+
+
+def chart_ctx(**kw):
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="chart")
+    for k, v in kw.items():
+        setattr(ctx, k, v)
+    return ctx
+
+
+def chart_text(width=120, **kw):
+    ctx = chart_ctx(**kw)
+    st = ui.collect(ui.tab_feeds("chart", ctx), True, lambda: ctx.now)
+    return ui.render_panel(ui.PANEL_BY_ID["chart"], st, width, ctx), st, ctx
+
+
+def test_chart_fixture_bars_are_deterministic_and_anchored():
+    a, b = ui.load_fixture("chart:QQQ:1y"), ui.demo_chart("chart:QQQ:1y")
+    assert a["bars"] == b["bars"] and a["bars"][-1][4] == J("markets")["rows"][1]["price"] == 672.16
+    for rng, n in (("1d", 78), ("5d", 130), ("1mo", 21), ("1y", 252)):
+        assert len(ui.load_fixture(f"chart:QQQ:{rng}")["bars"]) == n
+    assert ui.load_fixture("chart:SPY:1y")["bars"][-1][4] == 739.18                          # any symbol gets a series anchored to its quote
+    bars, warm = ui.chart_bars_from(a)
+    assert bars[0]["t"] < bars[-1]["t"] and len(warm) > len(bars)
+
+
+def test_chart_panel_header_readout_and_geometry():
+    r, st, ctx = chart_text(120)
+    t = r.plain()
+    assert r.state == "ok" and "QQQ" in t and "672.16" in t and "y 1Y" in t and "c line" in t and "v vol on" in t and "s sma off" in t
+    assert "bar 252/252" in t and "C 672.16" in t and "[QQQ]" in t                              # last-bar readout without a crosshair
+    assert max(len(l.plain) for l in r.lines) <= 120
+    # crosshair: the readout follows the cursor and shows date O H L C vol %
+    r2, _, _ = chart_text(120, cursor=100)
+    bars = ui.chart_bars_from(ui.load_fixture("chart:QQQ:1y"))[0]
+    b = bars[100]
+    t2 = r2.plain()
+    assert "bar 101/252" in t2 and b["t"].strftime("%Y-%m-%d") in t2 and f"O {b['o']:,.2f}" in t2 and f"H {b['h']:,.2f}" in t2 and f"L {b['l']:,.2f}" in t2 and f"C {b['c']:,.2f}" in t2
+    assert "% vs first bar" in t2
+    # style / volume / sma / range
+    assert "candles" in chart_text(120, chart_style="candle")[0].plain()
+    assert "vol/bar" not in chart_text(120, chart_vol=False)[0].plain() and "vol/bar" in t
+    t3 = chart_text(120, chart_sma=(20, 50, 200))[0].plain()
+    assert "SMA20" in t3 and "SMA50" in t3 and "SMA200" in t3 and "s sma 20,50,200" in t3
+    r5 = chart_text(120, chart_rng="5d")[0]
+    assert "5d/15m" in r5.plain() and "w 5D" in r5.plain()
+    # size adapts: more height -> more rows; width follows the panel
+    small, big = chart_text(100, chart_h=12)[0], chart_text(100, chart_h=30)[0]
+    assert len(big.lines) - len(small.lines) == 18
+    assert max(len(l.plain) for l in chart_text(90)[0].lines) == 90
+
+
+def test_chart_ascii_and_blocks_tiers():
+    for tier in ("blocks", "ascii"):
+        ui.set_theme("purple", color=False, glyphs=tier)
+        r, _, _ = chart_text(110, chart_style="candle", chart_sma=(20, 50), cursor=50)
+        text = "\n".join(ui.dg(l).plain for l in r.lines)
+        assert not any(0x2800 <= ord(c) <= 0x28FF for c in text), tier                         # no braille below the full tier
+        if tier == "ascii":
+            assert text.isascii(), [c for c in text if not c.isascii()][:5]
+
+
+def test_chart_symbol_not_in_demo_markets_still_renders():
+    r, _, _ = chart_text(100, chart_sym="NVDA", chart_rng="1mo")
+    assert r.state == "ok" and "NVDA" in r.plain() and "150.57" in r.plain()
+
+
+def test_pos_mini_chart_panel():
+    st = ui.Store()
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab="pos")
+    st = ui.collect(ui.tab_feeds("pos", ctx), True, lambda: ctx.now)
+    r = ui.render_panel(ui.PANEL_BY_ID["pos_chart"], st, 100, ctx)
+    assert r.state == "ok" and "SMA50" in r.plain() and "SMA200" in r.plain() and "672.16" in r.plain()
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_every_tab_fits_the_width_and_never_cuts_a_number(width):
+    """Each tab at 80/100/120/160: no line wider than the terminal, no table cell or row cropped over a digit (labels and
+    columns give way, numbers do not), and the numbers that matter are intact."""
+    ui.set_theme("purple", color=False, glyphs="full")
+    ui.CROP_TRACE = []
+    try:
+        for tab in ui.TABS:
+            ui.CROP_TRACE.clear()
+            lines = ui.render_once(tab, width, demo=True)
+            over = [l.plain for l in lines if len(l.plain) > width]
+            assert not over, (tab, width, over[:2])
+            cut = [(k, x) for k, x in ui.CROP_TRACE if k != "trunc"]
+            assert not cut, (tab, width, cut[:3])
+            text = "\n".join(l.plain for l in lines)
+            assert not re.search(r"\d…", text), (tab, width, re.findall(r".{12}\d….{4}", text)[:3])
+            if tab == "markets":
+                for q in J("markets")["rows"]:
+                    assert ui.f_px(q["price"]) in text and ui.f_pct(q["change_pct"]) in text and ui.f_px(q["day_low"]) in text and ui.f_px(q["day_high"]) in text
+                assert "51,785.26" in text and "50,093.69" in text and "53,490.88" in text
+            if tab == "pos":
+                for v in ("4,797.46", "5,008.92", "-211.46", "-4.22%", "4,032.96", "764.50", "591.82", "688.50", "+13.58%"):
+                    assert v in text, (width, v)
+            if tab == "chart":
+                assert "672.16" in text and "C 672.16" in text
+    finally:
+        ui.CROP_TRACE = None
+
+
+@pytest.mark.parametrize("tier", ["full", "blocks", "ascii"])
+def test_new_tabs_render_in_every_glyph_tier(tier):
+    ui.set_theme("purple", color=False, glyphs=tier)
+    for tab in ("pos", "markets", "chart"):
+        for w in (80, 120):
+            text = "\n".join(ui.dg(l).plain for l in ui.render_once(tab, w, demo=True))
+            assert "Traceback" not in text and "RENDER ERROR" not in text, (tab, tier)
+            if tier == "ascii":
+                assert text.isascii(), (tab, [c for c in text if not c.isascii()][:5])
+
+
+def test_status_hint_is_one_line_with_the_tab_keys():
+    for tab, must in (("chart", ["d w m y f", "[ ]", "c style", "v vol", "s sma"]), ("markets", ["enter chart", "o sort"]), ("pos", ["? help", "q quit"])):
+        t = ui.status_hint(tab, 160).plain
+        assert "\n" not in t and all(m in t for m in must), (tab, t)
+        assert len(ui.status_hint(tab, 80).plain) <= 80
+    assert "? help" in ui.status_hint("chart", 60).plain or "q quit" in ui.status_hint("chart", 60).plain
+    for k in ("left right", "[ ]", "d 1d", "w 5d", "m 1mo", "y 1y", "f 5y", "c style", "v volume", "s SMA", "enter", "o sort", "e feed errors", "? help", "q quit", "r refresh", "a animation", "/"):
+        assert k in "\n".join(ui.HELP_LINES), k
+
+
+def test_golden_once_demo_pos_and_chart():
+    for tab in ("pos", "chart"):
+        p = run_cli("ui", "--once", "--demo", "--tab", tab, "--width", "120", env={"MT_COLOR": "0", "MT_GLYPHS": "full"})
+        assert p.returncode == 0, p.stderr
+        assert p.stdout == (FIX / f"golden_{tab}_120.txt").read_text(), tab
+
+
+def test_cli_default_tab_is_pos_and_aliases():
+    p = run_cli("ui", "--once", "--demo", "--width", "100", env={"MT_COLOR": "0", "MT_GLYPHS": "full"})
+    assert p.returncode == 0 and "[1 POS]" in p.stdout and "POSITIONS" in p.stdout
+    q = run_cli("ui", "--once", "--demo", "--tab", "watchlist", "--width", "100", env={"MT_COLOR": "0", "MT_GLYPHS": "full"})
+    assert "WATCHLIST" in q.stdout
+
+
+def test_app_chart_keys_cursor_symbols_ranges_and_toggles():
+    App = ui.make_app_class()
+
+    async def go():
+        app = App(tab="chart", demo=True, no_anim=True)
+        async with app.run_test(size=(140, 46)) as pilot:
+            await pilot.pause(0.6)
+            await app.workers.wait_for_complete()
+            assert app.active_tab == "chart" and app.chart_n() == 252 and app.ctx.cursor is None
+            await pilot.press("left")
+            assert app.ctx.cursor == 250
+            await pilot.press("left", "left")
+            await pilot.press("shift+left")
+            assert app.ctx.cursor == 250 - 2 - 10
+            await pilot.press("right")
+            assert app.ctx.cursor == 239
+            await pilot.press("home")
+            assert app.ctx.cursor == 0
+            await pilot.press("end")
+            assert app.ctx.cursor == 251
+            await pilot.press("escape")
+            assert app.ctx.cursor is None
+            await pilot.press("c")
+            assert app.ctx.chart_style == "area"
+            await pilot.press("c", "c")
+            assert app.ctx.chart_style == "line"
+            await pilot.press("v")
+            assert app.ctx.chart_vol is False
+            await pilot.press("s")
+            assert app.ctx.chart_sma == (20,)
+            await pilot.press("s", "s", "s")
+            assert app.ctx.chart_sma == ()
+            await pilot.press("right_square_bracket")
+            await app.workers.wait_for_complete()
+            assert app.ctx.chart_sym == "IWM"
+            await pilot.press("left_square_bracket", "left_square_bracket")
+            assert app.ctx.chart_sym == "SPY"
+            await pilot.press("m")
+            await app.workers.wait_for_complete()
+            await pilot.pause(0.2)
+            assert app.ctx.chart_rng == "1mo" and app.chart_n() == 21
+            panel = app.query_one("#b-chart")
+            assert "1mo/1d" in panel.render().plain and "SPY" in panel.render().plain
+            # the symbol box: '/' focuses it, letters type instead of triggering keys, Enter applies
+            await pilot.press("slash")
+            for ch in "nvda":
+                await pilot.press(ch)
+            assert app.ctx.chart_rng == "1mo" and app.ctx.chart_style == "line"             # d, w, m... did not fire while typing
+            app.query_one("#in-csym").value = ""
+            for ch in "gld":
+                await pilot.press(ch)
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            assert app.ctx.chart_sym == "GLD" and app.focused is None
+            # global keys still work from here
+            await pilot.press("e")
+            assert type(app.screen).__name__ == "ErrorsScreen"
+            await pilot.press("escape")
+            await pilot.press("question_mark")
+            assert type(app.screen).__name__ == "HelpScreen"
+            await pilot.press("escape")
+        return True
+    assert _run(go())
+
+
+def test_app_chart_adapts_to_terminal_size():
+    App = ui.make_app_class()
+
+    async def go():
+        heights = []
+        for size in ((140, 46), (120, 32)):
+            app = App(tab="chart", demo=True, no_anim=True)
+            async with app.run_test(size=size) as pilot:
+                await pilot.pause(0.6)
+                await app.workers.wait_for_complete()
+                await pilot.pause(0.2)
+                heights.append(app.ctx.chart_h)
+                lines = app.query_one("#b-chart").render().plain.splitlines()
+                assert max(len(l) for l in lines) <= size[0] - 2
+        assert heights[0] > heights[1] >= 10
+        return True
+    assert _run(go())
+
+
+def test_app_watchlist_select_sort_and_open_chart():
+    App = ui.make_app_class()
+
+    async def go():
+        app = App(tab="markets", demo=True, no_anim=True)
+        async with app.run_test(size=(140, 46)) as pilot:
+            await pilot.pause(0.6)
+            await app.workers.wait_for_complete()
+            assert app.ctx.sel_sym == "QQQ"
+            await pilot.press("down")
+            assert app.ctx.sel_sym == "IWM"
+            await pilot.press("up", "up")
+            assert app.ctx.sel_sym == "SPY"
+            await pilot.press("o")
+            assert app.ctx.sort == 1
+            first = [r["symbol"] for r in app.market_rows()][0]
+            await pilot.press("down", "up")
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            assert app.active_tab == "chart" and app.ctx.chart_sym == app.ctx.sel_sym
+            for _ in range(5):
+                await pilot.press("o")                                    # not a chart key: no effect there
+            assert app.ctx.sort == 1
+            await pilot.press("3")
+            assert app.active_tab == "markets"
+            await pilot.press("o", "o", "o", "o")
+            assert app.ctx.sort == 5 and first
+        return True
+    assert _run(go())
+
+
+def test_app_first_tab_is_pos_and_all_eleven_keys_switch_tabs():
+    App = ui.make_app_class()
+
+    async def go():
+        app = App(demo=True, no_anim=True)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause(0.6)
+            await app.workers.wait_for_complete()
+            assert app.active_tab == "pos"
+            ids = [w.panel.pid for w in app.query(ui._APP["classes"]["DataPanel"]) if w.panel.tab == "pos"]
+            assert ids == ["pos_tbl", "pos_s1", "pos_chart", "pos_dd_e", "pos_dd_y"]
+            for i, tab in enumerate(ui.TABS):
+                await pilot.press(ui.TAB_KEY_NAMES.get(ui.TAB_KEYS[i], ui.TAB_KEYS[i]))
+                assert app.active_tab == tab, (i, tab)
+            r = app.query_one("#b-pos_tbl")
+        return True
+    assert _run(go())

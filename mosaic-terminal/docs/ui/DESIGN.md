@@ -30,6 +30,17 @@ Decisions
    Failures show the REAL error (exception type + message, first mt stderr line incl. `module ... failed to load`, host/HTTP status) in a
    wrapped red row in the panel, in the top-rail count (`e` opens the list) and in a FEEDS section of `--once`; never a bare `n/a`.
 
+9. v3 tabs and keys: 11 tabs, keys `1 2 3 4 5 6 7 8 9 0 -` = POS HOME MARKETS CHART MACRO FLOWS FORECAST S1 CAL ACCURACY SCREEN; POS is the landing tab.
+   POS = `mt pos --json` (positions, S1 exit-line distance as % / $ / bar, drawdown vs QQQ and SPY since entry and trailing 1y); no holdings file -> the
+   path + format line, S1 and benchmark drawdowns still shown. CHART = `mt/chartkit.py` (line | area | candle, volume, SMA, crosshair); bars come from an
+   in-process feed `chart:SYM:RANGE` (`--demo`: fixtures `chart_QQQ_*.json`, other symbols a seeded synthetic series labelled DEMO). Chart keys: left/right
+   crosshair (shift x10, home/end, esc clears), `[` `]` watchlist symbol, `d w m y f` = 1d 5d 1mo 1y 5y, `c` style, `v` volume, `s` SMA, `/` symbol box.
+   MARKETS = dense watchlist: heat cells (shade = size of move), 1D/1W/1M/3M/YTD, 52w position bar, sparkline; up/down select, enter opens CHART, `o` sort.
+   Chart/markets keys only act on their own tab and never while an input has focus; modals swallow them.
+10. Precision: numbers are never cut. Tables use `layout_cols` (drop low-priority columns, then shrink bars) and `row`/`trunc` never slice through a token
+   containing a digit (`safe_cut`); long summary lines wrap (`rowf`, `note_lines`). `tests/test_ui.py` renders every tab at 80/100/120/160 and fails on any
+   line wider than the terminal or any crop that removed a digit (`ui.CROP_TRACE`).
+
 Links
 - Claude Code (spinner/status line): https://docs.anthropic.com/en/docs/claude-code/overview
 - btop: https://github.com/aristocratos/btop   bottom: https://github.com/ClementTsang/bottom   gping: https://github.com/orf/gping

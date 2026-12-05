@@ -12,7 +12,8 @@ Install: `cd mosaic-terminal && pip install -e .` (needs only `requests`). Optio
 | Need | Command |
 |---|---|
 | Quotes (aliases SPX NDX VIX DXY BTC OIL GOLD 10Y) | `mt q SPY QQQ NVDA` |
-| Chart in terminal | `mt chart QQQ --range 6mo [--volume]` (ranges 1d 5d 1mo 3mo 6mo 1y 5y max) |
+| Chart (braille/half-block, axes, crosshair) | `mt chart QQQ --range 6mo [--style line\|area\|candle] [--volume] [--sma 20,50,200] [--vs SPY] [--at N\|DATE]` (ranges 1d 5d 1mo 3mo 6mo 1y 5y max) |
+| My positions: P&L, S1 exit distance, drawdown vs QQQ/SPY | `mt pos [--s1-default]` (reads ~/.config/mosaic-terminal/holdings.json, never committed) |
 | OHLCV bars | `mt hist QQQ --range 3mo -n 30` |
 | Technicals (SMA trend, RSI, ATR, vol, drawdown) | `mt tech QQQ NVDA` |
 | Ticker lookup / watchlist | `mt search nvidia` / `mt watch [--add X] [--rm X]` |
