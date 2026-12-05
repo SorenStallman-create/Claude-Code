@@ -10,6 +10,8 @@ A price p lands on cell row  ph-1 - floor((p-lo)/(hi-lo)*ph)  and so do its tick
 
 Public API:
   render(bars, ...) -> Chart(lines, legend, readout, geom)      bars: dicts t,o,h,l,c,v (None closes are dropped)
+      hlines=[(price, label, rgb)]: dashed horizontal reference lines (e.g. the S1 exit / re-entry lines); the caller passes the
+      numbers and the label text, the chart only places them (same `row_of` as every tick), labels sit in the right margin
   readout(bars, idx, interval=, sma=, sma_history=) -> str      crosshair text: date, O H L C, vol, % vs first bar
   resolve_cursor(bars, spec, interval=) -> int                  spec: bar index (negative ok) or YYYY-MM-DD[ HH:MM]
   nice_ticks(lo, hi, target) -> (ticks, step, decimals)
@@ -37,6 +39,8 @@ STYLES = ("line", "area", "candle")
 _HV = {"full": (2, 4), "blocks": (1, 2), "ascii": (1, 1)}
 _EIGHTHS = {"full": " ▁▂▃▄▅▆▇█", "blocks": " ▁▂▃▄▅▆▇█", "ascii": " _.,-=+*#"}
 _OVER = {"full": "─═┄~", "blocks": "─═≈~", "ascii": "-+o~"}
+_HGLYPH = {"full": "╌", "blocks": "─", "ascii": "-"}      # leading glyph of a reference-line label and the line's cell glyph below braille
+HLINE_REACH = 0.6                                       # a reference line outside the data range stretches the y axis by at most this x the data span
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -295,12 +299,14 @@ def _y_range(vals):
 
 # ============================================================ render
 def render(bars, *, width=None, height=None, style="line", volume=False, sma=(), sma_history=None, vs=None,
-           vs_label="VS", rng="6mo", interval="1d", cursor=None, tier=None, color=False):
+           vs_label="VS", rng="6mo", interval="1d", cursor=None, tier=None, color=False, hlines=()):
     """Draw a chart. bars: dicts t,o,h,l,c,v (naive datetimes). style: line | area | candle.
     width/height: total cells (default: terminal size; clamped to >= 40 x 10). height counts every row of the chart body
     (price pane + volume pane + x axis + x labels). sma: windows, e.g. (20, 50, 200); sma_history: longer bar list used
     only to warm the averages up. vs: comparison bars; both series are rebased to 100 at the first common bar and the
-    style falls back to line. cursor: bar index for a crosshair. Returns Chart(lines, legend, readout, geom)."""
+    style falls back to line. cursor: bar index for a crosshair. hlines: [(price, label[, rgb])] dashed reference lines at real prices
+    (ignored on a rebased --vs chart); a line farther than HLINE_REACH x the data span outside the range is not drawn and is named in the
+    legend as off scale. Returns Chart(lines, legend, readout, geom)."""
     tier = tier or term.detect_tier()
     if tier not in _HV:
         tier = "ascii"
@@ -341,6 +347,16 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
         ys += [b["h"] for b in bars] + [b["l"] for b in bars]
     for _, vals, _, _ in over:
         ys += [v for v in vals if v is not None]
+    refs, off_scale = [], []                        # reference lines (price, label, rgb) drawn / outside the reachable range
+    for h_ in ([] if rebased else hlines):
+        px_, lab_ = float(h_[0]), str(h_[1])
+        rgb_ = h_[2] if len(h_) > 2 and h_[2] else AXIS
+        dlo, dhi = min(ys), max(ys)
+        if dlo - HLINE_REACH * (dhi - dlo) <= px_ <= dhi + HLINE_REACH * (dhi - dlo):
+            refs.append((px_, lab_, rgb_))
+        else:
+            off_scale.append((px_, lab_, rgb_))
+    ys += [r[0] for r in refs]
     lo, hi = _y_range(ys)
     span = hi - lo
 
@@ -363,15 +379,17 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
     tag_label = f"{last_v:,.{max(dec, 2)}f}"
     arrow = {"full": "◂", "blocks": "◄", "ascii": "<"}[tier]
     tag = arrow + tag_label
+    hg = _HGLYPH[tier]
+    ref_txt = [hg + r[1] for r in refs]
     vmax = None
     lw = max([len(s) for s in tlabels.values()] + [len(_compact(0))])
     # volume per column is computed after pw is known; its label is short (<= 6 chars)
     lw = max(lw, 5 if volume else 0)
     gut = lw + 2
-    tagw = len(tag)
+    tagw = max([len(tag)] + [len(t) for t in ref_txt])
     pw = W - gut - tagw
-    if pw < 8:                                      # absurdly narrow: drop the tag
-        tag, tagw = "", 0
+    if pw < 8:                                      # absurdly narrow: drop the tag and the line labels
+        tag, tagw, ref_txt = "", 0, [""] * len(refs)
         pw = W - gut
     cv = _Canvas(pw, ph, tier)
     cvx = cv.W
@@ -437,6 +455,12 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
     for k, (label, vals, rgb, glyph) in enumerate(over):
         d = cv.layer("over", 2 if (rebased and k == len(over) - 1) else 1, rgb, glyph)
         line_dots(vals, d)
+    for k, (px_, _, rgb_) in enumerate(refs):       # dashed horizontal line at the exact price (sub-cell on braille)
+        d = cv.layer("over", 2, rgb_, hg)
+        y_ = ydot(px_)
+        for x_ in range(cvx):
+            if (x_ % 4 < 3) if tier == "full" else (x_ % 2 == 0):
+                d.add((x_, y_))
     grid = cv.cells()
 
     # ---- volume pane
@@ -466,6 +490,14 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
     marker = {"full": "●", "blocks": "•", "ascii": "o"}[tier]
     lines = []
     tag_row = row_of(last_v)
+    ref_rows = {}                                   # label row per reference line: its own row, nudged to the nearest free row when labels collide
+    taken = {tag_row} if tag else set()
+    for k in sorted(range(len(refs)), key=lambda k: -refs[k][0]):
+        want = row_of(refs[k][0])
+        pick = min((r for r in range(ph) if r not in taken), key=lambda r: (abs(r - want), r), default=None)
+        if pick is not None:
+            ref_rows[pick] = k
+            taken.add(pick)
     cur_row = row_of(shown[cursor]) if cursor is not None else None
     for r in range(ph):
         cells = [(" ", None)] * (gut + pw + tagw)
@@ -484,6 +516,8 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
             cells[gut + ccol] = (marker, CURSOR)
         if tag and r == tag_row:
             _put(cells, gut + pw, tag, up_rgb)
+        if r in ref_rows and ref_txt[ref_rows[r]]:
+            _put(cells, gut + pw, ref_txt[ref_rows[r]], refs[ref_rows[r]][2])
         lines.append(_paint(cells, color))
     if volume:
         eight = _EIGHTHS[tier]
@@ -540,6 +574,8 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
     for label, vals, rgb, _ in over:
         lv = last_c(vals)
         items.append((f"{sw} {label} {lv:,.2f}" if lv is not None else f"{sw} {label} n/a", rgb))
+    for px_, lab_, rgb_ in off_scale:
+        items.append((f"{_HGLYPH[tier] * 2} {lab_} (off scale)", rgb_))
     if volume:
         items.append(("vol/bar", AXIS))
     legend = "  ".join(_paint([(ch, rgb) for ch in txt], color) if color else txt for txt, rgb in items)
@@ -548,7 +584,7 @@ def render(bars, *, width=None, height=None, style="line", volume=False, sma=(),
     geom = {"ph": ph, "vh": vh, "pw": pw, "gutter": gut, "tagw": tagw, "width": W, "height": H, "lo": lo, "hi": hi,
             "step": step, "decimals": dec, "hres": hres, "vres": vres, "tier": tier, "n": n,
             "ticks": [(r, tick_rows[r], tlabels[r]) for r in sorted(tick_rows)], "row_of": row_of, "col_of": col_of,
-            "tag_row": tag_row, "tag": tag, "x_labels": [t for _, _, t in picks], "style": style, "cursor_col": ccol}
+            "tag_row": tag_row, "tag": tag, "hlines": [(row_of(r[0]), r[0], r[1]) for r in refs], "hlines_off": [(r[0], r[1]) for r in off_scale], "x_labels": [t for _, _, t in picks], "style": style, "cursor_col": ccol}
     return Chart(lines, legend, ro, geom)
 
 
