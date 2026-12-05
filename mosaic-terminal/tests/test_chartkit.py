@@ -391,3 +391,55 @@ def test_cmd_chart_default_interval_for_1d_is_intraday(fake_bars, capsys):
 def test_cmd_chart_bad_at_raises(fake_bars):
     with pytest.raises(MTError):
         market.cmd_chart(_args(at="2030-01-01"))
+
+
+# ------------------------------------------------------------------ horizontal reference lines (S1 exit / re-entry)
+@pytest.mark.parametrize("tier", ["ascii", "blocks", "full"])
+def test_hlines_sit_on_the_row_of_their_price_with_the_exact_label(tier):
+    b = wave(120)
+    px = [x["c"] for x in b]
+    lo_, hi_ = min(px), max(px)
+    lines = [(lo_ + (hi_ - lo_) * 0.25, "exit 97.25", (248, 113, 113)), (lo_ + (hi_ - lo_) * 0.75, "re-entry 104.50", (251, 191, 36))]
+    plain_c = ck.render(b, width=100, height=18, tier=tier)
+    c = ck.render(b, width=100, height=18, tier=tier, hlines=lines)
+    g = c.geom
+    assert [h[1] for h in g["hlines"]] == [l[0] for l in lines]
+    for (row, price, label), (p0, txt, _) in zip(g["hlines"], lines):
+        assert label == txt and row == g["row_of"](price)              # same formula as every tick and the last-price tag
+        ln = strip(c.lines[row])
+        assert ln.rstrip().endswith(txt), (tier, ln[-30:])
+        body = ln[g["gutter"]:g["gutter"] + g["pw"]]
+        assert sum(ch not in " ·." for ch in body) >= g["pw"] // 3         # the dashed line crosses the plot
+    assert g["pw"] == plain_c.geom["pw"] - (max(len(l[1]) for l in lines) + 1 - len(plain_c.geom["tag"]))   # labels widen the right margin only
+    assert all(len(strip(ln)) <= 100 for ln in c.lines) and len(c.lines) == 18
+
+
+def test_hlines_colors_and_ascii_only():
+    b = wave(120)
+    c = ck.render(b, width=100, height=16, tier="full", color=True, hlines=[(105.0, "exit 105.00", (248, 113, 113))])
+    assert "\033[38;2;248;113;113m" in "\n".join(c.lines)
+    a = ck.render(b, width=100, height=16, tier="ascii", hlines=[(105.0, "exit 105.00", None)])
+    assert "\n".join(a.lines + [a.legend]).isascii()
+
+
+def test_hline_outside_the_reachable_range_is_named_not_drawn():
+    b = wave(80)
+    c = ck.render(b, width=90, height=14, tier="blocks", hlines=[(1.0, "exit 1.00", None), (105.0, "ok 105.00", None)])
+    assert [h[2] for h in c.geom["hlines"]] == ["ok 105.00"] and c.geom["hlines_off"] == [(1.0, "exit 1.00")]
+    assert "exit 1.00 (off scale)" in c.legend
+    assert c.geom["lo"] > 50                                          # the axis did not stretch to 1.0
+
+
+def test_hline_inside_reach_stretches_the_axis_and_labels_never_share_a_row():
+    b = wave(80)
+    hi_ = max(x["c"] for x in b)
+    c = ck.render(b, width=90, height=14, tier="blocks", hlines=[(hi_ + 5, "a 1", None), (hi_ + 5.01, "b 2", None)])
+    assert c.geom["hi"] >= hi_ + 5.01
+    rows = [r for r in range(c.geom["ph"]) if strip(c.lines[r]).rstrip().endswith(("a 1", "b 2"))]
+    assert len(rows) == 2
+
+
+def test_hlines_ignored_on_a_rebased_compare_chart():
+    b = wave(80)
+    c = ck.render(b, width=90, height=14, tier="blocks", vs=b, hlines=[(105.0, "exit 105.00", None)])
+    assert c.geom["hlines"] == [] and c.geom["hlines_off"] == []
