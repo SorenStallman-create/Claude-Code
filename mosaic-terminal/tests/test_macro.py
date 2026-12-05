@@ -40,7 +40,8 @@ class Net:
                     return "\n".join(lines[:1] + [l for l in lines[1:] if l.split(",")[0] >= params["cosd"]]) + "\n"
                 return v
         if "treasury.gov" in url:
-            return fx(f"treasury_{re.search(r'/(\d{4})/all', url).group(1)}.csv")
+            year = re.search(r"/(\d{4})/all", url).group(1)
+            return fx(f"treasury_{year}.csv")
         if "fredgraph" in url:
             lines = fx(f"fred_{params['id']}.csv").splitlines()
             cosd = (params or {}).get("cosd")
