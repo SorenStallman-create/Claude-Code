@@ -31,12 +31,14 @@ def J(name):
 
 def demo_store(tab, sym="QQQ"):
     ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, sym=sym, tab=tab)
+    ctx.height = 60                                       # roomy tier: panels show all their rows (compact tiers are tested below)
     return ui.collect(ui.tab_feeds(tab, ctx), True, lambda: ctx.now), ctx
 
 
 def ptext(pid, width=116, sym="QQQ", store=None):
     p = ui.PANEL_BY_ID[pid]
     st, ctx = demo_store(p.tab, sym) if store is None else (store, ui.Ctx(now=ui.DEMO_NOW, demo=True, sym=sym))
+    ctx.height = 60
     return ui.render_panel(p, st, width, ctx)
 
 
@@ -1242,7 +1244,7 @@ def test_every_tab_fits_the_width_and_never_cuts_a_number(width):
     try:
         for tab in ui.TABS:
             ui.CROP_TRACE.clear()
-            lines = ui.render_once(tab, width, demo=True)
+            lines = ui.render_once(tab, width, demo=True, height=60)
             over = [l.plain for l in lines if len(l.plain) > width]
             assert not over, (tab, width, over[:2])
             cut = [(k, x) for k, x in ui.CROP_TRACE if k != "trunc"]
@@ -1602,3 +1604,59 @@ def test_series_summary_and_curve_shape_numbers():
     assert ui.series_summary([("2026-01-01", 1.0)], "%") is None
     sp = ui.series_summary([("2026-01-01", 0.1), ("2026-12-01", 0.22)], "bp")
     assert sp["last"] == 22.0 and sp["lo"] == 10.0
+
+
+# ------------------------------------------------------------------ compact tiers (80x24, 100x30, 120x40): fit the rows, never cut a token
+def _tier_lines(tab, width, height):
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True, tab=tab)
+    ctx.height, ctx.width = height, width
+    st = ui.collect(ui.tab_feeds(tab, ctx), True, lambda: ctx.now)
+    return ui.layout_tab(tab, st, width, ctx), ctx
+
+
+@pytest.mark.parametrize("width,height", [(80, 24), (100, 30), (120, 40)])
+def test_compact_tiers_fit_the_rows(width, height):
+    """Each tab's body fits the terminal rows without scrolling (the chart tab sizes its own plot; input rows cost one row more)."""
+    ui.set_theme("purple", color=False, glyphs="full")
+    for tab in ui.TABS:
+        if tab == "chart":
+            continue
+        lines, ctx = _tier_lines(tab, width, height)
+        extra = 1 if tab in ("forecast", "flows") else 0
+        assert len(lines) + extra <= ctx.body_h + 1, (tab, width, height, len(lines), ctx.body_h)
+
+
+@pytest.mark.parametrize("width,height", [(80, 24), (100, 30), (120, 40)])
+def test_compact_tiers_never_cut_a_number_or_exceed_the_width(width, height):
+    ui.set_theme("purple", color=False, glyphs="full")
+    ui.CROP_TRACE = []
+    for tab in ui.TABS:
+        ui.CROP_TRACE.clear()
+        lines, ctx = _tier_lines(tab, width, height)
+        text = "\n".join(l.plain for l in lines)
+        assert not [l.plain for l in lines if len(l.plain) > width], (tab, width, height)
+        assert not [(k, x) for k, x in ui.CROP_TRACE if k != "trunc"], (tab, width, height)
+        assert not re.search(r"\d…", text), (tab, width, height, re.findall(r".{12}\d….{4}", text)[:3])
+        assert "n/a" not in text and "RENDER ERROR" not in text, (tab, width, height)
+        body = [l.plain.rstrip() for l in lines if l.plain.strip()]
+        assert body[-1].startswith(("src ", "as of ")), (tab, body[-1])                    # one source line still closes the tab
+        if tab not in ("accuracy",):
+            assert body[0].startswith("▌"), (tab, body[0])                                  # the headline survives every tier
+
+
+def test_compact_headline_drops_whole_segments_and_keeps_s1():
+    h = "MIXED | VOL p63 | CURVE +22bp | S1 IN CLOSE=LIVE -11.95% to exit | EVT NFP 12-04"
+    one = ui.headline_lines(h, 78, 3)
+    assert len(one) == 1 and "S1 IN CLOSE=LIVE -11.95% to exit" in one[0].plain and "MIXED" in one[0].plain and len(one[0].plain) <= 78
+    assert ui.headline_lines(h, 120, 3)[0].plain == h                                       # fits: nothing dropped
+    assert len(ui.headline_lines(h, 60, 0)) == 2 and all("|" not in l.plain[:1] for l in ui.headline_lines(h, 60, 0))   # roomy: wraps on segments
+
+
+def test_density_tiers_and_hidden_panels():
+    assert [ui.level_of(h, 160) for h in (24, 30, 36, 40, 50)] == [3, 2, 1, 1, 0]
+    assert ui.level_of(40, 100) == 2 and ui.level_of(40, 120) == 1                           # one stacked column needs the denser tier
+    ctx = ui.Ctx(now=ui.DEMO_NOW, demo=True)
+    ctx.height, ctx.width = 30, 100
+    assert not ui.PANEL_BY_ID["pos_chart"].shown(ctx) and ui.PANEL_BY_ID["pos_tbl"].shown(ctx)
+    ctx.height = 60
+    assert ui.PANEL_BY_ID["pos_chart"].shown(ctx)

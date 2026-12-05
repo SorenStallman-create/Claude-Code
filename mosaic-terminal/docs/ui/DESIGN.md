@@ -53,3 +53,9 @@ Links
 v3.1
 - S1 exit distance is shown on two labelled bases everywhere from ONE helper (`mosaic.line_bases`): LIVE (QQQ now) and CLOSE (last bar, "rule: month-end close"); equal prices collapse to one `CLOSE = LIVE` row. `mt pos --json` s1 gains `live` / `close` {price, as_of, above_pct, fall_pct, usd_per_share} (old keys = live basis).
 - Flex panels (`Panel(flex=(min, max))`): MARKETS 3M rebased compare chart, MACRO curve shape (now / 1M / 1Y) and key series. They take the rows the tab leaves (`flex_plan`, `Ctx.height`, `mt ui --once --height N`) and are dropped when a terminal is too short.
+
+v3.2 density tiers
+- `Ctx.level` (`level_of(height, width)`): 0 roomy (>= 48 rows), 1 snug (36-47, e.g. 120x40), 2 compact (30-35, e.g. 100x30), 3 mini (< 30, e.g. 80x24); a single stacked column (< 120 cols) is one tier denser than its rows say. Everything below keys off it: no per-size branches in builders.
+- Tier 2+: banner and rail share one row (`rail_compact`), the tag strip is the headline only (one row; low-priority segments `CURVE`/`VOL`/`EVT` drop whole, `headline_lines`), no blank rows between panels (`Ctx.gap`, CSS grid-gutter), panel warnings are one row with a `(+N)` count. Tier 1 keeps one evidence row under the headline.
+- Per-panel rules: `Panel(hide=N)` (not drawn from tier N), `Panel(unspan=N)` (shares a row on a wide terminal from tier N), `by_level(ctx, t0, t1, t2, t3)` row limits inside builders. `tests/test_ui.py` renders every tab at 80x24, 100x30 and 120x40: body fits the rows, no line wider than the terminal, no cut digit, headline and one closing src line present. Scroll checks use the Textual harness (`virtual_size - size` per tab).
+- Tabs 11 short labels drop their left padding under 88 cols (they need 75 columns, not 86).

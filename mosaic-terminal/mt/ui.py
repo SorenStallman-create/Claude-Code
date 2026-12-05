@@ -1706,9 +1706,11 @@ def by_level(ctx, *vals):
     return vals[min(ctx.level, len(vals) - 1)]
 
 
-def level_of(height):
+def level_of(height, width=120):
+    """Tier from rows, one tier denser when the layout is a single stacked column (under 120 cols) and the rows are modest."""
     h = int(height or DEFAULT_HEIGHT)
-    return 3 if h < 28 else 2 if h < 36 else 1 if h < 44 else 0
+    lv = 3 if h < 30 else 2 if h < 36 else 1 if h < 48 else 0
+    return 2 if (int(width or 120) < 120 and lv == 1) else lv
 
 
 # =============================================================== 5. panel builders
@@ -1720,13 +1722,13 @@ class Ctx:
         self.chart_sym, self.chart_rng, self.chart_style = ticker(sym), "1y", "line"
         self.chart_vol, self.chart_sma, self.cursor, self.chart_h = True, (), None, 22
         self.sort, self.sel_sym = 0, None
-        self.height, self.room = DEFAULT_HEIGHT, None      # terminal rows; room = body lines granted to the flex panel being built
+        self.height, self.width, self.room = DEFAULT_HEIGHT, 120, None      # terminal rows; room = body lines granted to the flex panel being built
 
     @property
     def level(self):
-        """Density tier from the terminal height: 0 roomy (>= 44 rows), 1 snug (36-43, e.g. 120x40), 2 compact (28-35, e.g. 100x30), 3 mini (< 28, e.g. 80x24).
+        """Density tier from the terminal height: 0 roomy (>= 48 rows), 1 snug (36-47, e.g. 120x40), 2 compact (30-35, e.g. 100x30), 3 mini (< 30, e.g. 80x24).
         Higher = fewer rows per panel, no blank rows between panels, shorter tag strip, banner and rail on one row."""
-        return level_of(self.height)
+        return level_of(self.height, self.width)
 
     @property
     def gap(self):
@@ -1740,7 +1742,7 @@ class Ctx:
 
     def vkey(self):
         """Everything besides data and width that changes what a panel draws (part of the render cache key)."""
-        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.sort, self.sel_sym, self.height)
+        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.sort, self.sel_sym, self.height, self.width)
 
     @property
     def now(self):
@@ -2017,6 +2019,8 @@ def b_watch(F, w, ctx):
     hdr = []
     for s, cw in cols:
         t = lab[s["name"]]
+        if s["name"] == "rng" and cw < len(t):
+            t = "52W RANGE"                                      # the long label would be cut at 117 columns
         if mark.get(s["name"]) == sort_name or (sort_name == "SYM" and s["name"] == "sym"):
             t = trunc(t, cw - 1) + arrow if s["name"] not in right else trunc(t, cw - 1).rjust(cw - 1) + arrow
         hdr.append((t, cw, s["name"] in right))
@@ -2774,7 +2778,7 @@ def b_cftc(F, w, ctx):
     others = []
     keep = CFTC_CORE if ctx.level < 2 else CFTC_CORE[:2] + ("VIX",)          # compact: equity index and VIX
     for c in d.get("contracts", []):
-        if c["label"] not in keep and ctx.level >= 1:
+        if c["label"] not in keep and ctx.level >= 2:
             continue                                          # snug and smaller: core contracts only, no extremes line
         if c["label"] not in CFTC_CORE:                       # the rest only when a group is at an extreme (>=90 or <=10)
             ex = [g for g in c.get("groups", []) if isnum(g.get("pctile_3y")) and (g["pctile_3y"] >= 90 or g["pctile_3y"] <= 10)]
@@ -2798,7 +2802,7 @@ def b_short(F, w, ctx):
     d = F["short"]
     bw = max(8, min(30, w - 40))
     lines = [head(("TICKER", 7), ("SHORT%", 7, True), ("", bw), ("5D", 5), ("DATE", 10), width=w)]
-    for t in d.get("tickers", [])[:by_level(ctx, 9, 4, 2)]:
+    for t in d.get("tickers", [])[:by_level(ctx, 9, 3, 2)]:
         l = t.get("latest")
         if not l:
             lines.append(row(w, (tx(t["ticker"], "bright", bold=True), 7), tx("n/a", "muted")))
@@ -2825,7 +2829,7 @@ def b_insider(F, w, ctx):
 
 def b_congress(F, w, ctx):
     d = F["congress"]
-    trades = (d.get("trades") or [])[:by_level(ctx, 12, 5, 3)]
+    trades = (d.get("trades") or [])[:by_level(ctx, 12, 3, 3)]
     aw = max([len(str(t.get("amount") or "n/a")) for t in trades] + [6])
     cols = layout_cols([{"name": "date", "w": 10, "prio": 3}, {"name": "member", "flex": (10, 24), "prio": 6}, {"name": "tkr", "w": 6, "prio": 9, "req": True},
                         {"name": "type", "w": 7, "prio": 8}, {"name": "amt", "w": aw, "prio": 9, "req": True}, {"name": "delay", "w": 5, "prio": 7},
@@ -2859,7 +2863,7 @@ def b_13f(F, w, ctx):
     lab = {"n": "#", "iss": "ISSUER", "val": "VALUE", "pct": "% PORT", "bar": "", "chg": "CHG"}
     lines.append(head(*[(lab[s_["name"]], cw, s_["name"] in ("n", "val", "pct")) for s_, cw in cols], width=w))
     top = max([p.get("pct_portfolio") or 0 for p in d.get("positions", [])] + [1])
-    for i, p in enumerate(d.get("positions", [])[:by_level(ctx, 12, 5, 3)], 1):
+    for i, p in enumerate(d.get("positions", [])[:by_level(ctx, 12, 3, 3)], 1):
         ch = p.get("change") or ""
         pc = p.get("shares_change_pct")
         role = {"new": "up", "added": "up", "reduced": "down", "trimmed": "down"}.get(ch, "muted")
@@ -2906,11 +2910,13 @@ def b_scorecard(F, w, ctx):
     rows = [r for r in d.get("rows", []) if r.get("symbol") == ctx.sym]
     bl = d.get("bottom_line") or f"{d.get('n_pass')} of {d.get('n_trials')} trials passed (about {d.get('expected_by_chance')} expected by chance)"
     lines = [cat((x, "text" if i == 0 else "muted")) for i, x in enumerate(textwrap.wrap(bl, max(10, w)))]
+    if ctx.level >= 3:
+        return lines                                             # mini: the verdict sentence, not the table
     cols = layout_cols([{"name": "sig", "w": 10, "prio": 9, "req": True}, {"name": "xs", "w": 10, "prio": 9, "req": True}, {"name": "bh", "w": 8, "prio": 5},
                         {"name": "inm", "w": 7, "prio": 2}, {"name": "p", "w": 7, "prio": 8}, {"name": "pb", "w": 7, "prio": 4}, {"name": "v", "w": 8, "prio": 9, "req": True}], w)
     lab = {"sig": "SIGNAL", "xs": "UNSEEN XS", "bh": "VS B&H", "inm": "IN MKT", "p": "p", "pb": "p BONF", "v": "VERDICT"}
     lines.append(head(*[(lab[s_["name"]], cw, s_["name"] not in ("sig", "v")) for s_, cw in cols], width=w))
-    for r in rows:
+    for r in rows[:by_level(ctx, 99, 99, 4, 2)]:
         v = r.get("verdict")
         cells = []
         for s_, cw in cols:
@@ -3006,7 +3012,8 @@ def cone_block(d, closes, w, rows, compact=False):
 
 def b_cone(F, w, ctx):
     d = F[f"forecast:{ctx.sym}"]
-    return cone_block(d, hist_closes(F, ctx.sym), w, max(20, min(40, ctx.body_h - 15)))      # 20 rows at 40 terminal rows, taller on tall terminals
+    rows = max(20, min(40, ctx.body_h - 15)) if ctx.level < 2 else max(6, ctx.body_h - 12 - (2 if ctx.level >= 3 or ctx.width < 100 else 0))       # 20 rows at 40 terminal rows, taller on tall ones; compact: what is left
+    return cone_block(d, hist_closes(F, ctx.sym), w, rows)
 
 
 def b_risk(F, w, ctx):
@@ -3044,16 +3051,21 @@ def b_acc_track(F, w, ctx):
         vm, _ = policy_of(d, "vol")
         tm, _ = policy_of(d, "tails")
         lines.append(row(w, tx(sym, "bright", bold=True), tx(f"n={tr.get('n')}", "muted"), tx(f"{tr.get('first_origin')}..{tr.get('last_origin')}", "muted"), mode_badge("vol", vm), mode_badge("tails", tm)))
-        for k, nom, lab in (("coverage_90_pct", 90.0, "COV 90"), ("coverage_50_pct", 50.0, "COV 50")):
+        for k, nom, lab in (("coverage_90_pct", 90.0, "COV 90"), ("coverage_50_pct", 50.0, "COV 50"))[:2 if ctx.level < 2 else 1]:
             v = tr.get(k)
             lines.append(row(w, (tx(lab, "muted", dim=True), 7), (tx(f_lvl(v, 1), "text", bold=True), 7, True), (bar(v / 100 if isnum(v) else None, bw, "accent"), bw), tx(f"nominal {nom:.0f}", "muted")))
         ci = tr.get("vol_skill_ci_pct") or [None, None]
-        lines.append(row(w, (tx("VOL SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("vol_skill_pct"), 1), "text", bold=True), tx(f"CI [{f_num(ci[0], 1)}, {f_num(ci[1], 1)}]", "muted")))
-        lines.append(row(w, (tx("BRIER SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("brier_skill_pct"), 1), "text", bold=True), mode_badge("direction", policy_of(d, "direction")[0])))
-        lines.append(Text(""))
+        vs = [(tx("VOL SKILL", "muted", dim=True), 10), tx(f_lvl(tr.get("vol_skill_pct"), 1), "text", bold=True), tx(f"CI [{f_num(ci[0], 1)}, {f_num(ci[1], 1)}]", "muted")]
+        bs = [(tx("BRIER SKILL", "muted", dim=True), 12), tx(f_lvl(tr.get("brier_skill_pct"), 1), "text", bold=True), mode_badge("direction", policy_of(d, "direction")[0])]
+        if ctx.level >= 2:                                         # compact: skill and Brier share a row, no spacer
+            lines.append(row(w, *vs, tx("│", "border"), *bs))
+        else:
+            lines.append(row(w, *vs))
+            lines.append(row(w, *bs))
+            lines.append(Text(""))
     if F.get("ledger"):
         lines += b_ledger(F, w, ctx)
-    elif lines:
+    elif lines and not lines[-1].plain:
         lines.pop()
     return lines
 
@@ -3189,6 +3201,8 @@ def b_verify(F, w, ctx):
     nw = min(44, max([len(c["check"]) for c in cs] + [20]))
     lines = [row(w, tx(f"PASS {d.get('passed')}", "up", bold=True), tx(f"WARN {d.get('warned')}", "warn", bold=True), tx(f"FAIL {d.get('failed')}", "down", bold=True))]
     for c in cs:
+        if ctx.level >= 2 and str(c["status"]).upper() == "PASS":
+            continue                                             # compact: the counts above say how many passed; only WARN / FAIL get a row
         lines.append(row(w, (status_badge(c["status"]), 5), (tx(trunc(c["check"], nw), "text"), nw), tx(trunc(c.get("detail"), max(10, w - nw - 8)), "muted")))
     return lines
 
@@ -3215,7 +3229,7 @@ def b_screen(F, w, ctx):
     lines.append(head(*hdr, ("VOL", 7, True), ("1M", 8, True), ("DD", 8, True), ("PRICE", 9, True), width=w))
     dim = tag in ("no-edge", "weak")
     if ctx.level >= 2:                                           # compact: the ranks that fit under the header
-        rows = rows[:max(5, ctx.body_h - 7)]
+        rows = rows[:max(5, ctx.body_h - 7 - (1 if w < 84 else 0))]
     for r in rows:
         ln = row(w, (tx(str(r.get("rank")), "muted"), 3, True), (tx(r["symbol"], "bright", bold=True), 7), (tx(f_num(r.get("score"), 2), sgn_role(r.get("score"))), 6, True),
                  (diverging(r.get("score"), smax, bw), bw), (factor_strip(r.get("factors"), FACTOR_ORDER), 6), *([(tx(trunc(r.get("name") or "", nmw), "muted"), nmw)] if nm else []),
@@ -3225,7 +3239,7 @@ def b_screen(F, w, ctx):
         if dim:
             ln.stylize("dim")
         lines.append(ln)
-    lines.append(cat(("M mom12_1  T trend  L lowvol  Q quality  G growth  V value │ ! factor data missing", "muted", False, True)))
+    lines += note_lines("M mom12_1  T trend  L lowvol  Q quality  G growth  V value │ ! factor data missing", w)         # wraps on its facts at 80 columns
     return lines
 
 
@@ -3588,11 +3602,11 @@ def collect(keys, demo, now_fn=None):
 
 def render_once(tab="home", width=120, demo=False, sym="QQQ", now=None, height=None):
     ctx = Ctx(now=now or (DEMO_NOW if demo else None), demo=demo, sym=sym, tab=tab)
-    ctx.height = height or DEFAULT_HEIGHT
+    ctx.height, ctx.width = height or DEFAULT_HEIGHT, width
     ctx.chart_h = max(ctx.chart_h, min(40, ctx.height - 21))                  # same rule as the app's fit_chart, never below the 22-row default
     store = collect(tab_feeds(tab, ctx), demo, (lambda: ctx.now))
     mode = "DEMO" if demo else "LIVE"
-    out = [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, ""), tab_bar(tab, width)]
+    out = ([rail_compact(width, store, ctx, mode)] if ctx.level >= 2 else [banner_line(width, anim=False, tag=mode), rail_text(width, store, ctx, 0.0, "")]) + [tab_bar(tab, width)]
     out += layout_tab(tab, store, width, ctx)
     if feed_counts(store)[1]:                              # a healthy run says so in the rail; the list appears only when a feed failed
         out += [Text("")] + feeds_section(store, width)
@@ -3685,7 +3699,7 @@ def make_app_class():
             self.tab = tab
 
         def _lines(self, width):
-            return tag_strip(self.app.store.get(READ_KEY_FOR_TAB(self.tab, self.app.ctx)), self.tab, max(20, width - 2), self.app.ctx.level)
+            return tag_strip(self.app.store.get(READ_KEY_FOR_TAB(self.tab, self.app.ctx)), self.tab, max(20, width), self.app.ctx.level)
 
         def get_content_height(self, container, viewport, width):
             return len(self._lines(width))
@@ -3695,7 +3709,7 @@ def make_app_class():
 
     class TabFoot(Widget):
         """Bottom of a tab: the one `src | as of | age` line every panel without its own footer is based on."""
-        DEFAULT_CSS = "TabFoot { height: auto; padding: 1 2 0 2; }"
+        DEFAULT_CSS = "TabFoot { height: auto; padding: 1 1 0 1; }"
 
         def __init__(self, tab, **kw):
             super().__init__(**kw)
@@ -3910,7 +3924,8 @@ def make_app_class():
             self.stylesheet.add_source(self.css_text, read_from=("mt-ui", "css"))
             self.stylesheet.reparse()
             self.screen.set_class(self.size.width >= 120, "wide")
-            self.ctx.height = self.size.height
+            self.screen.set_class(self.size.width < 88, "narrow")
+            self.ctx.height, self.ctx.width = self.size.height, self.size.width
             self.set_level()
             self.fit_chart()
             self.relabel_tabs()
@@ -3923,8 +3938,9 @@ def make_app_class():
 
         def on_resize(self, event):
             self.screen.set_class(event.size.width >= 120, "wide")
+            self.screen.set_class(event.size.width < 88, "narrow")
             self.paused = event.size.width < 80 or event.size.height < 24
-            self.ctx.height = event.size.height
+            self.ctx.height, self.ctx.width = event.size.height, event.size.width
             self.set_level()
             self._plans = {}
             self.fit_chart()
@@ -4248,12 +4264,13 @@ TabPane { padding: 0; background: $bg; }
 Tabs { background: $bg; }
 Tab { color: $muted; background: $bg; }
 Tab.-active { color: $bright; text-style: bold; background: $raised; }
+Screen.narrow Tab { padding: 0 1 0 0; }              /* 11 short labels need 86 cols with the default padding; 75 without */
 Underline > .underline--bar { color: $accent; background: $border; }
 .inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
 Screen.lv2 .inrow { margin: 0; }
 Screen.lv2 Banner { display: none; }
 Screen.lv2 .f13 { display: none; }               /* the 13F panel is hidden on compact terminals, so is its input */
-Screen.lv2 TabFoot { padding: 0 2; }
+Screen.lv2 TabFoot { padding: 0 1; }
 .inrow .lab { width: auto; color: $bright; text-style: bold; padding: 0 1 0 0; }
 .inrow .hint { width: auto; color: $muted; padding: 0 0 0 1; }
 .inrow Input { background: $raised; border: none; height: 1; padding: 0 1; width: 22; color: $text; }
