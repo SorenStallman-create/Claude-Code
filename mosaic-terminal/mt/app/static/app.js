@@ -2,6 +2,7 @@ import { api, MOCK, meta, onMeta } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { renderTessera } from './tessera.js';
+import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'lab', 'risk', 'about', 'scorecard', 'journal'];
@@ -24,7 +25,7 @@ const MODS = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
 $('#kmod').textContent = MODS;
 
 /* ---------------- shared bits ---------------- */
-const panel = (id, label, o = {}) => html`<section class="panel ${o.cls || ''}" id="${id}" ${o.primary ? raw('data-primary') : ''}><div class="ph"><span class="lbl">${label}</span><span class="meta" data-meta>${o.meta || ''}</span></div><div class="pb ${o.flush ? 'flush' : ''}" data-body><div class="pending">Loading</div></div><div class="src" data-src>&nbsp;</div></section>`;
+const panel = (id, label, o = {}) => html`<section class="panel ${o.cls || ''}" id="${id}" ${o.primary ? raw('data-primary') : ''}><div class="ph"><span class="lbl">${label}</span><span class="meta" data-meta>${o.meta || ''}</span></div><div class="pb ${o.flush ? 'flush' : ''}" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section>`;
 const srcLine = (env, extra) => '' + (env.source || '—') + ' · as of ' + (env.as_of || '—') + (extra ? ' · ' + extra : '');
 const notes = (arr, c = 'warn') => (arr || []).map((w) => html`<div class="note ${c}">${w}</div>`);
 
@@ -35,19 +36,23 @@ async function mount(id, loader, render) {
   try {
     const env = await loader();
     if (!p.isConnected) return;
+    const before = body.dataset.ready ? snap(body) : null, wasSkel = !!body.querySelector('.skel');
     const r = render(env, body, p) || {};
     if (r.html != null) body.innerHTML = r.html;
+    body.dataset.ready = '1';
+    if (wasSkel && !reduced()) { body.classList.add('in'); setTimeout(() => body.classList.remove('in'), 220); }
     const st = r.src != null ? r.src : srcLine(env);
     $('[data-src]', p).textContent = st; const ph = $('.ph', p); if (ph && st) ph.title = st;
     if (p.dataset.primary != null) setSrc(st);
     if (r.meta != null) $('[data-meta]', p).innerHTML = r.meta;
     r.after?.(body);
+    flashChanged(body, before);
     return env;
   } catch (e) {
     if (!p.isConnected) return;
     body.innerHTML = html`<div class="err"><span>${e.message}</span><button class="btn sm" data-retry>Retry</button></div>`;
     $('[data-src]', p).textContent = '';
-    $('[data-retry]', body).onclick = () => { body.innerHTML = '<div class="pending">Loading</div>'; mount(id, loader, render); };
+    $('[data-retry]', body).onclick = () => { body.innerHTML = '<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>'; mount(id, loader, render); };
   }
 }
 let srcText = '';
@@ -68,16 +73,22 @@ function go(view, sym) {
   const h = '#' + view + (sym ? '/' + encodeURIComponent(sym) : '');
   if (location.hash === h) route(); else location.hash = h;
 }
+let lastIn = 'pointer';
+document.addEventListener('keydown', () => { lastIn = 'key'; }, true);
+document.addEventListener('pointerdown', () => { lastIn = 'pointer'; }, true);
+let routed = false;
 function route() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split('/');
   const view = VIEWS.includes(v) ? v : 'overview';
   if (s && ['chart', 'forecast', 'risk'].includes(view)) { S.sym = s.toUpperCase(); save('sym', S.sym); }
-  S.view = view;
-  disposers.forEach((d) => d()); disposers = []; wiped.clear(); srcText = '';
+  const prev = S.view, changed = routed && prev !== view;
+  S.view = view; routed = true;
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
-  VIEW_FN[view]();
+  const swap = () => { disposers.forEach((d) => d()); disposers = []; wiped.clear(); srcText = ''; VIEW_FN[view](); };
+  // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
+  if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
 $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); go(a.dataset.view, ['chart', 'forecast', 'risk'].includes(a.dataset.view) ? S.sym : null); }));
 $('#kbtn').onclick = () => openPalette();
@@ -90,7 +101,9 @@ let tapeKey = '';
 function paintTape(rows) {
   const key = rows.map((r) => r.symbol).join();
   if (key === tapeKey && tapeEl.firstChild) { // same symbols: update numbers in place so the scroll never jumps
+    const old = new Map($$('.tq', tapeEl).map((b) => [b.dataset.sym, $('.px', b)?.textContent]));
     rows.forEach((r) => $$(`.tq[data-sym="${r.symbol}"]`, tapeEl).forEach((b) => { b.outerHTML = tapeItem(r, b.getAttribute('aria-hidden') === 'true'); }));
+    if (!reduced()) $$('.tq', tapeEl).forEach((b) => { const px = $('.px', b); if (px && old.has(b.dataset.sym) && old.get(b.dataset.sym) !== px.textContent) { px.classList.add('flash'); setTimeout(() => px.classList.remove('flash'), 650); } });
     return;
   }
   tapeKey = key;
@@ -116,7 +129,7 @@ function overview() {
   newView(html`
     <div class="grid two ov">
       <div class="stack">${panel('p-s1', 'S1 state')}
-        <section class="panel" id="p-q" data-primary><div class="ph"><span class="lbl">Mosaic <span class="dim">· day return, tile area = weight</span></span><span class="meta tw" data-meta></span></div><div class="pb flush tessbox" data-body><div class="pending">Loading</div></div><div class="src" data-src>&nbsp;</div></section>${panel('p-cal', 'Next 14 days · BLS and FOMC')}</div>
+        <section class="panel" id="p-q" data-primary><div class="ph"><span class="lbl">Mosaic <span class="dim">· day return, tile area = weight</span></span><span class="meta tw" data-meta></span></div><div class="pb flush tessbox" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section>${panel('p-cal', 'Next 14 days · BLS and FOMC')}</div>
       <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}</div>
     </div>`);
   const loadAll = () => { loadQuotes(); loadTape(); loadS1(); loadPos(); loadCal(); };
@@ -136,14 +149,14 @@ function loadQuotes() {
     if (q0) { S.market = q0.market_state; renderStatus(); }
     const held = new Set(env.hold.map((h) => h.symbol));
     const items = [...env.hold.map((h) => ({ sym: h.symbol, w: Math.max(2, h.weight_pct || 0), wt: h.weight_pct, held: true })), ...env.syms.filter((s) => !held.has(s)).map((s) => ({ sym: s, w: 12, held: false }))]
-      .map((it) => { const r = by.get(it.sym) || {}; return { ...it, c: r.change_pct ?? null, p: r.price ?? null, name: r.name }; });
+      .map((it) => { const r = by.get(it.sym) || {}; return { ...it, c: r.change_pct ?? null, p: r.price ?? null, name: r.name, lo52: r.wk52_low ?? null, hi52: r.wk52_high ?? null }; });
     const mine = S.watch.filter((s) => !held.has(s));
     return {
       html: html`<div class="tess" role="group"></div>`,
       meta: html`${mine.map((s) => html`<button class="wchip" data-rm="${s}" type="button" title="Remove ${s} from the watchlist" aria-label="Remove ${s}">${s} ×</button>`)}<input class="in" id="qadd" placeholder="+ SYMBOL" maxlength="10" aria-label="Add symbol to watchlist">`.toString(),
       src: srcLine({ source: (q0 && q0.source) || env.source, as_of: (q0 && q0.as_of) || env.as_of }),
       after: (b) => {
-        const host = $('.tess', b), draw = () => renderTessera(host, items, { open: (s) => go('chart', s) });
+        const host = $('.tess', b), draw = () => renderTessera(host, items, { open: (s) => go('chart', s), spark: (s) => api('/api/bars?' + qs({ sym: s, range: '3mo' })).then((e) => e.data.close) });
         draw(); let last = host.clientWidth + 'x' + host.clientHeight;
         const ro = new ResizeObserver(() => { const k = host.clientWidth + 'x' + host.clientHeight; if (k !== last) { last = k; draw(); } }); ro.observe(host);
         const off = onTheme(draw); disposers.push(() => { ro.disconnect(); off(); });
@@ -252,7 +265,12 @@ function chartView() {
     <div class="hstats" id="ch-stats" style="padding-bottom:6px"></div></div>
     <div class="pb" style="padding:12px 0 4px;display:flex;flex-direction:column"><div id="chart-host" style="flex:1;min-height:320px"></div></div>
     <div class="src" data-src>&nbsp;</div><div class="sub dim" id="ch-cal" style="padding:2px 0 6px" title="Triangles on the axis: CPI, jobs, PCE, GDP, FOMC (BLS and Fed schedules). Diamonds: earnings (SEC 8-K item 2.02) for single stocks."></div></section>`);
-  const chart = track(new Chart($('#chart-host'), { yFmt: (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(2)), padR: 56 }));
+  const cur = { dates: [], c: [], bench: null, bsym: '' };
+  const readout = (i) => {
+    const c = cur.c, bi = cur.bench?.[i], rel = bi != null ? (c[i] / c[0] - bi / cur.bench0) * 100 : null;
+    return html`<div class="d">${cur.dates[i]}</div><div class="r"><span>Price</span><b>${num(c[i], 2)}</b></div><div class="r"><span>From start</span><b>${deltaPct((c[i] / c[0] - 1) * 100, 2)}</b></div><div class="r"><span>vs ${cur.bsym}</span><b>${rel == null ? '—' : delta(rel, 2, { suffix: ' pt' })}</b></div>`.toString();
+  };
+  const chart = track(new Chart($('#chart-host'), { yFmt: (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(2)), padR: 56, zoom: true, readout }));
   const upd = () => { const r = $('#rng'); $$('button', r).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.range)); $('#s50').setAttribute('aria-pressed', S.sma50); $('#s200').setAttribute('aria-pressed', S.sma200); };
   $('#rng').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.range = b.dataset.v; save('range', S.range); upd(); load(); } };
   $('#s50').onclick = () => { S.sma50 = !S.sma50; upd(); load(); };
@@ -270,7 +288,9 @@ function chartView() {
       const series = [{ key: 'close', label: 'CLOSE', y: c, color: '@text', width: 1, tag: true, tick: true, fill: { color: '@fill/.10' } }];
       if (S.sma50) series.push({ key: 's50', label: 'SMA 50', y: pick(s50), color: '@sma50', width: 1, noDot: false });
       if (S.sma200) series.push({ key: 's200', label: 'SMA 200', y: pick(s200), color: '@sma200', width: 1, dash: [5, 4] });
-      chart.set({ x, series }, { axisMarks: [], tooltip: (i) => tipRows(b.dates[i], [...series.map((s) => ({ c: s.color, l: s.label, v: s.y[i] == null ? '—' : num(s.y[i], 2) })), { l: 'FROM START', v: pct((c[i] / c[0] - 1) * 100, 2, { sign: true }) }]) });
+      cur.dates = b.dates; cur.c = c; cur.bench = null; cur.bsym = S.sym === 'SPY' ? 'QQQ' : 'SPY';
+      api('/api/bars?' + qs({ sym: cur.bsym, range: S.range })).then((be) => { if (my !== seq) return; const bm = new Map(be.data.dates.map((d, k) => [d, be.data.close[k]])), arr = b.dates.map((d) => bm.get(d) ?? null); const f = arr.find((v) => v != null); if (f) { cur.bench = arr; cur.bench0 = f; } }).catch(() => {});
+      chart.set({ x, series }, { key: S.sym + '|' + S.range, axisMarks: [], tooltip: (i) => tipRows(b.dates[i], [...series.map((s) => ({ c: s.color, l: s.label, v: s.y[i] == null ? '—' : num(s.y[i], 2) })), { l: 'FROM START', v: pct((c[i] / c[0] - 1) * 100, 2, { sign: true }) }]) });
       loadMarks(chart, b, my);
       const last = c[c.length - 1], first = c[0], hi = Math.max(...c), lo = Math.min(...c);
       $('#ch-sym').textContent = S.sym; const pxEl = $('#ch-px'); pxEl.textContent = num(last, 2); pxEl.style.color = ''; if (!wiped.has('ch')) pxEl.classList.add(wipe('ch'));
@@ -433,7 +453,7 @@ def signal(d):
 function labView() {
   setHead('Lab', '<button class="btn" id="addm" type="button">Add model</button>');
   $('#addm').onclick = () => openAddModel();
-  newView(html`<div class="lab"><section class="panel" id="p-models"><div class="ph"><span class="lbl">Models</span><span class="meta" data-meta></span></div><div class="pb flush" data-body><div class="pending">Loading</div></div><div class="src" data-src>&nbsp;</div></section><div class="stack" id="lab-main"></div></div>`);
+  newView(html`<div class="lab"><section class="panel" id="p-models"><div class="ph"><span class="lbl">Models</span><span class="meta" data-meta></span></div><div class="pb flush" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section><div class="stack" id="lab-main"></div></div>`);
   loadModels();
 }
 function loadModels(selectId) {
@@ -482,7 +502,7 @@ async function runBacktest(m) {
   const P = S.lab.params;
   P.start = +$('#f-start').value || 2000; P.cost = +$('#f-cost').value; P.cash = $('#f-cash').checked; P.tax = $('#f-tax').checked;
   const sym = $('#f-sym').value.trim().toUpperCase() || 'QQQ', btn = $('#f-run'), bar = $('#runbar'), res = $('#lab-res');
-  btn.disabled = true; btn.textContent = 'Running'; bar.innerHTML = '<div class="rail-load"></div>';
+  btn.disabled = true; btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Running'; bar.innerHTML = '<div class="rail-load"></div>';
   try {
     const env = await api('/api/backtest?' + qs({ model: m.id, sym, start: P.start, cost_bps: P.cost, cash: P.cash ? 'tbill' : 'none', tax: P.tax ? 1 : 0 }));
     S.lab.res[m.id] = { env }; S.lab.rob = {}; S.lab.robErr = {}; if (S.view !== 'lab') return;
@@ -491,9 +511,11 @@ async function runBacktest(m) {
     renderResult(env, m);
   } catch (e) {
     if (S.view === 'lab' && res.isConnected) res.innerHTML = html`<section class="panel"><div class="err"><span>${e.message}</span></div></section>`;
-  } finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = 'Run test'; bar.innerHTML = ''; } }
+  } finally { if (btn.isConnected) { btn.disabled = false; btn.classList.remove('busy'); btn.removeAttribute('aria-busy'); btn.textContent = 'Run test'; bar.innerHTML = ''; } }
 }
+let labSeq = 0;
 function renderResult(env, m) {
+  labSeq++;
   const d = env.data, res = $('#lab-res'); if (!res) return;
   const st = d.stats, un = st.unseen, v = d.verdict, leakBad = d.leak_check && !d.leak_check.ok, p = d.params || {};
   const vc = vcls(v), pw = d.power;
@@ -540,8 +562,8 @@ function renderResult(env, m) {
   if (atS) eq.push({ key: 'at', label: 'AFTER-TAX', y: atS, color: '@model/.55', width: 1, dash: [2, 3] });
   const last = (a) => a[a.length - 1];
   $('#lg-eq').innerHTML = eq.map((e) => `<span style="color:${e.key === 'bn' ? 'var(--bench)' : 'var(--model)'}"><i class="${e.dash ? 'dash' : ''}" style="border-color:${col(e.color)}"></i>${e.label}<b>${multFmt(last(e.y))}</b></span>`).join('');
-  const mkc = (id, o) => { const c = new Chart($(id), { group: g, regions: reg, padR: 60, ...o }); const dsp = () => c.destroy(); dsp.lab = true; disposers.push(dsp); return c; };
-  mkc('#c-eq', { logY: true, yFmt: multFmt, showX: false, markers: mk, noHLine: false, tooltip: (i) => tipRows(s.dates[i], eq.map((e) => ({ c: col(e.color), l: e.label, v: multFmt(e.y[i]) }))) }).set({ x, series: eq });
+  const mkc = (id, o) => { const c = new Chart($(id), { group: g, regions: reg, padR: 60, zoom: true, key: 'run' + labSeq, ...o }); const dsp = () => c.destroy(); dsp.lab = true; disposers.push(dsp); return c; };
+  mkc('#c-eq', { logY: true, yFmt: multFmt, showX: false, markers: mk, noHLine: false, readout: (i) => html`<div class="d">${s.dates[i]}</div><div class="r"><span>Strategy</span><b>${multFmt(s.equity[i])}</b></div><div class="r"><span>Benchmark</span><b>${multFmt(s.bench[i])}</b></div><div class="r"><span>From start</span><b>${deltaPct((s.equity[i] / s.equity[0] - 1) * 100, 1)}</b></div><div class="r"><span>vs benchmark</span><b>${delta((s.equity[i] / s.bench[i] - 1) * 100, 1, { suffix: '%' })}</b></div>`.toString(), tooltip: (i) => tipRows(s.dates[i], eq.map((e) => ({ c: col(e.color), l: e.label, v: multFmt(e.y[i]) }))) }).set({ x, series: eq });
   const dmin = Math.min(...s.drawdown, ...(s.bench_drawdown || [0]));
   mkc('#c-dd', { yFmt: ddFmt, showX: false, yDomain: [Math.floor(dmin / 10) * 10, 0], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ c: col('@model'), l: 'STRATEGY', v: pct(s.drawdown[i], 1) }, { c: col('@bench'), l: 'BENCHMARK', v: pct(s.bench_drawdown[i], 1) }]) })
     .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '@bench', width: 1, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '@model', width: 1.75, fill: { color: '@fill/.5', to: 0 }, noDot: true }] });
@@ -556,7 +578,7 @@ function robustBody(r) {
   const row = (l, f) => html`<tr><td>${l}</td>${B.map((b) => html`<td class="num">${f(sy(b))}</td>`)}</tr>`;
   const cg = (c) => num(c.p5, 1) + ' / ' + num(c.p50, 1) + ' / ' + num(c.p95, 1);
   const hist = (b) => { const h = sy(b).gap_hist, mx = Math.max(...h.counts, 1), zi = h.edges.findIndex((e) => e >= 0);
-    return html`<div class="rhist" aria-label="Histogram of CAGR gap vs benchmark, block ${b}">${h.counts.map((c, i) => html`<i class="${h.edges[i + 1] <= 0 ? 'neg' : 'pos'}" style="height:${Math.max(2, Math.round(c / mx * 100))}%" title="${num(h.edges[i], 1)} to ${num(h.edges[i + 1], 1)} pt/yr: ${c} paths"></i>`)}</div>
+    return html`<div class="rhist" aria-label="Histogram of CAGR gap vs benchmark, block ${b}">${h.counts.map((c, i) => html`<i class="${h.edges[i + 1] <= 0 ? 'neg' : 'pos'}" style="--i:${i};height:${Math.max(2, Math.round(c / mx * 100))}%" title="${num(h.edges[i], 1)} to ${num(h.edges[i + 1], 1)} pt/yr: ${c} paths"></i>`)}</div>
       <div class="rhist-ax"><span>${signed(h.edges[0], 0)}</span><span>0</span><span>${signed(h.edges[h.edges.length - 1], 0)} pt/yr</span></div>`; };
   return html`<div class="pb">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="badge lg ${k.robust ? 'pass' : 'fail'}">${k.robust ? 'ROBUST' : 'NOT ROBUST'}</span>
@@ -621,7 +643,7 @@ function openLog(m, d) {
   const t = $('#j-text', n); t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   $('#j-save', n).onclick = async () => {
     const err = $('#j-err', n), b = $('#j-save', n); err.hidden = true; b.disabled = true;
-    try { await submitLog(n); closeLayer(); const lb = $('#f-log'); if (lb) { lb.textContent = 'Logged'; lb.disabled = true; } } catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; }
+    try { await submitLog(n); closeLayer(); toast('Decision saved to the journal'); const lb = $('#f-log'); if (lb) { lb.textContent = 'Logged'; lb.disabled = true; } } catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; }
   };
 }
 
@@ -668,7 +690,7 @@ function journalView() {
   $$('#p-ja .in').forEach((i) => i.addEventListener('keydown', (e) => e.stopPropagation()));
   $('#j-save').onclick = async () => {
     const root = $('#p-ja'), err = $('#j-err'), b = $('#j-save'); err.hidden = true; b.disabled = true;
-    try { await submitLog(root); $('#j-text').value = ''; $('#j-tags').value = ''; load(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { b.disabled = false; }
+    try { await submitLog(root); toast('Journal entry saved'); $('#j-text').value = ''; $('#j-tags').value = ''; load(); } catch (e) { err.textContent = e.message; err.hidden = false; } finally { b.disabled = false; }
   };
   load();
 }
@@ -710,40 +732,64 @@ function aboutView() {
 /* ---------------- floating layers ---------------- */
 const layer = $('#layer');
 let layerOpen = null;
-function closeLayer() { if (layerOpen) { layerOpen.onclose?.(); layerOpen = null; layer.replaceChildren(); } }
+function closeLayer() {
+  if (!layerOpen) return;
+  layerOpen.onclose?.(); layerOpen = null;
+  const old = [...layer.children];
+  if (reduced()) { layer.replaceChildren(); return; }
+  old.forEach((n) => n.classList.add('out')); // sheets and scrim fade out in 120 ms; the palette just goes (opened 100+ times a day)
+  setTimeout(() => old.forEach((n) => n.remove()), 140);
+}
 function openLayer(node, onclose) {
   closeLayer();
   const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closeLayer;
   layer.append(sc, node); layerOpen = { onclose };
 }
+/** Subsequence match: returns {score, idx} or null. A plain substring wins over a scattered match. */
+function fuzzy(q, text) {
+  if (!q) return { score: 0, idx: [] };
+  const t = text.toLowerCase(), p = t.indexOf(q);
+  if (p >= 0) return { score: 40 + (p === 0 ? 12 : 0) - p * 0.2, idx: Array.from({ length: q.length }, (_, i) => p + i) };
+  let ti = 0, score = 0, last = -2; const idx = [];
+  for (const ch of q) { const j = t.indexOf(ch, ti); if (j < 0) return null; idx.push(j); score += (j === last + 1 ? 5 : 1) + (j === 0 || ' :-/'.includes(t[j - 1]) ? 4 : 0) - (j - ti) * 0.1; last = j; ti = j + 1; }
+  return { score, idx };
+}
+const marked = (text, idx) => { const set = new Set(idx); let o = '', on = false; [...text].forEach((ch, i) => { const m = set.has(i); if (m && !on) o += '<mark>'; if (!m && on) o += '</mark>'; on = m; o += esc(ch); }); return o + (on ? '</mark>' : ''); };
 function openPalette() {
   const n = document.createElement('div'); n.className = 'pop glass palette'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', 'Jump to');
-  n.innerHTML = '<input id="pin" placeholder="Symbol or view" autocomplete="off" spellcheck="false" aria-label="Jump to"><ul id="plist" role="listbox"></ul>';
+  n.innerHTML = '<input id="pin" placeholder="Symbol or view" autocomplete="off" spellcheck="false" aria-label="Jump to"><div class="pl"><i class="hbar" aria-hidden="true"></i><ul id="plist" role="listbox"></ul></div>';
   const opener = document.activeElement;
   openLayer(n, () => opener?.focus?.());
-  const inp = $('#pin', n), list = $('#plist', n); let items = [], sel = 0;
+  const inp = $('#pin', n), list = $('#plist', n), bar = $('.hbar', n); let items = [], sel = 0, first = true;
   const items_for = (q) => {
     const t = q.trim(), up = t.toUpperCase(), low = t.toLowerCase(), out = [];
-    VIEWS.forEach((v, i) => { if (!low || v.includes(low)) out.push({ k: 'View ' + (i + 1), l: html`Go to <b>${TITLES[v]}</b>`.toString(), run: () => go(v, ['chart', 'forecast', 'risk'].includes(v) ? S.sym : null) }); });
-    if (low) S.lab.models.filter((m) => m.name.toLowerCase().includes(low) || m.id.includes(low)).forEach((m) => out.push({ k: 'Lab', l: html`Lab: <b>${m.name}</b>`.toString(), run: () => { S.lab.sel = m.id; go('lab'); } }));
-    if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) { out.push({ k: 'Symbol', l: html`Chart <b>${up}</b>`.toString(), run: () => go('chart', up) }, { k: 'Symbol', l: html`Forecast <b>${up}</b>`.toString(), run: () => go('forecast', up) }, { k: 'Symbol', l: html`Risk <b>${up}</b>`.toString(), run: () => go('risk', up) }); if (!S.watch.includes(up)) out.push({ k: 'Watchlist', l: html`Add <b>${up}</b> to watchlist`.toString(), run: () => { S.watch.push(up); save('watch', S.watch); if (S.view === 'overview') loadQuotes(); } }); }
-    SH.actions().forEach((a) => { if (!low || a.l.toLowerCase().includes(low)) out.push({ k: a.keys, l: esc(a.l), kbd: true, run: a.run }); });
-    if (!low) SH.recent().forEach((r) => out.push({ k: 'Recent', l: html`Chart <b>${r}</b>`.toString(), run: () => go('chart', r) }));
-    if (!low) S.lab.models.forEach((m) => out.push({ k: 'Lab', l: html`Lab: <b>${m.name}</b>`.toString(), run: () => { S.lab.sel = m.id; go('lab'); } }));
-    if (!t) [...new Set(['QQQ', 'SPY', 'QLD', ...S.watch])].forEach((s) => out.push({ k: 'Symbol', l: html`Chart <b>${s}</b>`.toString(), run: () => go('chart', s) }));
-    return out;
+    VIEWS.forEach((v, i) => out.push({ k: 'View ' + (i + 1), pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast', 'risk'].includes(v) ? S.sym : null) }));
+    S.lab.models.forEach((m) => out.push({ k: 'Lab', pre: 'Lab:', nm: m.name, run: () => { S.lab.sel = m.id; go('lab'); } }));
+    if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) {
+      out.push({ k: 'Symbol', pre: 'Chart', nm: up, fixed: 1, run: () => go('chart', up) }, { k: 'Symbol', pre: 'Forecast', nm: up, fixed: 1, run: () => go('forecast', up) }, { k: 'Symbol', pre: 'Risk', nm: up, fixed: 1, run: () => go('risk', up) });
+      if (!S.watch.includes(up)) out.push({ k: 'Watchlist', pre: 'Add', nm: up + ' to watchlist', fixed: 1, run: () => { S.watch.push(up); save('watch', S.watch); if (S.view === 'overview') loadQuotes(); toast(up + ' added to the watchlist'); } });
+    }
+    SH.actions().forEach((a) => out.push({ k: a.keys, nm: a.l, kbd: true, run: a.run }));
+    if (!low) SH.recent().forEach((r) => out.push({ k: 'Recent', pre: 'Chart', nm: r, run: () => go('chart', r) }));
+    if (!t) [...new Set(['QQQ', 'SPY', 'QLD', ...S.watch])].forEach((s2) => out.push({ k: 'Symbol', pre: 'Chart', nm: s2, run: () => go('chart', s2) }));
+    if (!low) return out.filter((o) => !(o.pre === 'Lab:' && false));
+    return out.map((o) => { const f = o.fixed ? { score: 25, idx: [] } : fuzzy(low, o.nm); return f ? { ...o, score: f.score, hit: f.idx } : null; }).filter(Boolean).sort((x, y) => y.score - x.score);
   };
+  const place = () => { bar.style.transform = `translateY(${sel * 32}px)`; bar.style.opacity = items.length ? 1 : 0; };
+  const setSel = (i) => { sel = i; $$('li', list).forEach((x, j) => x.setAttribute('aria-selected', j === sel)); place(); $$('li', list)[sel]?.scrollIntoView({ block: 'nearest' }); };
   const draw = () => {
     items = items_for(inp.value); sel = Math.min(sel, Math.max(0, items.length - 1));
-    list.innerHTML = items.length ? items.map((it, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><span>${it.l}</span><span class="k">${it.kbd ? SH.kbds(it.k) : esc(it.k)}</span></li>`).join('') : '<div class="none">No match</div>';
-    $$('li', list).forEach((li) => { li.onmousemove = () => { if (sel !== +li.dataset.i) { sel = +li.dataset.i; $$('li', list).forEach((x, j) => x.setAttribute('aria-selected', j === sel)); } }; li.onclick = () => run(+li.dataset.i); });
-    $$('li', list)[sel]?.scrollIntoView({ block: 'nearest' });
+    list.innerHTML = items.length ? items.map((it, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"${first && i < 6 ? ` class="st" style="--i:${i}"` : ''}><span>${it.pre ? `<span class="pre">${esc(it.pre)}</span> ` : ''}<b>${marked(it.nm, it.hit || [])}</b></span><span class="k">${it.kbd ? SH.kbds(it.k) : esc(it.k)}</span></li>`).join('') : '<div class="none">No match</div>';
+    first = false;
+    $$('li', list).forEach((li) => { li.onmousemove = () => { if (sel !== +li.dataset.i) setSel(+li.dataset.i); }; li.onclick = () => run(+li.dataset.i); });
+    place(); $$('li', list)[sel]?.scrollIntoView({ block: 'nearest' });
+    if (!bar.classList.contains('go')) requestAnimationFrame(() => bar.classList.add('go'));
   };
   const run = (i) => { const it = items[i]; if (!it) return; closeLayer(); it.run(); };
   inp.oninput = () => { sel = 0; draw(); };
   inp.onkeydown = (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); draw(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(items.length - 1, sel + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(Math.max(0, sel - 1)); }
     else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
     else if (e.key === 'Escape') closeLayer();
   };
@@ -763,11 +809,11 @@ function highlight(code) {
 }
 async function openCode(id) {
   const m = S.lab.models.find((x) => x.id === id);
-  const n = sheet('Code · ' + (m?.name || id), '<div class="pending">Loading</div>', '<span class="help" style="margin-right:auto">' + esc(m?.file || 'built-in: source of the signal function') + '</span><button class="btn" data-copy type="button">Copy</button>');
+  const n = sheet('Code · ' + (m?.name || id), '<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>', '<span class="help" style="margin-right:auto">' + esc(m?.file || 'built-in: source of the signal function') + '</span><button class="btn" data-copy type="button">Copy</button>');
   try {
     const code = (await api('/api/models/' + encodeURIComponent(id) + '/code')).data.code;
     $('.body', n).innerHTML = '<pre class="codeview">' + code.replace(/\n$/, '').split('\n').map((l) => `<span class="ln">${highlight(l) || ' '}</span>`).join('') + '</pre>';
-    $('[data-copy]', n).onclick = (e) => { navigator.clipboard?.writeText(code); e.target.textContent = 'Copied'; };
+    $('[data-copy]', n).onclick = (e) => { navigator.clipboard?.writeText(code); e.target.textContent = 'Copied'; toast('Code copied'); };
   } catch (e) { $('.body', n).innerHTML = html`<div class="err">${e.message}</div>`; }
 }
 function openAddModel() {
@@ -784,7 +830,7 @@ function openAddModel() {
     const err = $('#am-err', n), b = $('#am-save', n); err.hidden = true; b.disabled = true;
     try {
       const row = (await api('/api/models', { method: 'POST', body: { name: $('#am-name', n).value.trim(), code: $('#am-code', n).value } })).data;
-      closeLayer(); if (S.view === 'lab') loadModels(row.id);
+      closeLayer(); toast('Model added: ' + row.name); if (S.view === 'lab') loadModels(row.id);
     } catch (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; }
   };
 }
@@ -864,6 +910,7 @@ const VIEW_FN = { overview, chart: chartView, forecast: forecastView, lab: labVi
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();
+initSliders();
 loadTape();
 api('/api/health').then((r) => { meta.health = r.data; renderStatus(); }).catch(() => {});
 route();

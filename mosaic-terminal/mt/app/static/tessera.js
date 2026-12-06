@@ -1,6 +1,10 @@
 // Tessera heatmap: irregular binary-space-partition tiles, area = weight, colour = day return. Pure SVG, colours from CSS variables.
 import { css } from './theme.js';
-import { num, pct, esc } from './util.js';
+import { num, pct, esc, deltaPct } from './util.js';
+import { reduced } from './motion.js';
+
+let openSym = null, offDoc = null; // the expanded card survives the 60 s refresh redraw
+const sparkCache = new Map();
 
 const hx = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { a = hx(a); b = hx(b); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -31,7 +35,7 @@ function makeSplit(rnd) {
 }
 const d = (p) => 'M' + p.map((a) => a[0].toFixed(1) + ',' + a[1].toFixed(1)).join('L') + 'Z';
 
-/** items: [{sym, w, c (day %), p (price), held, wt (weight %)}] ; opts: {open(sym), tip(el)} */
+/** items: [{sym, w, c (day %), p (price), held, wt (weight %), lo52, hi52, name}] ; opts: {open(sym), spark(sym) -> Promise<number[]>} */
 export function renderTessera(host, items, opts = {}) {
   const W = Math.max(40, Math.round(host.clientWidth)), H = Math.max(40, Math.round(host.clientHeight));
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -44,8 +48,11 @@ export function renderTessera(host, items, opts = {}) {
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight, watchlist tiles equal');
   const add = (parent, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
-  tiles.forEach(({ poly, it }) => {
-    const g = add(svg, 'g', { class: 'tile', tabindex: 0, role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Open chart` });
+  const bbox = new Map(), gs = new Map();
+  let lift, liftUse;
+  tiles.forEach(({ poly, it }, idx) => {
+    const g = add(svg, 'g', { id: 'tl' + idx, class: 'tile', tabindex: 0, 'aria-haspopup': 'dialog', role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Enter for details` });
+    gs.set(it.sym, g);
     const [lo, hi] = it.c == null ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
     const n = Math.max(3, Math.min(14, Math.round(area(poly) / 9000)));
     split(poly, Array.from({ length: n }, () => ({ w: 0.35 + rnd() * 1.3 }))).forEach(({ poly: p }) => {
@@ -68,8 +75,50 @@ export function renderTessera(host, items, opts = {}) {
       let left = x + 14; if (left + tip.offsetWidth > W - 4) left = x - tip.offsetWidth - 14;
       tip.style.transform = `translate(${Math.round(Math.max(4, left))}px, ${Math.round(Math.min(Math.max(4, y - 20), H - tip.offsetHeight - 4))}px)`;
     };
-    g.addEventListener('pointermove', show); g.addEventListener('focus', () => show({})); g.addEventListener('pointerleave', () => (tip.hidden = true)); g.addEventListener('blur', () => (tip.hidden = true));
-    g.addEventListener('click', () => opts.open?.(it.sym)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opts.open?.(it.sym); } });
+    bbox.set(it.sym, { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cx, cy });
+    const hoverOn = () => { host.classList.add('hov'); gs.forEach((o) => o.classList.toggle('on', o === g)); liftUse.setAttribute('href', '#tl' + idx); lift.classList.remove('on'); void lift.getBoundingClientRect(); lift.classList.add('on'); };
+    const hoverOff = () => { tip.hidden = true; host.classList.remove('hov'); lift.classList.remove('on'); g.classList.remove('on'); };
+    g.addEventListener('pointerenter', hoverOn); g.addEventListener('pointermove', show); g.addEventListener('pointerleave', hoverOff);
+    g.addEventListener('focus', () => { hoverOn(); show({}); }); g.addEventListener('blur', hoverOff);
+    g.addEventListener('click', () => toggle(it)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(it); } else if (e.key === 'Escape' && card) { e.stopPropagation(); close(true); } });
   });
+  lift = add(svg, 'g', { class: 'lift', 'pointer-events': 'none', 'aria-hidden': 'true' }); liftUse = add(lift, 'use', {});
   host.replaceChildren(svg, tip);
+
+  /* ---- inline mini card: click or Enter on a tile; Esc / outside click closes; "Open chart" goes on ---- */
+  let card = null;
+  const close = (refocus) => { const s = openSym; openSym = null; card?.remove(); card = null; if (refocus && s) gs.get(s)?.focus({ preventScroll: true }); };
+  const toggle = (it) => { if (openSym === it.sym) close(true); else show1(it, true); };
+  function show1(it, animate) {
+    card?.remove(); openSym = it.sym;
+    const b = bbox.get(it.sym), cw = 264, ch = 168;
+    const range = it.lo52 != null && it.hi52 != null && it.hi52 > it.lo52 ? Math.max(0, Math.min(1, (it.p - it.lo52) / (it.hi52 - it.lo52))) : null;
+    const fromHigh = it.hi52 ? (it.p / it.hi52 - 1) * 100 : null;
+    card = document.createElement('div'); card.className = 'mini glass' + (animate && !reduced() ? ' pop-in' : ''); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', it.sym + ' summary');
+    card.innerHTML = `<div class="mh"><b>${esc(it.sym)}</b><span class="mn">${esc(it.name || (it.held ? 'held' : 'watchlist'))}</span><button type="button" class="x" aria-label="Close">\u00d7</button></div>
+      <div class="mr"><span class="mp">${num(it.p, 2)}</span><span class="md">${it.c == null ? '<span class="flat">no quote</span>' : deltaPct(it.c, 2) + ' <span class="dim">day</span>'}</span></div>
+      <svg class="spark" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1"/></svg>
+      <div class="m52"><div class="trk"><i style="left:${range == null ? 0 : (range * 100).toFixed(1)}%" ${range == null ? 'hidden' : ''}></i></div><div class="mt"><span>52w ${num(it.lo52, 2)}</span><span>${fromHigh == null ? '' : deltaPct(fromHigh, 1) + ' from high'}</span><span>${num(it.hi52, 2)}</span></div></div>
+      <div class="mf"><span>${it.held ? 'Held <b>' + num(it.wt, 1) + '%</b> of portfolio' : 'Watchlist only'}</span><button type="button" class="btn sm primary" data-open>Open chart</button></div>`;
+    host.appendChild(card);
+    let left = b.x1 + 8; if (left + cw > W) left = b.x0 - 8 - cw; if (left < 0) left = Math.max(0, Math.min(W - cw, b.cx - cw / 2));
+    const top = Math.max(0, Math.min(H - ch, b.cy - ch / 2));
+    card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px'; card.style.transformOrigin = `${Math.round(b.cx - left)}px ${Math.round(b.cy - top)}px`;
+    card.querySelector('.x').onclick = () => close(true);
+    const op = card.querySelector('[data-open]'); op.onclick = () => opts.open?.(it.sym);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(true); } });
+    if (animate) op.focus({ preventScroll: true });
+    const draw = (cl) => {
+      if (!card || openSym !== it.sym || !cl || cl.length < 3) return;
+      const lo = Math.min(...cl), hi = Math.max(...cl), sp = hi - lo || 1;
+      card.querySelector('.spark path').setAttribute('d', 'M' + cl.map((v, i) => ((i / (cl.length - 1)) * 200).toFixed(1) + ',' + (34 - ((v - lo) / sp) * 32).toFixed(1)).join('L'));
+      card.querySelector('.spark').classList.add('go');
+    };
+    if (sparkCache.has(it.sym)) draw(sparkCache.get(it.sym));
+    else opts.spark?.(it.sym).then((cl) => { sparkCache.set(it.sym, cl); draw(cl); }).catch(() => {});
+  }
+  if (offDoc) document.removeEventListener('pointerdown', offDoc);
+  offDoc = (e) => { if (!host.isConnected) { document.removeEventListener('pointerdown', offDoc); return; } if (card && !card.contains(e.target) && !e.target.closest?.('.tile')) close(false); };
+  document.addEventListener('pointerdown', offDoc);
+  if (openSym) { const it = items.find((x) => x.sym === openSym); if (it && bbox.has(openSym)) show1(it, false); else openSym = null; }
 }

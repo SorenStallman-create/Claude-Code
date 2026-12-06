@@ -1,6 +1,7 @@
 // Canvas chart renderer: crisp at any DPR, 1.5px lines, faint grid, crosshair + glass tooltip, last-price tag.
 import { MINUS } from './util.js';
 import { css, rgba, onTheme } from './theme.js';
+import { tween, easeOut, reduced } from './motion.js';
 
 const COL = { get grid() { return rgba('text', 0.08); }, get text() { return css('muted'); }, get strong() { return rgba('text', 0.3); }, get bg() { return css('bg'); }, get ink() { return css('text'); }, get raised() { return css('raised'); } };
 /** Colour token: '@name' or '@name/alpha' resolves from the active theme at draw time; anything else passes through. */
@@ -64,23 +65,59 @@ export class Chart {
     this.ctx = this.cv.getContext('2d');
     this.data = null; this.hover = null; this.ext = null;
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
-    this.cv.addEventListener('pointermove', (e) => this.onMove(e));
-    this.cv.addEventListener('pointerleave', () => this.setHover(null, true));
+    this.rd = document.createElement('div'); this.rd.className = 'readout'; this.rd.hidden = true; this.rd.setAttribute('aria-live', 'off'); host.appendChild(this.rd);
+    this.zb = document.createElement('button'); this.zb.type = 'button'; this.zb.className = 'btn sm zreset'; this.zb.hidden = true; this.zb.onclick = () => this.resetZoom(true); host.appendChild(this.zb);
+    this.cv.tabIndex = 0; this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', this.o.label || 'Chart. Left and right arrows move the crosshair; drag to zoom; Escape or double-click resets.');
+    this.view = null; this.brush = null; this.key = null; this.reveal = 1;
+    this.cv.addEventListener('pointermove', (e) => { if (this.drag) this.onDrag(e); else this.onMove(e); });
+    this.cv.addEventListener('pointerleave', () => { if (!this.drag) this.setHover(null, true); });
+    this.cv.addEventListener('pointerdown', (e) => this.onDown(e));
+    this.cv.addEventListener('pointerup', (e) => this.onUp(e));
+    this.cv.addEventListener('pointercancel', () => { this.drag = null; this.brush = null; this.draw(); });
+    this.cv.addEventListener('dblclick', () => this.resetZoom(true));
+    this.cv.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
+    this.cv.addEventListener('keydown', (e) => this.onKey(e));
+    this.cv.addEventListener('blur', () => { if (this.kb) { this.kb = false; this.setHover(null, true); } });
     registry.add(this);
     if (this.o.group) { if (!groups.has(this.o.group)) groups.set(this.o.group, new Set()); groups.get(this.o.group).add(this); }
   }
   destroy() {
+    this.stopA?.(); this.stopZ?.();
     this.ro.disconnect(); registry.delete(this);
     if (this.o.group) groups.get(this.o.group)?.delete(this);
     this.host.replaceChildren();
   }
-  set(data, opts) { this.data = data; if (opts) Object.assign(this.o, opts); this.hover = null; this.layout(); this.draw(); }
+  /** opts.key names the dataset (symbol+range, model+symbol): first key draws in, a changed key crossfades from the old frame, an unchanged key just redraws (refresh, SMA toggle). */
+  set(data, opts) {
+    const had = this.key;
+    if (opts?.key !== undefined && opts.key !== this.key && this.view) { this.view = null; this.zb.hidden = true; }
+    this.data = data; if (opts) Object.assign(this.o, opts); this.hover = null; this.layout();
+    const nk = opts?.key;
+    if (nk !== undefined && nk !== had && data.x.length > 2 && !reduced()) {
+      if (had == null) { if (this.w) this.drawIn(); else this.wantIn = true; } else { this.ghost(); this.draw(); }
+    } else this.draw();
+    if (nk !== undefined) this.key = nk;
+  }
+  drawIn() {
+    this.stopA?.(); this.reveal = 0; this.draw();
+    this.stopA = tween(520, (t) => { this.reveal = easeOut(t); this.draw(); }, () => { this.reveal = 1; this.draw(); });
+  }
+  /** Crossfade: paint the previous frame onto a throwaway canvas above, fade it out on the compositor. */
+  ghost() {
+    if (!this.cv.width) return;
+    const g = document.createElement('canvas'); g.width = this.cv.width; g.height = this.cv.height; g.className = 'ghost';
+    g.style.width = this.cv.style.width; g.style.height = this.cv.style.height;
+    g.getContext('2d').drawImage(this.cv, 0, 0);
+    this.host.insertBefore(g, this.tip);
+    requestAnimationFrame(() => { g.style.opacity = 0; setTimeout(() => g.remove(), 260); });
+  }
   resize() {
     const r = this.host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     this.w = Math.max(10, Math.round(r.width)); this.h = Math.max(10, Math.round(r.height));
     this.cv.width = Math.round(this.w * dpr); this.cv.height = Math.round(this.h * dpr);
     this.cv.style.width = this.w + 'px'; this.cv.style.height = this.h + 'px';
-    this.dpr = dpr; this.layout(); this.draw();
+    this.dpr = dpr; this.layout();
+    if (this.wantIn) { this.wantIn = false; this.drawIn(); } else this.draw();
   }
   layout() {
     const d = this.data, o = this.o;
@@ -88,8 +125,9 @@ export class Chart {
     this.pl = 6; this.pr = o.padR; this.pt = 8; this.pb = o.showX ? 22 : 4;
     this.pw = this.w - this.pl - this.pr; this.ph = this.h - this.pt - this.pb;
     const xs = d.x; this.x0 = o.xDomain ? o.xDomain[0] : xs[0]; this.x1 = o.xDomain ? o.xDomain[1] : xs[xs.length - 1];
+    if (this.view) { this.x0 = this.view[0]; this.x1 = this.view[1]; }
     let lo = Infinity, hi = -Infinity;
-    const eat = (arr) => { for (const v of arr) if (v != null && isFinite(v) && (!o.logY || v > 0)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
+    const zx = this.view, eat = (arr) => { for (let i = 0; i < arr.length; i++) { const v = arr[i]; if (zx && (xs[i] < zx[0] || xs[i] > zx[1])) continue; if (v != null && isFinite(v) && (!o.logY || v > 0)) { if (v < lo) lo = v; if (v > hi) hi = v; } } };
     d.series.forEach((s) => eat(s.y)); (d.bands || []).forEach((b) => { eat(b.lo); eat(b.hi); });
     if (o.ref != null) { lo = Math.min(lo, o.ref); hi = Math.max(hi, o.ref); }
     if (o.yDomain) { if (o.yDomain[0] != null) lo = o.yDomain[0]; if (o.yDomain[1] != null) hi = o.yDomain[1]; }
@@ -121,7 +159,7 @@ export class Chart {
     for (const t of xt) { const x = Math.round(this.X(t.x)) + 0.5; c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke(); if (o.showX) c.fillText(t.label, Math.min(this.pl + this.pw - 14, Math.max(this.pl + 14, x)), this.h - 9); }
     // reference line
     if (o.ref != null) { c.save(); c.setLineDash([2, 3]); c.strokeStyle = COL.strong; const y = Math.round(this.Y(o.ref)) + 0.5; c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.restore(); }
-    c.save(); c.beginPath(); c.rect(this.pl, this.pt - 2, this.pw, this.ph + 4); c.clip();
+    c.save(); c.beginPath(); c.rect(this.pl, this.pt - 2, this.pw * (this.reveal ?? 1) + (this.reveal < 1 ? 0 : 0), this.ph + 4); c.clip();
     // bands
     for (const b of d.bands || []) {
       c.beginPath(); let started = false;
@@ -147,15 +185,16 @@ export class Chart {
     }
     c.restore();
     // last tags
-    for (const s of d.series) if (s.tag) {
+    if (this.reveal >= 1) for (const s of d.series) if (s.tag) {
       let i = s.y.length - 1; while (i > 0 && (s.y[i] == null || !isFinite(s.y[i]))) i--;
-      const y = this.Y(s.y[i]); if (!isFinite(y)) continue;
+      const y = this.Y(s.y[i]); if (!isFinite(y) || d.x[i] > this.x1) continue;
       const txt = o.yFmt(s.y[i]), w = c.measureText(txt).width + 12;
       c.fillStyle = col(s.tagBg) || (s.tick ? css('tick') : col(s.color)); c.fillRect(this.pl + this.pw + 2, y - 9, Math.max(w, this.pr - 4), 18);
       c.fillStyle = css('ink'); c.textAlign = 'left'; c.fillText(txt, this.pl + this.pw + 8, y + 0.5);
     }
     // crosshair
     if (this.hover != null) this.drawCross();
+    if (this.brush) { const [a, b] = this.brush; c.fillStyle = rgba('text', 0.1); c.fillRect(Math.min(a, b), this.pt, Math.abs(b - a), this.ph); c.strokeStyle = css('cross'); c.lineWidth = 1; c.beginPath(); c.moveTo(Math.round(a) + 0.5, this.pt); c.lineTo(Math.round(a) + 0.5, this.pt + this.ph); c.moveTo(Math.round(b) + 0.5, this.pt); c.lineTo(Math.round(b) + 0.5, this.pt + this.ph); c.stroke(); }
   }
   path(s) {
     const c = this.ctx, d = this.data, y = s.y;
@@ -184,6 +223,70 @@ export class Chart {
     c.lineWidth = s.width ?? 1; c.strokeStyle = col(s.color); c.lineJoin = 'round'; c.lineCap = 'butt';
     if (s.dash) c.setLineDash(s.dash);
     c.stroke(); c.restore();
+  }
+  /* ---- zoom: drag a brush, ctrl/pinch wheel, Esc / double-click / button resets; Lab charts in one group zoom together ---- */
+  px(e) { return e.clientX - this.cv.getBoundingClientRect().left; }
+  vx(px) { return this.x0 + ((px - this.pl) / this.pw) * (this.x1 - this.x0); }
+  onDown(e) {
+    if (e.button !== 0 || !this.data || !this.o.zoom) return;
+    const px = this.px(e); if (px < this.pl || px > this.pl + this.pw) return;
+    this.drag = { x: px, id: e.pointerId, moved: false };
+    this.cv.setPointerCapture?.(e.pointerId);
+  }
+  onDrag(e) {
+    const px = Math.max(this.pl, Math.min(this.pl + this.pw, this.px(e)));
+    if (!this.drag.moved && Math.abs(px - this.drag.x) < 5) return;
+    this.drag.moved = true; this.brush = [this.drag.x, px]; this.hover = null; this.tip.hidden = true; this.rd.hidden = true; this.draw();
+  }
+  onUp(e) {
+    const d = this.drag; this.drag = null; if (!d) return;
+    this.cv.releasePointerCapture?.(d.id);
+    if (!d.moved) return;
+    const [a, b] = this.brush.map((p) => this.vx(p)).sort((m, n) => m - n); this.brush = null;
+    const xs = this.data.x;
+    if (this.nearest(b) - this.nearest(a) < 3) { this.draw(); return; } // fewer than 3 bars: ignore
+    this.zoomTo([xs[this.nearest(a)], xs[this.nearest(b)]]);
+  }
+  onWheel(e) {
+    if (!this.o.zoom || !(e.ctrlKey || e.metaKey) || !this.data) return;
+    e.preventDefault();
+    const px = this.px(e), c = this.vx(px), k = Math.exp(e.deltaY * 0.0025), xs = this.data.x;
+    const full = [xs[0], xs[xs.length - 1]];
+    let a = c - (c - this.x0) * k, b = c + (this.x1 - c) * k;
+    if (b - a >= full[1] - full[0]) return this.resetZoom(false);
+    const min = (full[1] - full[0]) * 0.02; if (b - a < min) return;
+    if (a < full[0]) { b += full[0] - a; a = full[0]; } if (b > full[1]) { a -= b - full[1]; b = full[1]; }
+    this.zoomTo([a, b], true);
+  }
+  zoomTo(v, instant, fromGroup) {
+    const from = this.view || [this.data.x[0], this.data.x[this.data.x.length - 1]];
+    this.stopZ?.();
+    const apply = (t) => { this.view = [from[0] + (v[0] - from[0]) * t, from[1] + (v[1] - from[1]) * t]; this.layout(); this.draw(); };
+    if (instant || reduced()) apply(1); else this.stopZ = tween(220, (t) => apply(easeOut(t)), () => apply(1));
+    const f = (n) => new Date(n).toISOString().slice(0, 10);
+    this.zb.hidden = false; this.zb.textContent = this.o.xKind === 'time' ? `Zoom ${f(v[0])} to ${f(v[1])} \u00d7 reset` : 'Reset zoom';
+    if (!fromGroup && this.o.group) for (const ch of groups.get(this.o.group)) if (ch !== this) ch.zoomTo(v, instant, true);
+  }
+  resetZoom(anim, fromGroup) {
+    if (!this.view || !this.data) return;
+    const xs = this.data.x, full = [xs[0], xs[xs.length - 1]], from = this.view;
+    this.stopZ?.(); this.zb.hidden = true;
+    const apply = (t) => { this.view = t >= 1 ? null : [from[0] + (full[0] - from[0]) * t, from[1] + (full[1] - from[1]) * t]; this.layout(); this.draw(); };
+    if (!anim || reduced()) apply(1); else this.stopZ = tween(220, (t) => apply(easeOut(t)), () => apply(1));
+    if (!fromGroup && this.o.group) for (const ch of groups.get(this.o.group)) if (ch !== this) ch.resetZoom(anim, true);
+  }
+  /* ---- keyboard: arrows walk the crosshair bar by bar, shift = 10, Home/End, Esc clears then un-zooms ---- */
+  onKey(e) {
+    if (!this.data) return;
+    const n = this.data.x.length, k = e.key, st = e.shiftKey ? 10 : 1;
+    if (k === 'Escape') { if (this.view) { e.stopPropagation(); this.resetZoom(true); } else if (this.hover != null) { e.stopPropagation(); this.kb = false; this.setHover(null, true); } return; }
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) return;
+    e.preventDefault(); e.stopPropagation(); this.kb = true;
+    const xs = this.data.x;
+    let lo = 0, hi = n - 1; if (this.view) { lo = this.nearest(this.x0); hi = this.nearest(this.x1); }
+    let i = this.hover ?? (k === 'ArrowLeft' || k === 'End' ? hi + 1 : lo - 1);
+    i = k === 'Home' ? lo : k === 'End' ? hi : Math.max(lo, Math.min(hi, i + (k === 'ArrowRight' ? st : -st)));
+    this.setHover(i, true, null);
   }
   nearest(xv) {
     const xs = this.data.x; let lo = 0, hi = xs.length - 1;
@@ -227,9 +330,17 @@ export class Chart {
     }
     c.restore();
   }
+  placeReadout() {
+    const r = this.rd;
+    if (this.hover == null || !this.o.readout) { r.hidden = true; return; }
+    r.innerHTML = this.o.readout(this.hover, this); r.hidden = false;
+    const x = this.X(this.data.x[this.hover]);
+    r.classList.toggle('right', x < this.pl + this.pw * 0.5); // sit on the side away from the crosshair
+  }
   placeTip() {
+    this.placeReadout();
     const t = this.tip;
-    if (this.hover == null || !this.ev || !this.o.tooltip) { t.hidden = true; return; }
+    if (this.hover == null || !this.ev || !this.o.tooltip || this.o.readout) { t.hidden = true; return; }
     t.innerHTML = this.mk ? this.mk.tip : this.o.tooltip(this.hover, this); t.hidden = false;
     const r = this.host.getBoundingClientRect(), x = this.ev.clientX - r.left, y = this.ev.clientY - r.top;
     const tw = t.offsetWidth, th = t.offsetHeight;
