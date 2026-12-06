@@ -1,7 +1,10 @@
 // Canvas chart renderer: crisp at any DPR, 1.5px lines, faint grid, crosshair + glass tooltip, last-price tag.
 import { MINUS } from './util.js';
+import { css, rgba, onTheme } from './theme.js';
 
-const COL = { grid: 'rgba(239,231,214,0.08)', tick: '#7A7364', text: '#9A9283', strong: 'rgba(239,231,214,0.3)', bg: '#0B0A09' };
+const COL = { get grid() { return rgba('text', 0.08); }, get text() { return css('muted'); }, get strong() { return rgba('text', 0.3); }, get bg() { return css('bg'); }, get ink() { return css('text'); }, get raised() { return css('raised'); } };
+/** Colour token: '@name' or '@name/alpha' resolves from the active theme at draw time; anything else passes through. */
+export const col = (c) => { if (typeof c !== 'string' || c[0] !== '@') return c; const [n, a] = c.slice(1).split('/'); return a == null ? css(n) : rgba(n, a); };
 const MONO = '11px "Geist Mono", ui-monospace, monospace';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const registry = new Set();
@@ -108,13 +111,13 @@ export class Chart {
     const yLo = this.o.logY ? Math.exp(this.ya) : this.ya, yHi = this.o.logY ? Math.exp(this.yb) : this.yb;
     const yt = o.logY ? logTicks(yLo, yHi) : niceTicks(yLo, yHi, Math.max(2, Math.floor(this.ph / 44)));
     // regions
-    for (const r of o.regions || []) { const xa = this.X(Math.max(r.x0, this.x0)), xb = this.X(Math.min(r.x1, this.x1)); c.fillStyle = r.color; c.fillRect(xa, this.pt, xb - xa, this.ph); }
+    for (const r of o.regions || []) { const xa = this.X(Math.max(r.x0, this.x0)), xb = this.X(Math.min(r.x1, this.x1)); c.fillStyle = col(r.color); c.fillRect(xa, this.pt, xb - xa, this.ph); }
     // grid + y labels
     c.lineWidth = 1; c.strokeStyle = COL.grid; c.fillStyle = COL.text; c.textAlign = 'left';
     for (const v of yt) { const y = Math.round(this.Y(v)) + 0.5; c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.fillText(o.yFmt(v), this.pl + this.pw + 8, y); }
     // x ticks
     const xt = o.xKind === 'time' ? timeTicks(this.x0, this.x1, Math.max(3, Math.floor(this.pw / 90))) : niceTicks(this.x0, this.x1, Math.max(3, Math.floor(this.pw / 80))).map((x) => ({ x, label: o.xFmt ? o.xFmt(x) : String(x) }));
-    c.strokeStyle = 'rgba(239,231,214,0.04)'; c.textAlign = 'center'; c.fillStyle = COL.text;
+    c.strokeStyle = rgba('text', 0.04); c.textAlign = 'center'; c.fillStyle = COL.text;
     for (const t of xt) { const x = Math.round(this.X(t.x)) + 0.5; c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke(); if (o.showX) c.fillText(t.label, Math.min(this.pl + this.pw - 14, Math.max(this.pl + 14, x)), this.h - 9); }
     // reference line
     if (o.ref != null) { c.save(); c.setLineDash([2, 3]); c.strokeStyle = COL.strong; const y = Math.round(this.Y(o.ref)) + 0.5; c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.restore(); }
@@ -124,14 +127,14 @@ export class Chart {
       c.beginPath(); let started = false;
       d.x.forEach((x, i) => { const px = this.X(x), py = this.Y(b.hi[i]); started ? c.lineTo(px, py) : c.moveTo(px, py); started = true; });
       for (let i = d.x.length - 1; i >= 0; i--) c.lineTo(this.X(d.x[i]), this.Y(b.lo[i]));
-      c.closePath(); c.fillStyle = b.color; c.fill();
+      c.closePath(); c.fillStyle = col(b.color); c.fill();
     }
     // series
     for (const s of d.series) this.path(s);
     // markers
     for (const m of o.markers || []) {
       const x = Math.round(this.X(m.x)) + 0.5;
-      c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(239,231,214,0.4)'; c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke(); c.restore();
+      c.save(); c.setLineDash([3, 3]); c.strokeStyle = rgba('text', 0.4); c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke(); c.restore();
       if (m.label) { c.fillStyle = COL.text; c.textAlign = m.align === 'left' ? 'right' : 'left'; c.fillText(m.label, x + (m.align === 'left' ? -6 : 6), this.pt + 8); }
     }
     // axis marks: calendar events (triangle = macro, diamond = earnings), hover for the label
@@ -140,7 +143,7 @@ export class Chart {
       const x = Math.round(this.X(m.x)) + 0.5, y = this.pt + this.ph - 1;
       c.beginPath();
       if (m.kind === 'earnings') { c.moveTo(x, y - 8); c.lineTo(x + 4, y - 4); c.lineTo(x, y); c.lineTo(x - 4, y - 4); c.closePath(); c.strokeStyle = COL.text; c.lineWidth = 1.25; c.stroke(); }
-      else { c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x, y - 7); c.closePath(); c.fillStyle = 'rgba(239,231,214,0.75)'; c.fill(); }
+      else { c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x, y - 7); c.closePath(); c.fillStyle = rgba('text', 0.75); c.fill(); }
     }
     c.restore();
     // last tags
@@ -148,8 +151,8 @@ export class Chart {
       let i = s.y.length - 1; while (i > 0 && (s.y[i] == null || !isFinite(s.y[i]))) i--;
       const y = this.Y(s.y[i]); if (!isFinite(y)) continue;
       const txt = o.yFmt(s.y[i]), w = c.measureText(txt).width + 12;
-      c.fillStyle = s.tagBg || s.color; c.fillRect(this.pl + this.pw + 2, y - 9, Math.max(w, this.pr - 4), 18);
-      c.fillStyle = '#0B0A09'; c.textAlign = 'left'; c.fillText(txt, this.pl + this.pw + 8, y + 0.5);
+      c.fillStyle = col(s.tagBg) || (s.tick ? css('tick') : col(s.color)); c.fillRect(this.pl + this.pw + 2, y - 9, Math.max(w, this.pr - 4), 18);
+      c.fillStyle = css('ink'); c.textAlign = 'left'; c.fillText(txt, this.pl + this.pw + 8, y + 0.5);
     }
     // crosshair
     if (this.hover != null) this.drawCross();
@@ -174,11 +177,11 @@ export class Chart {
         if (!first) { first = p; c.moveTo(p[0], base); c.lineTo(p[0], p[1]); } else { if (s.step) c.lineTo(p[0], prev[1]); c.lineTo(p[0], p[1]); }
         prev = last = p;
       }
-      if (last) { c.lineTo(last[0], base); c.closePath(); c.fillStyle = s.fill.color; c.fill(); }
+      if (last) { c.lineTo(last[0], base); c.closePath(); c.fillStyle = col(s.fill.color); c.fill(); }
     }
     if (s.noLine) return;
     c.save(); c.beginPath(); trace();
-    c.lineWidth = s.width ?? 1.5; c.strokeStyle = s.color; c.lineJoin = 'round'; c.lineCap = 'butt';
+    c.lineWidth = s.width ?? 1; c.strokeStyle = col(s.color); c.lineJoin = 'round'; c.lineCap = 'butt';
     if (s.dash) c.setLineDash(s.dash);
     c.stroke(); c.restore();
   }
@@ -203,24 +206,24 @@ export class Chart {
   }
   drawCross() {
     const c = this.ctx, i = this.hover, d = this.data, x = Math.round(this.X(d.x[i])) + 0.5;
-    c.save(); c.strokeStyle = 'rgba(239,231,214,0.35)'; c.lineWidth = 1;
+    c.save(); c.strokeStyle = css('cross'); c.lineWidth = 1;
     c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke();
     const main = d.series.find((s) => s.y[i] != null && isFinite(s.y[i]));
     if (this.ev && main && !this.o.noHLine) {
       const y = Math.round(this.Y(main.y[i])) + 0.5;
       c.setLineDash([2, 3]); c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.setLineDash([]);
       const txt = this.o.yFmt(main.y[i]), w = c.measureText(txt).width + 12;
-      c.fillStyle = '#2A2620'; c.fillRect(this.pl + this.pw + 2, y - 9, Math.max(w, this.pr - 4), 18);
-      c.fillStyle = '#EFE7D6'; c.textAlign = 'left'; c.fillText(txt, this.pl + this.pw + 8, y + 0.5);
+      c.fillStyle = COL.raised; c.fillRect(this.pl + this.pw + 2, y - 9, Math.max(w, this.pr - 4), 18);
+      c.fillStyle = COL.ink; c.textAlign = 'left'; c.fillText(txt, this.pl + this.pw + 8, y + 0.5);
     }
     for (const s of d.series) if (!s.noDot && s.y[i] != null && isFinite(s.y[i])) {
-      c.beginPath(); c.arc(x, this.Y(s.y[i]), 3, 0, 6.2832); c.fillStyle = COL.bg; c.fill(); c.lineWidth = 1.5; c.strokeStyle = s.color; c.stroke();
+      c.beginPath(); c.arc(x, this.Y(s.y[i]), 3, 0, 6.2832); c.fillStyle = COL.bg; c.fill(); c.lineWidth = 1.5; c.strokeStyle = col(s.color); c.stroke();
     }
     if (this.o.showX) {
       const label = this.o.xKind === 'time' ? new Date(d.x[i]).toISOString().slice(0, 10) : this.o.xFmt ? this.o.xFmt(d.x[i]) : String(d.x[i]);
       const w = c.measureText(label).width + 12, bx = Math.min(this.pl + this.pw - w, Math.max(this.pl, x - w / 2));
-      c.setLineDash([]); c.fillStyle = '#2A2620'; c.fillRect(bx, this.pt + this.ph + 3, w, 17);
-      c.fillStyle = '#EFE7D6'; c.textAlign = 'center'; c.fillText(label, bx + w / 2, this.pt + this.ph + 12);
+      c.setLineDash([]); c.fillStyle = COL.raised; c.fillRect(bx, this.pt + this.ph + 3, w, 17);
+      c.fillStyle = COL.ink; c.textAlign = 'center'; c.fillText(label, bx + w / 2, this.pt + this.ph + 12);
     }
     c.restore();
   }
@@ -236,6 +239,7 @@ export class Chart {
   }
 }
 
+onTheme(() => redrawAll());
 export function redrawAll() { registry.forEach((c) => c.resize()); }
 if (document.fonts) document.fonts.ready.then(redrawAll);
 
