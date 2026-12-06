@@ -1,0 +1,58 @@
+[
+ {
+  "id": "buyhold",
+  "name": "Buy and hold",
+  "description": "Always fully invested; the benchmark every model must beat.",
+  "kind": "builtin",
+  "file": null,
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "s1",
+  "name": "S1 (locked rule)",
+  "description": "Month-end drawdown exit / re-entry rule on QQQ, as run live.",
+  "kind": "builtin",
+  "file": null,
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "trend200",
+  "name": "Trend 200d",
+  "description": "Invested while close is above its 200-day average.",
+  "kind": "builtin",
+  "file": null,
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "mom12_1",
+  "name": "Momentum 12-1",
+  "description": "Invested when 12-month return excluding last month is positive.",
+  "kind": "builtin",
+  "file": null,
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "rsi2",
+  "name": "RSI(2) pullback",
+  "description": "Buys short-term oversold readings inside an uptrend.",
+  "kind": "builtin",
+  "file": null,
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "example_trend_vol",
+  "name": "Trend + vol cap",
+  "description": "200d trend gate, exposure scaled to a 22% volatility target.",
+  "kind": "plugin",
+  "file": "/Users/soren/.mosaic/models/example_trend_vol.py",
+  "default_symbol": "QQQ"
+ },
+ {
+  "id": "leaky",
+  "name": "Lookahead demo",
+  "description": "Uses a centered average on purpose, to show a leak flag.",
+  "kind": "plugin",
+  "file": "/Users/soren/.mosaic/models/leaky.py",
+  "default_symbol": "QQQ"
+ }
+]

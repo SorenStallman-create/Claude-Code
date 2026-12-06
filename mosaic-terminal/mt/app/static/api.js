@@ -1,0 +1,71 @@
+// API client. ?mock=1 serves ./mock/*.json so the UI runs without the Python server.
+export const MOCK = new URLSearchParams(location.search).get('mock') === '1';
+export const meta = { latency: null, asOf: null, health: null };
+const listeners = new Set();
+export const onMeta = (f) => listeners.add(f);
+const ping = () => listeners.forEach((f) => f());
+
+const cache = {};
+const mj = (name) => (cache[name] ||= fetch('./mock/' + name + '.json').then((r) => { if (!r.ok) throw new Error('mock/' + name + '.json missing'); return r.json(); }));
+const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const extraModels = [];
+const RANGE_N = { '1mo': 21, '3mo': 63, '6mo': 126, '1y': 252, '5y': 1260, max: 1e9 };
+
+async function mockApi(path, method, body) {
+  const u = new URL(path, location.href), p = u.pathname, q = u.searchParams;
+  await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40)));
+  const ok = (data, extra = {}) => ({ ok: true, data, warnings: data?.warnings && Array.isArray(data.warnings) ? data.warnings : [], source: data?.source, as_of: data?.as_of, ...extra });
+  if (p === '/api/health') return ok(await mj('health'));
+  if (p === '/api/s1') return ok(await mj('s1'));
+  if (p === '/api/positions') return ok(await mj('positions'));
+  if (p === '/api/quote') {
+    const rows = await mj('quote'), want = (q.get('syms') || '').split(',').filter(Boolean), base = rows[0];
+    return ok(want.map((s) => {
+      const r = rows.find((x) => x.symbol === s); if (r) return r;
+      const h = hash(s), px = 40 + (h % 400), c = ((h % 700) - 330) / 100;
+      return { ...base, symbol: s, name: s + ' (mock)', price: px, change: px * c / 100, change_pct: c, wk52_low: px * 0.7, wk52_high: px * 1.18, pct_from_52w_high: -((h % 150) / 10) };
+    }), { source: base.source, as_of: base.as_of });
+  }
+  if (p === '/api/bars') {
+    const b = await mj('bars'), n = Math.min(RANGE_N[q.get('range') || '1y'] || 252, b.dates.length), f = 1 + (hash(q.get('sym') || 'QQQ') % 5) * 0.0;
+    return ok({ sym: q.get('sym') || 'QQQ', dates: b.dates.slice(-n), close: b.close.slice(-n).map((v) => +(v * f).toFixed(2)) }, { source: 'mock', as_of: b.dates[b.dates.length - 1] });
+  }
+  if (p === '/api/forecast') { const d = await mj('forecast'); return ok({ ...d, symbol: q.get('sym') || d.symbol, record: d.record ?? { cov90: d.track_record.coverage_90_pct, cov50: d.track_record.coverage_50_pct, n: d.track_record.n, label: 'miscalibrated', as_of: '2026-12-04' } }); }
+  if (p === '/api/risk') { const d = await mj('risk'); return ok({ ...d, symbol: q.get('sym') || d.symbol }); }
+  if (p === '/api/models' && method === 'GET') return ok([...(await mj('models')), ...extraModels]);
+  if (p === '/api/models' && method === 'POST') {
+    if (!body?.code?.includes('def signal')) throw new Error('validation failed: code must define signal(d)');
+    const id = (body.name || 'model').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'model';
+    const row = { id, name: body.name, description: 'user plugin (mock)', kind: 'plugin', file: '/Users/soren/.mosaic/models/' + id + '.py', default_symbol: 'QQQ' };
+    extraModels.push(row); return ok(row);
+  }
+  let m = p.match(/^\/api\/models\/([^/]+)\/code$/);
+  if (m) { const c = await mj('code'); return ok({ id: m[1], code: c[m[1]] || c._default }); }
+  if (p === '/api/backtest') {
+    const id = q.get('model'), file = id === 's1' ? 'backtest_s1' : id === 'leaky' ? 'backtest_leaky' : 'backtest_example_trend_vol';
+    const d = JSON.parse(JSON.stringify(await mj(file)));
+    const ms = [...(await mj('models')), ...extraModels]; const mm = ms.find((x) => x.id === id);
+    d.model = { id, name: mm ? mm.name : id }; d.sym = q.get('sym') || 'QQQ'; d.params.cost_bps = +q.get('cost_bps') || 5; d.params.cash = q.get('cash') || 'tbill';
+    if (q.get('tax') === '0') { delete d.series.equity_after_tax; delete d.after_tax; }
+    return ok(d, { source: 'mock backtest (synthetic series)', as_of: d.window.last });
+  }
+  throw new Error('no mock for ' + p);
+}
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const t0 = performance.now();
+  let env;
+  try {
+    if (MOCK) env = await mockApi(path, method, body);
+    else {
+      const r = await fetch(path, { method, headers: method === 'POST' ? { 'X-Mosaic': '1', 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+      env = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status + ': response was not JSON' }));
+    }
+  } catch (e) {
+    if (e instanceof TypeError) e = new Error('server unreachable');
+    throw e;
+  }
+  meta.latency = Math.round(performance.now() - t0); if (env.as_of) meta.asOf = env.as_of; ping();
+  if (!env.ok) throw new Error(env.error || 'request failed');
+  return env;
+}

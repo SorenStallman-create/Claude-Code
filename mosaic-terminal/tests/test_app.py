@@ -1,0 +1,224 @@
+"""App backend tests: offline (synthetic series, no network)."""
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import numpy as np
+import pytest
+
+from mt import predict as P
+from mt.app import lab, server
+
+
+def _dates(n):
+    d = np.arange(np.datetime64("2004-01-01"), np.datetime64("2004-01-01") + np.timedelta64(int(n * 1.5), "D"))
+    return d[np.array([x.astype(object).weekday() < 5 for x in d])][:n]
+
+
+def _series(n=2200, seed=5, mu=0.0004):
+    r = np.random.default_rng(seed).normal(mu, 0.011, n)
+    return P.make_series(_dates(n), 100 * np.cumprod(1 + r), symbol="SYN")
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("MT_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("MT_CONFIG", str(tmp_path / "cfg"))
+    monkeypatch.setenv("MT_CACHE", str(tmp_path / "cache"))
+    d = _series()
+    monkeypatch.setattr(lab, "load_data", lambda sym, cash: (d, np.full(len(d["adj"]), 0.02 / 252) if cash == "tbill" else None))
+    server._cache.clear()
+    return d
+
+
+@pytest.fixture
+def srv():
+    s = server.make_server(0)
+    port = s.server_address[1]
+    t = threading.Thread(target=s.serve_forever, daemon=True)
+    t.start()
+    yield port
+    s.shutdown()
+    s.server_close()
+
+
+def call(port, path, method="GET", body=None, headers=None, host=None):
+    h = {"Host": host or f"127.0.0.1:{port}"}
+    h.update(headers or {})
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, headers=h,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def jget(port, path):
+    st, _, b = call(port, path)
+    return st, json.loads(b)
+
+
+# ---------------------------------------------------------------- engine
+def test_buyhold_matches_benchmark():
+    r = lab.run("buyhold", "SYN", start=2004, record=False)
+    assert r["verdict"] == "BASELINE"
+    assert abs(r["stats"]["full"]["cagr_pct"] - r["stats"]["full"]["bench_cagr_pct"]) < 1e-6
+    assert r["series"]["equity"][0] == 1.0 and len(r["series"]["dates"]) == len(r["series"]["equity"])
+    assert r["leak_check"]["ok"]
+
+
+def test_stats_match_predict_engine(isolated):
+    d = isolated
+    c = np.full(len(d["adj"]), 0.02 / 252)
+    ref = P.run_backtest(d, "trend200", 2004, 5.0, c)
+    r = lab.run("trend200", "SYN", start=2004, cost_bps=5.0, cash="tbill", record=False)
+    for k in ("develop", "unseen", "full"):
+        assert r["stats"][k]["cagr_pct"] == pytest.approx(ref[k]["strategy"]["cagr_pct"], abs=1e-3)
+        assert r["stats"][k]["excess_vs_matched_pt"] == pytest.approx(ref[k]["excess_vs_matched_pt"], abs=1e-3)
+    assert r["p_value"] == pytest.approx(ref["p_value"])
+
+
+def test_leak_detected_and_forces_fail(tmp_path):
+    code = ("import numpy as np\nNAME='Peeker'\nSYMBOL='SYN'\ndef signal(d):\n"
+            "    a=d['adj']; out=np.full(len(a),np.nan); out[:-1]=(a[1:]>a[:-1]).astype(float); out[-1]=1.0; return out\n")
+    lab.add_plugin_code("Peeker", code)
+    r = lab.run("peeker", "SYN", start=2004, record=False)
+    assert not r["leak_check"]["ok"] and r["leak_check"]["mismatches"]
+    assert r["verdict"] == "FAIL" and "LEAK" in r["verdict_reason"]
+
+
+def test_margin_costs_reduce_return():
+    code = "import numpy as np\ndef signal(d):\n    return np.full(len(d['adj']),1.5)\n"
+    lab.add_plugin_code("Lev15", code)
+    cheap = lab.run("lev15", "SYN", start=2004, margin_rate=0.0, record=False)
+    dear = lab.run("lev15", "SYN", start=2004, margin_rate=0.113, record=False)
+    assert dear["stats"]["full"]["cagr_pct"] < cheap["stats"]["full"]["cagr_pct"]
+    assert max(dear["series"]["exposure"]) == 1.5
+
+
+def test_exposure_clipped():
+    lab.add_plugin_code("Big", "import numpy as np\ndef signal(d):\n    return np.full(len(d['adj']),3.0)\n")
+    r = lab.run("big", "SYN", start=2004, record=False)
+    assert max(r["series"]["exposure"]) == 1.5 and any("clipped" in w for w in r["warnings"])
+
+
+def test_after_tax_below_pretax_and_taxes_paid():
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    at = r["after_tax"]
+    assert at["tax_paid_pct_of_final"] > 0
+    assert at["cagr_pct"] < r["stats"]["full"]["cagr_pct"]
+    assert r["series"]["equity_after_tax"][-1] < r["series"]["equity"][-1]
+    assert lab.run("trend200", "SYN", start=2004, tax=False, record=False)["after_tax"] is None
+
+
+def test_trials_recorded_once():
+    lab.run("trend200", "SYN", start=2004)
+    n1 = P.count_trials()
+    lab.run("trend200", "SYN", start=2004)
+    assert P.count_trials() == n1 >= 1
+    lab.run("rsi2", "SYN", start=2004)
+    assert P.count_trials() == n1 + 1
+
+
+def test_too_short_is_error(monkeypatch):
+    d = _series(400)
+    monkeypatch.setattr(lab, "load_data", lambda s, c: (d, None))
+    with pytest.raises(Exception):
+        lab.run("buyhold", "SYN", start=2004, cash="zero")
+
+
+# ---------------------------------------------------------------- plugins
+def test_plugin_validation_rejects_bad_code():
+    for code in ("def signal(d:\n", "x=1\n", "def signal(d):\n    raise ValueError('boom')\n",
+                 "def signal(d):\n    return [1,2]\n", "import os\nraise SystemExit(3)\n"):
+        with pytest.raises(Exception) as ei:
+            lab.add_plugin_code("bad", code)
+        assert type(ei.value).__name__ == "MTError"
+    assert not (lab.models_dir() / "bad.py").exists()
+
+
+def test_models_list_has_builtins_and_example():
+    ids = {m["id"]: m for m in lab.list_models()}
+    assert {"buyhold", "s1", "trend200", "mom12_1", "rsi2", "example_trend_vol"} <= set(ids)
+    assert ids["example_trend_vol"]["kind"] == "plugin" and ids["s1"]["file"] is None
+    assert "def sig_s1" in lab.model_code("s1")
+
+
+def test_example_plugin_runs():
+    r = lab.run("example_trend_vol", "SYN", start=2004, record=False)
+    assert r["leak_check"]["ok"] and r["verdict"] in ("PASS", "FAIL")
+
+
+# ---------------------------------------------------------------- server
+def test_health_and_envelope(srv):
+    st, j = jget(srv, "/api/health")
+    assert st == 200 and j["ok"] and "models_dir" in j["data"] and set(j) >= {"data", "warnings", "source", "as_of"}
+
+
+def test_backtest_endpoint(srv):
+    st, j = jget(srv, "/api/backtest?model=trend200&sym=SYN&start=2004&cash=tbill")
+    assert st == 200 and j["ok"], j
+    d = j["data"]
+    assert d["verdict"] in ("PASS", "FAIL") and len(d["series"]["dates"]) <= 1500
+    assert set(d["stats"]) == {"develop", "unseen", "full"}
+
+
+def test_app_errors_are_json_200(srv):
+    st, j = jget(srv, "/api/backtest?model=nope")
+    assert st == 200 and j["ok"] is False and "unknown model" in j["error"]
+    st, j = jget(srv, "/api/backtest?model=s1&start=abc")
+    assert st == 200 and j["ok"] is False
+
+
+def test_bad_host_rejected(srv):
+    st, _, _ = call(srv, "/api/health", host="evil.example:80")
+    assert st == 403
+
+
+def test_post_security_and_roundtrip(srv):
+    code = "import numpy as np\nNAME='Always in'\ndef signal(d):\n    return np.ones(len(d['adj']))\n"
+    body = {"name": "Always in", "code": code}
+    st, _, b = call(srv, "/api/models", "POST", body)
+    assert st == 403 and not json.loads(b)["ok"]
+    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": "http://evil.example"})
+    assert st == 403
+    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": f"http://127.0.0.1:{srv}"})
+    j = json.loads(b)
+    assert st == 200 and j["ok"] and j["data"]["id"] == "always_in" and j["data"]["kind"] == "plugin"
+    st, j = jget(srv, "/api/models")
+    assert "always_in" in [m["id"] for m in j["data"]]
+    st, j = jget(srv, "/api/models/always_in/code")
+    assert "np.ones" in j["data"]["code"]
+    st, _, b = call(srv, "/api/models", "POST", {"name": "x", "code": "def signal(d:"}, {"X-Mosaic": "1"})
+    assert st == 200 and json.loads(b)["ok"] is False
+
+
+def test_static_serving(srv, monkeypatch, tmp_path):
+    st_dir = tmp_path / "static"
+    (st_dir / "fonts").mkdir(parents=True)
+    (st_dir / "index.html").write_text("<html>hi</html>")
+    (st_dir / "app.js").write_text("export {}")
+    (st_dir / "app.css").write_text("a{}")
+    (st_dir / "fonts" / "f.woff2").write_bytes(b"wOF2")
+    (st_dir / "logo.svg").write_text("<svg/>")
+    monkeypatch.setattr(server, "STATIC", st_dir)
+    st, h, b = call(srv, "/")
+    assert st == 200 and b"hi" in b and h["Content-Type"].startswith("text/html") and "no-store" in h["Cache-Control"]
+    for path, ct in (("/app.js", "javascript"), ("/app.css", "text/css"), ("/fonts/f.woff2", "font/woff2"), ("/logo.svg", "image/svg+xml")):
+        st, h, _ = call(srv, path)
+        assert st == 200 and ct in h["Content-Type"], path
+    st, _, _ = call(srv, "/../../etc/passwd")
+    assert st in (403, 404)
+    st, _, _ = call(srv, "/%2e%2e/%2e%2e/etc/passwd")
+    assert st == 404
+
+
+def test_cli_registered():
+    from mt import cli
+    ap, failed = cli.build()
+    assert "app" not in failed
+    a = ap.parse_args(["model", "list", "--json"])
+    assert a.action == "list"
+    assert ap.parse_args(["app", "--no-open", "--port", "9"]).port == 9

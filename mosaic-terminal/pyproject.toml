@@ -25,4 +25,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["mt"]
+packages = ["mt", "mt.app"]
+
+[tool.setuptools.package-data]
+mt = ["app/static/**/*"]
