@@ -102,13 +102,12 @@ def test_calendar_merge():
     assert ev[-1]["est"]
 
 
-def test_journal_endpoint_missing_and_present(srv, monkeypatch):
+def test_journal_endpoint_missing_and_present(srv, monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "mt.app.journal", None)     # forces ImportError
     st, j = jget(srv, "/api/journal")
     assert j["ok"] is False and "journal module missing" in j["error"]
-    monkeypatch.undo()                                            # real module, temp MT_DATA from the autouse fixture
-    from mt.app import journal
-    monkeypatch.setenv("MT_DATA", str(journal.path().parent))
+    monkeypatch.delitem(sys.modules, "mt.app.journal")            # real module again (undo() would also drop the temp MT_DATA)
+    monkeypatch.setenv("MT_DATA", str(tmp_path))                  # never touch the real journal
     st, _, _ = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold"})
     assert st == 403                                              # no X-Mosaic header
     st, _, b = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold S1", "sym": "qqq", "tags": "a, b"}, {"X-Mosaic": "1"})
