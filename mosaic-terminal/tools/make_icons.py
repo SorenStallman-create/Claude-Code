@@ -8,30 +8,15 @@ from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "mt" / "app" / "static" / "icon"
 BG = "#150B18"
-# Abstract M from 7 sharp triangles: two faceted peaks (4 triangles), an inverted V, a small apex chip. 1024 canvas.
+# One abstract, asymmetric M: a single sharp purple polygon (taller leaning left stem, lower right peak). 1024 canvas.
 S = 1024
-TOP, BOT = (196, 160, 255), (92, 44, 210)
-SHAPES = [
-    [(176, 824), (330, 223), (330, 824)],       # left peak, lit
-    [(342, 223), (496, 824), (342, 824)],       # left peak, shade
-    [(528, 824), (682, 223), (682, 824)],       # right peak, lit
-    [(694, 223), (848, 824), (694, 824)],       # right peak, shade
-    [(420, 200), (604, 200), (512, 500)],       # inverted V
-    [(512, 540), (566, 700), (458, 700)],       # centre chip
-    [(336, 200), (336 + 12, 200), (336, 212)],  # placeholder, removed below
-]
-SHAPES = SHAPES[:-1]
-
-
-LIGHT = [1.0, 0.8, 1.0, 0.8, 1.0, 0.9]  # lit facets vs shade facets
+PURPLE = (139, 86, 247)
+SHAPES = [[(176, 832), (236, 190), (500, 530), (716, 270), (856, 832), (716, 832), (684, 560), (520, 800), (344, 540), (312, 832)]]
 
 
 def tiles():
-    for poly, k in zip(SHAPES, LIGHT):
-        cy = sum(y for _, y in poly) / len(poly)
-        t = min(1, max(0, (cy - 200) / 624))
-        base = [TOP[i] + (BOT[i] - TOP[i]) * t for i in range(3)]
-        yield poly, tuple(round(v * k + 21 * (1 - k)) for v in base)
+    for poly in SHAPES:
+        yield poly, PURPLE
 
 
 def svg():
