@@ -1,0 +1,54 @@
+{
+ "SPY": {
+  "n": 346,
+  "cut_origin": 208,
+  "develop_qlike_gain": 0.05675084389559922,
+  "unseen_qlike_gain": 0.19310978141532148,
+  "unseen_pinball_gain": 0.0002658761429538095,
+  "unseen_pinball_gain_ci": [
+   3.5483161919485157e-05,
+   0.0005236766469994184
+  ],
+  "unseen_cov90_ref": 86.23188405797102,
+  "unseen_cov90_c1": 84.05797101449275,
+  "unseen_cov50_ref": 44.927536231884055,
+  "unseen_cov50_c1": 47.82608695652174
+ },
+ "IWM": {
+  "n": 258,
+  "cut_origin": 155,
+  "develop_qlike_gain": 0.04772754998254895,
+  "unseen_qlike_gain": 0.19460525331411072,
+  "unseen_pinball_gain": 0.0004296822936918434,
+  "unseen_pinball_gain_ci": [
+   -2.4203480325387657e-05,
+   0.0010213145120838017
+  ],
+  "unseen_cov90_ref": 85.43689320388349,
+  "unseen_cov90_c1": 81.55339805825243,
+  "unseen_cov50_ref": 43.689320388349515,
+  "unseen_cov50_c1": 42.71844660194174
+ },
+ "QQQ": {
+  "n": 272,
+  "cut_origin": 163,
+  "develop_qlike_gain": -0.17831832529753336,
+  "unseen_qlike_gain": 0.1866296689314154,
+  "unseen_pinball_gain": 3.477325502879556e-05,
+  "unseen_pinball_gain_ci": [
+   -0.00018565048972976313,
+   0.0003042461806497737
+  ],
+  "unseen_cov90_ref": 88.9908256880734,
+  "unseen_cov90_c1": 88.07339449541286,
+  "unseen_cov50_ref": 48.62385321100918,
+  "unseen_cov50_c1": 44.03669724770643
+ },
+ "_rule": {
+  "develop_qlike_pooled_gain_pos": false,
+  "unseen_pinball_ci_lo_gt0_on_>=2_of_3": false,
+  "cov90_within_3": false,
+  "cov50_within_5": false,
+  "KEEP": false
+ }
+}
