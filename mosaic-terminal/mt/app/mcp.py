@@ -126,7 +126,7 @@ KIND = {"type": "string", "enum": ["note", "decision", "trade", "review"]}
 SYM = {"type": "string", "description": "ticker, e.g. QQQ"}
 
 TOOLS = [
-    ("mosaic_s1_state", "Current state of the S1 rule (QQQ vs its 200-day line, leverage mapping, exit distance). Describes a rule, not a forecast. " + HONESTY, _s({}), t_s1_state),
+    ("mosaic_s1_state", "Current state of the S1 rule (month-end QQQ close: OUT to T-bills when <= 0.80 x the 12-month-end high, back IN above the 10-month-end average; IN = 80% QQQ + 20% QLD; exit/re-entry lines and distance, next check). Describes a rule, not a forecast. " + HONESTY, _s({}), t_s1_state),
     ("mosaic_holdings", "The user's positions and tax lots (value, unrealized P&L, days held, short/long term, tax if sold today). Read-only. " + HONESTY, _s({}), t_holdings),
     ("mosaic_scorecard", "Live month-by-month record since entry: position vs SPY and QQQ. A short record is context, not evidence. " + HONESTY, _s({}), t_scorecard),
     ("mosaic_quote", "Latest quotes for symbols (may be delayed ~15 min).", _s({"syms": {"description": "comma-separated string or list of tickers", "type": ["string", "array"]}}, ["syms"]), t_quote),
