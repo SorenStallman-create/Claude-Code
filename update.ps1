@@ -56,6 +56,8 @@ try {
     try { $zf = [IO.Compression.ZipFile]::OpenRead($Zip); $commit = $zf.Comment; $zf.Dispose() } catch { }
     Write-Host ''
     Write-Host ("Updated: version $oldVer -> " + (Version $Root) + ", branch $Branch, commit " + $(if ($commit) { $commit } else { 'unknown (browser ZIP)' }))
+    $m = Join-Path $Root '.venv\Scripts\mosaic.exe'
+    if (Test-Path $m) { Write-Host ''; Write-Host '== mosaic doctor =='; & $m doctor }
     exit 0
 } catch {
     Write-Host ''; Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red; exit 1
