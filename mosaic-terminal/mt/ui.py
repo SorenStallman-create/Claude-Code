@@ -573,7 +573,15 @@ def title_row(title, state, width, t=0.0, seed=1, anim=False, sync_t0=None):
         head_t = tx(title, "bright", bold=True)
     tag = tx("  STALE", "warn", bold=True) if state == "stale" else (tx("  FAILED", "down", bold=True) if state == "error" else Text(""))
     left = cat((glyph, role, True), " ", head_t, tag, " ")
-    return cat(left, (("─" if not TH.ascii else "-") * max(0, width - len(left.plain)), "border"))
+    if TH.color:
+        left.stylize("on " + TH.hex("raised"))                       # title as a tag block, then the rule
+    n = max(0, width - len(left.plain))
+    heavy = min(2, n)
+    if TH.ascii:
+        rule = cat(("=" * heavy, "accent", True), ("-" * (n - heavy), "border"))
+    else:
+        rule = cat(("━" * heavy, "accent", True), ("─" * (n - heavy), "border"))
+    return cat(left, rule)
 
 
 # ---- braille / half-block canvas (2x4 dots per cell; falls back to half blocks, then ASCII)
@@ -3546,7 +3554,7 @@ def status_hint(tab, width, refresh_s=60):
     per = {"chart": [(f"{L}{R}", "bar"), ("[ ]", "sym"), ("d w m t h y u f", "range"), ("c", "style"), ("v", "vol"), ("s", "sma"), ("x", "S1"), ("/", "box")],
            "markets": [(f"{U}{D}", "select"), ("enter", "chart"), ("o", "sort")], "rank": [("o", "score")],
            "forecast": [("/", "symbol")], "flows": [("tab", "inputs")]}.get(tab, [])
-    extra = [("1-0 - =", "tabs"), ("r", "refresh"), ("a", "anim"), ("e", "errors")]
+    extra = [("1-0 - =", "tabs"), (":", "cmd"), ("r", "refresh"), ("a", "anim"), ("e", "errors")]
     tail = cat(("?", "bright", True), " ", ("help", "muted"), "  ", ("q", "bright", True), " ", ("quit", "muted"), "  ")
     out = Text(no_wrap=True, overflow="crop")
     out.append(" ")
@@ -3566,7 +3574,7 @@ def tab_bar(active, width):
         for i, t in enumerate(TABS):
             lab = f"{TAB_KEYS[i]} {labels[t]}"
             if t == active:
-                parts.append(tx(" " * pad + lab + " " * pad, "bg", bold=True, bg="bright") if TH.color else tx(f"[{lab}]", None, bold=True))
+                parts.append(cat(("▌" if pad else "", "deep", False, False, "bright"), (lab + " " * pad, "bg", True, False, "bright")) if TH.color else tx(f"[{lab}]", None, bold=True))
             else:
                 parts.append(tx(" " * pad + lab + " " * pad, "muted"))
         return cat(*[p for pp in parts for p in (pp, " ")])
@@ -3578,13 +3586,27 @@ def tab_bar(active, width):
     return bar_
 
 
+def mosaic_mark():
+    """2x2 tile mark (2 cells): top row bright/pink, bottom row deep/accent as half blocks; `##` on ascii, plain blocks without color."""
+    if TH.ascii:
+        return tx("##", "accent", bold=True)
+    if not TH.color:
+        return tx("▚▞")
+    h = TH.hex
+    out = Text(no_wrap=True, overflow="crop")
+    out.append("▀", style=f"{h('bright')} on {h('deep')}")
+    out.append("▀", style=f"{h('pink')} on {h('accent')}")
+    return out
+
+
 def banner_line(width, t=99.0, anim=False, tag=""):
     """Calm header: `MOSAIC TERMINAL ───── TAG`. Static purple gradient title; with anim, one shimmer pass at start."""
     once = anim and TH.color and t < sweep_period(len(TITLE))
     title = shimmer_text(TITLE, t, once=True) if once else gradient_text(TITLE)
     tagt = tx(f" {tag}", "bright", bold=True) if tag else Text("")
-    n = max(0, width - len(TITLE) - len(tagt.plain) - 1)
-    return cat(title, " ", (("─" if not TH.ascii else "-") * n, "border"), tagt)
+    mark = mosaic_mark()
+    n = max(0, width - len(TITLE) - len(mark.plain) - 1 - len(tagt.plain) - 1)
+    return cat(mark, " ", title, " ", (("─" if not TH.ascii else "-") * n, "border"), tagt)
 
 
 MKT_STATE = {"open": "OPEN", "pre": "PRE", "post": "AFTER", "closed": "CLOSED", "24h": "24H"}
@@ -3632,7 +3654,7 @@ def rail_compact(width, store, ctx, tag=""):
     sep = cat((" │ " if not TH.ascii else " | ", "border"))
     tagt = tx(f" {tag}", "bright", bold=True) if tag else Text("")
     feeds = cat(("feeds ", "muted", False, True), (f"{ok} ok", "up", True), " ", (f"{err} err", "down" if err else "muted", bool(err)))
-    cands = [gradient_text(TITLE), tx(f"{now:%a %d %b %H:%M} ET", "text"), cat(("MKT ", "muted", False, True), (market_state_of(store), "bright", True)), feeds]
+    cands = [cat(mosaic_mark(), " ", gradient_text(TITLE)), tx(f"{now:%a %d %b %H:%M} ET", "text"), cat(("MKT ", "muted", False, True), (market_state_of(store), "bright", True)), feeds]
     keep = list(cands)
     while len(keep) > 1 and sum(len(c.plain) for c in keep) + 3 * (len(keep) - 1) + len(tagt.plain) + 1 > width:
         keep.pop(-2 if len(keep) > 2 else -1)                      # drop MKT before the clock; feeds (errors) is kept longest
@@ -3780,6 +3802,7 @@ HELP_LINES = [
     "KEYS", "",
     "GLOBAL",
     "  1-9 0 - =   pos home markets chart macro flows forecast s1 cal accuracy screen rank",
+    "  :  or ctrl+p   command palette (tabs, ranges, chart toggles, theme, type a ticker to chart it)",
     "  r refresh tab    a animation on/off    e feed errors    ? help    q quit",
     "  /         symbol box (chart tab: chart symbol, else forecast symbol)", "",
     "CHART",
@@ -3998,6 +4021,7 @@ def make_app_class():
         AUTO_FOCUS = ""
         BINDINGS = [Binding(TAB_KEY_NAMES.get(TAB_KEYS[i], TAB_KEYS[i]), f"tab('{t}')", TAB_LABEL[t], show=False) for i, t in enumerate(TABS)] + [
             Binding("q", "quit", "quit"), Binding("r", "refresh", "refresh"), Binding("a", "toggle_anim", "anim"),
+            Binding("colon,ctrl+p", "palette", "palette", show=False),
             Binding("question_mark", "help", "help"), Binding("e", "errors", "errors"), Binding("slash", "focus_sym", "symbol", show=False),
             # chart tab
             Binding("left", "cursor(-1)", "bar", show=False, priority=True), Binding("right", "cursor(1)", "bar", show=False, priority=True),
@@ -4252,6 +4276,40 @@ def make_app_class():
         def action_help(self):
             self.push_screen(HelpScreen())
 
+        def action_palette(self):
+            if isinstance(self.screen, ModalScreen) or isinstance(self.focused, Input):
+                return
+            from . import palette
+            self.push_screen(palette.make_screen()(TABS, TAB_LABEL, list(PALETTES)), self.run_palette)
+
+        def run_palette(self, entry):
+            if not entry:
+                return
+            _, act, arg = entry
+            if act == "symbol":
+                self.action_tab("chart")
+                self.set_chart_symbol(arg[0])
+            elif act == "quit":
+                self.exit()
+            elif act == "theme":
+                self.action_theme(arg[0])
+            elif act in ("range", "chart_style", "chart_vol", "chart_sma", "chart_s1"):
+                self.action_tab("chart")
+                getattr(self, "action_" + act)(*arg)
+            else:
+                getattr(self, "action_" + act)(*arg)
+
+        def action_theme(self, name):
+            if name not in PALETTES:
+                return
+            set_theme(name, color=TH.color, glyphs=TH.tier)
+            self.theme_name, self.css_theme = name, PALETTES[name]
+            self.stylesheet.add_source(self.css_text, read_from=("mt-ui", "css"))
+            self.stylesheet.reparse()
+            for w in self.query(DataPanel):
+                w._cache = None
+            self.refresh(layout=True)
+
         def action_focus_sym(self):
             if self.active_tab == "chart":
                 self.query_one("#in-csym", Input).focus()
@@ -4450,10 +4508,11 @@ TabbedContent { height: 1fr; background: $bg; }
 TabPane { padding: 0; background: $bg; }
 Tabs { background: $bg; }
 Tab { color: $muted; background: $bg; }
-Tab.-active { color: $bright; text-style: bold; background: $raised; }
+Tab.-active { color: $bg; text-style: bold; background: $bright; }
 Screen.narrow Tab { padding: 0 1 0 0; }              /* 11 short labels need 86 cols with the default padding; 75 without */
 Screen.tight Tab { padding: 0 0 0 1; }
 Underline > .underline--bar { color: $accent; background: $border; }
+Underline { text-style: bold; }
 .inrow { height: 1; padding: 0 1; margin: 1 0 0 0; }
 Screen.lv2 .inrow { margin: 0; }
 Screen.lv2 Banner { display: none; }

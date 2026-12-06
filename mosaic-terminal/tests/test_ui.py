@@ -160,7 +160,7 @@ def test_scrambled_glyph_effects_are_gone():
 def test_banner_is_static_text_with_one_shimmer_pass():
     ui.set_theme("purple", color=True, ascii_=False)
     still = ui.banner_line(100, 99.0, False, "DEMO")
-    assert still.plain.startswith(ui.TITLE) and still.plain.rstrip().endswith("DEMO") and len(still.plain) == 100
+    assert ui.TITLE in still.plain[:4 + len(ui.TITLE)] and still.plain.rstrip().endswith("DEMO") and len(still.plain) == 100
     for k in range(0, 60):
         assert ui.banner_line(100, k * 0.1, True, "DEMO").plain == still.plain               # characters never change
     sty = lambda t: [str(sp.style) for sp in ui.banner_line(100, t, True, "DEMO").spans]
@@ -192,7 +192,7 @@ def test_only_claude_spinner_glyphs_animate():
         r = ui.render_panel(ui.PANEL_BY_ID["curve"], ui.Store(), 60, ctx, t=t)
         assert set(r.lines[0].plain) <= set("·✢✳✶✻✽ loading")
         title = ui.title_row("CURVE", "loading", 60, t, 1, True).plain
-        assert set(title) - set("CURVE ─") <= set("·✢✳✶✻✽")
+        assert set(title) - set("CURVE ━─") <= set("·✢✳✶✻✽")
 
 
 # ------------------------------------------------------------------ formatting rules
@@ -863,10 +863,10 @@ def test_title_row_states_and_width():
             r = ui.title_row("TAPE", state, 60, 1.0, 3, anim)
             assert len(r.plain) == 60 and "TAPE" in r.plain
     assert ui.title_row("X", "ok", 40).plain[0] == "◆" and ui.title_row("X", "stale", 40).plain[0] == "◇" and "STALE" in ui.title_row("X", "stale", 40).plain
-    assert "FAILED" in ui.title_row("X", "error", 40).plain and ui.title_row("X", "ok", 40).plain.count("─") == 40 - 4
+    assert "FAILED" in ui.title_row("X", "error", 40).plain and ui.title_row("X", "ok", 40).plain.count("─") == 40 - 4 - 2 and ui.title_row("X", "ok", 40).plain.count("━") == 2
     assert ui.title_row("X", "loading", 40, 0.0, 1, True).plain[0] == "·" and ui.title_row("X", "loading", 40, 0.125, 1, True).plain[0] == "✢"
     ui.set_theme("purple", color=False, ascii_=True)
-    assert set(ui.title_row("X", "ok", 40).plain) <= set("* X-")
+    assert set(ui.title_row("X", "ok", 40).plain) <= set("* X-=")
 
 
 def test_canvas_braille_half_ascii_hand_cases():
