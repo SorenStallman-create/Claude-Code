@@ -2126,5 +2126,12 @@
   "8247 overlapping history windows are ~392 independent ones",
   "MISCALIBRATED: walk-forward p05-p95 band hit 86% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)",
   "MISCALIBRATED: walk-forward p25-p75 band hit 44% vs nominal 50%: bands were too narrow (outcomes escaped more often than stated)"
- ]
+ ],
+ "tested_band_record": {
+  "cov90": 88.9,
+  "cov50": 47.2,
+  "n": 272,
+  "label": "calibrated",
+  "as_of": "2026-12-03"
+ }
 }

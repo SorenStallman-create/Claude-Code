@@ -741,7 +741,7 @@ def _cone_cell(t8):
     return best[1:]
 
 
-def cone_chart(hist, fan, price, quant, h, width, rows, dim=False, density=None, qpct=None, probs=None, compact=False):
+def cone_chart(hist, fan, price, quant, h, width, rows, dim=False, density=None, qpct=None, probs=None, compact=False, cursor=None):
     """Forecast cone: braille price history, braille median into the horizon, p05-p95 and p25-p75 bands filled at 1/8-cell
     vertical resolution in one purple ramp, nice-tick y axis, today / +Nd x axis, right-edge labels (p95 / p50 / p05 with % vs last,
     dotted -10% / -20% levels inside the y range) and, when `density` allows and the width is there, a probability strip: the
@@ -1025,8 +1025,17 @@ def cone_chart(hist, fan, price, quant, h, width, rows, dim=False, density=None,
             ax_cells[sx + 1 + i] = (hz, _cs(TH.hex("muted"), None))
         for i, chx in enumerate(f"+{H}d"):
             lab_cells[sx + 1 + i] = (chx, _cs(TH.hex("muted"), None))
+    ccol = None
+    if cursor is not None and paths:                              # crosshair: a dotted column in the blank cells + a marker on the axis
+        cday = min(max(int(cursor), -(nh - 1)), H)
+        ccol = min(pw - 1, max(0, int(round(ucol(cday)))))
+        vch = "┆" if tier != "ascii" else ":"
+        for r in range(ph):
+            if cells[r][gut + ccol] == (" ", ""):
+                cells[r][gut + ccol] = (vch, _cs(TH.hex("muted"), None))
+        ax_cells[gut + ccol] = ("▲" if tier != "ascii" else "^", _cs(TH.hex("bright"), None, True))
     lines = [_cells_text(rc) for rc in cells] + [_cells_text(ax_cells), _cells_text(lab_cells)]
-    meta = {"lo": lo, "hi": hi, "rows": ph, "cols": pw, "gutter": gut, "mode": mode, "tier": tier, "row_of": row_of, "ticks": [(r, tick_rows[r], tlabels[r]) for r in sorted(tick_rows)],
+    meta = {"cursor_col": ccol, "lo": lo, "hi": hi, "rows": ph, "cols": pw, "gutter": gut, "mode": mode, "tier": tier, "row_of": row_of, "ticks": [(r, tick_rows[r], tlabels[r]) for r in sorted(tick_rows)],
             "col_vals": col_vals, "source": src, "days": H, "c_today": c_today, "marker_row": mrow, "labels": meta_labels, "strip": strip, "strip_cols": sw if strip else 0,
             "strip_levels": strip_rows, "p_unplaced": p_unplaced, "ramp": ramp, "refs": [(n, lv, rr) for _, n, lv, rr in refs], "x_ticks": ticks_x, "width": total, "label_w": rw}
     return lines, meta
@@ -1061,9 +1070,9 @@ class FeedError(Exception):
     pass
 
 
-CHART_RANGES = [("d", "1d", "5m"), ("w", "5d", "15m"), ("m", "1mo", "1d"), ("y", "1y", "1d"), ("f", "5y", "1wk")]   # key, Yahoo range, bar interval
-CHART_RANGE_LABEL = {"1d": "1D", "5d": "5D", "1mo": "1M", "1y": "1Y", "5y": "5Y"}
-CHART_WARM = {"1d": ("5d", "5m"), "5d": ("1mo", "15m"), "1mo": ("1y", "1d"), "1y": ("5y", "1d")}   # longer series: SMA warm-up only
+CHART_RANGES = [("d", "1d", "5m"), ("w", "5d", "15m"), ("m", "1mo", "1d"), ("t", "3mo", "1d"), ("h", "6mo", "1d"), ("y", "1y", "1d"), ("u", "2y", "1d"), ("f", "5y", "1wk")]   # key, Yahoo range, bar interval
+CHART_RANGE_LABEL = {"1d": "1D", "5d": "5D", "1mo": "1M", "3mo": "3M", "6mo": "6M", "1y": "1Y", "2y": "2Y", "5y": "5Y"}
+CHART_WARM = {"1d": ("5d", "5m"), "5d": ("1mo", "15m"), "1mo": ("1y", "1d"), "3mo": ("2y", "1d"), "6mo": ("2y", "1d"), "1y": ("5y", "1d"), "2y": ("5y", "1d")}   # longer series: SMA warm-up only
 CHART_STYLES = ["line", "area", "candle"]
 CHART_SMA = [(), (20,), (20, 50), (20, 50, 200)]
 TIMEOUTS = {"chart": 25, "cmp": 25, "series": 30, "pos": 45, "markets": 10, "read": 45, "cftc": 30, "short": 30, "insider": 45, "13f": 45, "congress": 45, "forecast": 45,
@@ -1261,6 +1270,8 @@ def demo_chart(key):
         bars, warm = _demo_intraday(sym, daily, 5, 15), _demo_intraday(sym, daily, 20, 15)
     elif rng == "1mo":
         bars, warm = daily[-21:], daily[-252:]
+    elif rng in ("3mo", "6mo", "2y"):
+        bars, warm = daily[-{"3mo": 63, "6mo": 126, "2y": 504}[rng]:], daily
     elif rng == "5y":
         bars, warm = _demo_weekly(daily), None
     else:
@@ -1722,6 +1733,7 @@ class Ctx:
         self._now, self.demo, self.sym, self.insider, self.filer, self.tab = now, demo, ticker(sym), insider.upper(), filer, tab
         self.chart_sym, self.chart_rng, self.chart_style = ticker(sym), "1y", "line"
         self.chart_vol, self.chart_sma, self.cursor, self.chart_h = True, (), None, 22
+        self.chart_s1, self.fc_cursor = True, None
         self.sort, self.sel_sym = 0, None
         self.height, self.width, self.room = DEFAULT_HEIGHT, 120, None      # terminal rows; room = body lines granted to the flex panel being built
 
@@ -1743,7 +1755,7 @@ class Ctx:
 
     def vkey(self):
         """Everything besides data and width that changes what a panel draws (part of the render cache key)."""
-        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.sort, self.sel_sym, self.height, self.width)
+        return (self.chart_sym, self.chart_rng, self.chart_style, self.chart_vol, self.chart_sma, self.cursor, self.chart_h, self.chart_s1, self.fc_cursor, self.sort, self.sel_sym, self.height, self.width)
 
     @property
     def now(self):
@@ -2295,6 +2307,16 @@ def s1_hlines(s1):
     return out
 
 
+def s1_exit_line(s1, w):
+    """CHART (QQQ): S1 exit / re-entry distance from the last price, on both bases (mosaic.line_bases is the single source)."""
+    lv = (s1 or {}).get("levels") or {}
+    bx, br = mosaic.line_bases(s1, "exit"), mosaic.line_bases(s1, "reentry")
+    items = [tx("S1", "bright", bold=True), tx(f"exit {f_px(bx['line_px'])}", "down"), *([tx("close=live", "muted"), pct_text(bx["close"]["fall_pct"])] if bx["same"] else [tx("live", "muted"), pct_text(bx["live"]["fall_pct"]), tx("close", "muted"), pct_text(bx["close"]["fall_pct"])]), tx(f"re-entry {f_px(br['line_px'])}", "warn")]
+    if isnum(lv.get("dd_pct")):
+        items += [tx("DD", "muted"), pct_text(lv.get("dd_pct"))]
+    return flow(items, w, sep="  ")
+
+
 def _qqq_chart(F, w, h, sma=(), hlines=()):
     """QQQ 1Y price through the same chartkit renderer as the CHART tab: h body rows + 1 legend row."""
     d = F["chart:QQQ:1y"]
@@ -2365,16 +2387,20 @@ def b_chart(F, w, ctx):
     chips = []
     for k, r, _ in CHART_RANGES:
         on = r == ctx.chart_rng
-        chips.append(tx(f" {k} {CHART_RANGE_LABEL[r]} ", "bg", bold=True, bg="bright") if (on and TH.color) else tx(f"[{k} {CHART_RANGE_LABEL[r]}]" if on else f" {k} {CHART_RANGE_LABEL[r]} ", None if on else "muted", bold=on))
+        chips.append(tx(f"{k}{CHART_RANGE_LABEL[r]}", "bg", bold=True, bg="bright") if (on and TH.color) else tx(f"[{k}{CHART_RANGE_LABEL[r]}]" if on else f"{k}{CHART_RANGE_LABEL[r]}", None if on else "muted", bold=on))
     sma = ctx.chart_sma
+    s1 = F.get("s1") if (ctx.chart_sym == "QQQ" and ctx.chart_rng not in ("1d", "5d")) else None
+    hl = s1_hlines(s1) if (s1 and ctx.chart_s1) else []
     mods = [tx(f"c {ctx.chart_style}", "text"), tx("v vol " + ("on" if ctx.chart_vol else "off"), "text" if ctx.chart_vol else "muted"),
             tx("s sma " + (",".join(map(str, sma)) if sma else "off"), "text" if sma else "muted")]
+    if s1:
+        mods.append(tx("x S1 " + ("on" if ctx.chart_s1 else "off"), "text" if ctx.chart_s1 else "muted"))
     lines = [row(w, tx(ctx.chart_sym, "bright", bold=True), (tx(f_px(last), "text", bold=True)), tx(f_pct(chg), sgn_role(chg), bold=True), tx(f"{ctx.chart_rng}/{iv}", "muted"),
                  tx(f"hi {f_px(hi)}", "muted"), tx(f"lo {f_px(lo)}", "muted")),
              row(w, *chips, tx("│", "border"), *mods)]
     try:
         ch = chartkit.render(bars, width=w, height=max(chartkit.MIN_H, ctx.chart_h), style=ctx.chart_style, volume=ctx.chart_vol, sma=sma, sma_history=warm,
-                             rng=ctx.chart_rng, interval=iv, cursor=cur, tier=TH.tier, color=TH.color)
+                             rng=ctx.chart_rng, interval=iv, cursor=cur, tier=TH.tier, color=TH.color, hlines=hl)
     except MTError as e:
         return lines + [cat(("CHART ", "down", True), (trunc(str(e), w - 6), "down"))]
     for ln in ch.lines:
@@ -2387,6 +2413,8 @@ def b_chart(F, w, ctx):
         lines.append(t)
     ro = ch.readout if ch.readout else chartkit.readout(bars, -1, interval=iv, sma=sma, sma_history=warm)
     lines += _readout_lines(ro, w)
+    if hl:
+        lines += s1_exit_line(s1, w)
     syms = watch_syms(F)
     items = [tx(s, "bright", bold=True) if s == ctx.chart_sym else tx(s, "muted") for s in syms]
     items = [cat(("[", "bright"), i, ("]", "bright")) if i.plain == ctx.chart_sym else i for i in items]
@@ -3009,7 +3037,40 @@ def hist_closes(F, sym):
     return [b["close"] for b in (h or {}).get("bars", []) if isnum(b.get("close"))]
 
 
-def cone_block(d, closes, w, rows, compact=False):
+def cone_readout(d, closes, day, w):
+    """One line at forecast day `day` (+N = into the horizon, <=0 = history): band prices and % vs the last price."""
+    price, h = d.get("price"), d.get("horizon_days") or 21
+    q = d.get("quantiles") or {}
+    paths, H, _ = cone_paths(d.get("fan"), price, q, h)
+    day = max(-(len(closes) - 1 if closes else 0), min(int(day), H))
+    if day <= 0:
+        if not closes:
+            return []
+        px = closes[min(len(closes) - 1, max(0, len(closes) - 1 + day))]
+        return [row(w, tx(("today" if day == 0 else f"{day}d"), "bright", bold=True), tx(f"close {f_px(px)}", "text"),
+                    pct_text((px / price - 1) * 100 if isnum(price) and price else None))]
+    if not paths:
+        return []
+    items = [tx(f"+{day}d", "bright", bold=True)]
+    for k in (CONE_PATH_KEYS if w >= 92 else [k for k in CONE_PATH_KEYS if k in ("p05", "p50", "p95")]):
+        v = _at_day(paths[k], day)
+        pv = (v / price - 1) * 100 if isnum(price) and price else None
+        items.append(cat((k + " ", "muted"), (f_px(v), "text", k == "p50"), " ", (f_pct(pv, 1), sgn_role(pv) if isnum(pv) else "muted")))
+    return [row(w, *items)]
+
+
+def tested_band_line(d, w):
+    """Walk-forward band hit rates for this symbol (the `mt forecast-table` cache), next to the cone they test."""
+    lk = d.get("tested_band_record")
+    if not lk:
+        return [row(w, tx("TESTED", "muted"), tx("no cache: run mt forecast-table", "muted", dim=True))]
+    ok90, ok50 = abs(lk["cov90"] - 90) <= 3, abs(lk["cov50"] - 50) <= 5
+    return [row(w, tx("TESTED", "muted"), tx(f"n={lk['n']}", "muted"), tx(f"90% band hit {lk['cov90']:.1f}", "text" if ok90 else "warn"),
+                tx(f"50% band hit {lk['cov50']:.1f}", "text" if ok50 else "warn"), tx(f"[{str(lk['label']).upper()}]", "bright" if (ok90 and ok50) else "warn", bold=True),
+                tx(f"as of {lk.get('as_of')}", "muted", dim=True))]
+
+
+def cone_block(d, closes, w, rows, compact=False, cursor=None):
     """Header, cone (+ probability strip), then at most three lines: horizon quantile table, vol + direction tag, track record.
     compact (HOME): header + cone only."""
     q, qp = d.get("quantiles") or {}, d.get("quantiles_pct") or {}
@@ -3022,28 +3083,28 @@ def cone_block(d, closes, w, rows, compact=False):
     if tm == "hide":
         return lines + [tx("cone hidden by policy", "muted", dim=True)]
     probs = {"up": d.get("p_up_pct") if dm == "show" else None, "d10": d.get("p_drop10_pct"), "d20": d.get("p_drop20_pct")}
-    ch, meta = cone_chart(closes, d.get("fan"), d.get("price"), q, h, w, rows, density=d.get("density"), qpct=qp, probs=probs, compact=compact)
+    ch, meta = cone_chart(closes, d.get("fan"), d.get("price"), q, h, w, rows, density=d.get("density"), qpct=qp, probs=probs, compact=compact, cursor=cursor)
     lines += ch
     if compact:
         return lines
-    lines += rowf(w, *[tx(f"{k} {f_px(q.get(k))} {f_pct(qp.get(k), 1)}", "text" if k == "p50" else "muted", bold=(k == "p50")) for k in CONE_PATH_KEYS], sep="  ")
+    lines += cone_readout(d, closes, h if cursor is None else cursor, w)
     vc, tr = d.get("vol_components") or {}, d.get("track_record") or {}
     vl = [tx(f"VOL {f_lvl(d.get('vol_ann_pct'), 2)}", "pink", bold=True), mode_badge("vol", vm)]
     if isnum(vc.get("ewma_ann_pct")) or isnum(vc.get("realized_1y_ann_pct")):
         vl.append(tx(f"ewma {f_lvl(vc.get('ewma_ann_pct'), 1)}  1y {f_lvl(vc.get('realized_1y_ann_pct'), 1)}", "muted"))
+    if isnum(tr.get("vol_skill_pct")):
+        vl.append(tx(f"skill {f_pct(tr.get('vol_skill_pct'), 1)}", "text"))
     vl += [tx(t, "text") for t in meta["p_unplaced"]]
-    vl.append(mode_badge("direction", dm) if dm != "show" else tx("", "muted"))
+    vl.append(tx("[DIRECTION UNPROVEN]", "warn", bold=True) if dm != "show" else tx("[DIRECTION INDICATIVE]", "warn", bold=True))
     lines += rowf(w, *vl, sep="  ")
-    ci = tr.get("vol_skill_ci_pct") or [None, None]
-    lines += rowf(w, tx(f"TRACK n={tr.get('n')}", "muted"), tx(f"cov90 {f_lvl(tr.get('coverage_90_pct'), 1)} of 90", "text"), tx(f"cov50 {f_lvl(tr.get('coverage_50_pct'), 1)} of 50", "text"),
-                  tx(f"vol skill {f_pct(tr.get('vol_skill_pct'), 1)}", "text"), vol_badge(tr), sep="  ")
+    lines += tested_band_line(d, w)
     return lines
 
 
 def b_cone(F, w, ctx):
     d = F[f"forecast:{ctx.sym}"]
     rows = max(20, min(40, ctx.body_h - 15)) if ctx.level < 2 else max(6, ctx.body_h - 12 - (2 if ctx.level >= 3 or ctx.width < 100 else 0))       # 20 rows at 40 terminal rows, taller on tall ones; compact: what is left
-    return cone_block(d, hist_closes(F, ctx.sym), w, rows)
+    return cone_block(d, hist_closes(F, ctx.sym), w, rows, cursor=ctx.fc_cursor)
 
 
 def b_risk(F, w, ctx):
@@ -3404,7 +3465,7 @@ PANELS = [
     P("pos_chart", "QQQ 1Y  SMA 50 / 200  S1 LINES", "pos", ["chart:QQQ:1y"], b_pos_chart, opt=["s1"], span=True, rows=11, warn="primary", hide=2),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
     P("cmp", "3M REBASED TO 100", "markets", ["cmp:3mo"], b_cmp, span=True, rows=12, flex=(7, 24)),
-    P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets"], span=True, rows=24),
+    P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets", "s1"], span=True, rows=24),
     P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, rows=12),
     P("macro_snap", "SPREADS / POLICY / MARKETS", "macro", ["macro"], b_macro_snap, rows=10, warn=False),
     P("curve_shape", "CURVE NOW / 1M / 1Y", "macro", ["rates"], b_curve_shape, rows=10, flex=(7, 16), warn=False),
@@ -3482,7 +3543,7 @@ def side_by_side(left, right, wl, wr, gutter=GUT):
 def status_hint(tab, width, refresh_s=60):
     """One-line key hint for the status bar: this tab's keys first, then the global ones, as many as fit."""
     L, R, U, D = ("<", ">", "^", "v") if TH.ascii else ("←", "→", "↑", "↓")
-    per = {"chart": [(f"{L}{R}", "bar"), ("[ ]", "sym"), ("d w m y f", "range"), ("c", "style"), ("v", "vol"), ("s", "sma"), ("/", "box")],
+    per = {"chart": [(f"{L}{R}", "bar"), ("[ ]", "sym"), ("d w m t h y u f", "range"), ("c", "style"), ("v", "vol"), ("s", "sma"), ("x", "S1"), ("/", "box")],
            "markets": [(f"{U}{D}", "select"), ("enter", "chart"), ("o", "sort")], "rank": [("o", "score")],
            "forecast": [("/", "symbol")], "flows": [("tab", "inputs")]}.get(tab, [])
     extra = [("1-0 - =", "tabs"), ("r", "refresh"), ("a", "anim"), ("e", "errors")]
@@ -3946,6 +4007,8 @@ def make_app_class():
             Binding("left_square_bracket", "sym(-1)", "prev symbol", show=False), Binding("right_square_bracket", "sym(1)", "next symbol", show=False),
             Binding("d", "range('1d')", "1d", show=False), Binding("w", "range('5d')", "5d", show=False), Binding("m", "range('1mo')", "1mo", show=False),
             Binding("y", "range('1y')", "1y", show=False), Binding("f", "range('5y')", "5y", show=False),
+            Binding("t", "range('3mo')", "3mo", show=False), Binding("h", "range('6mo')", "6mo", show=False), Binding("u", "range('2y')", "2y", show=False),
+            Binding("x", "chart_s1", "S1 lines", show=False),
             Binding("c", "chart_style", "style", show=False), Binding("v", "chart_vol", "volume", show=False), Binding("s", "chart_sma", "sma", show=False),
             # markets tab
             Binding("up", "sel(-1)", "up", show=False, priority=True), Binding("down", "sel(1)", "down", show=False, priority=True),
@@ -4088,7 +4151,9 @@ def make_app_class():
             """Chart and watchlist keys exist only on their tab (and never while an Input has the keyboard), so they cannot
             clash with typing or with the global keys."""
             tab = self.active_tab
-            if action in ("cursor", "cursor_edge", "cursor_clear", "sym", "range", "chart_style", "chart_vol", "chart_sma"):
+            if action in ("cursor", "cursor_edge", "cursor_clear") and tab == "forecast":
+                ok = True
+            elif action in ("cursor", "cursor_edge", "cursor_clear", "sym", "range", "chart_style", "chart_vol", "chart_sma", "chart_s1"):
                 ok = tab == "chart"
             elif action in ("sel", "open_chart", "sort"):
                 ok = tab == "markets" or (action == "sort" and tab == "rank")
@@ -4212,7 +4277,27 @@ def make_app_class():
                 return 0
             return len(chartkit.clean_bars(chart_bars_from(p.data)[0]))
 
+        def fc_span(self):
+            """(first day, last day) the forecast crosshair can reach: history days are negative, the horizon is positive."""
+            p = self.store.get(f"forecast:{self.ctx.sym}")
+            if p is None or p.data is None:
+                return None
+            d = p.data
+            _, H, _ = cone_paths(d.get("fan"), d.get("price"), d.get("quantiles") or {}, d.get("horizon_days") or 21)
+            h = self.store.get(f"hist:{self.ctx.sym}")
+            nh = min(46, len([b for b in ((h.data or {}).get("bars", []) if h is not None and h.data else []) if isnum(b.get("close"))]))
+            return -max(0, nh - 1), H
+
+        def fc_move(self, fn):
+            sp = self.fc_span()
+            if sp:
+                cur = self.ctx.fc_cursor if self.ctx.fc_cursor is not None else sp[1]
+                self.ctx.fc_cursor = max(sp[0], min(sp[1], fn(cur, sp)))
+                self.refresh_tab_panels("forecast")
+
         def action_cursor(self, delta):
+            if self.active_tab == "forecast":
+                return self.fc_move(lambda c, sp: c + int(delta))
             n = self.chart_n()
             if n:
                 cur = self.ctx.cursor if self.ctx.cursor is not None else n - 1
@@ -4220,12 +4305,19 @@ def make_app_class():
                 self.chart_changed(False)
 
         def action_cursor_edge(self, end):
+            if self.active_tab == "forecast":
+                return self.fc_move(lambda c, sp: sp[1] if int(end) else sp[0])
             n = self.chart_n()
             if n:
                 self.ctx.cursor = n - 1 if int(end) else 0
                 self.chart_changed(False)
 
         def action_cursor_clear(self):
+            if self.active_tab == "forecast":
+                if self.ctx.fc_cursor is not None:
+                    self.ctx.fc_cursor = None
+                    self.refresh_tab_panels("forecast")
+                return
             if self.ctx.cursor is not None:
                 self.ctx.cursor = None
                 self.chart_changed(False)
@@ -4253,6 +4345,10 @@ def make_app_class():
 
         def action_chart_style(self):
             self.ctx.chart_style = CHART_STYLES[(CHART_STYLES.index(self.ctx.chart_style) + 1) % len(CHART_STYLES)]
+            self.chart_changed(False)
+
+        def action_chart_s1(self):
+            self.ctx.chart_s1 = not self.ctx.chart_s1
             self.chart_changed(False)
 
         def action_chart_vol(self):
@@ -4293,7 +4389,7 @@ def make_app_class():
         def input_submitted(self, event):
             v = event.value.strip()
             if event.input.id == "in-sym" and re.fullmatch(r"[A-Za-z0-9^.=\-]{1,12}", v):
-                self.ctx.sym = ticker(v)
+                self.ctx.sym, self.ctx.fc_cursor = ticker(v), None
                 event.input.value = self.ctx.sym
             elif event.input.id == "in-csym" and re.fullmatch(r"[A-Za-z0-9^.=\-]{1,12}", v):
                 self.set_focus(None)

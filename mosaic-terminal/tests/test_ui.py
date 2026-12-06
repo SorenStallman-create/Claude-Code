@@ -282,10 +282,11 @@ def test_forecast_numbers_and_honest_labels():
     assert ui.f_lvl(d["vol_ann_pct"], 2) in allt
     assert ui.f_lvl(d["p_drop10_pct"], 1) in allt and ui.f_lvl(d["p_drop20_pct"], 1) in allt
     tr = d["track_record"]
-    assert f"n={tr['n']}" in allt and f"cov90 {ui.f_lvl(tr['coverage_90_pct'], 1)}" in allt and f"cov50 {ui.f_lvl(tr['coverage_50_pct'], 1)}" in allt
+    lk = d["tested_band_record"]
+    assert f"n={lk['n']}" in allt and f"90% band hit {lk['cov90']:.1f}" in allt and f"50% band hit {lk['cov50']:.1f}" in allt and f"[{lk['label'].upper()}]" in allt
     # policy: vol show, tails dim, direction hide -> direction number hidden, one short tag each
     assert d["shown_policy"]["vol"] == "show" and d["shown_policy"]["tails"] == "dim" and d["shown_policy"]["direction"] == "hide"
-    assert "[VOL OK]" in allt and "[INDICATIVE]" in allt and "[NO EDGE]" in allt
+    assert "[VOL OK]" in allt and "[INDICATIVE]" in allt and "[DIRECTION UNPROVEN]" in allt
     assert "P(up)" not in allt and ui.f_lvl(d["p_up_pct"], 1) not in allt
     # the removed panels are gone: the tab is one cone panel
     assert [p.pid for p in ui.PANELS if p.tab == "forecast"] == ["f_cone"]
@@ -1067,7 +1068,7 @@ def test_tabs_and_keys():
     assert ui.TABS[:11] == ["pos", "home", "markets", "chart", "macro", "flows", "forecast", "s1", "calendar", "accuracy", "screen"]     # the 11 original keys never move
     assert ui.feed_args("pos") == ["pos"] and ui.TIMEOUTS["pos"] >= 30
     chart_keys = {k for k, _, _ in ui.CHART_RANGES}
-    assert chart_keys == {"d", "w", "m", "y", "f"} and [r for _, r, _ in ui.CHART_RANGES] == ["1d", "5d", "1mo", "1y", "5y"]
+    assert chart_keys == {"d", "w", "m", "t", "h", "y", "u", "f"} and [r for _, r, _ in ui.CHART_RANGES] == ["1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y"]
     assert chart_keys.isdisjoint({"q", "r", "a", "e", "c", "v", "s", "o"})               # existing and chart/markets keys stay distinct
 
 
@@ -1243,7 +1244,7 @@ def test_chart_fixture_bars_are_deterministic_and_anchored():
 def test_chart_panel_header_readout_and_geometry():
     r, st, ctx = chart_text(120)
     t = r.plain()
-    assert r.state == "ok" and "QQQ" in t and "672.16" in t and "y 1Y" in t and "c line" in t and "v vol on" in t and "s sma off" in t
+    assert r.state == "ok" and "QQQ" in t and "672.16" in t and "y1Y" in t and "c line" in t and "v vol on" in t and "s sma off" in t
     assert "bar 252/252" in t and "C 672.16" in t and "[QQQ]" in t                              # last-bar readout without a crosshair
     assert max(len(l.plain) for l in r.lines) <= 120
     # crosshair: the readout follows the cursor and shows date O H L C vol %
@@ -1260,7 +1261,7 @@ def test_chart_panel_header_readout_and_geometry():
     t3 = chart_text(120, chart_sma=(20, 50, 200))[0].plain()
     assert "SMA20" in t3 and "SMA50" in t3 and "SMA200" in t3 and "s sma 20,50,200" in t3
     r5 = chart_text(120, chart_rng="5d")[0]
-    assert "5d/15m" in r5.plain() and "w 5D" in r5.plain()
+    assert "5d/15m" in r5.plain() and "w5D" in r5.plain()
     # size adapts: more height -> more rows; width follows the panel
     small, big = chart_text(100, chart_h=12)[0], chart_text(100, chart_h=30)[0]
     assert len(big.lines) - len(small.lines) == 18
@@ -1364,7 +1365,7 @@ def test_new_tabs_render_in_every_glyph_tier(tier):
 
 
 def test_status_hint_is_one_line_with_the_tab_keys():
-    for tab, must in (("chart", ["d w m y f", "[ ]", "c style", "v vol", "s sma"]), ("markets", ["enter chart", "o sort"]), ("pos", ["? help", "q quit"])):
+    for tab, must in (("chart", ["d w m t h y u f", "[ ]", "c style", "v vol", "s sma"]), ("markets", ["enter chart", "o sort"]), ("pos", ["? help", "q quit"])):
         t = ui.status_hint(tab, 160).plain
         assert "\n" not in t and all(m in t for m in must), (tab, t)
         assert len(ui.status_hint(tab, 80).plain) <= 80
@@ -1755,3 +1756,18 @@ def test_s1_tab_gets_the_chart_only_when_rows_are_left():
         assert ("S1 EXIT / RE-ENTRY" in txt) == shown, h
         assert len(out) <= ctx.body_h, (h, len(out))
     ui.set_theme("purple", color=True, ascii_=False)
+
+
+def test_forecast_crosshair_and_tested_band_and_chart_s1():
+    d = J("forecast_QQQ")
+    lines, meta = ui.cone_chart([600 + i for i in range(40)], d["fan"], d["price"], d["quantiles"], 21, 100, 12, cursor=10)
+    assert meta["cursor_col"] is not None and any("▲" in l.plain for l in lines)
+    ro = ui.cone_readout(d, [600 + i for i in range(40)], 10, 120)[0].plain
+    assert ro.startswith("+10d") and "p05" in ro and "p95" in ro
+    assert "close" in ui.cone_readout(d, [600 + i for i in range(40)], -5, 120)[0].plain
+    t = ui.tested_band_line(d, 120)[0].plain
+    assert "TESTED" in t and "90% band hit 83.1" in t
+    d2 = dict(d); d2.pop("tested_band_record")
+    assert "mt forecast-table" in ui.tested_band_line(d2, 120)[0].plain
+    for rng in ("3mo", "6mo", "2y"):
+        assert ui.demo_chart(f"chart:QQQ:{rng}")["bars"]

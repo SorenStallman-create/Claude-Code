@@ -27,7 +27,7 @@ QQQ 672.16 21d [INDICATIVE]
     │                                                                          p05 569.40 -15.3% │█▊                    
     └─────┬──────────┬──────────┬──────────┬──────────┼─────┬────┬────┬──────┬                   └─────────             
         -40d       -30d       -20d       -10d       today  +5d +10d +15d  +21d                    +21d                  
-p05 569.40 -15.3%  p25 630.74 -6.2%  p50 673.29 +0.2%  p75 707.20 +5.2%  p95 750.55 +11.7%                              
-VOL 32.34%  [VOL OK]  ewma 39.2%  1y 23.5%  P≤-20% 1.7%  [NO EDGE]                                                      
-TRACK n=272  cov90 83.1% of 90  cov50 43.4% of 50  vol skill +19.3%  [VOL SKILL]                                        
++21d p05 569.40 -15.3% p25 630.74 -6.2% p50 673.29 +0.2% p75 707.20 +5.2% p95 750.55 +11.7%                             
+VOL 32.34%  [VOL OK]  ewma 39.2%  1y 23.5%  skill +19.3%  P≤-20% 1.7%  [DIRECTION UNPROVEN]                             
+TESTED n=272 90% band hit 83.1 50% band hit 43.4 [UNCALIBRATED] as of 2026-12-03                                        
 src Yahoo Finance chart API │ as of 2026-12-03 │ age 0s                                                                 
