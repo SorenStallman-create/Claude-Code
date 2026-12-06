@@ -1,3 +1,4 @@
+import { play } from './sounds.js';
 // Motion helpers (see docs/MOTION.md). Vanilla, transform/opacity only, every effect honours prefers-reduced-motion.
 // Never animates a number's value: values change instantly; a changed cell may flash its background for 600 ms.
 const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -23,6 +24,7 @@ export function tween(ms, f, done) {
 let host = null;
 /** kind: 'ok' (check), 'warn' (!). Glyph + text, never colour alone. */
 export function toast(msg, kind = 'ok') {
+  play(kind === 'ok' ? 'ok' : 'err');
   host ||= Object.assign(document.body.appendChild(document.createElement('div')), { id: 'toasts' });
   host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite');
   const t = document.createElement('div'); t.className = 'toast ' + kind;

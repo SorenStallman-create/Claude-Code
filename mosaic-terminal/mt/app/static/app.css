@@ -94,7 +94,8 @@ a { color: inherit; text-decoration: none; }
 #nav a:hover { color: var(--text); }
 #nav a[aria-current="page"] { color: var(--ink); background: var(--text); }
 #nav a[aria-current="page"] kbd { color: var(--ink); opacity: .65; }
-.kbtn { margin: auto 10px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: transparent; border: 1px solid var(--strong); color: var(--muted); cursor: pointer; font: 500 11px/1 var(--ui); transition: border-color 120ms var(--ease), color 120ms var(--ease), background 120ms var(--ease); }
+.kbtn { margin: 0 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: transparent; border: 1px solid var(--strong); color: var(--muted); cursor: pointer; font: 500 11px/1 var(--ui); transition: border-color 120ms var(--ease), color 120ms var(--ease), background 120ms var(--ease); }
+.sbtn { margin-top: auto; } .sbtn[aria-pressed="false"] { color: var(--dim); }
 .kbtn:hover { border-color: var(--text); color: var(--text); }
 .kbtn kbd { font-size: 10px; color: var(--dim); letter-spacing: 0; text-transform: none; }
 main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -725,3 +726,35 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .fcard .fbig .fto { color: var(--dim); }
 .fcard .sub { font-size: 11px; line-height: 15px; color: var(--muted); }
 .fhold { margin-top: 14px; } .fhold .lbl { color: var(--text); margin-bottom: 4px; display: block; }
+
+/* =====================================================================================================
+   PREMIUM LAYER (impeccable Operate mode + emil motion; layout only, no colour). Rules applied:
+   spacing scale (4-unit base) · tight groups / generous separation · more space above headings than below · tabular numerals
+   · themed browser surfaces (selection, scrollbars, focus) · depth only with offset+blur · states on every control
+   · one authored entrance (panels rise 6px, 40ms stagger, ease-out, transform+opacity only) · reduced-motion honoured.
+   ===================================================================================================== */
+:root { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --ease-out: cubic-bezier(.23,1,.32,1); }
+.vhead { height: 48px; padding: 0 var(--s5); }
+.vhead h1 { text-wrap: balance; }
+.stack { gap: var(--s5); }
+.ph { min-height: 40px; padding: var(--s4) 0 0; align-items: baseline; }
+.ph .lbl { font-weight: 600; letter-spacing: .01em; }
+.pb { padding: var(--s3) 0 var(--s4); }
+.tbl tbody tr { transition: background 120ms var(--ease-out); }
+.tbl tbody tr:hover td { background: var(--wash); }
+.tbl th { font-weight: 500; letter-spacing: .01em; }
+.btn, .seg button, .chip, .kbtn, .in { transition: background 120ms var(--ease-out), color 120ms var(--ease-out), border-color 120ms var(--ease-out), transform 90ms var(--ease-out); }
+.btn:active, .seg button:active, .chip:active, .kbtn:active { transform: translateY(1px) scale(.985); }
+.btn:hover:not(.primary), .chip:hover { border-color: var(--text); }
+.in:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 3px rgba(var(--text-rgb), .12); }
+.sub, .note, .help, .statement { max-width: 72ch; text-wrap: pretty; }
+#view { scroll-padding: var(--s5); padding: var(--s5) var(--s5) var(--s6); }
+#nav a:hover:not([aria-current="page"]) { background: var(--wash); }
+.wordmark { margin-bottom: var(--s6); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.view .panel { animation: rise 240ms var(--ease-out) both; }
+.view .panel:nth-child(2) { animation-delay: 40ms; } .view .panel:nth-child(3) { animation-delay: 80ms; } .view .panel:nth-child(n+4) { animation-delay: 120ms; }
+@media (prefers-reduced-motion: reduce) { .view .panel { animation: none; } .btn:active, .seg button:active { transform: none; } }
+
+.sbtn { padding: 8px 0; } .wordmark { margin-bottom: var(--s5); }
+@media (max-height: 820px) { .rail { padding-top: 12px; } .wordmark { font-size: 20px; margin-bottom: 16px; } #nav a { padding: 8px 0; } }

@@ -2,12 +2,14 @@ import { api, MOCK, meta, onMeta } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { renderTessera } from './tessera.js';
+import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'lab', 'risk', 'about', 'scorecard', 'journal'];
 const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal' };
-const RANGES = [['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
+const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
+const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem('mosaic.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
@@ -90,8 +92,9 @@ function route() {
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
-$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); go(a.dataset.view, ['chart', 'forecast', 'risk'].includes(a.dataset.view) ? S.sym : null); }));
+$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast', 'risk'].includes(a.dataset.view) ? S.sym : null); }));
 $('#kbtn').onclick = () => openPalette();
+const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('aria-pressed', String(soundOn())); sbtn.querySelector('span').textContent = soundOn() ? 'Sound' : 'Muted'; }; sbtn.onclick = toggleSound; onSound(syncS); syncS(); }
 
 /* ---------------- ticker tape (global, under the view header) ---------------- */
 const tapeEl = $('#tape');
@@ -765,6 +768,7 @@ function aboutView() {
 const layer = $('#layer');
 let layerOpen = null;
 function closeLayer() {
+  if (layerOpen) play('close');
   if (!layerOpen) return;
   layerOpen.onclose?.(); layerOpen = null;
   const old = [...layer.children];
@@ -788,6 +792,7 @@ function fuzzy(q, text) {
 }
 const marked = (text, idx) => { const set = new Set(idx); let o = '', on = false; [...text].forEach((ch, i) => { const m = set.has(i); if (m && !on) o += '<mark>'; if (!m && on) o += '</mark>'; on = m; o += esc(ch); }); return o + (on ? '</mark>' : ''); };
 function openPalette() {
+  play('open');
   const n = document.createElement('div'); n.className = 'pop glass palette'; n.setAttribute('role', 'dialog'); n.setAttribute('aria-label', 'Jump to');
   n.innerHTML = '<input id="pin" placeholder="Symbol or view" autocomplete="off" spellcheck="false" aria-label="Jump to"><div class="pl"><i class="hbar" aria-hidden="true"></i><ul id="plist" role="listbox"></ul></div>';
   const opener = document.activeElement;
@@ -901,6 +906,7 @@ const SH = (() => {
     { l: 'Chart: shorter range', keys: '[', run: () => rangeStep(-1) },
     { l: 'Chart: longer range', keys: ']', run: () => rangeStep(1) },
     { l: 'Chart: toggle SMA', keys: 'S', run: () => { click('#s50'); click('#s200'); } },
+    { l: 'Sound: ' + (soundOn() ? 'turn off' : 'turn on'), keys: '⇧ M', run: toggleSound },
     { l: 'Theme: next', keys: 'T', run: cycleTheme },
     ...THEMES.map(([id, name]) => ({ l: 'Theme: ' + name, keys: theme() === id ? 'active' : '', run: () => setTheme(id) })),
     { l: 'Keyboard shortcuts', keys: '?', run: () => help() },
@@ -909,7 +915,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const rows = [['1 – 8', 'Switch view (7 Scorecard, 8 Journal)'], ['G then O C F L R A S J', 'Go to Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
-      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['T', 'Cycle colour theme'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette']];
+      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
   document.addEventListener('keydown', (e) => {
@@ -919,8 +925,11 @@ const SH = (() => {
     if (mod && k === 'Enter') { if (S.view === 'lab' && !layerOpen) { e.preventDefault(); click('#f-run'); } return; }
     if (layerOpen || mod || e.altKey || typing) return;
     if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
-    if (k.length === 1 && '12345678'.includes(k)) { goView(VIEWS['12345678'.indexOf(k)]); return; }
+    if (k.length === 1 && '12345678'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['12345678'.indexOf(k)]); return; }
     const l = k.toLowerCase();
+    if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
+    if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
+    if (k.length === 1 || k === '[' ) e.preventDefault();
     if (k === '/') { e.preventDefault(); focusSym(); }
     else if (k === '?') { e.preventDefault(); help(); }
     else if (l === 'g') { pending = 'g'; pendingT = Date.now(); }

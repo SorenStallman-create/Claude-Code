@@ -22,7 +22,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
         ".json": "application/json; charset=utf-8", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
-BAR_RANGES = {"1mo": "1d", "3mo": "1d", "6mo": "1d", "1y": "1d", "5y": "1d", "max": "1wk"}
+BAR_RANGES = {"1d": "5m", "5d": "15m", "ytd": "1d", "1mo": "1d", "3mo": "1d", "6mo": "1d", "1y": "1d", "5y": "1d", "max": "1wk"}
 TTL = 60
 _cache = {}
 _lock = threading.Lock()
@@ -73,7 +73,7 @@ def ep_bars(q):
 
     def go():
         _, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
-        return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
+        return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d %H:%M" if rng in ("1d", "5d") else "%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
                 "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min)", "as_of": b[-1]["t"].strftime("%Y-%m-%d") if b else None}
     return cached(("bars", sym, rng), go)
 

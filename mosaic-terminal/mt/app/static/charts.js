@@ -354,7 +354,7 @@ onTheme(() => redrawAll());
 export function redrawAll() { registry.forEach((c) => c.resize()); }
 if (document.fonts) document.fonts.ready.then(redrawAll);
 
-export const toMs = (dates) => dates.map((s) => Date.parse(s + 'T00:00:00Z'));
+export const toMs = (dates) => dates.map((s) => Date.parse(s.length > 10 ? s.replace(' ', 'T') + ':00Z' : s + 'T00:00:00Z'));
 export const priceFmt = (v) => (v >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v >= 100 ? v.toFixed(0) : v.toFixed(2));
 export const multFmt = (v) => (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2)) + '×';
 export const ddFmt = (v) => (v === 0 ? '0%' : MINUS + Math.abs(v).toFixed(0) + '%');
