@@ -39,6 +39,16 @@ Bind 127.0.0.1 only. Reject requests whose Host is not 127.0.0.1:PORT/localhost:
 | GET | /api/backtest?model=ID&sym=QQQ&start=2000&cost_bps=5&cash=tbill&tax=1 | see below |
 | GET | /api/robust?model=ID&sym=QQQ&start=2000&cash=tbill&paths=500 | see "Robustness" below (paths cap 2000; cached 6 h) |
 
+| GET | /api/positions | now also `lots` {lots[], totals{value,cost,pnl,tax,net,next_lt_days}, rates, note}: per tax lot value, unrealized, days held, ST/LT, tax if sold today (ST 29.75% / LT 20.75%, loss = tax saved). holdings.json may carry `"lots": [{sym, shares, cost_usd, date}]` (plain format still works) |
+| GET | /api/scorecard | live month by month since entry: position vs SPY (ES) vs QQQ (NQ), gaps, cumulative |
+| GET | /api/scorecard_bt | S1 backtest monthly since 2000 vs QQQ and SPY: avg gap, % months ahead, worst month (context) |
+| GET | /api/forward | forecast ledger scored (mt.predict.score_ledger): 90/50 band hit-rates with Wilson range, P(up) Brier vs 0.5 coin; `too_early` when n < 30 |
+| GET | /api/risk_held | mt.risk for held symbols and the portfolio (today's weights): drawdown odds, vol regime, sizing hint, tested tags; no direction |
+| GET | /api/calendar?from=&to=&sym=&imp= | BLS + FOMC events (and past SEC 8-K item 2.02 earnings dates for a stock sym; next date inferred). mt has no earnings calendar |
+| GET/POST | /api/journal | decision journal via mt/app/journal.py (`ok:false "journal module missing"` if absent); POST needs X-Mosaic: 1, body {kind,text,sym,model,tags,link} |
+
+Views: 7 Scorecard, 8 Journal (G S, G J). The Lab runs robustness (200 paths) automatically after each backtest; buttons re-run 500 / 2000.
+
 ### Backtest `data`
 ```
 {model:{id,name}, sym, window:{first,last,bars}, params:{cost_bps, cash, margin_rate, cap, lag:1, split:0.6},

@@ -457,6 +457,10 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
     yrs_arr = dts.astype("datetime64[Y]").astype(int) + 1970
     yearly = [{"year": int(y), "strat_pct": float((np.prod(1 + S[yrs_arr == y]) - 1) * 100),
                "bench_pct": float((np.prod(1 + R[yrs_arr == y]) - 1) * 100)} for y in np.unique(yrs_arr)]
+    mk = dts.astype("datetime64[M]")
+    mths = np.unique(mk)
+    monthly = {"months": [str(x) for x in mths], "strat_pct": [_r((np.prod(1 + S[mk == x]) - 1) * 100, 3) for x in mths],
+               "bench_pct": [_r((np.prod(1 + R[mk == x]) - 1) * 100, 3) for x in mths]}
     ix = _thin(len(eq))
     sd = [P._dstr(x) for x in sdates[ix]]
     L = lambda a: [_r(v, 5) for v in np.asarray(a)[ix]]  # noqa: E731
@@ -467,7 +471,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
                       "drawdown": L(np.asarray(dd) * 100), "bench_drawdown": L(np.asarray(bdd) * 100), "exposure": L(expo)},
            "split_date": P._dstr(dts[k]),
            "stats": {"develop": dev, "unseen": uns, "full": full},
-           "after_tax": at, "verdict": verdict, "verdict_reason": reason, "p_value": p,
+           "monthly": monthly, "after_tax": at, "verdict": verdict, "verdict_reason": reason, "p_value": p,
            "power": {"unseen_decisions": unseen_dec, "min_needed": MIN_UNSEEN_DECISIONS},
            "trials": {"n": ntr, "p_bonferroni": mult["p_bonferroni"]},
            "leak_check": leak, "yearly": yearly, "warnings": warns,

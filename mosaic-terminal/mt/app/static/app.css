@@ -360,3 +360,28 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .rec .cell .lbl { color: var(--text); }
 .cmp-note { font: 12px/18px var(--ui); color: var(--muted); margin-top: 8px; }
 @media (max-width: 1260px) { .s1hero { font-size: clamp(52px, 6vw, 72px); } }
+
+/* ---------- v4: lots, calendar, scorecard, journal ---------- */
+.lots th, .lots td { font-size: 11px; } .lots td.num .dim { font-size: 10px; }
+.calstrip { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 2px 0 4px; font: 12px/18px var(--ui); color: var(--muted); }
+.calstrip .ce b { font: 500 11px var(--mono); color: var(--text); margin-right: 4px; }
+.calstrip .ce.high { color: var(--text); }
+.jform { display: flex; flex-direction: column; gap: 10px; }
+.jrow { display: flex; gap: 10px; align-items: flex-end; }
+.jform .fld { display: flex; flex-direction: column; gap: 3px; }
+.jform textarea.in { width: 100%; white-space: pre-wrap; }
+.jform select.in, .vtools select.in, #vtools select.in { padding: 0 6px; }
+.jlist { list-style: none; margin: 0; padding: 0; }
+.jlist li { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.jmeta { display: flex; gap: 14px; align-items: baseline; font: 11px/16px var(--ui); color: var(--dim); }
+.jmeta .num { font: 11px var(--mono); color: var(--muted); }
+.jmeta .jk { color: var(--text); font-weight: 600; }
+.jmeta .jm { color: var(--model); font-family: var(--mono); }
+.jmeta .jau { margin-left: auto; }
+.jmeta .sym { font: 600 11px var(--mono); color: var(--text); }
+.jtx { margin-top: 3px; font: 13px/19px var(--ui); color: var(--text); white-space: pre-wrap; max-width: 78ch; }
+.jtg { margin-top: 2px; font: 11px var(--ui); }
+.lots th, .lots td { padding: 0 5px; } .lots td:first-child, .lots th:first-child { padding-left: 0; } .lots td.num { font-size: 11px; }
+.schero { font-size: clamp(48px, 5vw, 72px); margin-left: -2px; }
+@media (max-height: 780px) { #nav { gap: 0; } #nav a { padding: 4px 0; } .wordmark { font-size: 17px; margin-bottom: 8px; } .rail { padding-top: 12px; } }
+.lots td:last-child { white-space: nowrap; font-size: 10.5px; }

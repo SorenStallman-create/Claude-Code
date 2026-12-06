@@ -134,6 +134,14 @@ export class Chart {
       c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(239,231,214,0.4)'; c.beginPath(); c.moveTo(x, this.pt); c.lineTo(x, this.pt + this.ph); c.stroke(); c.restore();
       if (m.label) { c.fillStyle = COL.text; c.textAlign = m.align === 'left' ? 'right' : 'left'; c.fillText(m.label, x + (m.align === 'left' ? -6 : 6), this.pt + 8); }
     }
+    // axis marks: calendar events (triangle = macro, diamond = earnings), hover for the label
+    for (const m of o.axisMarks || []) {
+      if (m.x < this.x0 || m.x > this.x1) continue;
+      const x = Math.round(this.X(m.x)) + 0.5, y = this.pt + this.ph - 1;
+      c.beginPath();
+      if (m.kind === 'earnings') { c.moveTo(x, y - 8); c.lineTo(x + 4, y - 4); c.lineTo(x, y); c.lineTo(x - 4, y - 4); c.closePath(); c.strokeStyle = COL.text; c.lineWidth = 1.25; c.stroke(); }
+      else { c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x, y - 7); c.closePath(); c.fillStyle = 'rgba(239,231,214,0.75)'; c.fill(); }
+    }
     c.restore();
     // last tags
     for (const s of d.series) if (s.tag) {
@@ -183,11 +191,13 @@ export class Chart {
     if (!this.data) return;
     const r = this.cv.getBoundingClientRect(), px = e.clientX - r.left;
     if (px < this.pl || px > this.pl + this.pw) return this.setHover(null, true);
+    const py = e.clientY - r.top;
+    this.mk = py >= this.pt + this.ph - 16 ? (this.o.axisMarks || []).find((m) => Math.abs(this.X(m.x) - px) <= 5) || null : null;
     const xv = this.x0 + ((px - this.pl) / this.pw) * (this.x1 - this.x0);
     this.setHover(this.nearest(xv), true, e);
   }
   setHover(i, broadcast, e) {
-    this.hover = i; this.ev = e || null;
+    this.hover = i; this.ev = e || null; if (i == null) this.mk = null;
     this.draw(); this.placeTip();
     if (broadcast && this.o.group) for (const ch of groups.get(this.o.group)) if (ch !== this) { ch.hover = i == null ? null : ch.nearest(this.data.x[i]); ch.ev = null; ch.draw(); ch.placeTip(); }
   }
@@ -217,7 +227,7 @@ export class Chart {
   placeTip() {
     const t = this.tip;
     if (this.hover == null || !this.ev || !this.o.tooltip) { t.hidden = true; return; }
-    t.innerHTML = this.o.tooltip(this.hover, this); t.hidden = false;
+    t.innerHTML = this.mk ? this.mk.tip : this.o.tooltip(this.hover, this); t.hidden = false;
     const r = this.host.getBoundingClientRect(), x = this.ev.clientX - r.left, y = this.ev.clientY - r.top;
     const tw = t.offsetWidth, th = t.offsetHeight;
     let left = x + 16; if (left + tw > this.w - 4) left = x - tw - 16;

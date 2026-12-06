@@ -16,7 +16,7 @@ from mt import __version__
 from mt import predict as P
 from mt.core import MTError
 
-from . import lab
+from . import lab, tracker
 
 STATIC = Path(__file__).resolve().parent / "static"
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -88,21 +88,199 @@ def ep_s1(q):
     return cached(("s1",), go)
 
 
-def ep_positions(q):
+def _holdings():
+    """-> (raw holdings for positions_view, origin, lots). Lots come from the file's "lots" or one lot per ticker; S1 default without a file."""
+    from mt import mosaic, positions as pos
+    raw = mosaic.load_holdings()
+    origin = str(mosaic.HOLDINGS_FILE) if raw is not None else None
+    if raw is None:
+        raw, origin = dict(pos.S1_DEFAULT), "s1-default"
+    return tracker.positions_input(raw), origin, tracker.lots_from_holdings(raw)
+
+
+def _pos_inputs():
     from mt import market, mosaic, positions as pos
+    raw, origin, lots = _holdings()
+    s1 = dict(mosaic.compute_s1(False))
+    s1.pop("_closes", None)
+    syms = sorted({"QQQ", "SPY"} | set(pos._parse(raw)[0]) | {x["sym"] for x in lots})
+    quotes = market.quotes(syms)
+    bars_map = {s: market.bars(s, "1y", "1d", ttl=30)[1] for s in syms}
+    return raw, origin, lots, s1, quotes, bars_map
+
+
+def ep_positions(q):
+    from mt import positions as pos
 
     def go():
-        raw = mosaic.load_holdings()
-        origin = str(mosaic.HOLDINGS_FILE) if raw is not None else None
-        if raw is None:
-            raw, origin = dict(pos.S1_DEFAULT), "s1-default"
-        s1 = dict(mosaic.compute_s1(False))
-        s1.pop("_closes", None)
-        syms = sorted({"QQQ", "SPY"} | set(pos._parse(raw)[0]))
-        quotes = market.quotes(syms)
-        bars_map = {s: market.bars(s, "1y", "1d", ttl=30)[1] for s in syms}
-        return pos.positions_view(raw, quotes, bars_map, s1, origin=origin)
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        out = pos.positions_view(raw, quotes, bars_map, s1, origin=origin)
+        qm = pos._quote_map(quotes)
+        px = {k: v.get("price") for k, v in qm.items()}
+        out["lots"] = tracker.lots_view(lots, px)
+        return out
     return cached(("pos",), go)
+
+
+def ep_scorecard(q):
+    """Live record since entry, month by month: position vs SPY (ES) vs QQQ (NQ)."""
+    import datetime as dt
+    from mt import positions as pos
+
+    def go():
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        shares, cost, _, entry = pos._parse(raw)
+        entry = dt.date.fromisoformat(entry or pos.DEFAULT_ENTRY)
+        tc = sum(cost.values()) if cost and all(s in cost for s in shares) else None
+        out = tracker.live_scorecard(shares, tc, bars_map, entry)
+        out["source"] = "Yahoo Finance adjusted daily closes; position = current lots replayed from the entry open (cost basis)"
+        out["as_of"] = (out.get("summary") or {}).get("through")
+        return out
+    return cached(("score",), go)
+
+
+def ep_scorecard_bt(q):
+    """S1 backtest by month since 2000 (context only, not a forecast): vs QQQ and vs SPY."""
+    def go():
+        r = lab.run("s1", "QQQ", 2000, 5.0, "tbill", tax=False, record=False)
+        m = r["monthly"]
+        try:
+            spy = lab.load_data("SPY", "zero")[0]
+            spy_m = tracker.monthly_returns(spy, m["months"])
+        except MTError as e:
+            spy_m = [None] * len(m["months"])
+            r["warnings"].append(f"SPY history unavailable: {e}")
+        st = tracker.backtest_monthly_stats(m["months"], m["strat_pct"], m["bench_pct"], spy_m)
+        return {"since": m["months"][0], "n_months": len(m["months"]), "stats": st, "months": m["months"],
+                "s1_pct": m["strat_pct"], "qqq_pct": m["bench_pct"], "spy_pct": spy_m,
+                "warnings": [w for w in r["warnings"] if "SYNTHETIC" in w or "SPY" in w] + ["backtest, after costs, pre-tax; synthetic QLD before its first real bar"],
+                "source": r["source"], "as_of": r["as_of"]}
+    return cached(("score_bt",), go, 6 * 3600)
+
+
+def ep_forward(q):
+    def go():
+        entries = P.read_ledger()
+        series = {}
+        for s in sorted({e["symbol"] for e in entries}):
+            try:
+                series[s] = P.load_series(s)
+            except MTError:
+                pass
+        out = tracker.forward_record(entries, series)
+        out["source"] = f"forecast ledger {P.ledger_path()} scored against settled Yahoo closes"
+        out["as_of"] = out.get("last_as_of")
+        return out
+    return cached(("fwd",), go, 300)
+
+
+def ep_risk_held(q):
+    """Risk, not direction, for held symbols and the portfolio at today's weights."""
+    from mt import risk
+
+    def go():
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        from mt import positions as pos
+        shares = pos._parse(raw)[0]
+        qm = pos._quote_map(quotes)
+        series, values, rows, warns = {}, {}, [], []
+        for s, sh in shares.items():
+            px = (qm.get(s) or {}).get("price")
+            try:
+                series[s] = P.load_series(s)
+                values[s] = sh * (px if px is not None else float(series[s]["close"][-1]))
+            except MTError as e:
+                rows.append({"label": s, "symbol": s, "error": str(e)})
+        order = sorted(series, key=lambda s: -values[s])
+        for s in order:
+            try:
+                rows.append(tracker.held_risk_row(s, P._py(risk.risk_report(s, d=series[s]))))
+            except MTError as e:
+                rows.append({"label": s, "symbol": s, "error": str(e)})
+        if order:
+            try:
+                ps = tracker.portfolio_series(series, values)
+                row = tracker.held_risk_row("Portfolio", P._py(risk.risk_report("PORTFOLIO", d=ps)))
+                row["note"] = ps["warnings"][0]
+                rows.insert(0, row)
+            except MTError as e:
+                rows.insert(0, {"label": "Portfolio", "symbol": "PORTFOLIO", "error": str(e)})
+        return {"rows": rows, "direction": risk.DIRECTION, "record": risk.record_string(), "warnings": warns,
+                "source": "mt.risk (tested labels shown) on Yahoo adjusted closes", "as_of": max((r.get("as_of") or "" for r in rows), default=None) or None}
+    return cached(("risk_held",), go, 300)
+
+
+def ep_calendar(q):
+    import datetime as dt
+    from mt import macro
+    today = dt.date.today()
+    frm = dt.date.fromisoformat(q.get("from") or today.isoformat())
+    to = dt.date.fromisoformat(q.get("to") or (today + dt.timedelta(days=14)).isoformat())
+    imp = q.get("imp", "medium")
+    if imp not in macro.LEVEL:
+        raise MTError("imp must be low, medium or high")
+    sym = (q.get("sym") or "").upper()
+
+    def go():
+        warns, ics, fed, earn, est = [], [], [], [], None
+        try:
+            ics = macro.parse_ics(macro.get(macro.BLS_ICS, ttl=21600, headers=macro.BLS_UA))
+        except MTError as e:
+            warns.append(f"BLS calendar unavailable: {e}")
+        try:
+            fed = macro.parse_fed_calendar(macro.get(macro.FED_CAL, ttl=21600))
+        except (MTError, ValueError, KeyError) as e:
+            warns.append(f"Fed calendar unavailable: {e}")
+        if ics:
+            last = max(e["date"] for e in ics)
+            if to.isoformat() > last:
+                warns.append(f"BLS schedule published only through {last}; later dates are missing, not empty")
+        earn_note = "earnings: pass sym for a stock; mt has no earnings calendar, only past dates from SEC 8-K item 2.02 filings"
+        if sym:
+            try:
+                from mt import read, sec
+                _, fl = sec._filings(sym, form="8-K", n=60)
+                earn = sorted({x["date"] for x in fl if "2.02" in (x.get("items") or "")})
+                e = read.next_earnings_estimate(earn, today) if earn else None
+                est = e["estimate"] if e else None
+                earn_note = f"{sym}: past earnings from SEC 8-K item 2.02; the next date is inferred from filing cadence" if earn else f"{sym}: no earnings filings found (ETF or non-filer)"
+            except MTError:
+                earn_note = f"{sym}: no earnings filings found (ETF or non-filer), so no earnings markers"
+            except Exception as e:  # noqa: BLE001
+                earn_note = f"{sym}: earnings dates unavailable ({type(e).__name__})"
+        ev = tracker.calendar_events(frm, to, ics, fed, earn, est, imp)
+        return {"from": frm.isoformat(), "to": to.isoformat(), "events": ev, "warnings": warns, "earnings_note": earn_note,
+                "source": "BLS release schedule (ICS), Federal Reserve calendar, SEC EDGAR", "as_of": today.isoformat()}
+    return cached(("cal", frm, to, imp, sym), go, 1800)
+
+
+def _journal():
+    try:
+        from . import journal
+    except ImportError:
+        raise MTError("journal module missing")
+    return journal
+
+
+def ep_journal(q):
+    j = _journal()
+    limit = max(1, min(int(q.get("limit", 100)), 500))
+    rows = j.list(limit=limit, kind=q.get("kind") or None, sym=(q.get("sym") or "").upper() or None)
+    return {"entries": rows, "n": len(rows), "source": "decision journal (local file)", "as_of": None}
+
+
+def post_journal(body):
+    j = _journal()
+    kind, text = str(body.get("kind", "note")), str(body.get("text", "")).strip()
+    if kind not in ("note", "decision", "trade", "review"):
+        raise MTError("kind must be note, decision, trade or review")
+    if not text:
+        raise MTError("text required")
+    tags = body.get("tags")
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",") if t.strip()]
+    sym = str(body.get("sym") or "").strip().upper() or None
+    return j.add(kind, text, sym=sym, model=body.get("model") or None, tags=tags or None, link=body.get("link") or None)
 
 
 def ep_forecast(q):
@@ -176,7 +354,9 @@ def ep_robust(q):
 
 GET_ROUTES = {"/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
-              "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust}
+              "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
+              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
+              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/journal": ep_journal}
 
 
 def envelope(data):
@@ -274,10 +454,12 @@ class Handler(BaseHTTPRequestHandler):
             if n > 1_000_000:
                 return self._err("body too large", 413)
             raw = self.rfile.read(n) if n else b""
-            if u.path != "/api/models":
+            if u.path not in ("/api/models", "/api/journal"):
                 return self._err("unknown endpoint", 404)
             try:
                 body = json.loads(raw.decode("utf-8") or "{}")
+                if u.path == "/api/journal":
+                    return self._json(envelope(post_journal(body)))
                 name, code = str(body.get("name", "")).strip(), body.get("code")
                 if not name or not isinstance(code, str) or not code.strip():
                     raise MTError("body must be {name, code}")
