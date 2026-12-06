@@ -15,6 +15,8 @@
 /* THEMES: every colour is a custom property. Default theme = the :root block (keep in step with DEFAULT_THEME in theme.js).
    *-rgb are comma triplets so alpha can be applied as rgba(var(--text-rgb), .1). */
 :root {
+  /* tessera heatmap: clean pastels, never mixed toward the dark ground (no browns). Up = sky blue, down = peach (CVD-safe pair; tiles also carry ▲/▼ and signs). */
+  --tile-up-lo: #D6ECFF; --tile-up-hi: #8EC9FF; --tile-dn-lo: #FFE2D2; --tile-dn-hi: #FFAE80; --tile-none: #DCD3FF; --tile-ink: #16121E;
   --ease: cubic-bezier(.2,.8,.2,1);
   --ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -115,7 +117,7 @@ main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-w
 .tess .tile { cursor: pointer; }
 .tess .tile:focus-visible { outline: none; }
 .tess .tile:hover .edge, .tess .tile:focus-visible .edge { stroke: var(--text); stroke-width: 1.5; }
-.tess .tile text { pointer-events: none; fill: var(--text); }
+.tess .tile text { pointer-events: none; fill: var(--tile-ink); paint-order: stroke; stroke: rgba(255,255,255,.6); stroke-width: 3px; stroke-linejoin: round; }
 .tess .tile .tsym { font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; }
 .tw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .tw .wchip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 4px 0 7px; border: 1px solid var(--hair); background: none; color: var(--muted); font: 600 11px/1 var(--mono); cursor: pointer; }

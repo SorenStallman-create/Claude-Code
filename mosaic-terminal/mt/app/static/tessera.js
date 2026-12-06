@@ -46,18 +46,18 @@ export function renderTessera(host, items, opts = {}) {
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
   tiles.forEach(({ poly, it }) => {
     const g = add(svg, 'g', { class: 'tile', tabindex: 0, role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Open chart` });
-    const base = it.c == null ? panel : it.c >= 0 ? css('gain') : css('loss'), t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 7) ** 0.7;
+    const [lo, hi] = it.c == null ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
     const n = Math.max(3, Math.min(14, Math.round(area(poly) / 9000)));
     split(poly, Array.from({ length: n }, () => ({ w: 0.35 + rnd() * 1.3 }))).forEach(({ poly: p }) => {
       const j = (rnd() - 0.5) * 0.34;
-      add(g, 'path', { d: d(p), fill: mix(panel, mix(base, ground, 0.5), Math.max(0.05, Math.min(1, 0.14 + 0.78 * t + j * 1.5))), stroke: ground, 'stroke-width': 2.4, 'stroke-linejoin': 'miter' });
+      add(g, 'path', { d: d(p), fill: mix(lo, hi, Math.max(0, Math.min(1, 0.15 + 0.85 * t + j))), stroke: ground, 'stroke-width': 1.6, 'stroke-linejoin': 'miter' });
     });
     add(g, 'path', { class: 'edge', d: d(poly), fill: 'none', stroke: ground, 'stroke-width': 5 });
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
     const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
     const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.max(10, Math.min(big ? 24 : 14, (ew * 0.85) / (it.sym.length * 0.85)));
     if (ew > 40 && bh > 28) {
-      const lines = [[it.sym, fs, 'tsym'], ...(bh > 44 && ew > 62 ? [[it.c == null ? '—' : (it.c >= 0 ? '▲ +' : '▼ ') + Math.abs(it.c).toFixed(2) + '%', big ? 13 : 11, '']] : []), ...(bh > 70 && big ? [[num(it.p, 2), 11, '']] : [])];
+      const lines = [[it.sym, fs, 'tsym'], ...(bh > 44 && ew > 62 ? [[it.c == null ? '—' : (it.c >= 0 ? '▲ +' : '▼ −') + Math.abs(it.c).toFixed(2) + '%', big ? 13 : 11, '']] : []), ...(bh > 70 && big ? [[num(it.p, 2), 11, '']] : [])];
       const tot = lines.reduce((s, l) => s + l[1] * 1.25, 0); let y = cy - tot / 2;
       lines.forEach(([tx, size, c]) => { y += size * 1.1; add(g, 'text', { x: cx, y, 'text-anchor': 'middle', 'font-size': size, class: c, 'font-family': c ? '' : 'Geist Mono, monospace' }, tx); y += size * 0.15; });
     }
