@@ -127,7 +127,10 @@ def open_window(url, storage_path=None):
     try:
         win = wv.create_window(APP_NAME, url, width=1440, height=900, min_size=(1100, 700), background_color=BG)
         if os.name == "nt":
-            win.events.shown += lambda: _win_icon_and_dark(win)
+            try:                                   # cosmetic only: never let icon/dark-title hookup stop the window
+                win.events.shown += lambda: _win_icon_and_dark(win)
+            except Exception:
+                pass
         start = (lambda: _mac_dock_and_dark()) if sys.platform == "darwin" else None
         kw = {"private_mode": False}
         if storage_path:
