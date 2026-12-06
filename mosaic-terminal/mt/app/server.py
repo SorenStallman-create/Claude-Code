@@ -73,7 +73,8 @@ def ep_bars(q):
 
     def go():
         _, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
-        return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b]}
+        return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
+                "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min)", "as_of": b[-1]["t"].strftime("%Y-%m-%d") if b else None}
     return cached(("bars", sym, rng), go)
 
 
@@ -142,7 +143,7 @@ def ep_backtest(q):
     sym = q.get("sym") or None
     start = int(q.get("start", 2000))
     cost = float(q.get("cost_bps", 5))
-    cash = q.get("cash", "tbill")
+    cash = {"none": "zero", "off": "zero", "0": "zero", "false": "zero", "1": "tbill", "true": "tbill"}.get(q.get("cash", "tbill"), q.get("cash", "tbill"))
     tax = q.get("tax", "1") not in ("0", "false", "no")
     margin = float(q.get("margin_rate", lab.MARGIN_RATE))
     if cash not in ("tbill", "zero"):

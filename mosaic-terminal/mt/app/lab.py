@@ -408,7 +408,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
            "window": {"first": P._dstr(dts[0]), "last": P._dstr(dts[-1]), "bars": int(m)},
            "params": {"cost_bps": cost_bps, "cash": cash, "margin_rate": margin_rate, "cap": CAP, "lag": 1, "split": P.SPLIT},
            "series": {"dates": sd, "equity": L(eq), "bench": L(bq), "equity_after_tax": L(at_eq) if at_eq is not None else None,
-                      "drawdown": L(dd), "bench_drawdown": L(bdd), "exposure": L(expo)},
+                      "drawdown": L(np.asarray(dd) * 100), "bench_drawdown": L(np.asarray(bdd) * 100), "exposure": L(expo)},
            "split_date": P._dstr(dts[k]),
            "stats": {"develop": dev, "unseen": uns, "full": full},
            "after_tax": at, "verdict": verdict, "verdict_reason": reason, "p_value": p,

@@ -135,18 +135,17 @@ function loadS1() {
             ${d.provisional ? html`<span class="badge warn" title="The rule decides on the month-end close; this month is not closed yet">! Provisional ${d.provisional_month || ''}</span>` : html`<span class="badge">Confirmed</span>`}
             ${d.asif_differs ? html`<span class="badge warn">! As-if ${d.state_asif}</span>` : ''}
           </div>
-          <div class="kv" style="flex:1;min-width:360px">
+          <div class="kv s1kv" style="flex:1;min-width:360px">
             <div class="lbl">QQQ ${d.bar_state === 'final' ? 'close' : 'live'}</div><div class="v">${num(L.close, 2)} <span class="sub">${d.bar_state || ''} · ${fmtDate(d.as_of)}</span></div>
             <div class="lbl">Exit line</div><div class="v">${num(L.exit_line, 2)} <span class="sub">12M high ${num(L.hi12, 2)} · dd ${pct(L.dd_pct, 2)}</span></div>
             <div class="lbl">Distance to exit</div><div class="v">${deltaPct(L.exit_margin_pct, 2)} <span class="sub">above line · needs ${pct(L.drop_to_exit_pct, 2)} · ${usd(L.close - L.exit_line, 2)}/sh</span></div>
             <div class="lbl">Re-entry line</div><div class="v">${num(L.reentry_line, 2)} <span class="sub">${pct(L.reentry_margin_pct, 2, { sign: true })} vs close · needs ${pct(L.rise_to_reentry_pct, 2, { sign: true })}</span></div>
-            <div class="lbl">Next check</div><div class="v">${nc.weekday || ''} ${fmtDate(nc.date)} <span class="sub">after ${nc.after_et || '—'} ET · ${nc.calendar_days ?? '—'}d / ${nc.sessions ?? '—'} sessions${nc.due_now ? ' · DUE NOW' : ''}</span></div>
-            <div class="lbl">Fill</div><div class="v">${nc.fill_weekday || ''} ${fmtDate(nc.fill_date)} <span class="sub">at ${nc.fill_at || '—'}</span></div>
+            <div class="lbl">Next check</div><div class="v">${nc.weekday || ''} ${fmtDate(nc.date)} <span class="sub">after ${nc.after_et || '—'} ET · ${nc.calendar_days ?? '—'}d · fill ${nc.fill_weekday || ''} ${fmtDate(nc.fill_date)} ${nc.fill_at || ''}${nc.due_now ? ' · DUE NOW' : ''}</span></div>
             <div class="lbl">Target weights</div><div class="v">${Object.entries(tw).map(([k, w]) => html`<span>${k === 'TBILL' ? 'T-BILL' : k} ${num(w * 100, 0)}%</span>`)}</div>
-            <div class="lbl">Data check</div><div class="v"><span class="badge ${dcCls}">${dc.status || '—'}</span><span class="sub" title="${dc.message || ''}" >${((dc.message || '').replace(/^DATA CHECK \w+:\s*/, '').split(' agree')[0] + (dc.message ? ' agree' : '')).slice(0, 90)}</span></div>
+            <div class="lbl">Data check</div><div class="v"><span class="badge ${dcCls}">${dc.status || '—'}</span><span class="sub" title="${dc.message || ''}" >${((dc.message || '').replace(/^DATA CHECK \w+:\s*/, '').split(' agree')[0].replace(/close\(s\) on .*$/, '') + (dc.message ? 'closes agree' : '')).slice(0, 60)}</span></div>
           </div>
         </div>
-        <div class="gauge" style="margin:44px 12px 28px" aria-label="Price relative to exit and re-entry lines">
+        <div class="gauge" style="margin:32px 12px 18px" aria-label="Price relative to exit and re-entry lines">
           <div class="track"></div><div class="safe" style="left:${P(L.exit_line)}%;width:${Math.max(0, P(L.close) - P(L.exit_line))}%"></div>
           ${mk(L.exit_line, 'Exit')}${mk(L.reentry_line, 'Re-entry')}${mk(L.hi12, '12M high')}${mk(L.close, 'QQQ', 'px')}
         </div>
@@ -415,13 +414,17 @@ function renderResult(env, m) {
   const ycol = (rows) => html`<div><div class="yr yh"><span>Year</span><span>Strat</span><span>Bench</span><span>Diff</span></div>${rows.map((y) => html`<div class="yr"><span>${y.year}</span><span>${signed(y.strat_pct, 1)}</span><span class="muted">${num(y.bench_pct, 1)}</span><span>${signed(y.strat_pct - y.bench_pct, 1)}</span></div>`)}</div>`;
   res.innerHTML = html`
     <section class="panel"><div class="vhero"><span class="badge lg ${vc}">${v}</span>${leakBad ? html`<span class="badge lg leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
-      <div class="eng">${d.model?.name || m.name} · ${d.sym} · ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)} · ${int(d.window?.bars)} bars · lag ${p.lag ?? 1} · cost ${p.cost_bps} bps · cash ${p.cash === 'tbill' ? 'T-bill' : 'zero'} · margin ${pct((p.margin_rate ?? 0) * 100, 1)} above 1× · cap ${p.cap}× · split ${fmtDate(d.split_date)}</div></div>
+      <div class="eng">${d.model?.name || m.name} · ${d.sym} · ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)} · ${int(d.window?.bars)} bars · cost ${p.cost_bps} bps · cash ${p.cash === 'tbill' ? 'T-bill' : 'zero'} · margin ${pct((p.margin_rate ?? 0) * 100, 1)} above 1× · split ${fmtDate(d.split_date)}</div></div>
       <div class="src">Only PASS supports calling a model predictive. Unseen-period numbers decide the verdict.</div></section>
+    <section class="panel"><div class="ph"><span class="lbl">Equity · log scale</span><span class="meta">start = 1.00×</span></div><div class="pb" style="padding-bottom:4px">
+      <div class="legend" id="lg-eq" style="margin-bottom:4px"></div>
+      <div id="c-eq" style="height:270px"></div><div class="lbl" style="margin:8px 0 2px">Drawdown</div><div id="c-dd" style="height:90px"></div><div class="lbl" style="margin:8px 0 2px">Exposure</div><div id="c-ex" style="height:64px"></div></div>
+      <div class="src">${srcLine(env)}</div></section>
     <div class="statgrid">
       <section class="panel"><div class="ph"><span class="lbl">Performance</span><span class="meta">unseen first</span></div><div class="pb flush"><table class="tbl"><thead><tr><th></th><th class="hlcol">Unseen<br><span class="dim">${fmtDate(d.split_date).slice(0, 4)}–${fmtDate(d.window?.last).slice(0, 4)}</span></th><th>Develop<br><span class="dim">${fmtDate(d.window?.first).slice(0, 4)}–${fmtDate(d.split_date).slice(0, 4)}</span></th><th>Full</th></tr></thead>
       <tbody>${STAT.map(([l, k, dp, kind]) => html`<tr><td>${l}</td><td class="num hlcol">${cell(un, k, dp, kind)}</td><td class="num">${cell(st.develop, k, dp, kind)}</td><td class="num">${cell(st.full, k, dp, kind)}</td></tr>`)}</tbody></table></div><div class="src">window ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)}</div></section>
       <section class="panel"><div class="ph"><span class="lbl">Unseen excess vs exposure-matched</span></div><div class="pb">
-        <div class="big ${leakBad ? "flat" : cls(ex)}">${ex == null ? '—' : (ex > 0 ? '▲ +' : ex < 0 ? '▼ ' : '') + num(Math.abs(ex), 2).replace(/^/, ex < 0 ? MINUS : '')}<span style="font-size:14px;letter-spacing:0"> pt/yr</span></div>
+        <div class="big ${v === 'PASS' && !leakBad ? cls(ex) : 'neutral'}">${ex == null ? '—' : (ex > 0 ? '▲ +' : ex < 0 ? '▼ ' : '') + num(Math.abs(ex), 2).replace(/^/, ex < 0 ? MINUS : '')}<span style="font-size:14px;letter-spacing:0"> pt/yr</span></div>
         <div class="sub" style="margin:4px 0 12px">needs +1.0 pt/yr and bootstrap p &lt; 0.05</div>
         <div class="kv"><div class="lbl">p-value</div><div class="v">${num(d.p_value, 3)}</div>
         <div class="lbl">Trials</div><div class="v">${int(tr.n)} <span class="sub">runs counted in the ledger</span></div>
@@ -431,10 +434,6 @@ function renderResult(env, m) {
         ${leakBad ? html`<div style="margin-top:8px">${lc.mismatches.slice(0, 4).map((x) => html`<div class="note bad">${x.date}: full ${num(x.full, 2)} vs truncated ${num(x.truncated, 2)}</div>`)}</div>` : ''}
         <div style="margin-top:8px">${notes(d.warnings)}</div></div>
         <div class="src">${at ? at.method : 'pre-tax'}</div></section></div>
-    <section class="panel"><div class="ph"><span class="lbl">Equity · log scale</span><span class="meta">start = 1.00×</span></div><div class="pb" style="padding-bottom:4px">
-      <div class="legend" id="lg-eq" style="margin-bottom:4px"></div>
-      <div id="c-eq" style="height:250px"></div><div class="lbl" style="margin:8px 0 2px">Drawdown</div><div id="c-dd" style="height:100px"></div><div class="lbl" style="margin:8px 0 2px">Exposure</div><div id="c-ex" style="height:76px"></div></div>
-      <div class="src">${srcLine(env)}</div></section>
     <section class="panel"><div class="ph"><span class="lbl">Yearly returns</span><span class="meta">% · diff in pt</span></div><div class="pb flush"><div class="yearly">${ycol(ys.slice(0, per))}${ycol(ys.slice(per, 2 * per))}${ycol(ys.slice(2 * per))}</div></div><div class="src">calendar years in the tested window</div></section>`;
   // charts
   const s = d.series, x = toMs(s.dates), g = 'lab', splitMs = Date.parse(d.split_date + 'T00:00:00Z'), reg = [{ x0: splitMs, x1: x[x.length - 1], color: 'rgba(255,255,255,0.03)' }];
