@@ -27,7 +27,7 @@ import datetime as dt
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutTimeout
 from pathlib import Path
 
-from . import chartkit, market, mosaic, term
+from . import chartkit, heatkit, market, mosaic, term
 from .core import MTError, color_enabled, fmt_num
 
 try:
@@ -2430,6 +2430,37 @@ def b_chart(F, w, ctx):
     return lines
 
 
+def b_heat(F, w, ctx):
+    """HEAT: tile map of 1D % for the watchlist. Colour steps by |1D|/3%; mono -> sign only."""
+    rows = [r for r in quote_rows(F["markets"]) if isnum(r.get("change_pct"))]
+    if not rows:
+        return [tx("n/a", "muted")]
+    tw, per = heatkit.tile_geometry(w, len(rows))
+    out = []
+    for i in range(0, len(rows), per):
+        l1, l2 = [], []
+        for r in rows[i:i + per]:
+            x = r.get("change_pct")
+            a, b = heatkit.tile_text(r["symbol"], x, tw)
+            k = heatkit.intensity(x, 3.0)
+            if TH.color and k:
+                bg = lerp_hex(TH.hex("bg"), TH.hex("up" if x > 0 else "down"), 0.12 + 0.16 * k)
+                fg = "#101010" if _lum(bg) > 0.5 else TH.hex("text")
+                st = f"{fg} on {bg}"
+            else:
+                st = ""
+            l1.append(Text(a, style="bold " + st if st else "bold", no_wrap=True))
+            l2.append(Text(b, style=st, no_wrap=True))
+        for ls in (l1, l2):
+            ln = Text(no_wrap=True, overflow="crop")
+            for j, c in enumerate(ls):
+                ln.append_text(c)
+                if j < len(ls) - 1:
+                    ln.append(" ")
+            out.append(ln)
+    return out
+
+
 def b_tape(F, w, ctx):
     d = F["markets"]
     want = ("QQQ", "QLD", "SPY", "^VIX")
@@ -3472,6 +3503,7 @@ PANELS = [
     P("pos_dd", "VS QQQ / SPY", "pos", ["pos"], b_pos_dd, rows=10, warn=False, hide=3),
     P("pos_chart", "QQQ 1Y  SMA 50 / 200  S1 LINES", "pos", ["chart:QQQ:1y"], b_pos_chart, opt=["s1"], span=True, rows=11, warn="primary", hide=2),
     P("watch", lambda c: f"WATCHLIST  sort {SORTS[c.sort % len(SORTS)][0]}", "markets", ["markets"], b_watch, span=True, rows=14),
+    P("heat", "HEAT 1D", "markets", ["markets"], b_heat, span=True, rows=4, warn=False, hide=2),
     P("cmp", "3M REBASED TO 100", "markets", ["cmp:3mo"], b_cmp, span=True, rows=12, flex=(7, 24)),
     P("chart", lambda c: f"CHART {c.chart_sym}", "chart", lambda c: [f"chart:{c.chart_sym}:{c.chart_rng}"], b_chart, opt=["markets", "s1"], span=True, rows=24),
     P("curve", "YIELD CURVE", "macro", ["rates"], b_curve, rows=12),
