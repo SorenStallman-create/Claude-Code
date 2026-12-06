@@ -119,3 +119,65 @@ def save_all(out):
 if __name__ == "__main__":
     import os
     save_all("/mnt/project-files/mosaic-app/icons" if os.path.isdir("/mnt/project-files/mosaic-app") else "icon-concepts")
+
+
+# ---- round 2: heavy single-shape marks (one solid, minimal cuts) on deep purple ----
+DEEP = (34, 16, 84)
+VIVID, WHITE = (150, 98, 255, 255), (255, 255, 255, 255)
+
+
+def _base():
+    img = vgrad((46, 22, 108), (26, 12, 66)); return img, ImageDraw.Draw(img)
+
+
+def _poly(d, pts, fill):
+    d.polygon([P(p) for p in pts], fill=fill)
+
+
+def concept_d():  # two heavy arches = an "m", one slot each
+    img, d = _base(); bg = DEEP + (255,)
+    for x0 in (120, 424):
+        d.rounded_rectangle([x0 * K, 200 * K, (x0 + 280) * K, 660 * K], radius=140 * K, fill=VIVID)
+        d.rectangle([x0 * K, 520 * K, (x0 + 280) * K, 660 * K], fill=VIVID)
+        d.rounded_rectangle([(x0 + 72) * K, 340 * K, (x0 + 208) * K, 700 * K], radius=68 * K, fill=bg)
+    d.rectangle([0, 660 * K, BODY * K, BODY * K], fill=bg)
+    return sheen(img)
+
+
+def concept_e():  # blocky M, sharp V cut
+    img, d = _base()
+    _poly(d, [(120, 650), (120, 180), (310, 180), (412, 430), (514, 180), (704, 180), (704, 650), (556, 650), (556, 400), (452, 620), (372, 620), (268, 400), (268, 650)], WHITE)
+    return img
+
+
+def concept_f():  # peaked M split by one slanted cut
+    img, d = _base(); bg = DEEP + (255,)
+    _poly(d, [(100, 650), (270, 170), (412, 450), (554, 170), (724, 650), (580, 650), (554, 470), (412, 650), (270, 470), (244, 650)], VIVID)
+    d.line([P((60, 520)), P((764, 360))], fill=bg, width=40 * K)
+    return img
+
+
+def concept_g():  # chunky rounded M, bowl-like right side
+    img, d = _base()
+    pts = [P(p) for p in [(190, 620), (190, 330), (412, 540), (634, 330), (634, 620)]]
+    d.line(pts, fill=WHITE, width=140 * K, joint="curve")
+    for p in (pts[0], pts[-1]):
+        d.ellipse([p[0] - 70 * K, p[1] - 70 * K, p[0] + 70 * K, p[1] + 70 * K], fill=WHITE)
+    d.ellipse([(634 - 98) * K, (330 - 98) * K, (634 + 98) * K, (330 + 98) * K], fill=WHITE)
+    d.ellipse([(190 - 70) * K, (330 - 70) * K, (190 + 70) * K, (330 + 70) * K], fill=WHITE)
+    return img
+
+
+def save_round2(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    names = {"d-twin-arches": concept_d, "e-blocky-v-cut": concept_e, "f-slanted-cut": concept_f, "g-chunky-rounded": concept_g}
+    imgs = {}
+    for n, f in names.items():
+        im = compose(f()); imgs[n] = im; im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (4 * 280, 330), (58, 58, 66, 255))
+    for i, im in enumerate(imgs.values()):
+        sheet.alpha_composite(im.resize((256, 256), Image.LANCZOS), (i * 280 + 12, 10))
+        for j, s in enumerate((64, 32)):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (i * 280 + 20 + j * 80, 270 - (s - 32) // 2 - 4))
+    sheet.save(out / "compare-round2-dock-sizes.png")
