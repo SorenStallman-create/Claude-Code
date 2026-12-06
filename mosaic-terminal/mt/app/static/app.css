@@ -14,7 +14,13 @@
    Geist Mono = numbers, symbols, code (tabular, slashed zero). */
 /* THEMES: every colour is a custom property. Default theme = the :root block (keep in step with DEFAULT_THEME in theme.js).
    *-rgb are comma triplets so alpha can be applied as rgba(var(--text-rgb), .1). */
-:root, [data-theme="aubergine"] {
+:root {
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --display: "Archivo", "Arial Black", system-ui, sans-serif;
+}
+[data-theme="aubergine"] {
   --bg: #150B18; --ink: #150B18; --text: #EBDDF7; --muted: #B5A2C6; --dim: #9684A8; --raised: #2B1A32; --panel: #201225;
   --text-rgb: 235,221,247; --bg-rgb: 21,11,24;
   --accent: #7432E6; --accent-hi: #8A4DF0; --focus: #EBDDF7; --sel: rgba(165,107,255,.38);
@@ -24,12 +30,8 @@
   --slab: #EBDDF7; --slab-ink: #150B18; --slab-ink-rgb: 21,11,24; --slab-muted: #5C4A6E; --slab-dim: #6E5C80; --slab-gain: #00609A; --slab-loss: #A83F00; --slab-warn: #7A6200; --slab-model: #4A1DB5;
   --scrim: rgba(10,4,12,.66); --shadow: rgba(0,0,0,.55); --scroll: #3E2A47;
   --tk-s: #C9E0A8; --tk-k: #F0B896; --tk-n: #9CD0DA;
-  --ease: cubic-bezier(.2,.8,.2,1);
-  --ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --display: "Archivo", "Arial Black", system-ui, sans-serif;
 }
-[data-theme="obsidian"] {
+:root:not([data-theme]), [data-theme="obsidian"] {
   --bg: #0C0A10; --ink: #0C0A10; --text: #EFE7D6; --muted: #A79FB4; --dim: #8A8298; --raised: #1E1825; --panel: #151119;
   --text-rgb: 239,231,214; --bg-rgb: 12,10,16;
   --accent: #6B36E8; --accent-hi: #8250F0; --focus: #EFE7D6; --sel: rgba(160,112,255,.38);
