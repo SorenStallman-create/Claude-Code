@@ -327,24 +327,56 @@ function forecastView() {
     <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}</div></div>`);
   let env0;
   const load = () => (env0 ||= api('/api/forecast?' + qs({ sym: S.sym, h: S.hz })));
-  mount('p-fan', load, (env) => {
-    const d = env.data, f = d.fan, days = [0, ...f.days];
-    const arr = (k) => [d.price, ...f[k]];
+  mount('p-fan', async () => {
+    const env = await load();
+    const [bars, pos] = await Promise.all([api('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), api('/api/positions').catch(() => null)]);
+    return { ...env, bars: bars?.data, pos: pos?.data };
+  }, (env) => {
+    const d = env.data, f = d.fan, tr = d.track_record || {}, H = d.horizon_days;
+    // holdings: QQQ forecast maps to the S1 book as QQQ weight x1 + QLD weight x2 (approximation: ignores leverage path decay); other symbols only if held
+    const P = env.pos, rows = P?.positions || [], tot = P?.totals?.value ?? rows.reduce((a, r) => a + (r.value || 0), 0);
+    let held = null;
+    if (tot > 0) {
+      if (d.symbol === 'QQQ') { const w = (k) => (rows.find((r) => r.symbol === k)?.value || 0) / tot; held = { beta: w('QQQ') + 2 * w('QLD'), base: tot, note: 'QLD counted as 2x QQQ (approximation)' }; }
+      else { const r = rows.find((x) => x.symbol === d.symbol); if (r) held = { beta: 1, base: r.value, note: d.symbol + ' position only' }; }
+    }
+    const hv = (p) => (held ? held.base * (1 + (held.beta * (p / d.price - 1))) : null);
+    const oneIn = (p) => (p > 0 ? '1 in ' + Math.max(1, Math.round(100 / p)) : '');
+    const bd = (n) => { let dt = new Date(d.as_of + 'T00:00:00Z'), k = 0; while (k < n) { dt = new Date(dt.getTime() + 864e5); const w = dt.getUTCDay(); if (w && w < 6) k++; } return dt.toISOString().slice(5, 10); };
+    const PN = Math.max(15, Math.round(H * 1.2)) + 1, past = (env.bars?.close || []).slice(-PN), pd = (env.bars?.dates || []).slice(-PN);
+    const np = past.length, scale = past.length ? d.price / past[np - 1] : 1;
+    const xs = [...Array.from({ length: np - 1 }, (_, i) => i - (np - 1)), 0, ...f.days];
+    const nul = (n) => Array(n).fill(null);
+    const arr = (k) => [...nul(np - 1), d.price, ...f[k]];
     const band = (lo, hi, a) => ({ lo: arr(lo), hi: arr(hi), color: `@model/${a}` });
-    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '@model', width: 1.25 };
-    const rowsT = [['p95', 'P95'], ['p75', 'P75'], ['p50', 'P50'], ['p25', 'P25'], ['p05', 'P05']];
+    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '@model', width: 1.5 };
+    const real = { key: 'real', label: 'REALIZED', y: [...past.map((v) => v * scale), ...nul(f.days.length)], color: '@text', width: 1.25 };
+    const q = d.quantiles, qp = d.quantiles_pct, cov = tr.coverage_90_pct;
+    const card = (lbl, big, sub) => html`<div class="fcard"><div class="lbl">${lbl}</div><div class="fbig">${raw(big)}</div><div class="sub">${sub}</div></div>`;
+    const hrow = held ? html`<div class="fhold"><div class="lbl">Your holdings, ${usd(held.base, 0)} today · ${held.note}</div><table class="tbl"><thead><tr><th>If ${d.symbol} ends in ${H} days at</th><th>Bad (5%)</th><th>Low (25%)</th><th>Median</th><th>High (75%)</th><th>Great (95%)</th></tr></thead><tbody>
+        <tr><td class="sym">${d.symbol} price</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num">${num(q[k], 2)}</td>`)}</tr>
+        <tr><td class="sym">Holdings value</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num"><b>${usd(hv(q[k]), 0)}</b></td>`)}</tr>
+        <tr><td class="sym">Change</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num">${signed(hv(q[k]) - held.base, 0, { prefix: '$' })}</td>`)}</tr></tbody></table></div>` : '';
     return {
-      html: html`<div class="herorow" style="margin-bottom:12px">
-          <div><span class="lbl">${d.symbol} · chance of finishing up in ${d.horizon_days} days</span><div class="hero-num fchero ${wipe('fc')}">${pct(d.p_up_pct, 1)}</div></div>
-          <div class="sub" style="padding-bottom:6px;flex:1;min-width:220px">history base rate ${pct(d.base_rate_up_pct, 1)} · spot ${num(d.price, 2)} · median ${deltaPct(d.quantiles_pct?.p50, 2)}</div></div>
-        <div id="fan-host" style="height:300px"></div>
-        <div class="legend" style="margin-top:8px"><span style="color:var(--model)"><i style="border-color:var(--model)"></i>Median</span><span><i style="border-color:rgba(var(--model-rgb),.6)"></i>50% band</span><span><i style="border-color:rgba(var(--model-rgb),.35)"></i>80% band</span><span><i style="border-color:rgba(var(--model-rgb),.2)"></i>90% band</span></div>
-        <div class="statement"><b>Direction: no proven edge in tested data. Bands: calibrated range, not a call.</b></div>`,
+      html: html`<div class="fcards">
+          ${card(`90% of the time, ${H} days out`, `${num(q.p05, 0)}<span class="fto"> – </span>${num(q.p95, 0)}`, html`${d.symbol} ends between these (${signed(qp.p05, 1, { suffix: '%' })} to ${signed(qp.p95, 1, { suffix: '%' })}) · by ${bd(H)}`)}
+          ${card('Half the time', `${num(q.p25, 0)}<span class="fto"> – </span>${num(q.p75, 0)}`, html`middle 50% range (${signed(qp.p25, 1, { suffix: '%' })} to ${signed(qp.p75, 1, { suffix: '%' })}) · median ${num(q.p50, 0)}`)}
+          ${card('Ends down 10% or more', pct(d.p_drop10_pct, 1), html`about ${oneIn(d.p_drop10_pct)} · touches −10% at some point ${pct(d.p_touch10_pct, 1)} (${oneIn(d.p_touch10_pct)})`)}
+          ${card('Ends up', pct(d.p_up_pct, 1), html`history base rate ${pct(d.base_rate_up_pct, 1)} · direction is <b>unproven</b>`)}
+        </div>
+        <div id="fan-host" style="height:340px;margin-top:14px"></div>
+        <div class="legend" style="margin-top:8px"><span><i style="border-color:var(--text)"></i>Realized, last ${np ? np - 1 : 0} days</span><span style="color:var(--model)"><i style="border-color:var(--model)"></i>Median</span><span><i style="border-color:rgba(var(--model-rgb),.6)"></i>50% band</span><span><i style="border-color:rgba(var(--model-rgb),.35)"></i>80% band</span><span><i style="border-color:rgba(var(--model-rgb),.18)"></i>90% band</span><span class="dim">hover any date to read the bands</span></div>
+        ${hrow}
+        <div class="statement"><b>Tested: </b>${tr.n ? html`the 90% range held ${pct(cov, 1)} of the time over ${tr.n} monthly starts since ${tr.first_origin}${cov < 87 ? html` (it should be 90%, so treat the 90% range as <b>about ${num(cov, 0)}%</b>). ` : '. '}The 50% range held ${pct(tr.coverage_50_pct, 1)}. Volatility skill ${tr.vol_skill ? 'is real' : 'is not proven'} (${signed(tr.vol_skill_pct, 0, { suffix: '%' })} vs naive).` : 'no tested record yet.'} <b>Direction: no proven edge. These are ranges, not a call.</b></div>`,
       after: () => {
-        const ch = track(new Chart($('#fan-host'), { xKind: 'num', xFmt: (x) => (x === 0 ? 'now' : '+' + x + 'd'), yFmt: (v) => v.toFixed(0), ref: d.price, padR: 52 }));
-        ch.set({ x: days, series: [med], bands: [band('p05', 'p95', 0.08), band('p10', 'p90', 0.12), band('p25', 'p75', 0.2)] }, {
-          tooltip: (i) => tipRows(i === 0 ? 'NOW' : '+' + days[i] + ' DAYS', [...rowsT.map(([k, l]) => ({ l, v: num(arr(k)[i], 2) + ' <span class="dim">' + pct((arr(k)[i] / d.price - 1) * 100, 1, { sign: true }) + '</span>' }))]),
-        });
+        const ch = track(new Chart($('#fan-host'), { xKind: 'num', xFmt: (x) => (x === 0 ? 'now' : x < 0 ? x + 'd' : '+' + x + 'd'), yFmt: (v) => v.toFixed(0), ref: d.price, padR: 52 }));
+        const tip = (i) => {
+          const x = xs[i];
+          if (x < 0) return tipRows(pd[pd.length - 1 + x] || x + 'd', [{ l: 'REALIZED', v: num(real.y[i], 2) }]);
+          const R = [['p95', 'P95'], ['p75', 'P75'], ['p50', 'P50'], ['p25', 'P25'], ['p05', 'P05']];
+          return tipRows(x === 0 ? 'NOW · ' + d.as_of : '+' + x + ' TRADING DAYS · ~' + bd(x), R.map(([k, l]) => ({ l, v: num(arr(k)[i], 2) + ' <span class="dim">' + pct((arr(k)[i] / d.price - 1) * 100, 1, { sign: true }) + '</span>' + (held ? ' <span class="dim">· ' + usd(hv(arr(k)[i]), 0) + '</span>' : '') })));
+        };
+        ch.set({ x: xs, series: [real, med], bands: [band('p05', 'p95', 0.08), band('p10', 'p90', 0.12), band('p25', 'p75', 0.2)] }, { tooltip: tip });
       },
       src: '' + (d.method || '').slice(0, 130) + ' · as of ' + d.as_of,
     };

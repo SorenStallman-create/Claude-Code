@@ -716,3 +716,12 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 [data-theme="crt"] .hero-num { font-size: min(60px, 100%); }
 [data-theme="crt"] .tess .tile .edge { stroke: #0A0700; }
 @media (prefers-reduced-motion: reduce) { [data-theme="crt"] #app::after { display: none; } }
+
+/* ---------- forecast: concrete cards ---------- */
+.fcards { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0; border-top: 1px solid var(--strong); border-bottom: 1px solid var(--hair); }
+.fcard { padding: 12px 14px 12px 0; border-right: 1px solid var(--hair); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fcard + .fcard { padding-left: 14px; } .fcard:last-child { border-right: 0; }
+.fcard .fbig { font: 600 clamp(20px, 2.1vw, 30px)/1.1 var(--mono); font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; }
+.fcard .fbig .fto { color: var(--dim); }
+.fcard .sub { font-size: 11px; line-height: 15px; color: var(--muted); }
+.fhold { margin-top: 14px; } .fhold .lbl { color: var(--text); margin-bottom: 4px; display: block; }
