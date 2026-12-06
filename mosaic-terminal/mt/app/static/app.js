@@ -14,6 +14,8 @@ const S = {
   lab: { models: [], sel: null, params: { start: 2000, cost: 5, cash: true, tax: true }, res: {} },
 };
 let disposers = [];
+const wiped = new Set(); // hero numerals wipe in once per view entry, never on data refresh
+const wipe = (id) => (wiped.has(id) ? '' : (wiped.add(id), 'wipe'));
 const V = $('#view');
 const MODS = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
 $('#kmod').textContent = MODS;
@@ -64,7 +66,7 @@ function route() {
   const view = VIEWS.includes(v) ? v : 'overview';
   if (s && ['chart', 'forecast', 'risk'].includes(view)) { S.sym = s.toUpperCase(); save('sym', S.sym); }
   S.view = view;
-  disposers.forEach((d) => d()); disposers = [];
+  disposers.forEach((d) => d()); disposers = []; wiped.clear();
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
@@ -78,11 +80,10 @@ function overview() {
   setHead('Overview', '<button class="btn" id="refresh" type="button">Refresh</button>');
   newView(html`
     <section class="panel" id="p-q"><div class="ph"><span class="lbl">Quotes</span><span class="meta" data-meta></span></div><div class="pb flush" data-body><div class="pending">Loading</div></div><div class="src" data-src>&nbsp;</div></section>
-    <div class="grid">
-      ${panel('p-s1', 'S1 state', { cls: 'c7' })}
-      ${panel('p-dd', 'Drawdown vs QQQ / SPY', { cls: 'c5' })}
-    </div>
-    ${panel('p-pos', 'Holdings', { cls: '' })}`);
+    <div class="grid two">
+      <div class="stack">${panel('p-s1', 'S1 state')}${panel('p-me', 'Month-end closes · QQQ')}</div>
+      <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}</div>
+    </div>`);
   const loadAll = () => { loadQuotes(); loadS1(); loadPos(); };
   $('#refresh').onclick = loadAll;
   loadAll();
@@ -98,11 +99,11 @@ function loadQuotes() {
       const lo = r.wk52_low, hi = r.wk52_high, pos = lo != null && hi > lo ? clamp(((r.price - lo) / (hi - lo)) * 100, 0, 100) : null;
       return html`<div class="qcell" data-sym="${r.symbol}" tabindex="0" role="button" aria-label="Open chart ${r.symbol}">
         ${S.watch.includes(r.symbol) ? html`<button class="rm" data-rm="${r.symbol}" aria-label="Remove ${r.symbol}">×</button>` : ''}
-        <div class="lbl">${r.symbol}${r.stale ? html` <span class="warn">! STALE</span>` : ''}</div>
+        <div class="lbl"><span>${r.symbol}${r.stale ? html` <span class="warn">! STALE</span>` : ''}</span><span>52W ${pct(r.pct_from_52w_high, 1)}</span></div>
         <div class="px">${num(r.price, 2)}</div>
         <div class="ch">${deltaPct(r.change_pct, 2)} <span class="dim">${num(r.change, 2, { sign: true })}</span></div>
         <div class="range52" title="52-week range ${num(lo, 2)} to ${num(hi, 2)}">${pos == null ? '' : html`<i style="left:calc(${pos}% - 1px)"></i>`}</div>
-        <div class="lbl" style="font-size:10px">52W ${pct(r.pct_from_52w_high, 1)} from high</div></div>`;
+</div>`;
     };
     const missing = syms.filter((s) => !rows.find((r) => r.symbol === s));
     return {
@@ -123,52 +124,64 @@ function loadS1() {
   return mount('p-s1', () => api('/api/s1'), (env) => {
     const d = env.data, L = d.levels || {}, nc = d.next_check || {}, dc = d.data_check || {}, tw = d.target_weights || {};
     const lo = Math.min(L.exit_line, L.close) * 0.965, hi = Math.max(L.hi12, L.reentry_line, L.close) * 1.025, P = (v) => clamp(((v - lo) / (hi - lo)) * 100, 0, 100);
-    const mk = (v, lab, c = '') => html`<div class="mk ${c}" style="left:${P(v)}%"><span><b>${lab}</b>${num(v, 2)}</span></div>`;
+    const mk = (v, lab, c) => html`<div class="m ${c}" style="left:${P(v)}%"><span>${lab}<b>${num(v, 2)}</b></span></div>`;
     const dcCls = dc.status === 'OK' ? 'ok' : dc.status === 'FAIL' ? 'fail' : 'warn';
     const out = d.state === 'OUT';
+    const heroV = out ? L.rise_to_reentry_pct : L.exit_margin_pct;
+    const heroCap = out
+      ? html`Below the re-entry line <span>${num(L.reentry_line, 2)} · needs ${pct(L.rise_to_reentry_pct, 2, { sign: true })} to re-enter</span>`
+      : html`Above the exit line <span>${num(L.exit_line, 2)} · ${usd(L.close - L.exit_line, 2)}/sh of room · 12M high ${num(L.hi12, 2)}, dd ${pct(L.dd_pct, 2)}</span>`;
+    const cm = ((dc.message || '').replace(/^DATA CHECK \w+:\s*/, '').split(' agree')[0].replace(/close\(s\) on .*$/, '') + (dc.message ? 'closes agree' : '')).slice(0, 60);
     return {
       html: html`
-        <div style="display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap">
-          <div class="s1state">
-            <div class="big ${out ? 'loss' : ''}">${d.state}</div>
-            <div class="sub">since ${fmtDate(d.state_date)}</div>
-            ${d.provisional ? html`<span class="badge warn" title="The rule decides on the month-end close; this month is not closed yet">! Provisional ${d.provisional_month || ''}</span>` : html`<span class="badge">Confirmed</span>`}
-            ${d.asif_differs ? html`<span class="badge warn">! As-if ${d.state_asif}</span>` : ''}
-          </div>
-          <div class="kv s1kv" style="flex:1;min-width:360px">
-            <div class="lbl">QQQ ${d.bar_state === 'final' ? 'close' : 'live'}</div><div class="v">${num(L.close, 2)} <span class="sub">${d.bar_state || ''} · ${fmtDate(d.as_of)}</span></div>
-            <div class="lbl">Exit line</div><div class="v">${num(L.exit_line, 2)} <span class="sub">12M high ${num(L.hi12, 2)} · dd ${pct(L.dd_pct, 2)}</span></div>
-            <div class="lbl">Distance to exit</div><div class="v">${deltaPct(L.exit_margin_pct, 2)} <span class="sub">above line · needs ${pct(L.drop_to_exit_pct, 2)} · ${usd(L.close - L.exit_line, 2)}/sh</span></div>
-            <div class="lbl">Re-entry line</div><div class="v">${num(L.reentry_line, 2)} <span class="sub">${pct(L.reentry_margin_pct, 2, { sign: true })} vs close · needs ${pct(L.rise_to_reentry_pct, 2, { sign: true })}</span></div>
-            <div class="lbl">Next check</div><div class="v">${nc.weekday || ''} ${fmtDate(nc.date)} <span class="sub">after ${nc.after_et || '—'} ET · ${nc.calendar_days ?? '—'}d · fill ${nc.fill_weekday || ''} ${fmtDate(nc.fill_date)} ${nc.fill_at || ''}${nc.due_now ? ' · DUE NOW' : ''}</span></div>
-            <div class="lbl">Target weights</div><div class="v">${Object.entries(tw).map(([k, w]) => html`<span>${k === 'TBILL' ? 'T-BILL' : k} ${num(w * 100, 0)}%</span>`)}</div>
-            <div class="lbl">Data check</div><div class="v"><span class="badge ${dcCls}">${dc.status || '—'}</span><span class="sub" title="${dc.message || ''}" >${((dc.message || '').replace(/^DATA CHECK \w+:\s*/, '').split(' agree')[0].replace(/close\(s\) on .*$/, '') + (dc.message ? 'closes agree' : '')).slice(0, 60)}</span></div>
-          </div>
-        </div>
-        <div class="gauge" style="margin:32px 12px 18px" aria-label="Price relative to exit and re-entry lines">
-          <div class="track"></div><div class="safe" style="left:${P(L.exit_line)}%;width:${Math.max(0, P(L.close) - P(L.exit_line))}%"></div>
-          ${mk(L.exit_line, 'Exit')}${mk(L.reentry_line, 'Re-entry')}${mk(L.hi12, '12M high')}${mk(L.close, 'QQQ', 'px')}
-        </div>
+        <div class="s1tag"><span class="stag ${out ? 'out' : ''}">S1 · ${d.state}</span>
+          ${d.provisional ? html`<span class="badge warn" title="The rule decides on the month-end close; this month is not closed yet">! Provisional ${d.provisional_month || ''}</span>` : html`<span class="badge">Confirmed</span>`}
+          ${d.asif_differs ? html`<span class="badge warn">! As-if ${d.state_asif}</span>` : ''}
+          <span class="badge ${dcCls}" title="${dc.message || ''}">Data ${dc.status || '—'}</span>
+          <span class="lbl">QQQ ${num(L.close, 2)} ${d.bar_state === 'final' ? 'close' : 'live'} · ${fmtDate(d.as_of)} · since ${fmtDate(d.state_date)}</span></div>
+        <div class="hero-num s1hero ${wipe('s1')}" aria-label="${out ? 'Rise needed to re-entry' : 'Distance to exit'}">${pct(heroV, 1, { sign: !out || true })}</div>
+        <div class="s1cap">${heroCap}</div>
+        <div class="ruler" aria-label="Price relative to exit and re-entry lines">
+          <div class="trk"></div><div class="fill" style="left:${P(L.exit_line)}%;width:${Math.max(0, P(L.close) - P(L.exit_line))}%"></div>
+          ${mk(L.exit_line, 'Exit', 'ex')}${mk(L.reentry_line, 'Re-entry', 're')}${mk(L.hi12, '12M high', 'hi')}
+          <div class="px ${P(L.close) < 14 ? 'at-left' : ''}" style="left:${P(L.close)}%">QQQ ${num(L.close, 2)}</div></div>
+        <div class="facts">
+          <div><span class="lbl">Drop to exit</span><span class="v loss">▼ ${pct(L.drop_to_exit_pct, 2)}</span><small>${usd(L.close - L.exit_line, 2)} per share</small></div>
+          <div><span class="lbl">Re-entry line</span><span class="v">${num(L.reentry_line, 2)}</span><small>${pct(L.reentry_margin_pct, 2, { sign: true })} vs close · needs ${pct(L.rise_to_reentry_pct, 2, { sign: true })}</small></div>
+          <div><span class="lbl">Next check</span><span class="v">${fmtDate(nc.date)}</span><small>${nc.weekday || ''} after ${nc.after_et || '—'} ET · ${nc.calendar_days ?? '—'}d · fill ${nc.fill_weekday || ''} ${fmtDate(nc.fill_date)} ${nc.fill_at || ''}${nc.due_now ? ' · DUE NOW' : ''}</small></div>
+          <div><span class="lbl">Target weights</span><span class="v">${Object.entries(tw).map(([k, w]) => num(w * 100, 0)).join(' / ')}</span><small>${Object.keys(tw).map((k) => (k === 'TBILL' ? 'T-bill' : k)).join(' / ')} · ${cm}</small></div></div>
         ${notes(d.warnings)}`,
       src: 'SRC ' + (d.sources?.prices?.source || env.source || '—').slice(0, 120) + ' · AS OF ' + (d.sources?.prices?.as_of || d.as_of || '—'),
+      after: () => renderME(d),
+    };
+  });
+}
+function renderME(d) {
+  mount('p-me', async () => ({ data: d, as_of: d.as_of }), (e) => {
+    const me = d.month_ends || [], L = d.levels || {};
+    if (!me.length) return { html: html`<div class="pending">No month-end closes</div>`, src: '' };
+    const vals = me.map((x) => x[1]), hi = Math.max(...vals, L.reentry_line || 0) * 1.04, lo = Math.floor(Math.min(...vals, L.exit_line || Infinity) * 0.9 / 10) * 10, Y = (v) => clamp(((v - lo) / (hi - lo)) * 100, 0, 100);
+    const lines = [[L.exit_line, 'ex', 'EXIT'], [L.reentry_line, 're', 'RE-ENTRY']].filter((x) => x[0] != null);
+    return {
+      html: html`<div class="metrack" role="img" aria-label="Month-end closes against exit and re-entry lines"><div class="bars">${me.map(([dt, v], i) => html`<div class="b ${i === me.length - 1 && d.provisional ? 'live' : ''}" style="height:${Y(v)}%" title="${dt} · ${num(v, 2)}"><em>${num(v, 0)}</em><u>${dt.slice(5, 7)}</u></div>`)}</div>
+        ${lines.map(([v, k, l]) => html`<div class="ln ${k}" style="bottom:calc(${Y(v) * 0.88}% + 18px)"><span>${num(v, 2)}</span></div>`)}</div>`,
+      src: 'SRC month-end closes · hatched bar = latest, not yet a month-end · AS OF ' + (d.as_of || '—'),
     };
   });
 }
 function loadPos() {
   return mount('p-pos', () => api('/api/positions'), (env) => {
     const d = env.data, t = d.totals || {}, rows = d.positions || [];
-    const tr = (r) => html`<tr class="clk" data-sym="${r.symbol}"><td class="sym">${r.symbol}</td><td class="num">${int(r.shares)}</td><td class="num">${num(r.cost, 2)}</td><td class="num">${num(r.last, 2)}</td><td class="num">${num(r.value, 2)}</td><td class="num">${signed(r.pnl, 2)}</td><td class="num">${signed(r.pnl_pct, 2, { suffix: '%' })}</td><td class="num">${signed(r.day_chg, 2)}</td><td class="num">${signed(r.day_chg_pct, 2, { suffix: '%' })}</td><td class="num">${num(r.weight_pct, 1)}%</td></tr>`;
+    const tr = (r) => html`<tr class="clk" data-sym="${r.symbol}"><td class="sym">${r.symbol}</td><td class="num hide-n">${int(r.shares)}</td><td class="num">${num(r.last, 2)}</td><td class="num">${num(r.value, 2)}</td><td class="num">${signed(r.pnl, 2)}</td><td class="num">${signed(r.pnl_pct, 2, { suffix: '%' })}</td><td class="num hide-n">${signed(r.day_chg_pct, 2, { suffix: '%' })}</td><td class="num">${num(r.weight_pct, 1)}%</td></tr>`;
+    const st = (l, a, b) => html`<div><div class="lbl">${l}</div><div class="num" style="font-size:15px;line-height:20px;margin-top:2px">${a}</div><div class="sub" style="font-size:11px;line-height:16px">${b}</div></div>`;
     return {
       html: html`
-        <div style="display:flex;gap:40px;align-items:flex-end;padding:0 0 12px;flex-wrap:wrap">
-          <div><div class="lbl">Total value</div><div class="big" style="margin-top:6px">${usd(t.value, 2)}</div></div>
-          <div><div class="lbl">P&amp;L since entry</div><div class="num" style="font-size:18px;margin-top:6px">${deltaPct(t.pnl_pct, 2)} <span class="sub">${signed(t.pnl, 2, { prefix: '$' })}</span></div></div>
-          <div><div class="lbl">Day</div><div class="num" style="font-size:18px;margin-top:6px">${deltaPct(t.day_chg_pct, 2)} <span class="sub">${signed(t.day_chg, 2, { prefix: '$' })}</span></div></div>
-          <div><div class="lbl">Cost</div><div class="num" style="font-size:18px;margin-top:6px">${usd(t.cost, 2)}</div></div>
-          <div><div class="lbl">Cash</div><div class="num" style="font-size:18px;margin-top:6px">${usd(t.cash, 2)}</div></div>
-        </div>
-        <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>Symbol</th><th>Shares</th><th>Cost</th><th>Last</th><th>Value</th><th>P&amp;L $</th><th>P&amp;L %</th><th>Day $</th><th>Day %</th><th>Weight</th></tr></thead>
-        <tbody>${rows.map(tr)}<tr class="tot"><td>Total</td><td></td><td class="num">${num(t.cost, 2)}</td><td></td><td class="num">${num(t.value, 2)}</td><td class="num">${signed(t.pnl, 2)}</td><td class="num">${signed(t.pnl_pct, 2, { suffix: '%' })}</td><td class="num">${signed(t.day_chg, 2)}</td><td class="num">${signed(t.day_chg_pct, 2, { suffix: '%' })}</td><td class="num">100.0%</td></tr></tbody></table></div>
+        <div class="lbl">Total value</div>
+        <div class="hero-num" style="font-size:clamp(44px,4.6vw,64px);margin:6px 0 16px -2px">${usd(t.value, 2)}</div>
+        <div style="display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:12px;padding-bottom:14px">
+          ${st('P&L since entry', deltaPct(t.pnl_pct, 2), signed(t.pnl, 2, { prefix: '$' }))}${st('Day', deltaPct(t.day_chg_pct, 2), signed(t.day_chg, 2, { prefix: '$' }))}${st('Cost', usd(t.cost, 2), 'cash basis')}${st('Cash', usd(t.cash, 2), 'uninvested')}</div>
+        <table class="tbl"><thead><tr><th>Sym</th><th class="hide-n">Sh</th><th>Last</th><th>Value</th><th>P&amp;L $</th><th>P&amp;L %</th><th class="hide-n">Day %</th><th>Wt</th></tr></thead>
+        <tbody>${rows.map(tr)}<tr class="tot"><td>Total</td><td class="hide-n"></td><td></td><td class="num">${num(t.value, 2)}</td><td class="num">${signed(t.pnl, 2)}</td><td class="num">${signed(t.pnl_pct, 2, { suffix: '%' })}</td><td class="num hide-n">${signed(t.day_chg_pct, 2, { suffix: '%' })}</td><td class="num">100.0%</td></tr></tbody></table>
         ${notes(d.warnings || env.warnings)}`,
       after: (b) => $$('tr.clk', b).forEach((r) => (r.onclick = () => go('chart', r.dataset.sym))),
       src: 'SRC ' + String(d.source || env.source || '—').slice(0, 110) + ' · AS OF ' + (d.as_of || '—'),
@@ -182,8 +195,8 @@ function renderDD(env) {
       const b = dd[k]; if (!b) return '';
       const row = (n, x) => x ? html`<tr><td class="sym">${n}</td><td class="num">${signed(x.ret_pct, 2, { suffix: '%' })}</td><td class="num">${pct(x.dd_pct, 2)}</td><td class="num">${pct(x.max_dd_pct, 2)}</td><td style="width:70px;text-align:left"><span class="bar" style="width:${clamp(Math.abs(x.max_dd_pct) * 2.8, 0, 66)}px"></span></td></tr>` : '';
       return html`<div class="lbl" style="margin:4px 0">${title} <span class="dim">from ${fmtDate(b.start)}</span></div>
-        <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>&nbsp;</th><th>Return</th><th>DD now</th><th>Max DD</th><th></th></tr></thead><tbody>${row('Position', b.pos)}${row('QQQ', b.QQQ)}${row('SPY', b.SPY)}</tbody></table></div>
-        <div class="sub" style="margin:4px 0 12px">Gap vs QQQ ${signed(b.gap_vs_qqq_pts, 2)} pt · vs SPY ${signed(b.gap_vs_spy_pts, 2)} pt</div>`;
+        <table class="tbl"><thead><tr><th>&nbsp;</th><th>Return</th><th>DD now</th><th>Max DD</th><th></th></tr></thead><tbody>${row('Position', b.pos)}${row('QQQ', b.QQQ)}${row('SPY', b.SPY)}</tbody></table>
+        <div class="sub" style="margin:4px 0 10px">Gap vs QQQ ${signed(b.gap_vs_qqq_pts, 2)} pt · vs SPY ${signed(b.gap_vs_spy_pts, 2)} pt</div>`;
     };
     return { html: html`${block('since_entry', 'Since entry')}${block('trailing_1y', 'Trailing 1Y')}`, src: 'SRC adjusted daily closes · AS OF ' + (e.data.as_of || '—') };
   });
@@ -192,12 +205,12 @@ function renderDD(env) {
 /* ---------------- CHART ---------------- */
 const sma = (arr, n) => arr.map((_, i) => (i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
 function chartView() {
-  setHead('Chart', html`${symIn(S.sym)}${seg('rng', RANGES, S.range)}<button class="chip" id="s50" aria-pressed="${String(S.sma50)}" type="button" style="color:#5BB6E8"><span class="sw"></span>SMA 50</button><button class="chip" id="s200" aria-pressed="${String(S.sma200)}" type="button" style="color:#D9D9DE"><span class="sw"></span>SMA 200</button>`);
+  setHead('Chart', html`${symIn(S.sym)}${seg('rng', RANGES, S.range)}<button class="chip" id="s50" aria-pressed="${String(S.sma50)}" type="button" style="color:#8FB8A8"><span class="sw"></span>SMA 50</button><button class="chip" id="s200" aria-pressed="${String(S.sma200)}" type="button" style="color:#D9D9DE"><span class="sw"></span>SMA 200</button>`);
   bindSym('chart');
   newView(html`<section class="panel grow" id="p-ch" style="min-height:420px">
-    <div class="toolbar-line"><div style="display:flex;gap:24px;align-items:flex-end"><div><div class="lbl" id="ch-sym">${S.sym}</div><div class="big" id="ch-px" style="margin-top:6px">—</div></div><div class="num" id="ch-d" style="font-size:14px;padding-bottom:2px"></div></div>
-    <div class="hstats" id="ch-stats"></div></div>
-    <div class="pb" style="padding:8px 12px 4px;display:flex;flex-direction:column"><div id="chart-host" style="flex:1;min-height:320px"></div></div>
+    <div class="herorow" style="padding-top:12px"><div style="display:flex;gap:24px;align-items:flex-end;flex-wrap:wrap"><div><span class="lbl" id="ch-sym">${S.sym}</span><div class="hero-num chhero" id="ch-px" style="color:var(--dim)">—</div></div><div class="num" id="ch-d" style="font-size:15px;padding-bottom:6px"></div></div>
+    <div class="hstats" id="ch-stats" style="padding-bottom:6px"></div></div>
+    <div class="pb" style="padding:12px 0 4px;display:flex;flex-direction:column"><div id="chart-host" style="flex:1;min-height:320px"></div></div>
     <div class="src" data-src>&nbsp;</div></section>`);
   const chart = track(new Chart($('#chart-host'), { yFmt: (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(2)), padR: 56 }));
   const upd = () => { const r = $('#rng'); $$('button', r).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === S.range)); $('#s50').setAttribute('aria-pressed', S.sma50); $('#s200').setAttribute('aria-pressed', S.sma200); };
@@ -214,12 +227,12 @@ function chartView() {
       if (my !== seq || !$('#chart-host')) return;
       const x = toMs(b.dates), c = b.close, m = new Map(base.dates.map((d, i) => [d, i]));
       const s50 = sma(base.close, 50), s200 = sma(base.close, 200), pick = (arr) => b.dates.map((d) => (m.has(d) ? arr[m.get(d)] : null));
-      const series = [{ key: 'close', label: 'CLOSE', y: c, color: '#EDEDEF', width: 1.5, tag: true }];
-      if (S.sma50) series.push({ key: 's50', label: 'SMA 50', y: pick(s50), color: '#5BB6E8', width: 1.25, noDot: false });
-      if (S.sma200) series.push({ key: 's200', label: 'SMA 200', y: pick(s200), color: '#C9C9D1', width: 1.25, dash: [5, 4] });
+      const series = [{ key: 'close', label: 'CLOSE', y: c, color: '#EFE7D6', width: 1.5, tag: true }];
+      if (S.sma50) series.push({ key: 's50', label: 'SMA 50', y: pick(s50), color: '#8FB8A8', width: 1.25, noDot: false });
+      if (S.sma200) series.push({ key: 's200', label: 'SMA 200', y: pick(s200), color: '#B8AE98', width: 1.25, dash: [5, 4] });
       chart.set({ x, series }, { tooltip: (i) => tipRows(b.dates[i], [...series.map((s) => ({ c: s.color, l: s.label, v: s.y[i] == null ? '—' : num(s.y[i], 2) })), { l: 'FROM START', v: pct((c[i] / c[0] - 1) * 100, 2, { sign: true }) }]) });
       const last = c[c.length - 1], first = c[0], hi = Math.max(...c), lo = Math.min(...c);
-      $('#ch-sym').textContent = S.sym; $('#ch-px').textContent = num(last, 2);
+      $('#ch-sym').textContent = S.sym; const pxEl = $('#ch-px'); pxEl.textContent = num(last, 2); pxEl.style.color = ''; if (!wiped.has('ch')) pxEl.classList.add(wipe('ch'));
       $('#ch-d').innerHTML = delta((last / first - 1) * 100, 2, { suffix: '%' }) + ' <span class="dim">' + S.range.toUpperCase() + '</span>';
       $('#ch-stats').innerHTML = [['High', hi], ['Low', lo], ['From high', (last / hi - 1) * 100]].map(([l, v], k) => `<div><span class="lbl">${l}</span><span class="v">${k === 2 ? pct(v, 2) : num(v, 2)}</span></div>`).join('') + `<div><span class="lbl">Bars</span><span class="v">${int(c.length)}</span></div>`;
       src.textContent = srcLine(env, 'close prices');
@@ -246,16 +259,16 @@ function forecastView() {
   mount('p-fan', load, (env) => {
     const d = env.data, f = d.fan, days = [0, ...f.days];
     const arr = (k) => [d.price, ...f[k]];
-    const band = (lo, hi, a) => ({ lo: arr(lo), hi: arr(hi), color: `rgba(237,237,239,${a})` });
-    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '#EDEDEF', width: 1.5 };
+    const band = (lo, hi, a) => ({ lo: arr(lo), hi: arr(hi), color: `rgba(239,231,214,${a})` });
+    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '#EFE7D6', width: 1.5 };
     const rowsT = [['p95', 'P95'], ['p75', 'P75'], ['p50', 'P50'], ['p25', 'P25'], ['p05', 'P05']];
     return {
-      html: html`<div style="display:flex;gap:32px;align-items:flex-end;margin-bottom:8px;flex-wrap:wrap">
-          <div><div class="lbl">${d.symbol} · P(up) ${d.horizon_days}D</div><div class="big" style="margin-top:6px">${pct(d.p_up_pct, 1)}</div></div>
-          <div class="sub" style="padding-bottom:2px">history base rate ${pct(d.base_rate_up_pct, 1)} · spot ${num(d.price, 2)} · median ${deltaPct(d.quantiles_pct?.p50, 2)}</div></div>
+      html: html`<div class="herorow" style="margin-bottom:12px">
+          <div><span class="lbl">${d.symbol} · P(up) ${d.horizon_days}D</span><div class="hero-num fchero ${wipe('fc')}">${pct(d.p_up_pct, 1)}</div></div>
+          <div class="sub" style="padding-bottom:6px;flex:1;min-width:220px">history base rate ${pct(d.base_rate_up_pct, 1)} · spot ${num(d.price, 2)} · median ${deltaPct(d.quantiles_pct?.p50, 2)}</div></div>
         <div id="fan-host" style="height:300px"></div>
-        <div class="legend" style="margin-top:8px"><span><i style="border-color:#EDEDEF"></i>Median</span><span style="color:#8A8A93"><i style="border-color:rgba(237,237,239,.5)"></i>50% band</span><span style="color:#8A8A93"><i style="border-color:rgba(237,237,239,.25)"></i>80% band</span><span><i style="border-color:rgba(237,237,239,.12)"></i>90% band</span></div>
-        <div class="statement" style="margin:12px 0 0"><b>Direction: no proven edge in tested data. Bands: calibrated range, not a call.</b></div>`,
+        <div class="legend" style="margin-top:8px"><span><i style="border-color:#EFE7D6"></i>Median</span><span style="color:#9A9283"><i style="border-color:rgba(239,231,214,.5)"></i>50% band</span><span style="color:#9A9283"><i style="border-color:rgba(239,231,214,.25)"></i>80% band</span><span><i style="border-color:rgba(239,231,214,.12)"></i>90% band</span></div>
+        <div class="statement"><b>Direction: no proven edge in tested data. Bands: calibrated range, not a call.</b></div>`,
       after: () => {
         const ch = track(new Chart($('#fan-host'), { xKind: 'num', xFmt: (x) => (x === 0 ? 'now' : '+' + x + 'd'), yFmt: (v) => v.toFixed(0), ref: d.price, padR: 52 }));
         ch.set({ x: days, series: [med], bands: [band('p05', 'p95', 0.07), band('p10', 'p90', 0.1), band('p25', 'p75', 0.16)] }, {
@@ -268,11 +281,11 @@ function forecastView() {
   const sec = (id, fn) => mount(id, load, fn);
   sec('p-q', (env) => {
     const d = env.data;
-    return { html: html`<div style="margin:0 -12px"><table class="tbl"><thead><tr><th>Pctl</th><th>Price</th><th>Return</th></tr></thead><tbody>${['p95', 'p75', 'p50', 'p25', 'p05'].map((k) => html`<tr><td class="sym">${k.toUpperCase()}</td><td class="num">${num(d.quantiles[k], 2)}</td><td class="num">${signed(d.quantiles_pct[k], 2, { suffix: '%' })}</td></tr>`)}</tbody></table></div>`, src: 'horizon ' + d.horizon_days + 'D · as of ' + d.as_of };
+    return { html: html`<div><table class="tbl"><thead><tr><th>Pctl</th><th>Price</th><th>Return</th></tr></thead><tbody>${['p95', 'p75', 'p50', 'p25', 'p05'].map((k) => html`<tr><td class="sym">${k.toUpperCase()}</td><td class="num">${num(d.quantiles[k], 2)}</td><td class="num">${signed(d.quantiles_pct[k], 2, { suffix: '%' })}</td></tr>`)}</tbody></table></div>`, src: 'horizon ' + d.horizon_days + 'D · as of ' + d.as_of };
   });
   sec('p-pr', (env) => {
     const d = env.data, r = (l, v) => html`<tr><td>${l}</td><td class="num">${pct(v, 1)}</td><td style="width:90px;text-align:left"><span class="pbar" style="width:${clamp(v, 0, 100) * 0.8}px"></span></td></tr>`;
-    return { html: html`<div style="margin:0 -12px"><table class="tbl"><tbody>${r('Up at horizon', d.p_up_pct)}${r('Drop ≥ 10% at end', d.p_drop10_pct)}${r('Drop ≥ 20% at end', d.p_drop20_pct)}${r('Touch −10% any day', d.p_touch10_pct)}${r('Touch −20% any day', d.p_touch20_pct)}</tbody></table></div>`, src: d.n_history_windows ? int(d.n_history_windows) + ' overlapping windows (~319 independent)' : '' };
+    return { html: html`<div><table class="tbl"><tbody>${r('Up at horizon', d.p_up_pct)}${r('Drop ≥ 10% at end', d.p_drop10_pct)}${r('Drop ≥ 20% at end', d.p_drop20_pct)}${r('Touch −10% any day', d.p_touch10_pct)}${r('Touch −20% any day', d.p_touch20_pct)}</tbody></table></div>`, src: d.n_history_windows ? int(d.n_history_windows) + ' overlapping windows (~319 independent)' : '' };
   });
   sec('p-vol', (env) => {
     const d = env.data, m = d.max_drawdown_pct || {}, vc = d.vol_components || {};
@@ -307,8 +320,8 @@ function riskView() {
     const tag = (t) => html`<span class="tag ${t === 'NO-EDGE' ? 'warn' : ''}">${t || '—'}</span>`;
     const row = (th) => { const a = c[`21d_${th}pct`], b = c[`63d_${th}pct`]; const p = (x) => (x ? pct(x.p * 100, 1) : '—'), bs = (x) => (x ? pct(x.base * 100, 1) : '—'); return html`<tr><td class="sym">≥ ${th}% drop</td><td class="num">${p(a)}</td><td class="num dim">${bs(a)}</td><td>${tag(a?.tag)}</td><td class="num">${p(b)}</td><td class="num dim">${bs(b)}</td><td>${tag(b?.tag)}</td></tr>`; };
     return {
-      html: html`<div style="display:flex;gap:32px;align-items:flex-end;margin-bottom:12px;flex-wrap:wrap"><div><div class="lbl">${d.symbol} · forecast vol (ann.)</div><div class="big" style="margin-top:6px">${pct(d.vol_ann_pct, 1)}</div></div><div class="sub" style="padding-bottom:2px">spot ${num(d.price, 2)} · direction <span class="badge warn">${d.direction || 'UNPROVEN'}</span></div></div>
-        <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>Max drawdown</th><th>21D P</th><th>Base</th><th>Tag</th><th>63D P</th><th>Base</th><th>Tag</th></tr></thead><tbody>${[5, 10, 20].map(row)}</tbody></table></div>
+      html: html`<div class="herorow" style="margin-bottom:16px"><div><span class="lbl">${d.symbol} · P(drawdown ≥ 10% inside 21D)</span><div class="hero-num rkhero ${wipe('rk')}">${c['21d_10pct'] ? pct(c['21d_10pct'].p * 100, 1) : '—'}</div></div><div class="sub" style="padding-bottom:6px;flex:1;min-width:220px">base rate ${c['21d_10pct'] ? pct(c['21d_10pct'].base * 100, 1) : '—'} · forecast vol ${pct(d.vol_ann_pct, 1)} ann. · spot ${num(d.price, 2)} · direction <span class="badge warn">${d.direction || 'UNPROVEN'}</span></div></div>
+        <div><table class="tbl"><thead><tr><th>Max drawdown</th><th>21D P</th><th>Base</th><th>Tag</th><th>63D P</th><th>Base</th><th>Tag</th></tr></thead><tbody>${[5, 10, 20].map(row)}</tbody></table></div>
         <div class="sub dim" style="margin-top:8px">P = model probability of a peak-to-trough fall of at least that size inside the window. Base = unconditional historical frequency. Tag is the out-of-sample verdict.</div>
         <div style="margin-top:12px">${notes(d.warnings)}</div>`,
       src: 'SRC ' + (d.method || '') + ' · AS OF ' + d.as_of,
@@ -318,7 +331,7 @@ function riskView() {
     const d = env.data, r = d.regime || {}, h = r.history || {}, z = d.sizing || {};
     return {
       html: html`<div style="display:flex;gap:16px;align-items:center;margin-bottom:8px"><span class="badge lg warn">${String(r.label || '—').toUpperCase()}</span><span class="sub">percentile ${num(r.percentile, 1)} of history</span><span class="tag warn">${r.tag || ''}</span></div>
-        <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>Regime</th><th>n</th><th>Fwd vol</th><th>Fwd MDD 21D</th><th>P(MDD≥10)</th></tr></thead><tbody>${['low', 'normal', 'high', 'crisis'].filter((k) => h[k]).map((k) => html`<tr class="${k === r.label ? 'hl' : ''}"><td class="sym">${k.toUpperCase()}</td><td class="num">${int(h[k].n)}</td><td class="num">${pct(h[k].fwd_vol_ann_pct, 1)}</td><td class="num">${pct(h[k].fwd_mdd21_mean_pct, 1)}</td><td class="num">${pct(h[k].p_mdd21_ge10 * 100, 1)}</td></tr>`)}</tbody></table></div>
+        <div><table class="tbl"><thead><tr><th>Regime</th><th>n</th><th>Fwd vol</th><th>Fwd MDD 21D</th><th>P(MDD≥10)</th></tr></thead><tbody>${['low', 'normal', 'high', 'crisis'].filter((k) => h[k]).map((k) => html`<tr class="${k === r.label ? 'hl' : ''}"><td class="sym">${k.toUpperCase()}</td><td class="num">${int(h[k].n)}</td><td class="num">${pct(h[k].fwd_vol_ann_pct, 1)}</td><td class="num">${pct(h[k].fwd_mdd21_mean_pct, 1)}</td><td class="num">${pct(h[k].p_mdd21_ge10 * 100, 1)}</td></tr>`)}</tbody></table></div>
         <div class="lbl" style="margin:12px 0 4px">Sizing hint <span class="tag warn" style="margin-left:8px">${z.tag || ''}</span></div><div class="help">${z.text || '—'}</div>
         ${d.record ? html`<div class="lbl" style="margin:12px 0 4px">Record</div><div class="help">${d.record}</div>` : ''}`,
       src: 'SRC ' + (d.version || 'risk') + ' · AS OF ' + d.as_of,
@@ -353,7 +366,7 @@ function loadModels(selectId) {
     const ms = env.data || []; S.lab.models = ms;
     if (selectId) S.lab.sel = selectId;
     if (!ms.find((m) => m.id === S.lab.sel)) S.lab.sel = (ms.find((m) => m.id === 's1') || ms[0])?.id;
-    const grp = (k, t) => { const l = ms.filter((m) => m.kind === k); return l.length ? html`<div class="mgroup lbl dim">${t}</div>${l.map((m) => html`<li class="mrow" role="option" tabindex="0" data-id="${m.id}" aria-selected="${String(m.id === S.lab.sel)}" title="${m.description || ''}"><span class="nm">${m.name}</span>${S.lab.res[m.id] ? html`<span class="badge ${vcls(S.lab.res[m.id].env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${vtxt(S.lab.res[m.id].env.data.verdict)}</span>` : ''}<button class="btn sm ghost code" data-code="${m.id}" aria-label="View code of ${m.name}" type="button">Code</button></li>`)}` : ''; };
+    const grp = (k, t) => { const l = ms.filter((m) => m.kind === k); return l.length ? html`<div class="mgroup lbl dim">${t}</div>${l.map((m) => html`<li class="mrow" role="option" tabindex="0" data-id="${m.id}" aria-selected="${String(m.id === S.lab.sel)}" title="${m.description || ''}"><span class="nm">${m.name}</span>${S.lab.res[m.id] ? html`<span class="badge ${vcls(S.lab.res[m.id].env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${vshort(S.lab.res[m.id].env.data.verdict)}</span>` : ''}<button class="btn sm ghost code" data-code="${m.id}" aria-label="View code of ${m.name}" type="button">Code</button></li>`)}` : ''; };
     return {
       html: html`<ul class="mlist" role="listbox" aria-label="Models">${grp('plugin', 'Plugins')}${grp('builtin', 'Built-in')}</ul>`,
       meta: ms.length + ' models',
@@ -370,6 +383,7 @@ function loadModels(selectId) {
 }
 const vcls = (v) => (v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : v === 'INCONCLUSIVE' ? 'warn' : '');
 const vtxt = (v) => (v === 'INCONCLUSIVE' ? '! ' : '') + v;
+const vshort = (v) => (v === 'INCONCLUSIVE' ? '! INCONCL.' : v);
 function renderLabMain() {
   const m = S.lab.models.find((x) => x.id === S.lab.sel), host = $('#lab-main'); if (!m || !host) return;
   const P = S.lab.params;
@@ -397,7 +411,7 @@ async function runBacktest(m) {
   try {
     const env = await api('/api/backtest?' + qs({ model: m.id, sym, start: P.start, cost_bps: P.cost, cash: P.cash ? 'tbill' : 'none', tax: P.tax ? 1 : 0 }));
     S.lab.res[m.id] = { env }; S.lab.rob = {}; if (S.view !== 'lab') return;
-    $$('.mrow', $('#p-models')).forEach((r) => { if (r.dataset.id === m.id && !$('.badge', r)) r.querySelector('.nm').insertAdjacentHTML('afterend', `<span class="badge ${vcls(env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${esc(vtxt(env.data.verdict))}</span>`); });
+    $$('.mrow', $('#p-models')).forEach((r) => { if (r.dataset.id === m.id && !$('.badge', r)) r.querySelector('.nm').insertAdjacentHTML('afterend', `<span class="badge ${vcls(env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${esc(vshort(env.data.verdict))}</span>`); });
     disposers.filter((d) => d.lab).forEach((d) => d()); disposers = disposers.filter((d) => !d.lab);
     renderResult(env, m);
   } catch (e) {
@@ -415,22 +429,23 @@ function renderResult(env, m) {
   const ys = d.yearly || [], per = Math.ceil(ys.length / 3);
   const ycol = (rows) => html`<div><div class="yr yh"><span>Year</span><span>Strat</span><span>Bench</span><span>Diff</span></div>${rows.map((y) => html`<div class="yr"><span>${y.year}</span><span>${signed(y.strat_pct, 1)}</span><span class="muted">${num(y.bench_pct, 1)}</span><span>${signed(y.strat_pct - y.bench_pct, 1)}</span></div>`)}</div>`;
   res.innerHTML = html`
-    <section class="panel"><div class="vhero"><span class="badge lg ${vc}">${vtxt(v)}</span>${leakBad ? html`<span class="badge lg leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
-      ${pw ? html`<div class="sub ${pw.unseen_decisions < pw.min_needed ? 'warn' : 'dim'}" style="margin-top:4px">Power: ${int(pw.unseen_decisions)} position changes in the unseen period (need ${int(pw.min_needed)})</div>` : ''}
+    <section class="panel slab"><div class="verdict">
+      <div><span class="lbl">Unseen excess vs exposure-matched</span><div class="hero-num vnum ${wipe('lab')}" aria-label="Unseen excess, points per year">${ex == null ? '—' : num(ex, 2, { sign: true })}<small>pt/yr</small></div></div>
+      <div class="vside"><span class="stamp ${vc}">${vtxt(v)}</span>${leakBad ? html` <span class="stamp leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
+        ${pw ? html`<div class="pw ${pw.unseen_decisions < pw.min_needed ? 'warn' : ''}">Power: ${int(pw.unseen_decisions)} position changes in the unseen period (need ${int(pw.min_needed)})</div>` : ''}
+        <div class="pw">Needs +1.0 pt/yr and bootstrap p &lt; 0.05 · p = ${num(d.p_value, 3)}</div></div>
       <div class="eng">${d.model?.name || m.name} · ${d.sym} · ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)} · ${int(d.window?.bars)} bars · cost ${p.cost_bps} bps · cash ${p.cash === 'tbill' ? 'T-bill' : 'zero'} · margin ${pct((p.margin_rate ?? 0) * 100, 1)} above 1× · split ${fmtDate(d.split_date)}</div></div>
       <div class="src">Only PASS supports calling a model predictive. INCONCLUSIVE = too few decisions to confirm or reject. Unseen-period numbers decide the verdict.</div></section>
-    <section class="panel" id="p-robust"></section>
     <section class="panel"><div class="ph"><span class="lbl">Equity · log scale</span><span class="meta">start = 1.00×</span></div><div class="pb" style="padding-bottom:4px">
       <div class="legend" id="lg-eq" style="margin-bottom:4px"></div>
-      <div id="c-eq" style="height:270px"></div><div class="lbl" style="margin:8px 0 2px">Drawdown</div><div id="c-dd" style="height:90px"></div><div class="lbl" style="margin:8px 0 2px">Exposure</div><div id="c-ex" style="height:64px"></div></div>
+      <div id="c-eq" style="height:250px"></div><div class="lbl" style="margin:6px 0 0">Drawdown</div><div id="c-dd" style="height:76px"></div><div class="lbl" style="margin:6px 0 0">Exposure</div><div id="c-ex" style="height:56px"></div></div>
       <div class="src">${srcLine(env)}</div></section>
+    <section class="panel" id="p-robust"></section>
     <div class="statgrid">
       <section class="panel"><div class="ph"><span class="lbl">Performance</span><span class="meta">unseen first</span></div><div class="pb flush"><table class="tbl"><thead><tr><th></th><th class="hlcol">Unseen<br><span class="dim">${fmtDate(d.split_date).slice(0, 4)}–${fmtDate(d.window?.last).slice(0, 4)}</span></th><th>Develop<br><span class="dim">${fmtDate(d.window?.first).slice(0, 4)}–${fmtDate(d.split_date).slice(0, 4)}</span></th><th>Full</th></tr></thead>
       <tbody>${STAT.map(([l, k, dp, kind]) => html`<tr><td>${l}</td><td class="num hlcol">${cell(un, k, dp, kind)}</td><td class="num">${cell(st.develop, k, dp, kind)}</td><td class="num">${cell(st.full, k, dp, kind)}</td></tr>`)}</tbody></table></div><div class="src">window ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)}</div></section>
-      <section class="panel"><div class="ph"><span class="lbl">Unseen excess vs exposure-matched</span></div><div class="pb">
-        <div class="big ${v === 'PASS' && !leakBad ? cls(ex) : 'neutral'}">${ex == null ? '—' : (ex > 0 ? '▲ +' : ex < 0 ? '▼ ' : '') + num(Math.abs(ex), 2).replace(/^/, ex < 0 ? MINUS : '')}<span style="font-size:14px;letter-spacing:0"> pt/yr</span></div>
-        <div class="sub" style="margin:4px 0 12px">needs +1.0 pt/yr and bootstrap p &lt; 0.05</div>
-        <div class="kv"><div class="lbl">p-value</div><div class="v">${num(d.p_value, 3)}</div>
+      <section class="panel"><div class="ph"><span class="lbl">Significance</span></div><div class="pb">
+                <div class="kv"><div class="lbl">p-value</div><div class="v">${num(d.p_value, 3)}</div>
         <div class="lbl">Trials</div><div class="v">${int(tr.n)} <span class="sub">runs counted in the ledger</span></div>
         <div class="lbl">Bonferroni p</div><div class="v">${num(tr.p_bonferroni, 3)}</div>
         <div class="lbl">Leak check</div><div class="v">${leakBad ? html`<span class="badge leak">! LEAK</span><span class="sub">${lc.mismatches.length} of ${lc.checked} sampled bars changed</span>` : html`<span class="badge ok">OK</span><span class="sub">${lc.checked} bars re-run on truncated data</span>`}</div>
@@ -441,20 +456,20 @@ function renderResult(env, m) {
     <section class="panel"><div class="ph"><span class="lbl">Yearly returns</span><span class="meta">% · diff in pt</span></div><div class="pb flush"><div class="yearly">${ycol(ys.slice(0, per))}${ycol(ys.slice(per, 2 * per))}${ycol(ys.slice(2 * per))}</div></div><div class="src">calendar years in the tested window</div></section>`;
   renderRobustPanel(m, d);
   // charts
-  const s = d.series, x = toMs(s.dates), g = 'lab', splitMs = Date.parse(d.split_date + 'T00:00:00Z'), reg = [{ x0: splitMs, x1: x[x.length - 1], color: 'rgba(255,255,255,0.03)' }];
+  const s = d.series, x = toMs(s.dates), g = 'lab', splitMs = Date.parse(d.split_date + 'T00:00:00Z'), reg = [{ x0: splitMs, x1: x[x.length - 1], color: 'rgba(239,231,214,0.06)' }];
   const mk = [{ x: splitMs, label: 'UNSEEN →' }];
   const atS = s.equity_after_tax;
-  const eq = [{ key: 'eq', label: 'STRATEGY', y: s.equity, color: '#EDEDEF', width: 1.5, tag: true }, { key: 'bn', label: 'BENCHMARK', y: s.bench, color: '#8A8A93', width: 1.25, dash: [5, 4] }];
-  if (atS) eq.push({ key: 'at', label: 'AFTER-TAX', y: atS, color: 'rgba(237,237,239,0.5)', width: 1.25, dash: [2, 3] });
+  const eq = [{ key: 'eq', label: 'STRATEGY', y: s.equity, color: '#EFE7D6', width: 1.5, tag: true }, { key: 'bn', label: 'BENCHMARK', y: s.bench, color: '#9A9283', width: 1.25, dash: [5, 4] }];
+  if (atS) eq.push({ key: 'at', label: 'AFTER-TAX', y: atS, color: 'rgba(239,231,214,0.5)', width: 1.25, dash: [2, 3] });
   const last = (a) => a[a.length - 1];
-  $('#lg-eq').innerHTML = eq.map((e) => `<span style="color:${e.key === 'eq' ? '#EDEDEF' : '#8A8A93'}"><i class="${e.dash ? 'dash' : ''}" style="border-color:${e.color}"></i>${e.label}<b>${multFmt(last(e.y))}</b></span>`).join('');
+  $('#lg-eq').innerHTML = eq.map((e) => `<span style="color:${e.key === 'eq' ? '#EFE7D6' : '#9A9283'}"><i class="${e.dash ? 'dash' : ''}" style="border-color:${e.color}"></i>${e.label}<b>${multFmt(last(e.y))}</b></span>`).join('');
   const mkc = (id, o) => { const c = new Chart($(id), { group: g, regions: reg, padR: 60, ...o }); const dsp = () => c.destroy(); dsp.lab = true; disposers.push(dsp); return c; };
   mkc('#c-eq', { logY: true, yFmt: multFmt, showX: false, markers: mk, noHLine: false, tooltip: (i) => tipRows(s.dates[i], eq.map((e) => ({ c: e.color, l: e.label, v: multFmt(e.y[i]) }))) }).set({ x, series: eq });
   const dmin = Math.min(...s.drawdown, ...(s.bench_drawdown || [0]));
-  mkc('#c-dd', { yFmt: ddFmt, showX: false, yDomain: [Math.floor(dmin / 10) * 10, 0], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ c: '#FF4D5E', l: 'STRATEGY', v: pct(s.drawdown[i], 1) }, { c: '#8A8A93', l: 'BENCHMARK', v: pct(s.bench_drawdown[i], 1) }]) })
-    .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '#8A8A93', width: 1.25, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '#FF4D5E', width: 1.25, fill: { color: 'rgba(255,77,94,0.16)', to: 0 }, noDot: true }] });
+  mkc('#c-dd', { yFmt: ddFmt, showX: false, yDomain: [Math.floor(dmin / 10) * 10, 0], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ c: '#FF5A5F', l: 'STRATEGY', v: pct(s.drawdown[i], 1) }, { c: '#9A9283', l: 'BENCHMARK', v: pct(s.bench_drawdown[i], 1) }]) })
+    .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '#9A9283', width: 1.25, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '#FF5A5F', width: 1.25, fill: { color: 'rgba(255,77,94,0.16)', to: 0 }, noDot: true }] });
   mkc('#c-ex', { yFmt: (v) => v.toFixed(1) + '×', yDomain: [0, 1.5], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ l: 'EXPOSURE', v: num(s.exposure[i], 2) + '×' }]) })
-    .set({ x, series: [{ key: 'ex', y: s.exposure, color: 'rgba(237,237,239,0.75)', width: 1, step: true, fill: { color: 'rgba(237,237,239,0.14)', to: 0 }, noDot: true }] });
+    .set({ x, series: [{ key: 'ex', y: s.exposure, color: 'rgba(239,231,214,0.75)', width: 1, step: true, fill: { color: 'rgba(239,231,214,0.14)', to: 0 }, noDot: true }] });
 }
 
 /* ---------------- Lab: robustness (on demand) ---------------- */
@@ -469,9 +484,10 @@ function robustBody(r) {
   return html`<div class="pb">
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="badge lg ${k.robust ? 'pass' : 'fail'}">${k.robust ? 'ROBUST' : 'NOT ROBUST'}</span>
       <span class="sub">beats ${r.benchmark} in ≥ ${Math.round(k.min_beat * 100)}% of block-20 paths and 5th-worst max drop inside ${num(k.max_drop_ok, 0)}% in both</span></div>
+    <div class="rstat"><div><div class="lbl">P(model beats ${r.benchmark}) · block ${B[0]}d</div><div class="big ${sy(B[0]).p_beat >= k.min_beat ? 'gain' : 'loss'}" style="margin-top:6px">${pct(sy(B[0]).p_beat * 100, 0)}</div></div>${B[1] ? html`<div><div class="lbl">Block ${B[1]}d</div><div class="big" style="margin-top:6px;font-size:40px">${pct(sy(B[1]).p_beat * 100, 0)}</div></div>` : ''}<div class="cap">${sy(B[0]).p_beat >= k.min_beat ? '▲ clears' : '▼ below'} the ≥ ${Math.round(k.min_beat * 100)}% bar for robust</div></div>
     ${k.robust ? '' : html`<div style="margin-bottom:8px">${k.failed.map((f) => html`<div class="note warn">${f}</div>`)}</div>`}
     <div class="kv" style="margin-bottom:10px"><div class="lbl">Real history</div><div class="v">${fmtDate(rl.from)} to ${fmtDate(rl.to)}: CAGR ${pct(rl.model_cagr, 2)} vs ${pct(rl.bench_cagr, 2)} <span class="sub">(${signed(rl.gap, 2, { suffix: ' pt' })})</span> · max drop ${pct(rl.model_maxdd, 1)} vs ${pct(rl.bench_maxdd, 1)} · Sharpe ${num(rl.model_sharpe, 2)} vs ${num(rl.bench_sharpe, 2)}</div></div>
-    <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>${int(r.paths)} synthetic paths</th>${B.map((b) => html`<th>Block ${b}d<br><span class="dim">robust ${k['block' + b] ? 'yes' : 'no'}</span></th>`)}</tr></thead><tbody>
+    <div><table class="tbl"><thead><tr><th>${int(r.paths)} synthetic paths</th>${B.map((b) => html`<th>Block ${b}d<br><span class="dim">robust ${k['block' + b] ? 'yes' : 'no'}</span></th>`)}</tr></thead><tbody>
       ${row('Model CAGR 5 / 50 / 95 %', (s) => cg(s.model_cagr))}${row('Benchmark CAGR 5 / 50 / 95 %', (s) => cg(s.bench_cagr))}
       ${row('P(model beats benchmark)', (s) => pct(s.p_beat * 100, 0))}${row('Median CAGR gap', (s) => signed(s.gap_median, 2, { suffix: ' pt' }))}
       ${row('Max drop, median', (s) => pct(s.model_maxdd.median, 1))}${row('Max drop, 5th worst', (s) => pct(s.model_maxdd.p5, 1))}
@@ -484,7 +500,7 @@ function renderRobustPanel(m, d) {
   const host = $('#p-robust'); if (!host) return;
   const key = m.id + '|' + d.sym, cur = S.lab.rob?.[key];
   const head = (meta) => html`<div class="ph"><span class="lbl">ROBUSTNESS</span><span class="meta">${meta}</span></div>`;
-  const note = html`<div class="sub" style="padding:8px 12px">Robustness (synthetic reshuffles of real history, not a forecast)</div>`;
+  const note = html`<div class="sub" style="padding:4px 0">Robustness (synthetic reshuffles of real history, not a forecast)</div>`;
   if (cur) { host.innerHTML = head('seed ' + cur.env.data.seed) + note + robustBody(cur.env.data); return; }
   host.innerHTML = head('on demand') + note + html`<div class="pb"><button class="btn" id="f-rob" type="button">Run robustness (500 paths)</button><div id="robbar"></div>
     <div class="sub dim" style="margin-top:8px">Full history vs buy &amp; hold, then the signal re-run on 500 block-bootstrap reshuffles (20-day and 60-day blocks). Not run automatically.</div></div>`;
@@ -521,7 +537,7 @@ function aboutView() {
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
   mount('p-ab', async () => ({ data: meta.health || (await api('/api/health')).data, as_of: null }), (env) => {
     const h = env.data; meta.health = h;
-    return { html: html`<div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
+    return { html: html`<div class="hero-num ${wipe('ab')}" style="font-size:clamp(44px,5vw,64px);margin:4px 0 16px -2px;text-transform:none">v${h.version}</div><div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
   });
 }
 
