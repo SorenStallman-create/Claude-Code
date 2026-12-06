@@ -234,11 +234,11 @@ DESK="$HOME/Desktop"
 if [ -d "$DESK" ]; then
   if [ "$OS" = "Darwin" ]; then
     q="${ROOT//\'/\'\\\'\'}"
-    printf '#!/bin/bash\n# Mosaic App launcher (written by install.sh)\nexec bash '"'"'%s/Mosaic App.command'"'"' "$@"\n' "$q" > "$DESK/Mosaic App.command" \
-      && chmod +x "$DESK/Mosaic App.command" && info "Put 'Mosaic App' on your Desktop" || warn "Could not write to the Desktop."
+    if printf '#!/bin/bash\n# Mosaic App launcher (written by install.sh)\nexec bash '"'"'%s/Mosaic App.command'"'"' "$@"\n' "$q" > "$DESK/Mosaic App.command" \
+      && chmod +x "$DESK/Mosaic App.command"; then info "Put 'Mosaic App' on your Desktop"; else warn "Could not write to the Desktop."; fi
   else
     printf '[Desktop Entry]\nType=Application\nName=Mosaic App\nExec=sh -c "%s/.venv/bin/mosaic app"\nTerminal=true\n' "$ROOT" > "$DESK/Mosaic App.desktop" \
-      && chmod +x "$DESK/Mosaic App.desktop" && info "Put 'Mosaic App' on your Desktop" || true
+      && chmod +x "$DESK/Mosaic App.desktop" && info "Put 'Mosaic App' on your Desktop"
   fi
 fi
 
