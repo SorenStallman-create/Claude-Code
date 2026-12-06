@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/cl
 irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.ps1 | iex
 ```
 
-This installs (or updates) into `~/Claude-Code` (Windows: `%USERPROFILE%\Claude-Code`), keeps your `holdings.json`, and puts a **Mosaic App** icon on your Desktop. Double-click it to open the desktop app; keep its terminal window open while you use the app and close it to quit. If the app is already running, it just opens another window to it.
+This installs (or updates) into `~/Claude-Code` (Windows: `%USERPROFILE%\Claude-Code`), keeps your `holdings.json`, and puts **Mosaic** on your Desktop (Mac: `~/Applications/Mosaic.app`; Windows: Desktop and Start Menu). Double-click it: the app opens in its own native window (not a browser) and quits when you close the window. Press `?` in the app for keyboard shortcuts. If the native window cannot start, `mosaic app` prints why and falls back to a Chrome/Edge window; `mosaic app --browser` forces that.
 
 **Try the app branch before it is merged** (same thing, with the branch named):
 
@@ -55,7 +55,7 @@ For the best look on Windows use **Windows Terminal** (built into Windows 11; fr
 | Type | What it does |
 |---|---|
 | `mosaic` | open the dashboard (demo data automatically when you are offline) |
-| `mosaic app` | the desktop app window (also the **Mosaic App** icon on the Desktop / `Mosaic App.command` / `Mosaic App.bat`) |
+| `mosaic app` | the native app window (also the **Mosaic** icon / `Mosaic App.command` / `Mosaic App.bat`; `--dry-run` shows the backend) |
 | `mosaic demo` | dashboard on frozen demo data |
 | `mosaic doctor` | checklist of everything that can go wrong, with a one-line fix for each; add `--verify` to cross-check the data sources |
 | `mosaic claude` | Claude Code with the mt-terminal plugin (needs Claude Code installed; see below) |

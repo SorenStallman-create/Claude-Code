@@ -324,3 +324,86 @@ def test_robust_endpoint_and_cache(srv):
     assert j2["data"] == j["data"]
     st, j3 = jget(srv, "/api/robust")
     assert j3["ok"] is False
+
+
+# ---------------------------------------------------------------- native window (pywebview fully mocked; no GUI)
+def test_native_dry_run_reports_backend(monkeypatch, capsys):
+    from mt.app import native
+    monkeypatch.setattr(native, "backend", lambda: ("cocoa", "system WKWebView"))
+    server.serve(dry_run=True)
+    assert "pywebview/cocoa" in capsys.readouterr().out
+
+
+def test_native_dry_run_reports_fallback(monkeypatch, capsys):
+    from mt.app import native
+
+    def boom():
+        raise native.NativeUnavailable("no toolkit")
+    monkeypatch.setattr(native, "backend", boom)
+    server.serve(dry_run=True)
+    out = capsys.readouterr().out
+    assert "no toolkit" in out and "fall back" in out
+
+
+def test_serve_uses_native_window_and_quits_with_it(monkeypatch):
+    from mt.app import native
+    seen = {}
+    monkeypatch.setattr(native, "open_window", lambda url, storage_path=None: seen.setdefault("url", url))
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("browser", url))
+    server.serve(port=0)
+    assert seen["url"].startswith("http://127.0.0.1:") and "browser" not in seen
+
+
+def test_serve_falls_back_to_browser_with_one_line_reason(monkeypatch, capsys):
+    from mt.app import native
+
+    def boom(url, storage_path=None):
+        raise native.NativeUnavailable("pywebview is not usable")
+    monkeypatch.setattr(native, "open_window", boom)
+    seen = {}
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("browser", url))
+
+    class T:   # the serve thread is "dead" at once so the fallback loop ends
+        def __init__(self, *a, **k): pass
+        def start(self): pass
+        def is_alive(self): return False
+    monkeypatch.setattr(server.threading, "Thread", T)
+    server.serve(port=0)
+    assert "browser" in seen and "Native window unavailable: pywebview is not usable" in capsys.readouterr().out
+
+
+def test_serve_browser_flag_skips_native(monkeypatch):
+    from mt.app import native
+    monkeypatch.setattr(native, "open_window", lambda *a, **k: pytest.fail("native used"))
+    seen = {}
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("b", url))
+
+    class T:
+        def __init__(self, *a, **k): pass
+        def start(self): pass
+        def is_alive(self): return False
+    monkeypatch.setattr(server.threading, "Thread", T)
+    server.serve(port=0, browser=True)
+    assert "b" in seen
+
+
+def test_native_open_window_wraps_failures(monkeypatch):
+    import sys
+    import types
+    from mt.app import native
+    wv = types.ModuleType("webview")
+    wv.create_window = lambda *a, **k: types.SimpleNamespace(events=types.SimpleNamespace(shown=[]))
+
+    def start(*a, **k):
+        raise RuntimeError("no gui")
+    wv.start = start
+    monkeypatch.setitem(sys.modules, "webview", wv)
+    monkeypatch.setattr(native, "backend", lambda: ("gtk", "x"))
+    with pytest.raises(native.NativeUnavailable, match="no gui"):
+        native.open_window("http://127.0.0.1:1/")
+
+
+def test_icons_present():
+    from mt.app import native
+    for n in ("icon.svg", "icon-1024.png", "icon.icns", "icon.ico"):
+        assert (native.ICON_DIR / n).stat().st_size > 500

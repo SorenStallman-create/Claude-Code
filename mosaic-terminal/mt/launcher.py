@@ -2,7 +2,7 @@
 
   mosaic                  open the dashboard (`mt ui`); falls back to --no-anim if it crashes at start, --demo if offline
   mosaic demo             dashboard on frozen demo data (no network)
-  mosaic app [--port N] [--no-open]   the desktop app window (local server; keep the terminal open)
+  mosaic app [--port N] [--browser] [--dry-run]   the native Mosaic app window
   mosaic claude [args]    Claude Code with the mt-terminal plugin loaded and `mt` on PATH (never installs Claude for you)
   mosaic doctor [--verify] [--json]  checklist of everything that can go wrong, each line OK / WARN / FAIL with a one-line fix
   mosaic update           git pull --ff-only in a checkout, else the exact ZIP steps; then refresh the dependencies

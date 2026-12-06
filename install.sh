@@ -229,16 +229,48 @@ elif [ "$PATH_NOW" -eq 1 ]; then
   info "\$HOME/.local/bin is already on your PATH."
 fi
 
-# Desktop launcher for the app (Mac: a tiny .command that runs the one in this folder; Linux: a .desktop entry)
-DESK="$HOME/Desktop"
-if [ -d "$DESK" ]; then
-  if [ "$OS" = "Darwin" ]; then
-    q="${ROOT//\'/\'\\\'\'}"
-    if printf '#!/bin/bash\n# Mosaic App launcher (written by install.sh)\nexec bash '"'"'%s/Mosaic App.command'"'"' "$@"\n' "$q" > "$DESK/Mosaic App.command" \
-      && chmod +x "$DESK/Mosaic App.command"; then info "Put 'Mosaic App' on your Desktop"; else warn "Could not write to the Desktop."; fi
+# The app. Mac: ~/Applications/Mosaic.app (a real bundle: Dock icon, name "Mosaic") + a Desktop link to it.
+# Linux: a .desktop entry. The app opens its own native window; no browser is involved.
+if [ "$OS" = "Darwin" ]; then
+  APPDIR="$HOME/Applications/Mosaic.app"
+  ICNS=""
+  for c in "$ROOT/mosaic-terminal/mt/app/static/icon/icon.icns" "$VENV"/lib/python*/site-packages/mt/app/static/icon/icon.icns; do [ -f "$c" ] && { ICNS="$c"; break; }; done
+  if mkdir -p "$APPDIR/Contents/MacOS" "$APPDIR/Contents/Resources" 2>/dev/null; then
+    [ -n "$ICNS" ] && cp "$ICNS" "$APPDIR/Contents/Resources/Mosaic.icns"
+    cat > "$APPDIR/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Mosaic</string>
+<key>CFBundleDisplayName</key><string>Mosaic</string>
+<key>CFBundleIdentifier</key><string>app.mosaic.terminal</string>
+<key>CFBundleExecutable</key><string>Mosaic</string>
+<key>CFBundleIconFile</key><string>Mosaic</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSRequiresAquaSystemAppearance</key><false/>
+</dict></plist>
+PLIST
+    printf '#!/bin/bash\n# Mosaic.app launcher (written by install.sh)\nexec "%s/bin/python" -m mt app "$@"\n' "$VENV" > "$APPDIR/Contents/MacOS/Mosaic"
+    chmod +x "$APPDIR/Contents/MacOS/Mosaic"
+    xattr -dr com.apple.quarantine "$APPDIR" 2>/dev/null || true
+    touch "$APPDIR"
+    info "Installed $APPDIR"
+    DESK="$HOME/Desktop"
+    if [ -d "$DESK" ]; then
+      rm -f "$DESK/Mosaic App.command"   # replaced by the app
+      if ln -sfn "$APPDIR" "$DESK/Mosaic" 2>/dev/null; then info "Put 'Mosaic' on your Desktop"; else warn "Could not write to the Desktop."; fi
+    fi
   else
-    printf '[Desktop Entry]\nType=Application\nName=Mosaic App\nExec=sh -c "%s/.venv/bin/mosaic app"\nTerminal=true\n' "$ROOT" > "$DESK/Mosaic App.desktop" \
-      && chmod +x "$DESK/Mosaic App.desktop" && info "Put 'Mosaic App' on your Desktop"
+    warn "Could not create $APPDIR; use  mosaic app  instead."
+  fi
+else
+  DESK="$HOME/Desktop"
+  if [ -d "$DESK" ]; then
+    printf '[Desktop Entry]\nType=Application\nName=Mosaic\nExec=%s/bin/python -m mt app\nTerminal=false\n' "$VENV" > "$DESK/Mosaic App.desktop" \
+      && chmod +x "$DESK/Mosaic App.desktop" && info "Put 'Mosaic' on your Desktop"
   fi
 fi
 
@@ -250,6 +282,6 @@ if [ "$PATH_NOW" -eq 0 ]; then
   # shellcheck disable=SC2016
   printf '    Open a NEW Terminal window first so the command is found (or run: export PATH="$HOME/.local/bin:$PATH").\n'
 fi
-printf '    Desktop app: double-click "Mosaic App" on your Desktop, or type  mosaic app\n'
+printf '    Desktop app: open "Mosaic" from ~/Applications or your Desktop, or type  mosaic app\n'
 printf '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule\n'
 printf '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on\n'

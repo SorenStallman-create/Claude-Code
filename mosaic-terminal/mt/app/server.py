@@ -364,7 +364,16 @@ def _already_running(port):
         return False
 
 
-def serve(port=8765, open_window=True):
+def serve(port=8765, open_window=True, browser=False, dry_run=False):
+    """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
+    from . import native
+    if dry_run:
+        try:
+            name, detail = native.backend()
+            print(f"dry-run: native window via pywebview/{name} ({detail}); no browser would be used")
+        except native.NativeUnavailable as e:
+            print(f"dry-run: native window unavailable: {e}\ndry-run: would fall back to the browser --app window")
+        return
     try:
         srv = make_server(port)
     except OSError as e:
@@ -372,16 +381,34 @@ def serve(port=8765, open_window=True):
             url = f"http://127.0.0.1:{port}/"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
             if open_window:
+                if not browser:
+                    try:
+                        native.open_window(url, P.data_dir() / "webview")
+                        return
+                    except native.NativeUnavailable as ne:
+                        print(f"Native window unavailable: {ne}", flush=True)
                 launch_window(url)
             return
         raise MTError(f"cannot bind 127.0.0.1:{port}: {e} (try --port)")
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    print(f"Mosaic app running at {url}  (close this window or press Ctrl-C to quit)", flush=True)
-    if open_window:
-        launch_window(url)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
     try:
-        srv.serve_forever()
+        if open_window and not browser:
+            try:
+                print("Mosaic starting (native window).", flush=True)
+                native.open_window(url, P.data_dir() / "webview")
+                return   # window closed -> quit
+            except native.NativeUnavailable as e:
+                print(f"Native window unavailable: {e}. Falling back to the browser window.", flush=True)
+        print(f"Mosaic app running at {url}  (close this window or press Ctrl-C to quit)", flush=True)
+        if open_window:
+            launch_window(url)
+        while t.is_alive():
+            t.join(1)
     except KeyboardInterrupt:
         pass
     finally:
+        if t.is_alive():
+            srv.shutdown()
         srv.server_close()

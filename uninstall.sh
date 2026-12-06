@@ -9,6 +9,8 @@ MARK="# >>> mosaic-terminal >>>"
 MARK_END="# <<< mosaic-terminal <<<"
 
 if [ -f "$LAUNCH" ] && grep -qF "$LMARK" "$LAUNCH"; then rm -f "$LAUNCH"; echo "Removed $LAUNCH"; fi
+if [ -d "$HOME/Applications/Mosaic.app" ] && grep -q "Mosaic.app launcher" "$HOME/Applications/Mosaic.app/Contents/MacOS/Mosaic" 2>/dev/null; then rm -rf "$HOME/Applications/Mosaic.app"; echo "Removed ~/Applications/Mosaic.app"; fi
+if [ -L "$HOME/Desktop/Mosaic" ]; then rm -f "$HOME/Desktop/Mosaic"; echo "Removed Desktop link"; fi
 for f in "$HOME/Desktop/Mosaic App.command" "$HOME/Desktop/Mosaic App.desktop"; do if [ -f "$f" ] && grep -q "Mosaic App" "$f"; then rm -f "$f"; echo "Removed $f"; fi; done
 for rc in .zprofile .zshrc .bashrc .bash_profile .profile; do
   f="$HOME/$rc"

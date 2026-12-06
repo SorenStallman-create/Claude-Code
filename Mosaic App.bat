@@ -1,17 +1,12 @@
 @echo off
-rem Double-click to open the Mosaic desktop app (run Install-Windows.bat first).
-rem Keep this window open while you use the app; close it to quit.
+rem Double-click to open the Mosaic app (run Install-Windows.bat first). Opens its own window; no console stays open.
+rem Use "Mosaic App.bat --browser" for the old browser-window fallback.
 setlocal
 cd /d "%~dp0"
-set "MOSAIC_EXE=%CD%\.venv\Scripts\mosaic.exe"
-if not exist "%MOSAIC_EXE%" (
+set "MOSAIC_PYW=%CD%\.venv\Scripts\pythonw.exe"
+if not exist "%MOSAIC_PYW%" (
   echo Mosaic is not installed yet. Double-click Install-Windows.bat first.
   pause
   exit /b 1
 )
-"%MOSAIC_EXE%" app %*
-if errorlevel 1 (
-  echo.
-  echo Mosaic app stopped. Try:  mosaic doctor
-  pause
-)
+start "" "%MOSAIC_PYW%" -m mt app %*

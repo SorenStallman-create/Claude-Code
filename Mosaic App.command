@@ -7,7 +7,7 @@ if [ ! -x ./.venv/bin/mosaic ]; then
   read -r -p "Press Enter to close this window. " _
   exit 1
 fi
-./.venv/bin/mosaic app "$@"
+./.venv/bin/python -m mt app "$@"
 status=$?
 if [ "$status" -ne 0 ]; then
   echo

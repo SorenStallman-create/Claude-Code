@@ -518,7 +518,7 @@ function aboutView() {
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
       <div class="lbl">1 – 6</div><div class="v">Overview, Chart, Forecast, Lab, Risk, About</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
-      <div class="lbl">Esc</div><div class="v">Close palette or sheet</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
+      <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
   mount('p-ab', async () => ({ data: meta.health || (await api('/api/health')).data, as_of: null }), (env) => {
     const h = env.data; meta.health = h;
     return { html: html`<div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
@@ -545,12 +545,15 @@ function openPalette() {
     VIEWS.forEach((v, i) => { if (!low || v.includes(low)) out.push({ k: 'View ' + (i + 1), l: html`Go to <b>${TITLES[v]}</b>`.toString(), run: () => go(v, ['chart', 'forecast', 'risk'].includes(v) ? S.sym : null) }); });
     if (low) S.lab.models.filter((m) => m.name.toLowerCase().includes(low) || m.id.includes(low)).forEach((m) => out.push({ k: 'Lab', l: html`Lab: <b>${m.name}</b>`.toString(), run: () => { S.lab.sel = m.id; go('lab'); } }));
     if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) { out.push({ k: 'Symbol', l: html`Chart <b>${up}</b>`.toString(), run: () => go('chart', up) }, { k: 'Symbol', l: html`Forecast <b>${up}</b>`.toString(), run: () => go('forecast', up) }, { k: 'Symbol', l: html`Risk <b>${up}</b>`.toString(), run: () => go('risk', up) }); if (!S.watch.includes(up)) out.push({ k: 'Watchlist', l: html`Add <b>${up}</b> to watchlist`.toString(), run: () => { S.watch.push(up); save('watch', S.watch); if (S.view === 'overview') loadQuotes(); } }); }
+    SH.actions().forEach((a) => { if (!low || a.l.toLowerCase().includes(low)) out.push({ k: a.keys, l: esc(a.l), kbd: true, run: a.run }); });
+    if (!low) SH.recent().forEach((r) => out.push({ k: 'Recent', l: html`Chart <b>${r}</b>`.toString(), run: () => go('chart', r) }));
+    if (!low) S.lab.models.forEach((m) => out.push({ k: 'Lab', l: html`Lab: <b>${m.name}</b>`.toString(), run: () => { S.lab.sel = m.id; go('lab'); } }));
     if (!t) [...new Set(['QQQ', 'SPY', 'QLD', ...S.watch])].forEach((s) => out.push({ k: 'Symbol', l: html`Chart <b>${s}</b>`.toString(), run: () => go('chart', s) }));
     return out;
   };
   const draw = () => {
     items = items_for(inp.value); sel = Math.min(sel, Math.max(0, items.length - 1));
-    list.innerHTML = items.length ? items.map((it, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><span>${it.l}</span><span class="k">${esc(it.k)}</span></li>`).join('') : '<div class="none">No match</div>';
+    list.innerHTML = items.length ? items.map((it, i) => `<li role="option" aria-selected="${i === sel}" data-i="${i}"><span>${it.l}</span><span class="k">${it.kbd ? SH.kbds(it.k) : esc(it.k)}</span></li>`).join('') : '<div class="none">No match</div>';
     $$('li', list).forEach((li) => { li.onmousemove = () => { if (sel !== +li.dataset.i) { sel = +li.dataset.i; $$('li', list).forEach((x, j) => x.setAttribute('aria-selected', j === sel)); } }; li.onclick = () => run(+li.dataset.i); });
     $$('li', list)[sel]?.scrollIntoView({ block: 'nearest' });
   };
@@ -611,16 +614,67 @@ function renderStatus() {
 }
 onMeta(renderStatus);
 
-/* ---------------- keys + boot ---------------- */
-document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); layerOpen ? closeLayer() : openPalette(); return; }
-  if (e.key === 'Escape' && layerOpen) { closeLayer(); return; }
-  const t = e.target;
-  if (layerOpen || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-  const i = '123456'.indexOf(e.key);
-  if (i >= 0 && e.key.length === 1) { const v = VIEWS[i]; go(v, ['chart', 'forecast', 'risk'].includes(v) ? S.sym : null); }
-  else if (e.key === '/') { e.preventDefault(); openPalette(); }
-});
+/* ---------------- shortcuts (self-contained; a restyle must keep this section and the SH.* calls in the palette) ---------------- */
+const SH = (() => {
+  const MAC = navigator.platform.includes('Mac'), MOD = MAC ? '⌘' : 'Ctrl';
+  const SYMV = ['chart', 'forecast', 'risk'];
+  const goView = (v) => go(v, SYMV.includes(v) ? S.sym : null);
+  const click = (sel) => { const el = document.querySelector(sel); if (el && !el.disabled) { el.click(); return true; } return false; };
+  const recentKey = 'recent';
+  let pending = null, pendingT = 0;
+  const kbds = (k) => String(k).split(' ').map((p) => `<kbd>${esc(p)}</kbd>`).join('');
+  const rangeStep = (d) => {
+    if (S.view !== 'chart') return;
+    const i = RANGES.findIndex((r) => r[1] === S.range), n = RANGES[clamp(i + d, 0, RANGES.length - 1)];
+    click(`#rng button[data-v="${n[1]}"]`);
+  };
+  const focusSym = () => { const el = $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', l: 'lab', r: 'risk', a: 'about' };
+  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About' };
+  const actions = () => [
+    ...VIEWS.map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
+    { l: 'Refresh data', keys: 'R', run: () => click('#refresh') || route() },
+    { l: 'Focus symbol search', keys: '/', run: focusSym },
+    { l: 'Lab: run test', keys: `${MOD} ↵`, run: () => { if (S.view !== 'lab') go('lab'); setTimeout(() => click('#f-run'), 300); } },
+    { l: 'Lab: new model', keys: 'N', run: () => { if (S.view !== 'lab') go('lab'); setTimeout(() => click('#addm'), 300); } },
+    { l: 'Lab: run robustness', keys: 'B', run: () => click('#f-rob') },
+    { l: 'Chart: shorter range', keys: '[', run: () => rangeStep(-1) },
+    { l: 'Chart: longer range', keys: ']', run: () => rangeStep(1) },
+    { l: 'Chart: toggle SMA', keys: 'S', run: () => { click('#s50'); click('#s200'); } },
+    { l: 'Keyboard shortcuts', keys: '?', run: () => help() },
+  ];
+  const recent = () => store(recentKey, []);
+  const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
+  function help() {
+    const rows = [['1 – 6', 'Switch view'], ['G then O C F L R A', 'Go to Overview, Chart, Forecast, Lab, Risk, About'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette']];
+    sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
+  }
+  document.addEventListener('keydown', (e) => {
+    const mod = e.metaKey || e.ctrlKey, k = e.key, t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+    if (mod && k.toLowerCase() === 'k') { e.preventDefault(); layerOpen ? closeLayer() : openPalette(); return; }
+    if (k === 'Escape') { if (layerOpen) closeLayer(); else if (typing) t.blur(); return; }
+    if (mod && k === 'Enter') { if (S.view === 'lab' && !layerOpen) { e.preventDefault(); click('#f-run'); } return; }
+    if (layerOpen || mod || e.altKey || typing) return;
+    if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
+    if (k.length === 1 && '123456'.includes(k)) { goView(VIEWS['123456'.indexOf(k)]); return; }
+    const l = k.toLowerCase();
+    if (k === '/') { e.preventDefault(); focusSym(); }
+    else if (k === '?') { e.preventDefault(); help(); }
+    else if (l === 'g') { pending = 'g'; pendingT = Date.now(); }
+    else if (l === 'r') click('#refresh') || route();
+    else if (l === 'n' && S.view === 'lab') click('#addm');
+    else if (l === 'b' && S.view === 'lab') click('#f-rob');
+    else if (k === '[') rangeStep(-1);
+    else if (k === ']') rangeStep(1);
+    else if (l === 's' && S.view === 'chart') { click('#s50'); click('#s200'); }
+  });
+  window.addEventListener('hashchange', () => { if (SYMV.includes(S.view)) noteRecent(S.sym); });
+  /* tooltips: kbd hints on controls */
+  const TIPS = { '#kbtn': MOD + ' K', '#refresh': 'R', '#f-run': MOD + ' ↵', '#f-rob': 'B', '#addm': 'N', '#s50': 'S', '#s200': 'S', '#symin': '/' };
+  new MutationObserver(() => Object.entries(TIPS).forEach(([sel, k]) => { const el = document.querySelector(sel); if (el && !el.dataset.tip) { el.dataset.tip = '1'; el.title = (el.title || el.textContent.trim() || 'Focus') + ' (' + k + ')'; } })).observe(document.body, { childList: true, subtree: true });
+  return { actions, recent, kbds, help };
+})();
 const VIEW_FN = { overview, chart: chartView, forecast: forecastView, lab: labView, risk: riskView, about: aboutView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });

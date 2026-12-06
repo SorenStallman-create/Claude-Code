@@ -12,7 +12,7 @@ def _emit(a, data, render):
 
 def _cmd_app(a):
     from . import server
-    server.serve(port=a.port, open_window=not a.no_open)
+    server.serve(port=a.port, open_window=not a.no_open, browser=a.browser, dry_run=a.dry_run)
 
 
 def _render_test(r):
@@ -79,6 +79,8 @@ def register(sub):
     p = sub.add_parser("app", help="open the Mosaic desktop app (local server on 127.0.0.1)")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-open", action="store_true", help="start the server without opening a window")
+    p.add_argument("--browser", action="store_true", help="force the Chrome/Edge --app fallback instead of the native window")
+    p.add_argument("--dry-run", action="store_true", help="print which window backend would be used, then exit")
     p.set_defaults(func=_cmd_app)
     m = sub.add_parser("model", help="model lab: list, add a plugin file, or run the walk-forward test")
     m.add_argument("action", choices=["list", "add", "test", "robust"])

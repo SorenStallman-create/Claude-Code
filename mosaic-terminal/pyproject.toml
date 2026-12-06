@@ -10,11 +10,14 @@ dependencies = [
     "rich>=13",
     "pypdf>=4",
     "tzdata; platform_system == 'Windows'",
+    # native app window: Mac WKWebView (pyobjc wheels), Windows Edge WebView2 (pythonnet wheels); Linux needs GTK/Qt, see [gui]
+    "pywebview>=5.3; sys_platform == 'darwin' or sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
 ui = []   # textual + rich are default dependencies now; kept so `pip install -e ".[ui]"` still works
 test = ["pytest"]
+gui = ["pywebview>=5.3"]   # Linux: also needs python3-gi + WebKit2GTK (or pywebview[qt])
 
 [project.scripts]
 mt = "mt.cli:main"
