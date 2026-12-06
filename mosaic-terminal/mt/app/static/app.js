@@ -364,7 +364,7 @@ function forecastView() {
       html: html`<div class="rec">
         <div class="cell"><div class="row"><span class="lbl">90% band coverage</span><span class="val ${rec.cov90 >= 87 && rec.cov90 <= 93 ? '' : 'warn'}">${pct(rec.cov90, 1)}</span></div>${gauge(90, 87, 93, rec.cov90)}<div class="sub dim">nominal 90 · accepted 87–93</div></div>
         <div class="cell"><div class="row"><span class="lbl">50% band coverage</span><span class="val ${rec.cov50 >= 45 && rec.cov50 <= 55 ? '' : 'warn'}">${pct(rec.cov50, 1)}</span></div>${gauge(50, 45, 55, rec.cov50)}<div class="sub dim">nominal 50 · accepted 45–55</div></div></div>
-        <div style="display:flex;gap:24px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="badge ${good ? 'ok' : 'warn'}">${good ? '' : '! '}${String(rec.label).toUpperCase()}</span><span class="sub">n = ${int(rec.n)} monthly origins${tr ? ' · ' + fmtDate(tr.first_origin) + ' to ' + fmtDate(tr.last_origin) : ''}</span>
+        <div style="display:flex;gap:24px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="badge ${good ? 'ok' : 'warn'}">${String(rec.label).toUpperCase()}</span><span class="sub">n = ${int(rec.n)} monthly origins${tr ? ' · ' + fmtDate(tr.first_origin) + ' to ' + fmtDate(tr.last_origin) : ''}</span>
         ${tr ? html`<span class="sub">vol skill ${signed(tr.vol_skill_pct, 1, { suffix: '%' })} vs naive${tr.vol_skill_ci_pct ? ' [' + num(tr.vol_skill_ci_pct[0], 1) + ', ' + num(tr.vol_skill_ci_pct[1], 1) + ']' : ''}</span><span class="sub">direction Brier skill ${signed(tr.brier_skill_pct, 1, { suffix: '%' })} · ${tr.direction_edge ? 'edge' : 'no edge'}</span>` : ''}</div>
         <div style="margin-top:8px">${notes(d.warnings)}</div>`,
       src: 'walk-forward test, ' + (r && !rec.fallback ? 'track.lookup cache' : 'forecast track record') + ' · as of ' + (rec.as_of || '—'),
@@ -457,8 +457,8 @@ function loadModels(selectId) {
   });
 }
 const vcls = (v) => (v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : v === 'INCONCLUSIVE' ? 'warn' : '');
-const vtxt = (v) => (v === 'INCONCLUSIVE' ? '! ' : '') + v;
-const vshort = (v) => (v === 'INCONCLUSIVE' ? '! INCONCL.' : v);
+const vtxt = (v) => v;
+const vshort = (v) => (v === 'INCONCLUSIVE' ? 'INCONCL.' : v);
 function renderLabMain() {
   const m = S.lab.models.find((x) => x.id === S.lab.sel), host = $('#lab-main'); if (!m || !host) return;
   const P = S.lab.params;
@@ -506,7 +506,7 @@ function renderResult(env, m) {
   res.innerHTML = html`
     <section class="panel slab"><div class="verdict">
       <div><span class="lbl">Unseen excess vs exposure-matched</span><div class="hero-num vnum ${wipe('lab')}" aria-label="Unseen excess, points per year">${ex == null ? '—' : num(ex, 2, { sign: true })}<small>pt/yr</small></div></div>
-      <div class="vside"><span class="stamp ${vc}">${vtxt(v)}</span>${leakBad ? html` <span class="stamp leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
+      <div class="vside"><span class="stamp ${vc}">${vtxt(v)}</span>${leakBad ? html` <span class="stamp leak">LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
         ${pw ? html`<div class="pw ${pw.unseen_decisions < pw.min_needed ? 'warn' : ''}">Power: ${int(pw.unseen_decisions)} position changes in the unseen period (need ${int(pw.min_needed)})</div>` : ''}
         <div class="pw">Needs +1.0 pt/yr and bootstrap p &lt; 0.05 · p = ${num(d.p_value, 3)}</div><div style="margin-top:10px"><button class="btn sm" id="f-log" type="button">Log decision</button></div></div>
       <div class="eng">${d.model?.name || m.name} · ${d.sym} · ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)} · ${int(d.window?.bars)} bars · cost ${p.cost_bps} bps · cash ${p.cash === 'tbill' ? 'T-bill' : 'zero'} · margin ${pct((p.margin_rate ?? 0) * 100, 1)} above 1× · split ${fmtDate(d.split_date)}</div></div>
@@ -523,7 +523,7 @@ function renderResult(env, m) {
                 <div class="kv"><div class="lbl">p-value</div><div class="v">${num(d.p_value, 3)}</div>
         <div class="lbl">Trials</div><div class="v">${int(tr.n)} <span class="sub">runs counted in the ledger</span></div>
         <div class="lbl">Bonferroni p</div><div class="v">${num(tr.p_bonferroni, 3)}</div>
-        <div class="lbl">Leak check</div><div class="v">${leakBad ? html`<span class="badge leak">! LEAK</span><span class="sub">${lc.mismatches.length} of ${lc.checked} sampled bars changed</span>` : html`<span class="badge ok">OK</span><span class="sub">${lc.checked} bars re-run on truncated data</span>`}</div>
+        <div class="lbl">Leak check</div><div class="v">${leakBad ? html`<span class="badge leak">LEAK</span><span class="sub">${lc.mismatches.length} of ${lc.checked} sampled bars changed</span>` : html`<span class="badge ok">OK</span><span class="sub">${lc.checked} bars re-run on truncated data</span>`}</div>
         ${at ? html`<div class="lbl">After-tax CAGR</div><div class="v">${pct(at.cagr_pct, 2)} <span class="sub">bench ${pct(at.bench_cagr_pct, 2)} · tax ${pct(at.tax_paid_pct_of_final, 1)} of final</span></div>` : ''}</div>
         ${leakBad ? html`<div style="margin-top:8px">${lc.mismatches.slice(0, 4).map((x) => html`<div class="note bad">${x.date}: full ${num(x.full, 2)} vs truncated ${num(x.truncated, 2)}</div>`)}</div>` : ''}
         <div style="margin-top:8px">${notes(d.warnings)}</div></div>
@@ -536,7 +536,7 @@ function renderResult(env, m) {
   const s = d.series, x = toMs(s.dates), g = 'lab', splitMs = Date.parse(d.split_date + 'T00:00:00Z'), reg = [{ x0: splitMs, x1: x[x.length - 1], color: '@text/.06' }];
   const mk = [{ x: splitMs, label: 'UNSEEN →' }];
   const atS = s.equity_after_tax;
-  const eq = [{ key: 'eq', label: 'STRATEGY', y: s.equity, color: '@model', width: 1, tag: true, tick: true, fill: { color: '@fill/.10' } }, { key: 'bn', label: 'BENCHMARK', y: s.bench, color: '@bench', width: 1, dash: [5, 4] }];
+  const eq = [{ key: 'eq', label: 'STRATEGY', y: s.equity, color: '@model', width: 1.75, tag: true, tick: true, fill: { color: '@fill/.10' } }, { key: 'bn', label: 'BENCHMARK', y: s.bench, color: '@bench', width: 1.25, dash: [5, 4] }];
   if (atS) eq.push({ key: 'at', label: 'AFTER-TAX', y: atS, color: '@model/.55', width: 1, dash: [2, 3] });
   const last = (a) => a[a.length - 1];
   $('#lg-eq').innerHTML = eq.map((e) => `<span style="color:${e.key === 'bn' ? 'var(--bench)' : 'var(--model)'}"><i class="${e.dash ? 'dash' : ''}" style="border-color:${col(e.color)}"></i>${e.label}<b>${multFmt(last(e.y))}</b></span>`).join('');
@@ -544,7 +544,7 @@ function renderResult(env, m) {
   mkc('#c-eq', { logY: true, yFmt: multFmt, showX: false, markers: mk, noHLine: false, tooltip: (i) => tipRows(s.dates[i], eq.map((e) => ({ c: col(e.color), l: e.label, v: multFmt(e.y[i]) }))) }).set({ x, series: eq });
   const dmin = Math.min(...s.drawdown, ...(s.bench_drawdown || [0]));
   mkc('#c-dd', { yFmt: ddFmt, showX: false, yDomain: [Math.floor(dmin / 10) * 10, 0], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ c: col('@model'), l: 'STRATEGY', v: pct(s.drawdown[i], 1) }, { c: col('@bench'), l: 'BENCHMARK', v: pct(s.bench_drawdown[i], 1) }]) })
-    .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '@bench', width: 1, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '@model', width: 1, fill: { color: '@fill/.5', to: 0 }, noDot: true }] });
+    .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '@bench', width: 1, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '@model', width: 1.75, fill: { color: '@fill/.5', to: 0 }, noDot: true }] });
   mkc('#c-ex', { yFmt: (v) => v.toFixed(1) + '×', yDomain: [0, 1.5], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ l: 'EXPOSURE', v: num(s.exposure[i], 2) + '×' }]) })
     .set({ x, series: [{ key: 'ex', y: s.exposure, color: '@model/.8', width: 1, step: true, fill: { color: '@fill/.14', to: 0 }, noDot: true }] });
 }

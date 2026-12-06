@@ -2,13 +2,14 @@
 @font-face { font-family: "Geist Mono"; src: url(fonts/geist-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Archivo"; src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
-/* Editorial brutalist, v3. Warm black ground, cream ink, one cream slab per view, vertical wordmark rail.
-   COLOR ROLES (each colour has exactly one meaning; no gradients, no glows):
-   - cream  #EFE7D6  ink, rules, selection, the single cream surface (holdings / lab verdict)
-   - orange #FF7A3D  brand, focus ring, primary action. Nothing else.
-   - violet #A78BFA  "our model": S1 state chip, Lab strategy line and model marker, forecast fan. 8.2:1 on the ground (text-safe).
-            #5B3FD1 (--model-ink) is the same role on the cream slab, 5.6:1.
-   - green/red/amber  gain / loss / warn. Always with a glyph or a word.
+/* Editorial brutalist, v6: colour-blind-safe. Warm black ground, light ink, one light slab per view, vertical wordmark rail.
+   COLOR ROLES (each colour has exactly one meaning; no gradients, no glows; see docs/COLOR_ACCESSIBILITY.md):
+   - ink    --text: rules, selection, focus ring, chart crosshair, benchmark line (dashed), price tags.
+   - purple --fill (vibrant, darker) = marks, badges, primary buttons, area fills; --model (lighter tint, >=4.5:1) = purple used as text and lines:
+            wordmark, "our model": S1 chip, strategy line (solid), Lab model marker, forecast fan.
+   - blue   --gain  gain / pass.   orange --loss  loss / fail / drawdown.   yellow --warn  warning / inconclusive.
+            Never colour alone: every gain/loss has an arrow and an explicit +/- sign; verdicts are a glyph plus a word (check PASS, x FAIL, ! INCONCLUSIVE).
+   - orange is NOT brand, NOT primary action, NOT focus. It only ever means loss.
    TYPE ROLES: Archivo 800 expanded = view title (13px) and focal numerals (max 80px). Geist = labels, sentences, controls.
    Geist Mono = numbers, symbols, code (tabular, slashed zero). */
 /* THEMES: every colour is a custom property. Default theme = the :root block (keep in step with DEFAULT_THEME in theme.js).
@@ -16,11 +17,11 @@
 :root, [data-theme="aubergine"] {
   --bg: #150B18; --ink: #150B18; --text: #EBDDF7; --muted: #B5A2C6; --dim: #9684A8; --raised: #2B1A32; --panel: #201225;
   --text-rgb: 235,221,247; --bg-rgb: 21,11,24;
-  --accent: #FF7A3D; --accent-hi: #FF9060; --focus: #EBDDF7; --sel: rgba(199,164,255,.35);
-  --model: #C7A4FF; --model-rgb: 199,164,255; --model-ink: #5B2FB8; --fill: #A66BFF; --fill-rgb: 166,107,255;
-  --gain: #6FE3A4; --loss: #FF6E80; --loss-rgb: 255,110,128; --warn: #EFD04A; --warn-soft: #D9C27A;
-  --bench: #EBDDF7; --cross: #FF7A3D; --tick: #FF7A3D; --sma50: #8FD0C0; --sma200: #B8A8C8;
-  --slab: #EBDDF7; --slab-ink: #150B18; --slab-ink-rgb: 21,11,24; --slab-muted: #5C4A6E; --slab-dim: #6E5C80; --slab-gain: #0A6B42; --slab-loss: #B0213A; --slab-warn: #7A6200; --slab-model: #5B2FB8;
+  --accent: #7432E6; --accent-hi: #8A4DF0; --focus: #EBDDF7; --sel: rgba(165,107,255,.38);
+  --model: #A56BFF; --model-rgb: 165,107,255; --model-ink: #4A1DB5; --fill: #7432E6; --fill-rgb: 116,50,230;
+  --gain: #7AD4FF; --loss: #F27B2F; --loss-rgb: 242,123,47; --warn: #F7E04A; --warn-soft: #D9C27A;
+  --bench: #EBDDF7; --cross: #EBDDF7; --tick: #EBDDF7; --sma50: #8FD0C0; --sma200: #B8A8C8;
+  --slab: #EBDDF7; --slab-ink: #150B18; --slab-ink-rgb: 21,11,24; --slab-muted: #5C4A6E; --slab-dim: #6E5C80; --slab-gain: #00609A; --slab-loss: #A83F00; --slab-warn: #7A6200; --slab-model: #4A1DB5;
   --scrim: rgba(10,4,12,.66); --shadow: rgba(0,0,0,.55); --scroll: #3E2A47;
   --tk-s: #C9E0A8; --tk-k: #F0B896; --tk-n: #9CD0DA;
   --ease: cubic-bezier(.2,.8,.2,1);
@@ -31,31 +32,31 @@
 [data-theme="obsidian"] {
   --bg: #0C0A10; --ink: #0C0A10; --text: #EFE7D6; --muted: #A79FB4; --dim: #8A8298; --raised: #1E1825; --panel: #151119;
   --text-rgb: 239,231,214; --bg-rgb: 12,10,16;
-  --accent: #FF7A3D; --focus: #EFE7D6; --sel: rgba(169,139,255,.35);
-  --model: #A98BFF; --model-rgb: 169,139,255; --model-ink: #5A36D6; --fill: #8F6BFF; --fill-rgb: 143,107,255;
-  --gain: #5BE0A6; --loss: #FF6B6F; --loss-rgb: 255,107,111; --warn: #F5C542; --warn-soft: #D9C27A;
+  --accent: #6B36E8; --accent-hi: #8250F0; --focus: #EFE7D6; --sel: rgba(160,112,255,.38);
+  --model: #A070FF; --model-rgb: 160,112,255; --model-ink: #4B22C2; --fill: #6B36E8; --fill-rgb: 107,54,232;
+  --gain: #78D0FF; --loss: #F27B2F; --loss-rgb: 242,123,47; --warn: #F7E04A; --warn-soft: #D9C27A;
   --bench: #EFE7D6; --cross: #EFE7D6; --tick: #EFE7D6; --sma50: #8FB8A8; --sma200: #B8AE98;
-  --slab: #EFE7D6; --slab-ink: #0C0A10; --slab-ink-rgb: 12,10,16; --slab-muted: #5E5849; --slab-dim: #6B6455; --slab-gain: #0A6B42; --slab-loss: #B3202B; --slab-warn: #7A5B00; --slab-model: #5A36D6;
+  --slab: #EFE7D6; --slab-ink: #0C0A10; --slab-ink-rgb: 12,10,16; --slab-muted: #5E5849; --slab-dim: #6B6455; --slab-gain: #00609A; --slab-loss: #A83F00; --slab-warn: #7A5B00; --slab-model: #4B22C2;
   --scrim: rgba(6,4,9,.66); --scroll: #38303f;
 }
 [data-theme="ultraviolet"] {
   --bg: #090A1E; --ink: #090A1E; --text: #E9EDFF; --muted: #A0A8D6; --dim: #868FC2; --raised: #181B47; --panel: #101232;
   --text-rgb: 233,237,255; --bg-rgb: 9,10,30;
-  --accent: #FF7A3D; --focus: #E9EDFF; --sel: rgba(155,124,255,.4);
-  --model: #9B7CFF; --model-rgb: 155,124,255; --model-ink: #4A24D8; --fill: #6D3CFF; --fill-rgb: 109,60,255;
-  --gain: #46E0A0; --loss: #FF6384; --loss-rgb: 255,99,132; --warn: #FFC845; --warn-soft: #D9C27A;
-  --bench: #C9D1FF; --cross: #E9EDFF; --tick: #E9EDFF; --sma50: #7FD6C4; --sma200: #B4BCEA;
-  --slab: #E9EDFF; --slab-ink: #090A1E; --slab-ink-rgb: 9,10,30; --slab-muted: #4A4F7A; --slab-dim: #5E6390; --slab-gain: #0A6B48; --slab-loss: #B0173F; --slab-warn: #7A5600; --slab-model: #4A24D8;
+  --accent: #5F2FEA; --accent-hi: #7A52F2; --focus: #E9EDFF; --sel: rgba(156,120,255,.42);
+  --model: #9C78FF; --model-rgb: 156,120,255; --model-ink: #4520CC; --fill: #5F2FEA; --fill-rgb: 95,47,234;
+  --gain: #80D6FF; --loss: #FF8236; --loss-rgb: 255,130,54; --warn: #FFE04A; --warn-soft: #D9C27A;
+  --bench: #E9EDFF; --cross: #E9EDFF; --tick: #E9EDFF; --sma50: #7FD6C4; --sma200: #B4BCEA;
+  --slab: #E9EDFF; --slab-ink: #090A1E; --slab-ink-rgb: 9,10,30; --slab-muted: #4A4F7A; --slab-dim: #5E6390; --slab-gain: #00609A; --slab-loss: #A83F00; --slab-warn: #7A5600; --slab-model: #4520CC;
   --scrim: rgba(4,5,18,.68); --scroll: #2C2F66;
 }
 [data-theme="classic"] {
   --bg: #0B0A09; --ink: #0B0A09; --text: #EFE7D6; --muted: #9A9283; --dim: #7A7364; --raised: #171512; --panel: #171512;
   --text-rgb: 239,231,214; --bg-rgb: 11,10,9;
-  --accent: #FF7A3D; --accent-hi: #ff9060; --focus: #FF7A3D; --sel: rgba(255,122,61,.35);
-  --model: #A78BFA; --model-rgb: 167,139,250; --model-ink: #5B3FD1; --fill: #A78BFA; --fill-rgb: 167,139,250;
-  --gain: #4BE0A0; --loss: #FF5A5F; --loss-rgb: 255,90,95; --warn: #F5C542; --warn-soft: #D9C27A;
-  --bench: #9A9283; --cross: #EFE7D6; --tick: #EFE7D6; --sma50: #8FB8A8; --sma200: #B8AE98;
-  --slab: #EFE7D6; --slab-ink: #0B0A09; --slab-ink-rgb: 11,10,9; --slab-muted: #5E5849; --slab-dim: #6B6455; --slab-gain: #0A6B42; --slab-loss: #B3202B; --slab-warn: #7A5B00; --slab-model: #5B3FD1;
+  --accent: #7340DB; --accent-hi: #8A5AEA; --focus: #EFE7D6; --sel: rgba(165,118,245,.38);
+  --model: #A576F5; --model-rgb: 165,118,245; --model-ink: #5230C0; --fill: #7340DB; --fill-rgb: 115,64,219;
+  --gain: #6FC8F5; --loss: #EE7A2C; --loss-rgb: 238,122,44; --warn: #F5E04A; --warn-soft: #D9C27A;
+  --bench: #EFE7D6; --cross: #EFE7D6; --tick: #EFE7D6; --sma50: #8FB8A8; --sma200: #B8AE98;
+  --slab: #EFE7D6; --slab-ink: #0B0A09; --slab-ink-rgb: 11,10,9; --slab-muted: #5E5849; --slab-dim: #6B6455; --slab-gain: #00609A; --slab-loss: #A83F00; --slab-warn: #7A5B00; --slab-model: #5230C0;
   --scrim: rgba(5,4,3,.62); --scroll: #3a362d;
 }
 :root, [data-theme] { --tx-on-bg: var(--text); --g-on-bg: var(--gain); --l-on-bg: var(--loss); --w-on-bg: var(--warn); --m-on-bg: var(--muted); --rule: var(--text); --hair: rgba(var(--text-rgb), .13); --strong: rgba(var(--text-rgb), .3); --wash: rgba(var(--text-rgb), .06); }
@@ -79,7 +80,7 @@ a { color: inherit; text-decoration: none; }
 /* ---------- shell ---------- */
 #app { display: grid; grid-template-columns: 72px minmax(0,1fr); grid-template-rows: minmax(0,1fr) 24px; height: 100vh; }
 .rail { grid-row: 1; border-right: 2px solid var(--rule); padding: 18px 0 12px; display: flex; flex-direction: column; align-items: stretch; min-height: 0; overflow: hidden; }
-.wordmark { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: -.02em; font-size: 22px; line-height: 1; color: var(--accent); margin-bottom: 24px; }
+.wordmark { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: -.02em; font-size: 22px; line-height: 1; color: var(--model); margin-bottom: 24px; }
 #nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 #nav a { display: flex; align-items: center; justify-content: flex-start; gap: 8px; writing-mode: vertical-rl; transform: rotate(180deg); padding: 10px 0; width: 100%; color: var(--dim); font: 500 12px/1 var(--ui); letter-spacing: .02em; transition: color 120ms var(--ease), background 120ms var(--ease); }
 #nav a kbd { color: var(--dim); font-size: 10px; letter-spacing: 0; }
@@ -171,8 +172,8 @@ main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-w
 .btn:hover, .chip:hover { border-color: var(--text); }
 .btn:active { transform: scale(.97); }
 .btn.sm { height: 22px; padding: 0 8px; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 700; }
-.btn.primary:hover { background: var(--accent-hi, var(--accent)); border-color: var(--accent-hi, var(--accent)); filter: brightness(1.1); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn.primary:hover { background: var(--accent-hi, var(--accent)); border-color: var(--accent-hi, var(--accent)); }
 .btn.primary[disabled] { opacity: .5; cursor: default; }
 .btn.ghost { border-color: transparent; color: var(--muted); }
 .btn.ghost:hover { color: var(--text); border-color: var(--strong); }
@@ -227,16 +228,17 @@ textarea.in { height: auto; padding: 8px; line-height: 1.5; resize: vertical; wi
 /* ---------- badges ---------- */
 .badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; font: 600 11px/1 var(--ui); border: 1px solid var(--hair); color: var(--muted); white-space: nowrap; }
 .badge.pass, .badge.ok { color: var(--gain); border-color: transparent; background: var(--wash); }
-.badge.pass::before, .badge.ok::before { content: "\25B2\00a0"; font-size: .8em; }
+.badge.pass::before, .badge.ok::before { content: "\2713\00a0"; }
 .badge.fail, .badge.leak { color: var(--loss); border-color: transparent; background: var(--wash); }
-.badge.fail::before { content: "\25BC\00a0"; font-size: .8em; }
+.badge.fail::before, .badge.leak::before { content: "\00D7\00a0"; }
 .badge.warn { color: var(--warn); border-color: transparent; background: var(--wash); }
+.badge.warn::before { content: "!\00a0"; font-weight: 800; }
 .badge.lg { height: 26px; padding: 0 10px; font-size: 12px; }
 
 /* ---------- overview ---------- */
 .s1tag { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.stag { font: 800 12px/1 var(--display); font-stretch: 125%; font-variation-settings: "wdth" 125; padding: 6px 10px 5px; letter-spacing: .04em; background: var(--model); color: var(--ink); text-transform: uppercase; }
-.stag.out { background: transparent; color: var(--model); box-shadow: inset 0 0 0 1px var(--model); }
+.stag { font: 800 12px/1 var(--display); font-stretch: 125%; font-variation-settings: "wdth" 125; padding: 6px 10px 5px; letter-spacing: .04em; background: var(--fill); color: #fff; text-transform: uppercase; }
+.stag.out { background: transparent; color: var(--model); box-shadow: inset 0 0 0 1px var(--fill); }
 .s1hero { font-size: clamp(56px, 5.6vw, 80px); margin: 14px 0 0 -3px; }
 .s1cap { margin-top: 10px; font: 13px/18px var(--ui); color: var(--text); }
 .s1cap span { color: var(--muted); }
@@ -329,7 +331,7 @@ textarea.in { height: auto; padding: 8px; line-height: 1.5; resize: vertical; wi
 .verdict .vside { flex: 1; min-width: 260px; padding-top: 2px; }
 .stamp { display: inline-flex; align-items: center; border: 2px solid currentColor; font: 800 15px/1 var(--display); font-stretch: 125%; font-variation-settings: "wdth" 125; padding: 7px 10px 6px; letter-spacing: .02em; text-transform: uppercase; margin: 4px 0 10px; }
 .stamp.pass { color: var(--gain); } .stamp.fail, .stamp.leak { color: var(--loss); } .stamp.warn { color: var(--warn); }
-.stamp.pass::before { content: "\25B2\00a0"; font-size: .6em; } .stamp.fail::before { content: "\25BC\00a0"; font-size: .6em; }
+.stamp.pass::before { content: "\2713\00a0"; } .stamp.fail::before, .stamp.leak::before { content: "\00D7\00a0"; } .stamp.warn::before { content: "!\00a0"; }
 .verdict .reason { font: 14px/20px var(--ui); color: var(--text); max-width: 60ch; }
 .verdict .pw { margin-top: 6px; font: 12px/16px var(--ui); color: var(--muted); }
 .verdict .eng { width: 100%; padding-top: 10px; border-top: 1px solid var(--hair); font: 11px/16px var(--ui); color: var(--muted); }

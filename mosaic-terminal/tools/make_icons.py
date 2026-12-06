@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "mt" / "app" / "static" / "icon"
-BG, ORANGE = "#0A0A0B", (255, 122, 61)
+BG, PURPLE = "#150B18", (131, 74, 245)
 M = ["X...X", "XX.XX", "X.X.X", "X...X", "X...X"]
 SHADE = [[1.0, .9, .8, .95, 1.0], [.92, 1.0, .8, 1.0, .9], [1.0, .85, 1.0, .85, 1.0], [.88, .8, .9, .8, .95], [1.0, .9, .85, .9, 1.0]]
 S, PAD, GAP = 1024, 232, 20          # canvas, margin around the M, gap between tesserae
@@ -21,7 +21,7 @@ def tiles():
             if ch == "X":
                 x, y = PAD + c * (CELL + GAP), PAD + r * (CELL + GAP)
                 k = SHADE[r][c]
-                yield x, y, tuple(round(v * k + 10 * (1 - k)) for v in ORANGE)
+                yield x, y, tuple(round(v * k + 21 * (1 - k)) for v in PURPLE)
 
 
 def svg():
