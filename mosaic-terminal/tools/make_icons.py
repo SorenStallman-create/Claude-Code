@@ -26,17 +26,16 @@ def tiles():
 
 def svg():
     rects = "".join(f'<rect x="{x:.1f}" y="{y:.1f}" width="{CELL:.1f}" height="{CELL:.1f}" rx="{RAD}" fill="rgb{col}"/>' for x, y, col in tiles())
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}"><rect width="{S}" height="{S}" rx="224" fill="{BG}"/>{rects}</svg>\n'
+    # macOS grid: 824 body centred on the 1024 canvas (100 px margin), continuous-corner approximated by rx 185
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}">'
+            f'<rect x="100" y="100" width="824" height="824" rx="185" fill="{BG}"/>{rects}</svg>\n')
 
 
 def png(size):
-    k = 4
-    im = Image.new("RGBA", (S * k, S * k), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, S * k - 1, S * k - 1], radius=224 * k, fill=BG)
-    for x, y, col in tiles():
-        d.rounded_rectangle([x * k, y * k, (x + CELL) * k, (y + CELL) * k], radius=RAD * k, fill=col)
-    return im.resize((size, size), Image.LANCZOS)
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from icon_grid import compose, concept_current
+    return compose(concept_current()).resize((size, size), Image.LANCZOS)
 
 
 def icns():
