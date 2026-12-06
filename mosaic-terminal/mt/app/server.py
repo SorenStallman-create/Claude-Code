@@ -336,13 +336,30 @@ def launch_window(url):
     return webbrowser.open(url)
 
 
+def _already_running(port):
+    """True when a Mosaic app server already answers /api/health on this port."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        return isinstance(d, dict) and "version" in (d.get("data") if isinstance(d.get("data"), dict) else d)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def serve(port=8765, open_window=True):
     try:
         srv = make_server(port)
     except OSError as e:
+        if port and _already_running(port):
+            url = f"http://127.0.0.1:{port}/"
+            print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
+            if open_window:
+                launch_window(url)
+            return
         raise MTError(f"cannot bind 127.0.0.1:{port}: {e} (try --port)")
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    print(f"Mosaic app on {url}  (Ctrl-C to stop)", flush=True)
+    print(f"Mosaic app running at {url}  (close this window or press Ctrl-C to quit)", flush=True)
     if open_window:
         launch_window(url)
     try:

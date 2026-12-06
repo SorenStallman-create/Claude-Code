@@ -263,6 +263,21 @@ if (-not $NoPath) {
     if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = $env:Path + ';' + $BinDir }
 }
 
+# Desktop shortcut for the app
+try {
+    $desk = [Environment]::GetFolderPath('Desktop')
+    $appBat = Join-Path $Root 'Mosaic App.bat'
+    if ($desk -and (Test-Path -LiteralPath $desk) -and (Test-Path -LiteralPath $appBat)) {
+        $sh = New-Object -ComObject WScript.Shell
+        $lnk = $sh.CreateShortcut((Join-Path $desk 'Mosaic App.lnk'))
+        $lnk.TargetPath = $appBat
+        $lnk.WorkingDirectory = $Root
+        $lnk.Description = 'Mosaic desktop app'
+        $lnk.Save()
+        Info "Put 'Mosaic App' on your Desktop"
+    }
+} catch { Warn "Could not create the Desktop shortcut: $($_.Exception.Message)" }
+
 # ---------------------------------------------------------------- 6. finish
 Step 6 'Checking the result'
 $ErrorActionPreference = 'Continue'
@@ -273,6 +288,7 @@ if (-not $verOk) { Fail 'The mosaic command did not start.' @('Run Install-Windo
 Write-Host ''
 Write-Host 'Done. Type  mosaic  (or double-click Mosaic).' -ForegroundColor Green
 if ($pathChanged) { Write-Host '    Open a NEW Command Prompt / PowerShell / Windows Terminal window first so the command is found.' }
+Write-Host '    Desktop app: double-click "Mosaic App" on your Desktop, or type  mosaic app'
 Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule'
 Write-Host '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on'
 Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue

@@ -2,6 +2,7 @@
 
   mosaic                  open the dashboard (`mt ui`); falls back to --no-anim if it crashes at start, --demo if offline
   mosaic demo             dashboard on frozen demo data (no network)
+  mosaic app [--port N] [--no-open]   the desktop app window (local server; keep the terminal open)
   mosaic claude [args]    Claude Code with the mt-terminal plugin loaded and `mt` on PATH (never installs Claude for you)
   mosaic doctor [--verify] [--json]  checklist of everything that can go wrong, each line OK / WARN / FAIL with a one-line fix
   mosaic update           git pull --ff-only in a checkout, else the exact ZIP steps; then refresh the dependencies
@@ -221,6 +222,10 @@ def cmd_ui(args):
 
 def cmd_demo(args):
     return cmd_ui(["--demo", *args])
+
+
+def cmd_app(args):
+    return run_mt(["app", *args])
 
 
 def cmd_claude(args):
@@ -981,7 +986,7 @@ def main(argv=None):
     if not argv:
         return cmd_ui([])
     cmd, rest = argv[0], argv[1:]
-    table = {"ui": cmd_ui, "demo": cmd_demo, "claude": cmd_claude, "doctor": cmd_doctor, "update": cmd_update,
+    table = {"ui": cmd_ui, "demo": cmd_demo, "app": cmd_app, "claude": cmd_claude, "doctor": cmd_doctor, "update": cmd_update,
              "version": cmd_version, "--version": cmd_version, "-V": cmd_version, "config": cmd_config, "schedule": cmd_schedule}
     if cmd in ("help", "-h", "--help"):
         say(HELP)

@@ -16,12 +16,16 @@ from mt.core import MTError
 HERE = Path(__file__).resolve().parent
 EXAMPLE = HERE / "example_trend_vol.py"
 CAP = 1.5
+S1_W_QLD = 0.2            # live S1 sleeve: 80% QQQ + 20% QLD when IN
+QLD_LEV, QLD_EXPENSE = 2.0, 0.0095
+S1_GROSS = (1 - S1_W_QLD) + S1_W_QLD * QLD_LEV   # 1.2 x QQQ gross exposure when IN
 MARGIN_RATE = 0.113
 TAX_ST, TAX_LT = 0.2975, 0.2075
 TAX_METHOD = "avg-cost lots, VA+fed 29.75% short / 20.75% long, losses carried"
 BUILTIN = {
     "buyhold": ("Buy & hold", P.SIGNALS["buyhold"][1] if "buyhold" in P.SIGNALS else "always invested (baseline)"),
-    "s1": ("S1 month-end rule", P.SIGNALS["s1"][1]),
+    "s1": ("S1 (80% QQQ + 20% QLD)", P.SIGNALS["s1"][1] + "; IN = 80% QQQ + 20% QLD (daily rebalanced), OUT = cash. QQQ only"),
+    "s1_qqq": ("S1 rule, QQQ only", P.SIGNALS["s1"][1]),
     "trend200": ("Trend 200d", P.SIGNALS["trend200"][1]),
     "mom12_1": ("Momentum 12-1", P.SIGNALS["mom12_1"][1]),
     "rsi2": ("RSI(2) pullback", P.SIGNALS["rsi2"][1]),
@@ -139,7 +143,8 @@ def add_plugin_file(file):
 def resolve(model_id):
     """-> (id, name, signal_fn, default_symbol, trial_key)"""
     if model_id in BUILTIN:
-        fn = P.SIGNALS[model_id][0] if model_id in P.SIGNALS else P.sig_buyhold
+        base = "s1" if model_id == "s1_qqq" else model_id
+        fn = P.SIGNALS[base][0] if base in P.SIGNALS else P.sig_buyhold
         return model_id, BUILTIN[model_id][0], fn, "QQQ", model_id
     ensure_example()
     f = models_dir() / f"{slugify(model_id)}.py"
@@ -152,7 +157,8 @@ def resolve(model_id):
 
 def model_code(model_id):
     if model_id in BUILTIN:
-        fns = {"buyhold": [P.sig_buyhold], "s1": [P.sig_s1, P.s1_state, P.month_end_flags], "trend200": [P.sig_trend200, P.sma],
+        s1f = [P.sig_s1, P.s1_state, P.month_end_flags]
+        fns = {"buyhold": [P.sig_buyhold], "s1": s1f, "s1_qqq": s1f, "trend200": [P.sig_trend200, P.sma],
                "mom12_1": [P.sig_mom12_1], "rsi2": [P.sig_rsi2, P.wilder_rsi]}[model_id]
         return "\n\n".join(inspect.getsource(f) for f in fns)
     f = models_dir() / f"{slugify(model_id)}.py"
@@ -194,6 +200,30 @@ def load_data(sym, cash_mode):
     return d, cash
 
 
+def load_qld():
+    """QLD adjusted-close series (own history from 2006). Monkeypatched in tests."""
+    return P.load_series("QLD")
+
+
+def s1_in_return(d, c, qld, mdaily_unused=None):
+    """Daily return of the S1 'IN' sleeve = 0.8*r_QQQ + 0.2*r_QLD, rebalanced daily. -> (return array, n synthetic bars, first real date).
+    Real QLD adjusted closes from QLD's first bar; before that synthetic QLD = 2*r_QQQ - (2-1)*cash_daily - 0.95%/252."""
+    n = len(d["adj"])
+    r = np.full(n, np.nan)
+    r[1:] = d["adj"][1:] / d["adj"][:-1] - 1.0
+    rq = np.full(n, np.nan)
+    first_real = None
+    if qld is not None and len(qld["adj"]):
+        qd = qld["dates"].astype("datetime64[D]")
+        idx = np.searchsorted(qd, d["dates"].astype("datetime64[D]"), side="right") - 1
+        qa = np.where(idx >= 0, qld["adj"][np.clip(idx, 0, None)], np.nan)
+        rq[1:] = qa[1:] / qa[:-1] - 1.0
+        first_real = P._dstr(qd[0])
+    synth = np.isnan(rq) & ~np.isnan(r)
+    rq = np.where(synth, QLD_LEV * r - (QLD_LEV - 1.0) * c - QLD_EXPENSE / 252.0, rq)
+    return (1 - S1_W_QLD) * r + S1_W_QLD * rq, synth, first_real
+
+
 # ---------------------------------------------------------------- engine
 def _lever(held, ret, c, mdaily):
     """Daily return of exposure `held`: idle part earns cash, borrowed part (held > 1) pays the margin rate."""
@@ -229,9 +259,9 @@ def leak_check(fn, d, e, n_samples=24):
     return {"ok": not bad, "checked": int(len(idx)), "mismatches": bad[:10]}
 
 
-def _stats(sl, held, ret, c, strat, turn, dts, mdaily):
+def _stats(sl, held, ret, c, strat, turn, dts, mdaily, gross=1.0):
     h, r, cc, s, t = held[sl], ret[sl], c[sl], strat[sl], turn[sl]
-    w = float(h.mean())
+    w = float(h.mean()) * gross   # exposure-matched baseline: same average gross exposure, held constantly in the benchmark
     em = _lever(w, r, cc, mdaily)
     ps, pb, pe = P.perf(s, dts[sl], cc), P.perf(r, dts[sl], cc), P.perf(em, dts[sl], cc)
     yrs = len(s) / 252.0
@@ -305,9 +335,11 @@ def _r(x, k=4):
     return None if x is None or not np.isfinite(x) else round(float(x), k)
 
 
-def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=MARGIN_RATE, tax=True, data=None, record=True):
+def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=MARGIN_RATE, tax=True, data=None, record=True, qld=None):
     mid, name, fn, dsym, tkey = resolve(model_id)
     sym = (sym or dsym).upper()
+    if mid == "s1" and sym != "QQQ":
+        raise MTError("model s1 (80% QQQ + 20% QLD) is only defined for QQQ; use s1_qqq for other symbols")
     cash = "tbill" if cash == "tbill" else "zero"
     d, cash_arr = data if data is not None else load_data(sym, cash)
     warns = list(d.get("warnings", []))
@@ -324,9 +356,25 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
         warns.append(f"exposure above {CAP} was clipped")
     ret = np.full(n, np.nan)
     ret[1:] = d["adj"][1:] / d["adj"][:-1] - 1.0
+    ret_in, p_in, gross = ret, d["adj"], 1.0      # return / price index of what the strategy holds while IN (s1: the blend)
+    if mid == "s1":
+        gross = S1_GROSS
+        if qld is None:
+            try:
+                qld = load_qld()
+            except MTError as ex:
+                qld = None
+                warns.append(f"QLD history unavailable ({ex}); QLD is synthetic for the whole period")
+        ret_in, synth, real_from = s1_in_return(d, c, qld)
+        p_in = np.r_[1.0, np.cumprod(1.0 + np.nan_to_num(ret_in[1:]))]
+        if synth.any():
+            warns.append(f"SYNTHETIC QLD: {P._dstr(d['dates'][synth][0])} to {P._dstr(d['dates'][synth][-1])} ({int(synth.sum())} bars) uses "
+                         f"2*r_QQQ - cash - {QLD_EXPENSE * 100:.2f}%/yr expense, not real QLD prices" + (f"; real QLD from {real_from}" if real_from else ""))
+        warns.append("IN return = 0.8*r_QQQ + 0.2*r_QLD rebalanced daily (the live sleeve rebalances less often); OUT = cash")
+        warns.append(f"exposure-matched baseline uses the strategy's average gross exposure ({S1_GROSS:.1f} x time-in) in QQQ; benchmark = buy & hold QQQ")
     held = np.full(n, np.nan)
     held[1:] = e[:-1]
-    ok = ~np.isnan(held) & ~np.isnan(ret) & ~np.isnan(c)
+    ok = ~np.isnan(held) & ~np.isnan(ret) & ~np.isnan(ret_in) & ~np.isnan(c)
     if start:
         ok &= d["dates"].astype("datetime64[Y]").astype(int) + 1970 >= int(start)
     if not ok.any():
@@ -339,13 +387,13 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
         raise MTError(f"only {m} valid bars after warm-up; need >= 500 for a two-stage test")
     turn = np.zeros(n)
     turn[first + 1:] = np.abs(np.diff(held[first:]))
-    strat_all = _lever(held, ret, c, mdaily) - cost_bps / 1e4 * turn
+    strat_all = _lever(held, ret_in, c, mdaily) - cost_bps / 1e4 * turn
     dts = d["dates"][first:]
     H, R, C, S, T = held[first:], ret[first:], c[first:], strat_all[first:], turn[first:]
     k = int(round(P.SPLIT * m))
-    dev, _, _, _ = _stats(slice(0, k), H, R, C, S, T, dts, mdaily)
-    uns, us, ue, uc = _stats(slice(k, m), H, R, C, S, T, dts, mdaily)
-    full, _, _, _ = _stats(slice(0, m), H, R, C, S, T, dts, mdaily)
+    dev, _, _, _ = _stats(slice(0, k), H, R, C, S, T, dts, mdaily, gross)
+    uns, us, ue, uc = _stats(slice(k, m), H, R, C, S, T, dts, mdaily, gross)
+    full, _, _, _ = _stats(slice(0, m), H, R, C, S, T, dts, mdaily, gross)
     bt = P.boot_compare(us, ue, uc, B=2000, block=21, seed=11)
     p = bt["p"]
     ex = uns["excess_vs_matched_pt"]
@@ -367,6 +415,8 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
             verdict, reason = "FAIL", ("no edge: " if leak["ok"] else "") + "; ".join(why)
         else:
             verdict, reason = "PASS", f"unseen excess {ex:+.2f} pt/yr over exposure-matched, p={p:.3f}, develop sign holds"
+        if mid == "s1":
+            reason += f" (matched baseline: QQQ at {S1_GROSS:.1f} x time-in = {uns['time_in_market_pct'] * S1_GROSS / 100:.2f} avg gross exposure in the unseen period)"
     if not leak["ok"]:
         warns.append("LEAK: the signal uses information from the future; results are meaningless")
     unseen_trades = uns["trades_per_year"] * uns["n"] / 252.0
@@ -389,7 +439,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
     at = None
     at_eq = None
     if tax:
-        ate, paid, liq = after_tax(d["dates"], d["adj"], held, ret, c, mdaily, cost_bps, first)
+        ate, paid, liq = after_tax(d["dates"], p_in, held, ret_in, c, mdaily, cost_bps, first)
         at_eq = np.r_[1.0, ate]
         yrs = m / 252.0
         cg = lambda v: (v ** (1.0 / yrs) - 1.0) * 100 if v > 0 else -100.0  # noqa: E731

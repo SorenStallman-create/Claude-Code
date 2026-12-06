@@ -22,5 +22,6 @@ $mosaicHome = Join-Path $env:USERPROFILE '.mosaic'
 if (Test-Path -LiteralPath $mosaicHome) { Remove-Item -LiteralPath $mosaicHome -Recurse -Force; Write-Host "Removed $mosaicHome" }
 $venv = Join-Path $Root '.venv'
 if (Test-Path -LiteralPath $venv) { Remove-Item -LiteralPath $venv -Recurse -Force; Write-Host "Removed $venv" }
+$lnkApp = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mosaic App.lnk'; if (Test-Path -LiteralPath $lnkApp) { Remove-Item -LiteralPath $lnkApp -Force; Write-Host "Removed $lnkApp" }
 Write-Host 'Kept: your settings and cache in %APPDATA%\mosaic-terminal and %LOCALAPPDATA%\mosaic-terminal.'
 Write-Host 'Delete the Mosaic folder yourself to finish. Done.'

@@ -2,7 +2,35 @@
 
 One download, one double-click. You do not need git, Homebrew, admin rights, a GitHub token, or Python (the installer fetches its own if yours is missing or too old).
 
-## Mac
+## Fastest way: one line (no download, no git, no brew, no token)
+
+**Mac** (open Terminal, paste, press Return):
+
+```
+curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.sh | bash
+```
+
+**Windows** (open PowerShell, paste, press Return):
+
+```
+irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.ps1 | iex
+```
+
+This installs (or updates) into `~/Claude-Code` (Windows: `%USERPROFILE%\Claude-Code`), keeps your `holdings.json`, and puts a **Mosaic App** icon on your Desktop. Double-click it to open the desktop app; keep its terminal window open while you use the app and close it to quit. If the app is already running, it just opens another window to it.
+
+**Try the app branch before it is merged** (same thing, with the branch named):
+
+```
+curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-sxwm4v/get-mosaic.sh | MOSAIC_BRANCH=claude/project-thread-sxwm4v bash
+```
+
+```
+$env:MOSAIC_BRANCH='claude/project-thread-sxwm4v'; irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-sxwm4v/get-mosaic.ps1 | iex
+```
+
+(The script is fetched from the branch too, so it carries the Desktop launcher.) The ZIP route below still works if you prefer it.
+
+## Mac (ZIP route)
 
 1. **Download.** In your browser, sign in to GitHub and open the project page. If you were told a branch name, pick it in the branch drop-down. Click the green **Code** button, then **Download ZIP**.
 2. **Unpack.** Open your Downloads folder and double-click the ZIP. Drag the new folder somewhere permanent (for example Documents). Do not delete it later: the program runs from this folder.
@@ -27,6 +55,7 @@ For the best look on Windows use **Windows Terminal** (built into Windows 11; fr
 | Type | What it does |
 |---|---|
 | `mosaic` | open the dashboard (demo data automatically when you are offline) |
+| `mosaic app` | the desktop app window (also the **Mosaic App** icon on the Desktop / `Mosaic App.command` / `Mosaic App.bat`) |
 | `mosaic demo` | dashboard on frozen demo data |
 | `mosaic doctor` | checklist of everything that can go wrong, with a one-line fix for each; add `--verify` to cross-check the data sources |
 | `mosaic claude` | Claude Code with the mt-terminal plugin (needs Claude Code installed; see below) |

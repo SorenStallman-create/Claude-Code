@@ -222,3 +222,35 @@ def test_cli_registered():
     a = ap.parse_args(["model", "list", "--json"])
     assert a.action == "list"
     assert ap.parse_args(["app", "--no-open", "--port", "9"]).port == 9
+
+
+def test_s1_blend_uses_real_and_synthetic_qld(isolated):
+    d = isolated
+    n = len(d["adj"])
+    k = 800   # QLD "starts" at bar k
+    r = np.r_[0.0, d["adj"][1:] / d["adj"][:-1] - 1.0]
+    rq = 2 * r + 0.0003
+    qa = 50 * np.cumprod(1 + rq[k:])
+    qld = P.make_series(d["dates"][k:], qa, symbol="QLD")
+    res = lab.run("s1", sym="QQQ", start=2005, qld=qld, record=False)
+    assert res["model"]["name"] == "S1 (80% QQQ + 20% QLD)"
+    assert any("SYNTHETIC QLD" in w for w in res["warnings"])
+    assert any("rebalanced daily" in w for w in res["warnings"])
+    assert res["leak_check"]["ok"] and res["after_tax"] is not None
+    # IN-sleeve return: synthetic before QLD's first bar, real after
+    c = np.full(n, 0.02 / 252)
+    ri, synth, first = lab.s1_in_return(d, c, qld)
+    assert synth[:k].sum() == k - 1 and not synth[k + 1:].any() and first == str(d["dates"][k])
+    assert ri[5] == pytest.approx(0.8 * r[5] + 0.2 * (2 * r[5] - c[5] - 0.0095 / 252))
+    assert ri[k + 10] == pytest.approx(0.8 * r[k + 10] + 0.2 * rq[k + 10])
+    # QQQ-only rule is the old model and differs from the blend
+    q = lab.run("s1_qqq", sym="QQQ", start=2005, record=False)
+    assert q["model"]["name"] == "S1 rule, QQQ only" and q["stats"]["full"]["cagr_pct"] != res["stats"]["full"]["cagr_pct"]
+    assert res["stats"]["full"]["bench_cagr_pct"] == pytest.approx(q["stats"]["full"]["bench_cagr_pct"])
+    ids = {m["id"] for m in lab.list_models()}
+    assert {"s1", "s1_qqq"} <= ids
+
+
+def test_s1_only_for_qqq(isolated):
+    with pytest.raises(lab.MTError):
+        lab.run("s1", sym="SPY", record=False)

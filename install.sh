@@ -56,7 +56,7 @@ step 1 "Checking the folder"
   "On GitHub: Code > Download ZIP. Double-click the ZIP in Finder to extract it."
 info "Folder: $ROOT"
 # Files from a downloaded ZIP lose the executable bit and carry macOS's quarantine flag.
-for f in install.sh uninstall.sh Install-Mac.command Uninstall-Mac.command Mosaic.command; do
+for f in install.sh uninstall.sh Install-Mac.command Uninstall-Mac.command Mosaic.command 'Mosaic App.command'; do
   [ -f "$ROOT/$f" ] && chmod +x "$ROOT/$f" 2>/dev/null || true
 done
 if [ "$OS" = "Darwin" ] && command -v xattr >/dev/null 2>&1; then
@@ -229,6 +229,19 @@ elif [ "$PATH_NOW" -eq 1 ]; then
   info "\$HOME/.local/bin is already on your PATH."
 fi
 
+# Desktop launcher for the app (Mac: a tiny .command that runs the one in this folder; Linux: a .desktop entry)
+DESK="$HOME/Desktop"
+if [ -d "$DESK" ]; then
+  if [ "$OS" = "Darwin" ]; then
+    q="${ROOT//\'/\'\\\'\'}"
+    printf '#!/bin/bash\n# Mosaic App launcher (written by install.sh)\nexec bash '"'"'%s/Mosaic App.command'"'"' "$@"\n' "$q" > "$DESK/Mosaic App.command" \
+      && chmod +x "$DESK/Mosaic App.command" && info "Put 'Mosaic App' on your Desktop" || warn "Could not write to the Desktop."
+  else
+    printf '[Desktop Entry]\nType=Application\nName=Mosaic App\nExec=sh -c "%s/.venv/bin/mosaic app"\nTerminal=true\n' "$ROOT" > "$DESK/Mosaic App.desktop" \
+      && chmod +x "$DESK/Mosaic App.desktop" && info "Put 'Mosaic App' on your Desktop" || true
+  fi
+fi
+
 # ---------------------------------------------------------------- 6. finish
 step 6 "Checking the result"
 "$VENV/bin/mosaic" version | sed 's/^/    /'
@@ -237,5 +250,6 @@ if [ "$PATH_NOW" -eq 0 ]; then
   # shellcheck disable=SC2016
   printf '    Open a NEW Terminal window first so the command is found (or run: export PATH="$HOME/.local/bin:$PATH").\n'
 fi
+printf '    Desktop app: double-click "Mosaic App" on your Desktop, or type  mosaic app\n'
 printf '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule\n'
 printf '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on\n'
