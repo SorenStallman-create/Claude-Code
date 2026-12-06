@@ -88,7 +88,7 @@ main() {
   NEW_VER="$(grep -E '^__version__' "$ROOT/mosaic-terminal/mt/__init__.py" 2>/dev/null | head -1 | cut -d'"' -f2)"
   say ""
   say "Updated: version ${OLD_VER:-?} -> ${NEW_VER:-?}, branch $BRANCH, commit ${COMMIT:-unknown (from a browser ZIP: browser ZIP)}"
-  [ -x "$ROOT/.venv/bin/mosaic" ] && "$ROOT/.venv/bin/mosaic" ledger 2>/dev/null | head -4
+  if [ -x "$ROOT/.venv/bin/mosaic" ]; then say ""; say "== mosaic doctor =="; "$ROOT/.venv/bin/mosaic" doctor || true; fi
   return 0
 }
 
