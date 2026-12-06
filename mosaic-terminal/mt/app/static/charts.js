@@ -220,7 +220,7 @@ export class Chart {
     }
     if (s.noLine) return;
     c.save(); c.beginPath(); trace();
-    c.lineWidth = s.width ?? 1; c.strokeStyle = col(s.color); c.lineJoin = 'round'; c.lineCap = 'butt';
+    c.lineWidth = (s.width ?? 1) * (parseFloat(css('chart-w')) || 1); c.strokeStyle = col(s.color); c.lineJoin = 'round'; c.lineCap = 'butt';
     if (s.dash) c.setLineDash(s.dash);
     c.stroke(); c.restore();
   }

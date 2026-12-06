@@ -1,7 +1,7 @@
 // Theme registry. Colours live in CSS custom properties (app.css, :root[data-theme=...]); JS only reads them.
 // To change the default theme, edit DEFAULT_THEME (and the :root fallback block in app.css).
 export const DEFAULT_THEME = 'obsidian';
-export const THEMES = [['aubergine', 'Aubergine Ember'], ['obsidian', 'Obsidian Violet'], ['ultraviolet', 'Midnight Ultraviolet'], ['classic', 'Classic']];
+export const THEMES = [['aubergine', 'Aubergine Ember'], ['obsidian', 'Obsidian Violet'], ['ultraviolet', 'Midnight Ultraviolet'], ['classic', 'Classic'], ['daylight', 'Daylight Swiss'], ['instrument', 'Instrument Mono'], ['ocean', 'Deep Ocean Glass'], ['sunset', 'Sunset Editorial'], ['crt', 'Retro CRT']];
 const KEY = 'mosaic.theme';
 const listeners = new Set();
 let cache = {};
