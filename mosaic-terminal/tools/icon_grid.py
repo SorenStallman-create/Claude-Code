@@ -181,3 +181,66 @@ def save_round2(out):
         for j, s in enumerate((64, 32)):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (i * 280 + 20 + j * 80, 270 - (s - 32) // 2 - 4))
     sheet.save(out / "compare-round2-dock-sizes.png")
+
+
+# ---- round 3: dense mosaic with the M as negative space (blocky M, V joining the stems) ----
+M_BLOCKY = [(118, 664), (118, 170), (300, 170), (412, 420), (524, 170), (706, 170), (706, 664), (554, 664), (554, 420), (450, 640), (374, 640), (270, 420), (270, 664)]
+PAL = [(139, 86, 247), (112, 64, 224), (88, 48, 190), (166, 120, 255), (126, 78, 236), (206, 184, 255), (225, 205, 255), (255, 203, 154), (160, 205, 255), (236, 196, 255)]
+WTS = [5, 5, 4, 5, 4, 2.4, 1.2, 0.7, 0.8, 1.0]
+
+
+def mosaic(grout, gapcol, seed=7, n=24):
+    import random
+    rnd = random.Random(seed)
+    cs = BODY / n
+    V = [[(i * cs + (rnd.uniform(-.2, .2) * cs if 0 < i < n else 0), j * cs + (rnd.uniform(-.2, .2) * cs if 0 < j < n else 0)) for i in range(n + 1)] for j in range(n + 1)]
+    N = BODY * K
+    img = Image.new("RGBA", (N, N), grout + (255,)); d = ImageDraw.Draw(img)
+    used = [[False] * n for _ in range(n)]
+    tiles = []
+    for j in range(n):
+        for i in range(n):
+            if used[j][i]:
+                continue
+            big = i + 1 < n and j + 1 < n and not used[j][i + 1] and not used[j + 1][i] and not used[j + 1][i + 1] and rnd.random() < .1
+            if big:
+                for a, b in ((0, 0), (1, 0), (0, 1), (1, 1)): used[j + b][i + a] = True
+                tiles.append([V[j][i], V[j][i + 2], V[j + 2][i + 2], V[j + 2][i]])
+                continue
+            used[j][i] = True
+            q = [V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]]
+            r = rnd.random()
+            if r < .45: tiles.append([q[0], q[1], q[2]]); tiles.append([q[0], q[2], q[3]])
+            elif r < .7: tiles.append([q[1], q[2], q[3]]); tiles.append([q[1], q[3], q[0]])
+            else: tiles.append(q)
+    for t in tiles:
+        c = rnd.choices(PAL, WTS)[0]; k = rnd.uniform(.9, 1.08)
+        col = tuple(max(0, min(255, int(v * k))) for v in c) + (255,)
+        cx, cy = sum(p[0] for p in t) / len(t), sum(p[1] for p in t) / len(t)
+        ins = []
+        for x, y in t:
+            dx, dy = cx - x, cy - y; L = max(1e-6, (dx * dx + dy * dy) ** .5); g = 1.7
+            ins.append(((x + dx / L * g) * K, (y + dy / L * g) * K))
+        d.polygon(ins, fill=col)
+    m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon([P(p) for p in M_BLOCKY], fill=255)
+    gap = Image.new("RGBA", (N, N), gapcol + (255,))
+    img.paste(gap, (0, 0), m)
+    return img
+
+
+def concept_h(): return mosaic((16, 8, 38), (16, 8, 38))            # dark gap
+def concept_i(): return mosaic((96, 70, 170), (246, 241, 255))     # light gap, violet grout
+
+
+def save_round3(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    imgs = {}
+    for n, f in {"h-mosaic-dark-gap": concept_h, "i-mosaic-light-gap": concept_i}.items():
+        im = compose(f()); imgs[n] = im; im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (2 * 400, 400), (58, 58, 66, 255))
+    for i, im in enumerate(imgs.values()):
+        sheet.alpha_composite(im.resize((300, 300), Image.LANCZOS), (i * 400 + 20, 10))
+        for j, s in enumerate((128, 64, 32, 16)):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (i * 400 + 20 + [0, 140, 215, 260][j], 330 if j else 300))
+    sheet.save(out / "compare-round3-dock-sizes.png")
