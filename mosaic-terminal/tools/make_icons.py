@@ -7,21 +7,26 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "mt" / "app" / "static" / "icon"
-BG = "#150B18"
-# One abstract, asymmetric M: a single sharp purple polygon (taller leaning left stem, lower right peak). 1024 canvas.
-S = 1024
-PURPLE = (139, 86, 247)
-SHAPES = [[(176, 832), (236, 190), (500, 530), (716, 270), (856, 832), (716, 832), (684, 560), (520, 800), (344, 540), (312, 832)]]
+BG, PURPLE = "#150B18", (131, 74, 245)
+M = ["X...X", "XX.XX", "X.X.X", "X...X", "X...X"]
+SHADE = [[1.0, .9, .8, .95, 1.0], [.92, 1.0, .8, 1.0, .9], [1.0, .85, 1.0, .85, 1.0], [.88, .8, .9, .8, .95], [1.0, .9, .85, .9, 1.0]]
+S, PAD, GAP = 1024, 232, 20          # canvas, margin around the M, gap between tesserae
+CELL = (S - 2 * PAD - 4 * GAP) / 5
+RAD = 22
 
 
 def tiles():
-    for poly in SHAPES:
-        yield poly, PURPLE
+    for r, row in enumerate(M):
+        for c, ch in enumerate(row):
+            if ch == "X":
+                x, y = PAD + c * (CELL + GAP), PAD + r * (CELL + GAP)
+                k = SHADE[r][c]
+                yield x, y, tuple(round(v * k + 21 * (1 - k)) for v in PURPLE)
 
 
 def svg():
-    ps = "".join(f'<polygon points="{" ".join(f"{x},{y}" for x, y in poly)}" fill="rgb{col}" stroke="rgb{col}" stroke-width="6" stroke-linejoin="round"/>' for poly, col in tiles())
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}"><rect width="{S}" height="{S}" rx="224" fill="{BG}"/>{ps}</svg>\n'
+    rects = "".join(f'<rect x="{x:.1f}" y="{y:.1f}" width="{CELL:.1f}" height="{CELL:.1f}" rx="{RAD}" fill="rgb{col}"/>' for x, y, col in tiles())
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}"><rect width="{S}" height="{S}" rx="224" fill="{BG}"/>{rects}</svg>\n'
 
 
 def png(size):
@@ -29,9 +34,8 @@ def png(size):
     im = Image.new("RGBA", (S * k, S * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, S * k - 1, S * k - 1], radius=224 * k, fill=BG)
-    for poly, col in tiles():
-        d.polygon([(x * k, y * k) for x, y in poly], fill=col)
-        d.line([(x * k, y * k) for x, y in poly + [poly[0]]], fill=col, width=6 * k, joint="curve")
+    for x, y, col in tiles():
+        d.rounded_rectangle([x * k, y * k, (x + CELL) * k, (y + CELL) * k], radius=RAD * k, fill=col)
     return im.resize((size, size), Image.LANCZOS)
 
 
