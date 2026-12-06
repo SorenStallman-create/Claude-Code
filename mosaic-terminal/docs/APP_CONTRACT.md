@@ -78,6 +78,11 @@ gap_hist {edges, counts}. `rule`: harness "robust" = beats benchmark in >= 55% o
 (`robust`, `failed[]`, per-block `block20`/`block60` flags). Method: common/harness PROTOCOL Part 2, reimplemented in mt/app/robust.py. UI: ROBUSTNESS panel in the Lab,
 run on demand only ("Run robustness (500 paths)").
 
+## Journal and MCP
+`mt/app/journal.py`: append-only JSONL `<data_dir>/journal.jsonl`; entry `{id, ts_utc, kind: note|decision|trade|review, text, sym, model, tags, link, author: soren|claude}`; API `add(kind, text, sym, model, tags, link, author="soren")`, `list(limit, kind, sym)` newest first, `get(id)`. Edits are new entries with `link` = the old id. CLI: `mt journal add|list`.
+
+`mt/app/mcp.py` (`mt mcp`): MCP server over stdio, JSON-RPC 2.0 newline-delimited, no dependencies, protocol 2025-06-18 (echoes 2025-03-26 / 2024-11-05 if the client asks). Methods: initialize, notifications/initialized, ping, tools/list, tools/call. stdout carries protocol only (logs to stderr). Tools call the same functions as the JSON API and return compact JSON text with `source`, `as_of`, `warnings`; failures are `isError` results. Tools: `mosaic_s1_state`, `mosaic_holdings`, `mosaic_scorecard`, `mosaic_quote(syms)`, `mosaic_models_list`, `mosaic_model_code(id)`, `mosaic_model_add(name, code)`, `mosaic_backtest(model, sym, start, cost_bps, cash)` (no series), `mosaic_robust(model, sym, paths)`, `mosaic_forecast(sym, h)`, `mosaic_risk(sym)`, `mosaic_journal_add` (author claude), `mosaic_journal_list`. Honesty rules are in every tool description: no proven direction edge, only PASS supports calling a model predictive, never place orders.
+
 ## Model plugin API (what Claude or Soren drops in)
 File `<data_dir>/models/<slug>.py` (data_dir = mt.predict.data_dir()), or POST /api/models, or `mt model add FILE`.
 ```python

@@ -75,6 +75,24 @@ def _cmd_model(a):
         raise MTError("usage: mt model list | add FILE | test ID | robust ID")
 
 
+def _cmd_mcp(a):
+    from . import mcp
+    return mcp.main()
+
+
+def _cmd_journal(a):
+    from . import journal
+    from mt.core import MTError
+    if a.action == "add":
+        if not a.text:
+            raise MTError("usage: mt journal add TEXT [--kind decision] [--sym QQQ] [--model ID] [--tags a,b] [--link ID]")
+        e = journal.add(a.kind, " ".join(a.text), sym=a.sym, model=a.model, tags=a.tags, link=a.link)
+        _emit(a, e, lambda e: print(f"journal {e['id']} {e['ts_utc']} {e['kind']}"))
+    else:
+        rows = journal.list(limit=a.limit, kind=a.kind_filter, sym=a.sym)
+        _emit(a, rows, lambda rs: [print(f"{e['ts_utc']}  {e['id']}  {e['kind']:<8} {e.get('sym') or '-':<5} [{e['author']}] {e['text'][:100]}") for e in rs])
+
+
 def register(sub):
     p = sub.add_parser("app", help="open the Mosaic desktop app (local server on 127.0.0.1)")
     p.add_argument("--port", type=int, default=8765)
@@ -93,3 +111,17 @@ def register(sub):
     m.add_argument("--no-tax", action="store_true")
     m.add_argument("--json", action="store_true")
     m.set_defaults(func=_cmd_model)
+    k = sub.add_parser("mcp", help="run Mosaic as an MCP server on stdio (for Claude Code: claude mcp add mosaic -- mt mcp)")
+    k.set_defaults(func=_cmd_mcp)
+    j = sub.add_parser("journal", help="decision journal: add or list entries")
+    j.add_argument("action", choices=["add", "list"])
+    j.add_argument("text", nargs="*", help="add: the entry text")
+    j.add_argument("--kind", choices=["note", "decision", "trade", "review"], default="note", help="add: entry kind")
+    j.add_argument("--kind-filter", dest="kind_filter", choices=["note", "decision", "trade", "review"], default=None, help="list: only this kind")
+    j.add_argument("--sym", default=None)
+    j.add_argument("--model", default=None)
+    j.add_argument("--tags", default=None, help="comma-separated")
+    j.add_argument("--link", default=None, help="id of an earlier entry (to amend it) or a URL")
+    j.add_argument("--limit", type=int, default=20)
+    j.add_argument("--json", action="store_true")
+    j.set_defaults(func=_cmd_journal)

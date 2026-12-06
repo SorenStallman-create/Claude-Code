@@ -106,12 +106,9 @@ def test_journal_endpoint_missing_and_present(srv, monkeypatch):
     monkeypatch.setitem(sys.modules, "mt.app.journal", None)     # forces ImportError
     st, j = jget(srv, "/api/journal")
     assert j["ok"] is False and "journal module missing" in j["error"]
-    store = []
-    fake = types.ModuleType("mt.app.journal")
-    fake.add = lambda kind, text, sym=None, model=None, tags=None, link=None: store.append({"id": len(store) + 1, "kind": kind, "text": text, "sym": sym, "model": model, "tags": tags, "link": link, "author": "soren"}) or store[-1]
-    fake.list = lambda limit=100, kind=None, sym=None: [e for e in store if (not kind or e["kind"] == kind) and (not sym or e["sym"] == sym)][:limit]
-    monkeypatch.setitem(sys.modules, "mt.app.journal", fake)
-    monkeypatch.setattr("mt.app.journal", fake, raising=False)
+    monkeypatch.undo()                                            # real module, temp MT_DATA from the autouse fixture
+    from mt.app import journal
+    monkeypatch.setenv("MT_DATA", str(journal.path().parent))
     st, _, _ = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold"})
     assert st == 403                                              # no X-Mosaic header
     st, _, b = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold S1", "sym": "qqq", "tags": "a, b"}, {"X-Mosaic": "1"})
@@ -120,6 +117,23 @@ def test_journal_endpoint_missing_and_present(srv, monkeypatch):
     assert json.loads(b)["ok"] is False
     st, j = jget(srv, "/api/journal?kind=decision&sym=QQQ")
     assert j["data"]["n"] == 1
+
+
+def test_journal_module(isolated):
+    from mt.app import journal
+    from mt.core import MTError
+    e = journal.add("note", "first", sym="spy")
+    e2 = journal.add("review", "amend", link=e["id"], author="claude")
+    assert e["author"] == "soren" and e["sym"] == "SPY" and e2["author"] == "claude"
+    assert [x["id"] for x in journal.list()] == [e2["id"], e["id"]] and journal.get(e["id"])["text"] == "first"
+    assert len(journal.path().read_text().splitlines()) == 2
+    for bad in (("bogus", "x"), ("note", " "), ("note", "x" * 9000)):
+        with pytest.raises(MTError):
+            journal.add(*bad)
+    with pytest.raises(MTError):
+        journal.add("note", "x", sym="bad sym!")
+    with pytest.raises(MTError):
+        journal.add("note", "x", author="bot")
 
 
 def test_scorecard_bt_endpoint(srv, monkeypatch):

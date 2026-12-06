@@ -68,6 +68,15 @@ Inside the dashboard: `1`-`9` switch tabs, `r` refreshes, `q` quits.
 
 **Claude Code** is separate and optional. `mosaic claude` tells you the official one-line install command if it is missing and never installs it for you. You need a Claude account to log in. Official instructions: <https://code.claude.com/docs/en/setup>.
 
+## Connect Claude Code to Mosaic (optional)
+
+Any Claude Code session can read Mosaic (S1 state, holdings, scorecard, quotes, backtests, forecasts, risk) and write to the decision journal through a local MCP server. It never places orders. Register it once:
+
+- Mac: `claude mcp add mosaic -- ~/Claude-Code/.venv/bin/mt mcp`
+- Windows: `claude mcp add mosaic -- "%USERPROFILE%\Claude-Code\.venv\Scripts\mt.exe" mcp`
+
+Inside this repo the checked-in `.mcp.json` already registers it (needs `mt` on PATH). Also `mt journal add|list` from a terminal.
+
 ## Automatic daily ledger (optional)
 
 `mosaic schedule on` sets up one job that runs Monday to Friday at 16:40 New York time, converted to your computer's clock. It runs `mt forecast log` for SPY, QQQ, IWM, your holdings (`holdings.json`) and your watchlist, then `mt screen log`, then scores whatever has matured, and appends one summary line to `schedule.log` in the mosaic data folder (`~/.local/share/mosaic-terminal`; Windows `%LOCALAPPDATA%\mosaic-terminal`). Logging the same day twice never duplicates. If the network is down the job exits quietly and the next run catches up.

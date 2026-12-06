@@ -300,5 +300,6 @@ if ($pathChanged) { Write-Host '    Open a NEW Command Prompt / PowerShell / Win
 Write-Host '    Desktop app: open "Mosaic" from the Start Menu or your Desktop, or type  mosaic app'
 Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule'
 Write-Host '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on'
+Write-Host '    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add mosaic -- "%USERPROFILE%\Claude-Code\.venv\Scripts\mt.exe" mcp'
 Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
 exit 0

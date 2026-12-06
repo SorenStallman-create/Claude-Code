@@ -37,6 +37,9 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN = RANK (`o` cycles its score; always UNPROVEN, a sort order not a forecast); chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
+| Claude Code connection (MCP, stdio) | `mt mcp`; repo `.mcp.json` registers server `mosaic`; tools `mosaic_s1_state holdings scorecard quote models_list model_code model_add backtest robust forecast risk journal_add journal_list`. Never places orders; only a backtest PASS supports calling a model predictive |
+| Decision journal (append-only JSONL in the data dir) | `mt journal add "text" --kind decision --sym QQQ [--tags a,b] [--link ID]` / `mt journal list [--kind-filter K] [--sym S]` |
+
 ## Accuracy rules
 - Every command's JSON has `source`, `as_of`, `retrieved_utc`, and `warnings`; text ends with a `Source: ... | as of ...` line. Always quote the as-of date, and surface any `warnings` (STALE, mismatch, partial parse) to the user instead of hiding them.
 - Quotes carry `market_state` and flag a quote older than 20 min during a session; `chg` is vs the prior session close. Close prices are split-adjusted, not dividend-adjusted.

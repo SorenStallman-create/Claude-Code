@@ -285,3 +285,4 @@ fi
 printf '    Desktop app: open "Mosaic" from ~/Applications or your Desktop, or type  mosaic app\n'
 printf '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule\n'
 printf '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on\n'
+printf '    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add mosaic -- "%s/bin/mt" mcp\n' "$VENV"
