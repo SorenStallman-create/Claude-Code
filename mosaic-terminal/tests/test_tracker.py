@@ -103,10 +103,13 @@ def test_calendar_merge():
 
 
 def test_journal_endpoint_missing_and_present(srv, monkeypatch, tmp_path):
+    import mt.app as _pkg
+    monkeypatch.delattr(_pkg, "journal", raising=False)           # `from . import journal` checks the package attribute first
     monkeypatch.setitem(sys.modules, "mt.app.journal", None)     # forces ImportError
     st, j = jget(srv, "/api/journal")
     assert j["ok"] is False and "journal module missing" in j["error"]
     monkeypatch.delitem(sys.modules, "mt.app.journal")            # real module again (undo() would also drop the temp MT_DATA)
+    import mt.app.journal  # noqa: F401  re-import binds the package attribute again
     monkeypatch.setenv("MT_DATA", str(tmp_path))                  # never touch the real journal
     st, _, _ = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold"})
     assert st == 403                                              # no X-Mosaic header
