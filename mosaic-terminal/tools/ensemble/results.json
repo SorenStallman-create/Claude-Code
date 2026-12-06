@@ -1,0 +1,1457 @@
+{
+ "meta": {
+  "run_utc": "2026-12-06 19:57 UTC",
+  "prereg_sha256": "40fe32b622aeed6bc3ec4f9cbe4237de607d9207b33cf063b28bb343e44f531a",
+  "predict_sha256": "6c3e4078f37e1a20fe52d1175a96d1661d51a6ad895f1a1c77703b566f62f971",
+  "n_kept": 32,
+  "trials": {
+   "forecast:ensemble_v1": "new entry",
+   "forecast:ensemble_guard_v1": "new entry",
+   "forecast:conformal_v1": "new entry"
+  }
+ },
+ "dropped": {
+  "BK": "data: BK: Yahoo returned no usable chart data"
+ },
+ "results": {
+  "n_months": 202,
+  "n_develop_months": 121,
+  "n_unseen_months": 81,
+  "first_unseen_month": "2020-02",
+  "first_month": "2010-01",
+  "last_month": "2026-10",
+  "cands": {
+   "ENS": {
+    "pooled": {
+     "develop": {
+      "n_months": 121,
+      "pinball_skill_pct": -0.009747193262987786,
+      "pinball_ci98_33": [
+       -0.19272856518154116,
+       0.15305085537328236
+      ],
+      "qlike_skill_pct": -1.447497247486007,
+      "qlike_ci98_33": [
+       -3.7181334795333347,
+       1.1411349972287368
+      ],
+      "mean_loss_ref": 0.07329671225906186,
+      "mean_loss_cand": 0.07330385663126117,
+      "mean_qlike_ref": 0.26748032733119664,
+      "mean_qlike_cand": 0.2713520977068823,
+      "p50_shift_pct": -0.0013238679025459165,
+      "cov90_ref": 88.66219008264463,
+      "width90_ref": 19.422580696042278,
+      "cov90_cand": 88.55888429752066,
+      "width90_cand": 19.40013607712553,
+      "cov50_ref": 46.02272727272727,
+      "width50_ref": 7.261754633411981,
+      "cov50_cand": 45.97107438016529,
+      "width50_cand": 7.276954010658923,
+      "pit_ref": [
+       4.287190082644629,
+       21.12603305785124,
+       41.167355371900825,
+       67.14876033057851,
+       92.94938016528926
+      ],
+      "pit_cand": [
+       4.4421487603305785,
+       21.203512396694215,
+       41.2448347107438,
+       67.1745867768595,
+       93.00103305785123
+      ],
+      "pit_mad_ref": 4.664256198347108,
+      "pit_mad_cand": 4.586776859504135
+     },
+     "unseen": {
+      "n_months": 81,
+      "pinball_skill_pct": -0.333073861733868,
+      "pinball_ci98_33": [
+       -1.171737087326764,
+       0.22767048849134808
+      ],
+      "qlike_skill_pct": -8.24803010883437,
+      "qlike_ci98_33": [
+       -15.13456101998402,
+       7.693822065719431
+      ],
+      "mean_loss_ref": 0.09187207355938419,
+      "mean_loss_cand": 0.09217807542264342,
+      "mean_qlike_ref": 0.45066615022176254,
+      "mean_qlike_cand": 0.4878372299823783,
+      "p50_shift_pct": 0.00042552639630840126,
+      "cov90_ref": 88.19444444444444,
+      "width90_ref": 24.598367828182216,
+      "cov90_cand": 88.04012345679013,
+      "width90_cand": 24.675336275196027,
+      "cov50_ref": 47.492283950617285,
+      "width50_ref": 9.220946879194626,
+      "cov50_cand": 47.492283950617285,
+      "width50_cand": 9.260703191520959,
+      "pit_ref": [
+       4.436728395061729,
+       24.65277777777778,
+       46.75925925925926,
+       72.14506172839506,
+       92.63117283950618
+      ],
+      "pit_cand": [
+       4.398148148148148,
+       24.691358024691358,
+       46.75925925925926,
+       72.18364197530865,
+       92.43827160493827
+      ],
+      "pit_mad_ref": 1.8749999999999987,
+      "pit_mad_cand": 1.9058641975308646
+     }
+    },
+    "classes": {
+     "index_etfs": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": 0.03616549265992308,
+       "pinball_ci98_33": [
+        -0.5139443465328664,
+        0.6182511051268977
+       ],
+       "qlike_skill_pct": -4.487677966811887,
+       "qlike_ci98_33": [
+        -9.344640810014509,
+        0.9757610083251762
+       ],
+       "mean_loss_ref": 0.055511206589105404,
+       "mean_loss_cand": 0.05549113068776099,
+       "mean_qlike_ref": 0.3495329037527689,
+       "mean_qlike_cand": 0.36521881486123975,
+       "p50_shift_pct": -0.006104610522599555,
+       "cov90_ref": 84.57300275482093,
+       "width90_ref": 13.881023741865569,
+       "cov90_cand": 84.84848484848484,
+       "width90_cand": 13.884741756410412,
+       "cov50_ref": 45.45454545454545,
+       "width50_ref": 5.718182848186939,
+       "cov50_cand": 45.73002754820937,
+       "width50_cand": 5.746830468407663,
+       "pit_ref": [
+        5.234159779614324,
+        18.732782369146005,
+        39.11845730027548,
+        64.18732782369145,
+        89.80716253443526
+       ],
+       "pit_cand": [
+        5.234159779614324,
+        18.732782369146005,
+        39.11845730027548,
+        64.46280991735537,
+        90.08264462809917
+       ],
+       "pit_mad_ref": 6.677685950413226,
+       "pit_mad_cand": 6.567493112947659
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.6913319814314756,
+       "pinball_ci98_33": [
+        -1.936007106283863,
+        0.28053832800902273
+       ],
+       "qlike_skill_pct": -12.581973664707213,
+       "qlike_ci98_33": [
+        -21.28805330027154,
+        7.928321215584842
+       ],
+       "mean_loss_ref": 0.07195880056120306,
+       "mean_loss_cand": 0.07245627476293715,
+       "mean_qlike_ref": 0.43607339500436215,
+       "mean_qlike_cand": 0.49094003472260567,
+       "p50_shift_pct": 0.008618562231615744,
+       "cov90_ref": 88.88888888888889,
+       "width90_ref": 18.854057367598262,
+       "cov90_cand": 89.30041152263377,
+       "width90_cand": 18.964235811670097,
+       "cov50_ref": 46.50205761316872,
+       "width50_ref": 7.472228777067189,
+       "cov50_cand": 45.67901234567901,
+       "width50_cand": 7.526080096816041,
+       "pit_ref": [
+        2.0576131687242794,
+        23.045267489711936,
+        43.621399176954725,
+        69.54732510288065,
+        90.94650205761316
+       ],
+       "pit_cand": [
+        1.2345679012345678,
+        23.456790123456788,
+        43.62139917695473,
+        69.1358024691358,
+        90.53497942386832
+       ],
+       "pit_mad_ref": 4.156378600823051,
+       "pit_mad_cand": 4.4032921810699595
+      }
+     },
+     "stocks": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": -0.01325620750167733,
+       "pinball_ci98_33": [
+        -0.1905627602577309,
+        0.13854837028927947
+       ],
+       "qlike_skill_pct": -1.0230495762309832,
+       "qlike_ci98_33": [
+        -3.259969684776849,
+        1.3820084001416288
+       ],
+       "mean_loss_ref": 0.0751365921559539,
+       "mean_loss_cand": 0.0751465524185198,
+       "mean_qlike_ref": 0.2589921297703444,
+       "mean_qlike_cand": 0.2616417476564315,
+       "p50_shift_pct": -0.000829308321161057,
+       "cov90_ref": 89.08520946138499,
+       "width90_ref": 19.99584520854331,
+       "cov90_cand": 88.942718723283,
+       "width90_cand": 19.970694110302958,
+       "cov50_ref": 46.08150470219435,
+       "width50_ref": 7.421434473262849,
+       "cov50_cand": 45.99601025933315,
+       "width50_cand": 7.435242652960778,
+       "pit_ref": [
+        4.189227700199487,
+        21.373610715303506,
+        41.37931034482759,
+        67.45511541749785,
+        93.27443716158449
+       ],
+       "pit_cand": [
+        4.360216585921915,
+        21.459105158164718,
+        41.4648047876888,
+        67.45511541749785,
+        93.3029353092049
+       ],
+       "pit_mad_ref": 4.465659732117416,
+       "pit_mad_cand": 4.391564548304364
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.30468229662230506,
+       "pinball_ci98_33": [
+        -1.1347769570477735,
+        0.26184560479231717
+       ],
+       "qlike_skill_pct": -7.815656840803098,
+       "qlike_ci98_33": [
+        -14.610542126053925,
+        7.930756526275152
+       ],
+       "mean_loss_ref": 0.09393206731781673,
+       "mean_loss_cand": 0.09421826169778545,
+       "mean_qlike_ref": 0.45217574558907964,
+       "mean_qlike_cand": 0.487516250181665,
+       "p50_shift_pct": -0.0004220290349302896,
+       "cov90_ref": 88.12260536398468,
+       "width90_ref": 25.192606841346073,
+       "cov90_cand": 87.90974882928907,
+       "width90_cand": 25.266139771422846,
+       "cov50_ref": 47.59472115793956,
+       "width50_ref": 9.401848751828497,
+       "cov50_cand": 47.67986377181779,
+       "width50_cand": 9.44014695993871,
+       "pit_ref": [
+        4.682843763303533,
+        24.819071945508732,
+        47.08386547467007,
+        72.41379310344828,
+        92.80544912728821
+       ],
+       "pit_cand": [
+        4.725415070242656,
+        24.819071945508732,
+        47.08386547467007,
+        72.49893571732653,
+        92.63516389953172
+       ],
+       "pit_mad_ref": 1.6389953171562333,
+       "pit_mad_cand": 1.6475095785440583
+      }
+     }
+    },
+    "per_symbol": {
+     "APD": {
+      "unseen_pinball_skill_pct": -0.20253524981534987,
+      "unseen_qlike_skill_pct": -4.261613863374358,
+      "n_origins": 202
+     },
+     "AZO": {
+      "unseen_pinball_skill_pct": -0.4850856679452953,
+      "unseen_qlike_skill_pct": -0.5414986316000014,
+      "n_origins": 202
+     },
+     "BSX": {
+      "unseen_pinball_skill_pct": -0.2340701774446563,
+      "unseen_qlike_skill_pct": -4.549146742506682,
+      "n_origins": 202
+     },
+     "CTAS": {
+      "unseen_pinball_skill_pct": -0.22302763901154155,
+      "unseen_qlike_skill_pct": -9.628984425566545,
+      "n_origins": 202
+     },
+     "DOV": {
+      "unseen_pinball_skill_pct": -0.37429463545142205,
+      "unseen_qlike_skill_pct": -8.715650896640103,
+      "n_origins": 202
+     },
+     "DTE": {
+      "unseen_pinball_skill_pct": -0.4264660879008231,
+      "unseen_qlike_skill_pct": -15.610532341152306,
+      "n_origins": 202
+     },
+     "ECL": {
+      "unseen_pinball_skill_pct": -0.9125261835146503,
+      "unseen_qlike_skill_pct": -7.854821123182076,
+      "n_origins": 202
+     },
+     "EXC": {
+      "unseen_pinball_skill_pct": -0.5254908845053974,
+      "unseen_qlike_skill_pct": -13.168446655975941,
+      "n_origins": 202
+     },
+     "GWW": {
+      "unseen_pinball_skill_pct": -0.2567307825599441,
+      "unseen_qlike_skill_pct": -4.7709189328217105,
+      "n_origins": 202
+     },
+     "HIG": {
+      "unseen_pinball_skill_pct": -1.1175838615453237,
+      "unseen_qlike_skill_pct": -11.325840394857334,
+      "n_origins": 202
+     },
+     "HPQ": {
+      "unseen_pinball_skill_pct": -0.6294034619072519,
+      "unseen_qlike_skill_pct": -7.879158492447136,
+      "n_origins": 202
+     },
+     "IWM": {
+      "unseen_pinball_skill_pct": -0.7276606261895857,
+      "unseen_qlike_skill_pct": -17.82404362930834,
+      "n_origins": 202
+     },
+     "MKC": {
+      "unseen_pinball_skill_pct": 0.04028803358390176,
+      "unseen_qlike_skill_pct": -3.6780716369291477,
+      "n_origins": 202
+     },
+     "NUE": {
+      "unseen_pinball_skill_pct": -0.03765550014589447,
+      "unseen_qlike_skill_pct": -6.94315646495014,
+      "n_origins": 202
+     },
+     "ODFL": {
+      "unseen_pinball_skill_pct": 0.1449467422621309,
+      "unseen_qlike_skill_pct": -6.137814101368999,
+      "n_origins": 202
+     },
+     "ORLY": {
+      "unseen_pinball_skill_pct": -0.017554202068503777,
+      "unseen_qlike_skill_pct": -4.649149295045851,
+      "n_origins": 202
+     },
+     "PCAR": {
+      "unseen_pinball_skill_pct": -0.24027387201326356,
+      "unseen_qlike_skill_pct": -5.914547673723969,
+      "n_origins": 202
+     },
+     "PEG": {
+      "unseen_pinball_skill_pct": -0.4388757254271125,
+      "unseen_qlike_skill_pct": -8.973400126398268,
+      "n_origins": 202
+     },
+     "PGR": {
+      "unseen_pinball_skill_pct": -0.03397110820584359,
+      "unseen_qlike_skill_pct": -3.038858218613383,
+      "n_origins": 202
+     },
+     "PPG": {
+      "unseen_pinball_skill_pct": -0.41727804541324964,
+      "unseen_qlike_skill_pct": -7.902500020225678,
+      "n_origins": 202
+     },
+     "PRU": {
+      "unseen_pinball_skill_pct": -0.7668683819903377,
+      "unseen_qlike_skill_pct": -12.6898876407596,
+      "n_origins": 202
+     },
+     "QQQ": {
+      "unseen_pinball_skill_pct": -0.4622128513485535,
+      "unseen_qlike_skill_pct": -10.91107971211871,
+      "n_origins": 202
+     },
+     "ROK": {
+      "unseen_pinball_skill_pct": 0.07343274715176928,
+      "unseen_qlike_skill_pct": -7.9218792402338645,
+      "n_origins": 202
+     },
+     "RSG": {
+      "unseen_pinball_skill_pct": -0.1794396425447209,
+      "unseen_qlike_skill_pct": -12.478194490414761,
+      "n_origins": 202
+     },
+     "SHW": {
+      "unseen_pinball_skill_pct": -0.2333815996276023,
+      "unseen_qlike_skill_pct": -5.525550632603982,
+      "n_origins": 202
+     },
+     "SPY": {
+      "unseen_pinball_skill_pct": -0.9331373608695959,
+      "unseen_qlike_skill_pct": -10.096467489852134,
+      "n_origins": 202
+     },
+     "SRE": {
+      "unseen_pinball_skill_pct": -0.17241049882998905,
+      "unseen_qlike_skill_pct": -7.568652551380595,
+      "n_origins": 202
+     },
+     "SWK": {
+      "unseen_pinball_skill_pct": -0.17801392406566752,
+      "unseen_qlike_skill_pct": -6.540982368736747,
+      "n_origins": 202
+     },
+     "TRV": {
+      "unseen_pinball_skill_pct": -0.40704171875105555,
+      "unseen_qlike_skill_pct": -3.981459913381258,
+      "n_origins": 202
+     },
+     "TSN": {
+      "unseen_pinball_skill_pct": -0.3505122820859796,
+      "unseen_qlike_skill_pct": -3.69654780932529,
+      "n_origins": 202
+     },
+     "WEC": {
+      "unseen_pinball_skill_pct": -0.41017782273218284,
+      "unseen_qlike_skill_pct": -13.810514595790524,
+      "n_origins": 202
+     },
+     "XEL": {
+      "unseen_pinball_skill_pct": -0.2574069714462057,
+      "unseen_qlike_skill_pct": -12.468526879699837,
+      "n_origins": 202
+     }
+    },
+    "decision": {
+     "checks": {
+      "1_unseen_pinball_ci_lower_gt_0": false,
+      "2_develop_pinball_skill_gt_0": false,
+      "3_unseen_qlike_skill_gt_0": false,
+      "4_unseen_cov90_in_87_93_or_closer": true,
+      "5_unseen_cov50_closer_to_50": false
+     },
+     "verdict": "REJECT"
+    }
+   },
+   "GUARD": {
+    "pooled": {
+     "develop": {
+      "n_months": 121,
+      "pinball_skill_pct": -0.2127633286286068,
+      "pinball_ci98_33": [
+       -0.4307354958932737,
+       0.0040897038516641655
+      ],
+      "qlike_skill_pct": -3.4874373631111233,
+      "qlike_ci98_33": [
+       -6.4198990651079155,
+       -0.6638377442581829
+      ],
+      "mean_loss_ref": 0.07329671225906186,
+      "mean_loss_cand": 0.07345266078383957,
+      "mean_qlike_ref": 0.26748032733119664,
+      "mean_qlike_cand": 0.2768085362055167,
+      "p50_shift_pct": -0.00944808094776951,
+      "cov90_ref": 88.66219008264463,
+      "width90_ref": 19.422580696042278,
+      "cov90_cand": 88.42975206611571,
+      "width90_cand": 19.5682645185008,
+      "cov50_ref": 46.02272727272727,
+      "width50_ref": 7.261754633411981,
+      "cov50_cand": 46.074380165289256,
+      "width50_cand": 7.293665673918926,
+      "pit_ref": [
+       4.287190082644629,
+       21.12603305785124,
+       41.167355371900825,
+       67.14876033057851,
+       92.94938016528926
+      ],
+      "pit_cand": [
+       4.46797520661157,
+       21.151859504132233,
+       41.14152892561984,
+       67.22623966942149,
+       92.89772727272727
+      ],
+      "pit_mad_ref": 4.664256198347108,
+      "pit_mad_cand": 4.622933884297521
+     },
+     "unseen": {
+      "n_months": 81,
+      "pinball_skill_pct": -0.5945335895598758,
+      "pinball_ci98_33": [
+       -1.597024317277347,
+       0.12723849738825505
+      ],
+      "qlike_skill_pct": 12.607777099836792,
+      "qlike_ci98_33": [
+       -7.299443682470258,
+       21.566828138417765
+      ],
+      "mean_loss_ref": 0.09187207355938419,
+      "mean_loss_cand": 0.09241828389611989,
+      "mean_qlike_ref": 0.45066615022176254,
+      "mean_qlike_cand": 0.3938471665373871,
+      "p50_shift_pct": -0.003606485086930727,
+      "cov90_ref": 88.19444444444444,
+      "width90_ref": 24.598367828182216,
+      "cov90_cand": 87.84722222222221,
+      "width90_cand": 25.08942641218558,
+      "cov50_ref": 47.492283950617285,
+      "width50_ref": 9.220946879194626,
+      "cov50_cand": 47.53086419753087,
+      "width50_cand": 9.360722666882173,
+      "pit_ref": [
+       4.436728395061729,
+       24.65277777777778,
+       46.75925925925926,
+       72.14506172839506,
+       92.63117283950618
+      ],
+      "pit_cand": [
+       4.436728395061729,
+       24.691358024691358,
+       46.75925925925926,
+       72.22222222222221,
+       92.28395061728395
+      ],
+      "pit_mad_ref": 1.8749999999999987,
+      "pit_mad_cand": 1.9212962962962983
+     }
+    },
+    "classes": {
+     "index_etfs": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": -0.045474069149809004,
+       "pinball_ci98_33": [
+        -0.7248638982643266,
+        0.679875358853374
+       ],
+       "qlike_skill_pct": -3.892396124648112,
+       "qlike_ci98_33": [
+        -9.681390741561467,
+        1.91700261911988
+       ],
+       "mean_loss_ref": 0.055511206589105404,
+       "mean_loss_cand": 0.055536449793575624,
+       "mean_qlike_ref": 0.3495329037527689,
+       "mean_qlike_cand": 0.3631381089528117,
+       "p50_shift_pct": -0.008869001436956642,
+       "cov90_ref": 84.57300275482093,
+       "width90_ref": 13.881023741865569,
+       "cov90_cand": 85.12396694214874,
+       "width90_cand": 14.097237686648368,
+       "cov50_ref": 45.45454545454545,
+       "width50_ref": 5.718182848186939,
+       "cov50_cand": 45.17906336088154,
+       "width50_cand": 5.8003652123292255,
+       "pit_ref": [
+        5.234159779614324,
+        18.732782369146005,
+        39.11845730027548,
+        64.18732782369145,
+        89.80716253443526
+       ],
+       "pit_cand": [
+        5.234159779614324,
+        18.181818181818183,
+        38.84297520661157,
+        63.36088154269973,
+        90.35812672176307
+       ],
+       "pit_mad_ref": 6.677685950413226,
+       "pit_mad_cand": 6.898071625344355
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.39124274006321347,
+       "pinball_ci98_33": [
+        -1.6152748529565089,
+        0.5844547636513076
+       ],
+       "qlike_skill_pct": 14.989756509808805,
+       "qlike_ci98_33": [
+        -7.0339885430251705,
+        27.930985313630586
+       ],
+       "mean_loss_ref": 0.07195880056120306,
+       "mean_loss_cand": 0.07224033414423534,
+       "mean_qlike_ref": 0.43607339500436215,
+       "mean_qlike_cand": 0.3707070548891515,
+       "p50_shift_pct": 0.002335139342447883,
+       "cov90_ref": 88.88888888888889,
+       "width90_ref": 18.854057367598262,
+       "cov90_cand": 88.88888888888889,
+       "width90_cand": 19.20311081094938,
+       "cov50_ref": 46.50205761316872,
+       "width50_ref": 7.472228777067189,
+       "cov50_cand": 46.50205761316872,
+       "width50_cand": 7.576954641919684,
+       "pit_ref": [
+        2.0576131687242794,
+        23.045267489711936,
+        43.621399176954725,
+        69.54732510288065,
+        90.94650205761316
+       ],
+       "pit_cand": [
+        1.6460905349794237,
+        23.456790123456788,
+        43.20987654320987,
+        69.9588477366255,
+        90.53497942386832
+       ],
+       "pit_mad_ref": 4.156378600823051,
+       "pit_mad_cand": 4.238683127572019
+      }
+     },
+     "stocks": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": -0.2255489102537256,
+       "pinball_ci98_33": [
+        -0.4343199549721925,
+        -0.022795150189239062
+       ],
+       "qlike_skill_pct": -3.430899999330017,
+       "qlike_ci98_33": [
+        -6.189298671761348,
+        -0.8913722594598835
+       ],
+       "mean_loss_ref": 0.0751365921559539,
+       "mean_loss_cand": 0.07530606192076345,
+       "mean_qlike_ref": 0.2589921297703444,
+       "mean_qlike_cand": 0.26787789074889995,
+       "p50_shift_pct": -0.009507985724750149,
+       "cov90_ref": 89.08520946138499,
+       "width90_ref": 19.99584520854331,
+       "cov90_cand": 88.77172983756056,
+       "width90_cand": 20.13423281145105,
+       "cov50_ref": 46.08150470219435,
+       "width50_ref": 7.421434473262849,
+       "cov50_cand": 46.16699914505558,
+       "width50_cand": 7.448145032014412,
+       "pit_ref": [
+        4.189227700199487,
+        21.373610715303506,
+        41.37931034482759,
+        67.45511541749785,
+        93.27443716158449
+       ],
+       "pit_cand": [
+        4.38871473354232,
+        21.459105158164718,
+        41.37931034482759,
+        67.62610430322027,
+        93.16044457110287
+       ],
+       "pit_mad_ref": 4.465659732117416,
+       "pit_mad_cand": 4.397264177828446
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.6106441675837404,
+       "pinball_ci98_33": [
+        -1.6342802018259497,
+        0.11187742308468068
+       ],
+       "qlike_skill_pct": 12.37014035893429,
+       "qlike_ci98_33": [
+        -7.492342664281137,
+        21.112903055559308
+       ],
+       "mean_loss_ref": 0.09393206731781673,
+       "mean_loss_cand": 0.0945056580083838,
+       "mean_qlike_ref": 0.45217574558907964,
+       "mean_qlike_cand": 0.3962409711906529,
+       "p50_shift_pct": -0.004221135889969895,
+       "cov90_ref": 88.12260536398468,
+       "width90_ref": 25.192606841346073,
+       "cov90_cand": 87.73946360153256,
+       "width90_cand": 25.698355612313467,
+       "cov50_ref": 47.59472115793956,
+       "width50_ref": 9.401848751828497,
+       "cov50_cand": 47.63729246487867,
+       "width50_cand": 9.54525039360243,
+       "pit_ref": [
+        4.682843763303533,
+        24.819071945508732,
+        47.08386547467007,
+        72.41379310344828,
+        92.80544912728821
+       ],
+       "pit_cand": [
+        4.725415070242656,
+        24.819071945508732,
+        47.12643678160919,
+        72.45636441038741,
+        92.46487867177522
+       ],
+       "pit_mad_ref": 1.6389953171562333,
+       "pit_mad_cand": 1.6815666240953573
+      }
+     }
+    },
+    "per_symbol": {
+     "APD": {
+      "unseen_pinball_skill_pct": -0.8046549410320791,
+      "unseen_qlike_skill_pct": 10.936433628803,
+      "n_origins": 202
+     },
+     "AZO": {
+      "unseen_pinball_skill_pct": -0.4948306925997459,
+      "unseen_qlike_skill_pct": 5.573594814913518,
+      "n_origins": 202
+     },
+     "BSX": {
+      "unseen_pinball_skill_pct": 0.10911328217326766,
+      "unseen_qlike_skill_pct": 4.768695093614761,
+      "n_origins": 202
+     },
+     "CTAS": {
+      "unseen_pinball_skill_pct": -0.2792273648027255,
+      "unseen_qlike_skill_pct": 10.163294694349368,
+      "n_origins": 202
+     },
+     "DOV": {
+      "unseen_pinball_skill_pct": -0.7540580936383545,
+      "unseen_qlike_skill_pct": 12.017596790638475,
+      "n_origins": 202
+     },
+     "DTE": {
+      "unseen_pinball_skill_pct": -0.9545099692149339,
+      "unseen_qlike_skill_pct": 26.599147533978606,
+      "n_origins": 202
+     },
+     "ECL": {
+      "unseen_pinball_skill_pct": -0.20201199020499772,
+      "unseen_qlike_skill_pct": 16.623437152021758,
+      "n_origins": 202
+     },
+     "EXC": {
+      "unseen_pinball_skill_pct": -0.35477810248283337,
+      "unseen_qlike_skill_pct": 23.82572901215302,
+      "n_origins": 202
+     },
+     "GWW": {
+      "unseen_pinball_skill_pct": -1.1141562065027033,
+      "unseen_qlike_skill_pct": -8.985975127837653,
+      "n_origins": 202
+     },
+     "HIG": {
+      "unseen_pinball_skill_pct": -1.3646635610773394,
+      "unseen_qlike_skill_pct": 22.48731642716364,
+      "n_origins": 202
+     },
+     "HPQ": {
+      "unseen_pinball_skill_pct": -1.5828291156104513,
+      "unseen_qlike_skill_pct": 3.1690336815272557,
+      "n_origins": 202
+     },
+     "IWM": {
+      "unseen_pinball_skill_pct": -0.4284555189652206,
+      "unseen_qlike_skill_pct": 14.58774527507989,
+      "n_origins": 202
+     },
+     "MKC": {
+      "unseen_pinball_skill_pct": -1.0740688540320287,
+      "unseen_qlike_skill_pct": 8.617328193688756,
+      "n_origins": 202
+     },
+     "NUE": {
+      "unseen_pinball_skill_pct": -0.3240750507432111,
+      "unseen_qlike_skill_pct": 11.504282811129151,
+      "n_origins": 202
+     },
+     "ODFL": {
+      "unseen_pinball_skill_pct": -0.528746942001268,
+      "unseen_qlike_skill_pct": 7.40745947598308,
+      "n_origins": 202
+     },
+     "ORLY": {
+      "unseen_pinball_skill_pct": -0.3594627036255238,
+      "unseen_qlike_skill_pct": -8.96535124728992,
+      "n_origins": 202
+     },
+     "PCAR": {
+      "unseen_pinball_skill_pct": -0.6228952341597704,
+      "unseen_qlike_skill_pct": 4.923675110213077,
+      "n_origins": 202
+     },
+     "PEG": {
+      "unseen_pinball_skill_pct": -0.12605374543004366,
+      "unseen_qlike_skill_pct": 19.359747132927694,
+      "n_origins": 202
+     },
+     "PGR": {
+      "unseen_pinball_skill_pct": -0.47702305917527443,
+      "unseen_qlike_skill_pct": 9.212886025184662,
+      "n_origins": 202
+     },
+     "PPG": {
+      "unseen_pinball_skill_pct": -0.698810018853302,
+      "unseen_qlike_skill_pct": 13.433299534945098,
+      "n_origins": 202
+     },
+     "PRU": {
+      "unseen_pinball_skill_pct": -0.5101015272030107,
+      "unseen_qlike_skill_pct": 15.574334497854315,
+      "n_origins": 202
+     },
+     "QQQ": {
+      "unseen_pinball_skill_pct": -0.3782608363142481,
+      "unseen_qlike_skill_pct": 14.439163250177266,
+      "n_origins": 202
+     },
+     "ROK": {
+      "unseen_pinball_skill_pct": 0.8228631816726728,
+      "unseen_qlike_skill_pct": 4.043064950796438,
+      "n_origins": 202
+     },
+     "RSG": {
+      "unseen_pinball_skill_pct": -0.12917646712589104,
+      "unseen_qlike_skill_pct": 19.003549464844493,
+      "n_origins": 202
+     },
+     "SHW": {
+      "unseen_pinball_skill_pct": -0.6770833321175562,
+      "unseen_qlike_skill_pct": 11.524555502514689,
+      "n_origins": 202
+     },
+     "SPY": {
+      "unseen_pinball_skill_pct": -0.3553864068777113,
+      "unseen_qlike_skill_pct": 15.671682304309197,
+      "n_origins": 202
+     },
+     "SRE": {
+      "unseen_pinball_skill_pct": -0.4365030643296075,
+      "unseen_qlike_skill_pct": 19.734678914663352,
+      "n_origins": 202
+     },
+     "SWK": {
+      "unseen_pinball_skill_pct": -0.9489309144957936,
+      "unseen_qlike_skill_pct": 12.21371326975852,
+      "n_origins": 202
+     },
+     "TRV": {
+      "unseen_pinball_skill_pct": -0.7313846367835497,
+      "unseen_qlike_skill_pct": 17.323255029114204,
+      "n_origins": 202
+     },
+     "TSN": {
+      "unseen_pinball_skill_pct": -0.8659172101214141,
+      "unseen_qlike_skill_pct": 6.298488779023703,
+      "n_origins": 202
+     },
+     "WEC": {
+      "unseen_pinball_skill_pct": -1.1388679852869288,
+      "unseen_qlike_skill_pct": 24.070284558646403,
+      "n_origins": 202
+     },
+     "XEL": {
+      "unseen_pinball_skill_pct": -1.2038425303152689,
+      "unseen_qlike_skill_pct": 18.665734438868476,
+      "n_origins": 202
+     }
+    },
+    "decision": {
+     "checks": {
+      "1_unseen_pinball_ci_lower_gt_0": false,
+      "2_develop_pinball_skill_gt_0": false,
+      "3_unseen_qlike_skill_gt_0": true,
+      "4_unseen_cov90_in_87_93_or_closer": true,
+      "5_unseen_cov50_closer_to_50": true
+     },
+     "verdict": "REJECT"
+    }
+   },
+   "CONF": {
+    "pooled": {
+     "develop": {
+      "n_months": 121,
+      "pinball_skill_pct": -0.6560323948587632,
+      "pinball_ci98_33": [
+       -1.0661213477785505,
+       -0.21131810515821106
+      ],
+      "qlike_skill_pct": 0.0,
+      "qlike_ci98_33": [
+       0.0,
+       0.0
+      ],
+      "mean_loss_ref": 0.07329671225906186,
+      "mean_loss_cand": 0.07377756243584771,
+      "mean_qlike_ref": 0.26748032733119664,
+      "mean_qlike_cand": 0.26748032733119664,
+      "p50_shift_pct": 0.0,
+      "cov90_ref": 88.66219008264463,
+      "width90_ref": 19.422580696042278,
+      "cov90_cand": 87.2159090909091,
+      "width90_cand": 19.382070675482638,
+      "cov50_ref": 46.02272727272727,
+      "width50_ref": 7.261754633411981,
+      "cov50_cand": 45.79028925619835,
+      "width50_cand": 7.275634235687851,
+      "pit_ref": [
+       4.287190082644629,
+       21.12603305785124,
+       41.167355371900825,
+       67.14876033057851,
+       92.94938016528926
+      ],
+      "pit_cand": [
+       4.46797520661157,
+       21.72004132231405,
+       41.167355371900825,
+       67.5103305785124,
+       91.68388429752066
+      ],
+      "pit_mad_ref": 4.664256198347108,
+      "pit_mad_cand": 4.6900826446281
+     },
+     "unseen": {
+      "n_months": 81,
+      "pinball_skill_pct": -0.3241026545660608,
+      "pinball_ci98_33": [
+       -0.8596580684914423,
+       0.17092758585355536
+      ],
+      "qlike_skill_pct": 0.0,
+      "qlike_ci98_33": [
+       0.0,
+       0.0
+      ],
+      "mean_loss_ref": 0.09187207355938419,
+      "mean_loss_cand": 0.09216983338859504,
+      "mean_qlike_ref": 0.45066615022176254,
+      "mean_qlike_cand": 0.45066615022176254,
+      "p50_shift_pct": 0.0,
+      "cov90_ref": 88.19444444444444,
+      "width90_ref": 24.598367828182216,
+      "cov90_cand": 89.42901234567901,
+      "width90_cand": 25.802391692680942,
+      "cov50_ref": 47.492283950617285,
+      "width50_ref": 9.220946879194626,
+      "cov50_cand": 49.65277777777778,
+      "width50_cand": 9.75880483838045,
+      "pit_ref": [
+       4.436728395061729,
+       24.65277777777778,
+       46.75925925925926,
+       72.14506172839506,
+       92.63117283950618
+      ],
+      "pit_cand": [
+       3.8580246913580245,
+       24.575617283950617,
+       46.75925925925926,
+       74.22839506172839,
+       93.28703703703704
+      ],
+      "pit_mad_ref": 1.8749999999999987,
+      "pit_mad_cand": 1.4583333333333337
+     }
+    },
+    "classes": {
+     "index_etfs": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": -0.22041370456804543,
+       "pinball_ci98_33": [
+        -1.074367815685819,
+        0.5970934811243003
+       ],
+       "qlike_skill_pct": 0.0,
+       "qlike_ci98_33": [
+        0.0,
+        0.0
+       ],
+       "mean_loss_ref": 0.055511206589105404,
+       "mean_loss_cand": 0.05563356089599887,
+       "mean_qlike_ref": 0.3495329037527689,
+       "mean_qlike_cand": 0.3495329037527689,
+       "p50_shift_pct": 0.0,
+       "cov90_ref": 84.57300275482093,
+       "width90_ref": 13.881023741865569,
+       "cov90_cand": 84.29752066115701,
+       "width90_cand": 14.156779365552152,
+       "cov50_ref": 45.45454545454545,
+       "width50_ref": 5.718182848186939,
+       "cov50_cand": 47.93388429752066,
+       "width50_cand": 5.986882902427021,
+       "pit_ref": [
+        5.234159779614324,
+        18.732782369146005,
+        39.11845730027548,
+        64.18732782369145,
+        89.80716253443526
+       ],
+       "pit_cand": [
+        5.234159779614324,
+        19.283746556473833,
+        39.11845730027548,
+        67.2176308539945,
+        89.53168044077134
+       ],
+       "pit_mad_ref": 6.677685950413226,
+       "pit_mad_cand": 6.016528925619832
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.18273647204294363,
+       "pinball_ci98_33": [
+        -1.8759121620975874,
+        1.2770305159906559
+       ],
+       "qlike_skill_pct": 0.0,
+       "qlike_ci98_33": [
+        0.0,
+        0.0
+       ],
+       "mean_loss_ref": 0.07195880056120306,
+       "mean_loss_cand": 0.07209029553467301,
+       "mean_qlike_ref": 0.43607339500436215,
+       "mean_qlike_cand": 0.43607339500436215,
+       "p50_shift_pct": 0.0,
+       "cov90_ref": 88.88888888888889,
+       "width90_ref": 18.854057367598262,
+       "cov90_cand": 90.53497942386832,
+       "width90_cand": 20.396554673364385,
+       "cov50_ref": 46.50205761316872,
+       "width50_ref": 7.472228777067189,
+       "cov50_cand": 50.20576131687243,
+       "width50_cand": 7.629387101848591,
+       "pit_ref": [
+        2.0576131687242794,
+        23.045267489711936,
+        43.621399176954725,
+        69.54732510288065,
+        90.94650205761316
+       ],
+       "pit_cand": [
+        2.0576131687242794,
+        24.691358024691358,
+        43.621399176954725,
+        74.8971193415638,
+        92.5925925925926
+       ],
+       "pit_mad_ref": 4.156378600823051,
+       "pit_mad_cand": 2.42798353909465
+      }
+     },
+     "stocks": {
+      "develop": {
+       "n_months": 121,
+       "pinball_skill_pct": -0.689325855176981,
+       "pinball_ci98_33": [
+        -1.1043299003242253,
+        -0.2237458194296689
+       ],
+       "qlike_skill_pct": 0.0,
+       "qlike_ci98_33": [
+        0.0,
+        0.0
+       ],
+       "mean_loss_ref": 0.0751365921559539,
+       "mean_loss_cand": 0.07565452811238377,
+       "mean_qlike_ref": 0.2589921297703444,
+       "mean_qlike_cand": 0.2589921297703444,
+       "p50_shift_pct": 0.0,
+       "cov90_ref": 89.08520946138499,
+       "width90_ref": 19.99584520854331,
+       "cov90_cand": 87.51781134226275,
+       "width90_cand": 19.922618052372005,
+       "cov50_ref": 46.08150470219435,
+       "width50_ref": 7.421434473262849,
+       "cov50_cand": 45.568538045027076,
+       "width50_cand": 7.408953339128627,
+       "pit_ref": [
+        4.189227700199487,
+        21.373610715303506,
+        41.37931034482759,
+        67.45511541749785,
+        93.27443716158449
+       ],
+       "pit_cand": [
+        4.38871473354232,
+        21.972071815332004,
+        41.37931034482759,
+        67.54060986035907,
+        91.90652607580506
+       ],
+       "pit_mad_ref": 4.465659732117416,
+       "pit_mad_cand": 4.562553434026792
+      },
+      "unseen": {
+       "n_months": 81,
+       "pinball_skill_pct": -0.33530577029465825,
+       "pinball_ci98_33": [
+        -0.847220279711578,
+        0.15027843464089347
+       ],
+       "qlike_skill_pct": 0.0,
+       "qlike_ci98_33": [
+        0.0,
+        0.0
+       ],
+       "mean_loss_ref": 0.09393206731781673,
+       "mean_loss_cand": 0.09424702695969042,
+       "mean_qlike_ref": 0.45217574558907964,
+       "mean_qlike_cand": 0.45217574558907964,
+       "p50_shift_pct": 0.0,
+       "cov90_ref": 88.12260536398468,
+       "width90_ref": 25.192606841346073,
+       "cov90_cand": 89.31460195828012,
+       "width90_cand": 26.36161621192059,
+       "cov50_ref": 47.59472115793956,
+       "width50_ref": 9.401848751828497,
+       "cov50_cand": 49.59557258407833,
+       "width50_cand": 9.979089431814778,
+       "pit_ref": [
+        4.682843763303533,
+        24.819071945508732,
+        47.08386547467007,
+        72.41379310344828,
+        92.80544912728821
+       ],
+       "pit_cand": [
+        4.044274159216688,
+        24.563644103873994,
+        47.08386547467007,
+        74.15921668795232,
+        93.3588761174968
+       ],
+       "pit_mad_ref": 1.6389953171562333,
+       "pit_mad_cand": 1.3580246913580238
+      }
+     }
+    },
+    "per_symbol": {
+     "APD": {
+      "unseen_pinball_skill_pct": 0.5984113727831808,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "AZO": {
+      "unseen_pinball_skill_pct": 0.6155743069934494,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "BSX": {
+      "unseen_pinball_skill_pct": -0.3441413692697015,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "CTAS": {
+      "unseen_pinball_skill_pct": 1.4855013379063031,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "DOV": {
+      "unseen_pinball_skill_pct": -0.713801540103387,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "DTE": {
+      "unseen_pinball_skill_pct": -1.1825404831136366,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "ECL": {
+      "unseen_pinball_skill_pct": -1.09548034584257,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "EXC": {
+      "unseen_pinball_skill_pct": -1.7493936807711385,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "GWW": {
+      "unseen_pinball_skill_pct": -0.9351796388260558,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "HIG": {
+      "unseen_pinball_skill_pct": -1.2927677595850007,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "HPQ": {
+      "unseen_pinball_skill_pct": -0.6916392528761417,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "IWM": {
+      "unseen_pinball_skill_pct": -0.1632959877243989,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "MKC": {
+      "unseen_pinball_skill_pct": 0.8101319869098345,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "NUE": {
+      "unseen_pinball_skill_pct": 0.21173317579303852,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "ODFL": {
+      "unseen_pinball_skill_pct": 1.0818844932423577,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "ORLY": {
+      "unseen_pinball_skill_pct": 0.31770457576840716,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "PCAR": {
+      "unseen_pinball_skill_pct": -0.7744022930260774,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "PEG": {
+      "unseen_pinball_skill_pct": -1.031565519335187,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "PGR": {
+      "unseen_pinball_skill_pct": 0.9271379035917682,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "PPG": {
+      "unseen_pinball_skill_pct": 0.09593361253087407,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "PRU": {
+      "unseen_pinball_skill_pct": -1.6991576947485987,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "QQQ": {
+      "unseen_pinball_skill_pct": 0.4466594113679445,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "ROK": {
+      "unseen_pinball_skill_pct": -0.7832100147923349,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "RSG": {
+      "unseen_pinball_skill_pct": 1.1315025662673062,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "SHW": {
+      "unseen_pinball_skill_pct": 1.102062278600069,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "SPY": {
+      "unseen_pinball_skill_pct": -1.0150686390562047,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "SRE": {
+      "unseen_pinball_skill_pct": -0.16820817041187652,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "SWK": {
+      "unseen_pinball_skill_pct": -2.174630859247473,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "TRV": {
+      "unseen_pinball_skill_pct": -1.2989546196711554,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "TSN": {
+      "unseen_pinball_skill_pct": -0.7915114404376089,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "WEC": {
+      "unseen_pinball_skill_pct": -0.7291710730838785,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     },
+     "XEL": {
+      "unseen_pinball_skill_pct": -1.2446354610835542,
+      "unseen_qlike_skill_pct": 0.0,
+      "n_origins": 202
+     }
+    },
+    "decision": {
+     "checks": {
+      "1_unseen_pinball_ci_lower_gt_0": false,
+      "2_develop_pinball_skill_gt_0": false,
+      "4_unseen_cov90_in_87_93_or_closer": true,
+      "5_unseen_cov50_closer_to_50": true
+     },
+     "verdict": "REJECT"
+    }
+   }
+  },
+  "leak": {
+   "SPY": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "QQQ": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "IWM": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "AZO": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "APD": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "BSX": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "CTAS": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "DOV": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "DTE": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "ECL": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "EXC": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "GWW": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "HIG": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "HPQ": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "TSN": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "MKC": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "NUE": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "ODFL": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "ORLY": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "PCAR": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "PEG": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "PGR": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "PPG": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "PRU": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "ROK": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "RSG": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "SHW": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "SWK": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "SRE": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "TRV": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "WEC": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   },
+   "XEL": {
+    "n_checked": 42,
+    "max_abs_diff": 0.0
+   }
+  }
+ }
+}
