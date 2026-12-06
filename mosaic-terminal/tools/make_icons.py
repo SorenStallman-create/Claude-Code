@@ -25,17 +25,17 @@ def tiles():
 
 
 def svg():
-    rects = "".join(f'<rect x="{x:.1f}" y="{y:.1f}" width="{CELL:.1f}" height="{CELL:.1f}" rx="{RAD}" fill="rgb{col}"/>' for x, y, col in tiles())
-    # macOS grid: 824 body centred on the 1024 canvas (100 px margin), continuous-corner approximated by rx 185
+    import base64
+    buf = io.BytesIO(); png(1024).save(buf, "PNG")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {S} {S}" width="{S}" height="{S}">'
-            f'<rect x="100" y="100" width="824" height="824" rx="185" fill="{BG}"/>{rects}</svg>\n')
+            f'<image width="{S}" height="{S}" href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/></svg>\n')
 
 
 def png(size):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from icon_grid import compose, concept_current
-    return compose(concept_current()).resize((size, size), Image.LANCZOS)
+    from icon_grid import compose, concept_final
+    return compose(concept_final()).resize((size, size), Image.LANCZOS)
 
 
 def icns():

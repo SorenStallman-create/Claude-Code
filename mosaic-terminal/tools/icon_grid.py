@@ -189,7 +189,7 @@ PAL = [(139, 86, 247), (112, 64, 224), (88, 48, 190), (166, 120, 255), (126, 78,
 WTS = [5, 5, 4, 5, 4, 2.4, 1.2, 0.7, 0.8, 1.0]
 
 
-def mosaic(grout, gapcol, seed=7, n=24):
+def mosaic(grout, gapcol, seed=7, n=24, poly=None, shade=1.0, round_r=0, pal=None, wts=None):
     import random
     rnd = random.Random(seed)
     cs = BODY / n
@@ -214,7 +214,7 @@ def mosaic(grout, gapcol, seed=7, n=24):
             elif r < .7: tiles.append([q[1], q[2], q[3]]); tiles.append([q[1], q[3], q[0]])
             else: tiles.append(q)
     for t in tiles:
-        c = rnd.choices(PAL, WTS)[0]; k = rnd.uniform(.9, 1.08)
+        c = rnd.choices(pal or PAL, wts or WTS)[0]; k = rnd.uniform(.9, 1.08) * shade
         col = tuple(max(0, min(255, int(v * k))) for v in c) + (255,)
         cx, cy = sum(p[0] for p in t) / len(t), sum(p[1] for p in t) / len(t)
         ins = []
@@ -222,7 +222,9 @@ def mosaic(grout, gapcol, seed=7, n=24):
             dx, dy = cx - x, cy - y; L = max(1e-6, (dx * dx + dy * dy) ** .5); g = 1.7
             ins.append(((x + dx / L * g) * K, (y + dy / L * g) * K))
         d.polygon(ins, fill=col)
-    m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon([P(p) for p in M_BLOCKY], fill=255)
+    m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon([P(p) for p in (poly or M_BLOCKY)], fill=255)
+    if round_r:  # soft-round every corner: blur then threshold
+        m = m.filter(ImageFilter.GaussianBlur(round_r * K)).point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.GaussianBlur(.8 * K))
     gap = Image.new("RGBA", (N, N), gapcol + (255,))
     img.paste(gap, (0, 0), m)
     return img
@@ -244,3 +246,24 @@ def save_round3(out):
         for j, s in enumerate((128, 64, 32, 16)):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (i * 400 + 20 + [0, 140, 215, 260][j], 330 if j else 300))
     sheet.save(out / "compare-round3-dock-sizes.png")
+
+
+# ---- final: light rounded M gap (straight left stem, deep V, right stem flares and tapers) in a dark purple mosaic ----
+M_ROUND = [(150, 660), (150, 185), (300, 172), (415, 430), (530, 172), (728, 190), (662, 660), (548, 660), (548, 420), (445, 632), (385, 632), (290, 430), (290, 660)]
+
+
+def concept_final():
+    return mosaic((12, 6, 30), (243, 237, 255), seed=7, poly=M_ROUND, shade=0.56, round_r=16, pal=PAL[:6] + [(190, 120, 255), (150, 90, 235)], wts=[5, 5, 4, 5, 4, 1.6, 1.5, 1.5])  # purples only: no peach/sky, which go brown when darkened
+
+
+def save_final(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    im = compose(concept_final()); im.save(out / "final-default.png")
+    sheet = Image.new("RGBA", (720, 340), (58, 58, 66, 255))
+    sheet.alpha_composite(im.resize((300, 300), Image.LANCZOS), (20, 20))
+    x = 350
+    for s in (128, 64, 32, 16):
+        sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 20)); x += s + 14 if s > 32 else s + 14
+    sheet.save(out / "final-dock-sizes.png")
+    return im
