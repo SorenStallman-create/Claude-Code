@@ -30,6 +30,7 @@ Bind 127.0.0.1 only. Reject requests whose Host is not 127.0.0.1:PORT/localhost:
 | GET | /api/models/<id>/code | {id, code} (builtin: source of the signal function via inspect) |
 | POST | /api/models | body {name, code} -> saves <models_dir>/<slug>.py, validates import + signal(), returns model row |
 | GET | /api/backtest?model=ID&sym=QQQ&start=2000&cost_bps=5&cash=tbill&tax=1 | see below |
+| GET | /api/robust?model=ID&sym=QQQ&start=2000&cash=tbill&paths=500 | see "Robustness" below (paths cap 2000; cached 6 h) |
 
 ### Backtest `data`
 ```
@@ -39,11 +40,26 @@ Bind 127.0.0.1 only. Reject requests whose Host is not 127.0.0.1:PORT/localhost:
  stats:{develop:{...}, unseen:{...}, full:{...}},   # each: cagr_pct, vol_pct, sharpe, max_dd_pct, time_in_market_pct, trades_per_year,
                                                     #       bench_cagr_pct, bench_max_dd_pct, excess_vs_bench_pt, excess_vs_matched_pt
  after_tax:{cagr_pct, bench_cagr_pct, tax_paid_pct_of_final, method:"avg-cost lots, VA+fed 29.75% short / 20.75% long, losses carried"},
- verdict:"PASS"|"FAIL"|"BASELINE", verdict_reason, p_value, trials:{n, p_bonferroni},
+ verdict:"PASS"|"FAIL"|"INCONCLUSIVE"|"BASELINE", verdict_reason, power:{unseen_decisions, min_needed}, p_value, trials:{n, p_bonferroni},
  leak_check:{ok:bool, checked:int, mismatches:[{date, full, truncated}]},
  yearly:[{year, strat_pct, bench_pct}],
  warnings:[...]}
 ```
+
+### Verdict tiers
+Decisions = position changes (turnover > 0.02) in the unseen period. `mt.predict.MIN_UNSEEN_DECISIONS = 8` (also used by the predict warning).
+PASS: unchanged (excess >= +1 pt/yr vs exposure-matched, p < 0.05, develop sign holds). INCONCLUSIVE: not a PASS, no leak, unseen decisions < 8 and
+unseen excess vs matched > -1 pt/yr; reason "too few trades to judge: N position changes in unseen period (need 8)". FAIL: leak, lost by more than
+1 pt/yr, or no edge with >= 8 decisions. UI badge: INCONCLUSIVE uses the warn colour (#F5C542) and a "!" glyph.
+
+### Robustness `data` (GET /api/robust, `mt model robust ID [--sym] [--paths N]`)
+Label: "Robustness (synthetic reshuffles of real history, not a forecast)". `real`: full-history (unsplit) model vs buy & hold (CAGR, max drop, Sharpe, decisions).
+`synthetic["20"|"60"]`: joint stationary block bootstrap (mean block 20 / 60 trading days) of daily rows (asset return, in-sleeve return [S1: 0.8 QQQ + 0.2 QLD], cash),
+path length = real window length, seed 20261206, `paths` N; the model signal is re-run on every rebuilt price path (real calendar, so month-end rules work).
+Per block: model_cagr / bench_cagr {p5,p50,p95}, p_beat, gap_median, gap {p5,p50,p95}, model_maxdd {median,p5}, bench_maxdd, model_sharpe_median, decisions_median,
+gap_hist {edges, counts}. `rule`: harness "robust" = beats benchmark in >= 55% of block-20 paths AND 5th-percentile max drop >= -60% in both blocks
+(`robust`, `failed[]`, per-block `block20`/`block60` flags). Method: common/harness PROTOCOL Part 2, reimplemented in mt/app/robust.py. UI: ROBUSTNESS panel in the Lab,
+run on demand only ("Run robustness (500 paths)").
 
 ## Model plugin API (what Claude or Soren drops in)
 File `<data_dir>/models/<slug>.py` (data_dir = mt.predict.data_dir()), or POST /api/models, or `mt model add FILE`.

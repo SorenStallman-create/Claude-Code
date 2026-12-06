@@ -32,6 +32,22 @@ def _render_test(r):
         print("WARNING:", w)
 
 
+def _render_robust(r):
+    print(f"{r['label']}\n{r['model']['name']} on {r['sym']} vs {r['benchmark']}, {r['paths']} paths, seed {r['seed']}")
+    x = r["real"]
+    print(f"real {x['from']} -> {x['to']}: CAGR {x['model_cagr']:.2f}% vs {x['bench_cagr']:.2f}% ({x['gap']:+.2f} pt), max drop {x['model_maxdd']:.1f}% vs {x['bench_maxdd']:.1f}%, Sharpe {x['model_sharpe']:.2f} vs {x['bench_sharpe']:.2f}")
+    for b, s in r["synthetic"].items():
+        m, bn = s["model_cagr"], s["bench_cagr"]
+        print(f"block {b}: CAGR 5/50/95 model {m['p5']:.1f}/{m['p50']:.1f}/{m['p95']:.1f}  bench {bn['p5']:.1f}/{bn['p50']:.1f}/{bn['p95']:.1f}  "
+              f"P(beat) {s['p_beat'] * 100:.0f}%  median gap {s['gap_median']:+.2f} pt/yr  max drop median {s['model_maxdd']['median']:.0f}% 5th worst {s['model_maxdd']['p5']:.0f}%  "
+              f"Sharpe {s['model_sharpe_median']:.2f}  decisions/path {s['decisions_median']:.0f}")
+    k = r["rule"]
+    print(f"robust (beats in >= {k['min_beat'] * 100:.0f}% of block-20 paths AND 5th worst drop inside {k['max_drop_ok']:.0f}% in both): {'YES' if k['robust'] else 'NO'}"
+          + ("" if k["robust"] else "  <- " + "; ".join(k["failed"])))
+    for w in r["warnings"]:
+        print("WARNING:", w)
+
+
 def _cmd_model(a):
     from . import lab
     from mt.core import MTError
@@ -49,8 +65,14 @@ def _cmd_model(a):
             raise MTError("usage: mt model test ID [--sym QQQ]")
         r = lab.backtest(a.arg, sym=a.sym, start=a.start, cost_bps=a.cost_bps, cash=a.cash, tax=not a.no_tax)
         _emit(a, r, _render_test)
+    elif act == "robust":
+        if not a.arg:
+            raise MTError("usage: mt model robust ID [--sym QQQ] [--paths 500]")
+        from . import robust
+        r = robust.run(a.arg, sym=a.sym, start=a.start, cash=a.cash, paths=a.paths, cost_bps=a.cost_bps)
+        _emit(a, r, _render_robust)
     else:
-        raise MTError("usage: mt model list | add FILE | test ID")
+        raise MTError("usage: mt model list | add FILE | test ID | robust ID")
 
 
 def register(sub):
@@ -59,12 +81,13 @@ def register(sub):
     p.add_argument("--no-open", action="store_true", help="start the server without opening a window")
     p.set_defaults(func=_cmd_app)
     m = sub.add_parser("model", help="model lab: list, add a plugin file, or run the walk-forward test")
-    m.add_argument("action", choices=["list", "add", "test"])
+    m.add_argument("action", choices=["list", "add", "test", "robust"])
     m.add_argument("arg", nargs="?", help="FILE for add, model ID for test")
     m.add_argument("--sym", default=None, help="symbol (default: the model's own)")
     m.add_argument("--start", type=int, default=2000)
     m.add_argument("--cost-bps", type=float, default=5.0)
     m.add_argument("--cash", choices=["tbill", "zero"], default="tbill")
+    m.add_argument("--paths", type=int, default=500, help="robust: synthetic paths (cap 2000)")
     m.add_argument("--no-tax", action="store_true")
     m.add_argument("--json", action="store_true")
     m.set_defaults(func=_cmd_model)

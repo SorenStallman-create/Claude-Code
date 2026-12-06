@@ -157,9 +157,26 @@ def ep_backtest(q):
                   lambda: lab.run(model, sym, start, cost, cash, margin, tax))
 
 
+def ep_robust(q):
+    from . import robust
+    model = q.get("model")
+    if not model:
+        raise MTError("model required")
+    sym = q.get("sym") or None
+    start = int(q.get("start", 2000))
+    cash = {"none": "zero", "off": "zero", "0": "zero", "false": "zero", "1": "tbill", "true": "tbill"}.get(q.get("cash", "tbill"), q.get("cash", "tbill"))
+    if cash not in ("tbill", "zero"):
+        raise MTError("cash must be tbill or zero")
+    paths = min(int(q.get("paths", robust.DEFAULT_PATHS)), robust.MAX_PATHS)
+    mid, _, _, _, _ = lab.resolve(model)
+    f = lab.models_dir() / f"{mid}.py"
+    ver = f.stat().st_mtime_ns if f.exists() else 0
+    return cached(("robust", mid, ver, sym, start, cash, paths), lambda: robust.run(model, sym, start, cash, paths), 6 * 3600)
+
+
 GET_ROUTES = {"/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
-              "/api/models": ep_models, "/api/backtest": ep_backtest}
+              "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust}
 
 
 def envelope(data):

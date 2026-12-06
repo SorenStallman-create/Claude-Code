@@ -353,7 +353,7 @@ function loadModels(selectId) {
     const ms = env.data || []; S.lab.models = ms;
     if (selectId) S.lab.sel = selectId;
     if (!ms.find((m) => m.id === S.lab.sel)) S.lab.sel = (ms.find((m) => m.id === 's1') || ms[0])?.id;
-    const grp = (k, t) => { const l = ms.filter((m) => m.kind === k); return l.length ? html`<div class="mgroup lbl dim">${t}</div>${l.map((m) => html`<li class="mrow" role="option" tabindex="0" data-id="${m.id}" aria-selected="${String(m.id === S.lab.sel)}" title="${m.description || ''}"><span class="nm">${m.name}</span>${S.lab.res[m.id] ? html`<span class="badge ${S.lab.res[m.id].verdict.toLowerCase() === 'pass' ? 'pass' : S.lab.res[m.id].verdict === 'FAIL' ? 'fail' : ''}" style="height:18px;padding:0 5px;font-size:10px">${S.lab.res[m.id].verdict}</span>` : ''}<button class="btn sm ghost code" data-code="${m.id}" aria-label="View code of ${m.name}" type="button">Code</button></li>`)}` : ''; };
+    const grp = (k, t) => { const l = ms.filter((m) => m.kind === k); return l.length ? html`<div class="mgroup lbl dim">${t}</div>${l.map((m) => html`<li class="mrow" role="option" tabindex="0" data-id="${m.id}" aria-selected="${String(m.id === S.lab.sel)}" title="${m.description || ''}"><span class="nm">${m.name}</span>${S.lab.res[m.id] ? html`<span class="badge ${vcls(S.lab.res[m.id].env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${vtxt(S.lab.res[m.id].env.data.verdict)}</span>` : ''}<button class="btn sm ghost code" data-code="${m.id}" aria-label="View code of ${m.name}" type="button">Code</button></li>`)}` : ''; };
     return {
       html: html`<ul class="mlist" role="listbox" aria-label="Models">${grp('plugin', 'Plugins')}${grp('builtin', 'Built-in')}</ul>`,
       meta: ms.length + ' models',
@@ -368,6 +368,8 @@ function loadModels(selectId) {
     };
   });
 }
+const vcls = (v) => (v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : v === 'INCONCLUSIVE' ? 'warn' : '');
+const vtxt = (v) => (v === 'INCONCLUSIVE' ? '! ' : '') + v;
 function renderLabMain() {
   const m = S.lab.models.find((x) => x.id === S.lab.sel), host = $('#lab-main'); if (!m || !host) return;
   const P = S.lab.params;
@@ -394,8 +396,8 @@ async function runBacktest(m) {
   btn.disabled = true; btn.textContent = 'Running'; bar.innerHTML = '<div class="rail-load"></div>';
   try {
     const env = await api('/api/backtest?' + qs({ model: m.id, sym, start: P.start, cost_bps: P.cost, cash: P.cash ? 'tbill' : 'none', tax: P.tax ? 1 : 0 }));
-    S.lab.res[m.id] = { env }; if (S.view !== 'lab') return;
-    $$('.mrow', $('#p-models')).forEach((r) => { if (r.dataset.id === m.id && !$('.badge', r)) r.querySelector('.nm').insertAdjacentHTML('afterend', `<span class="badge ${env.data.verdict === 'PASS' ? 'pass' : env.data.verdict === 'FAIL' ? 'fail' : ''}" style="height:18px;padding:0 5px;font-size:10px">${esc(env.data.verdict)}</span>`); });
+    S.lab.res[m.id] = { env }; S.lab.rob = {}; if (S.view !== 'lab') return;
+    $$('.mrow', $('#p-models')).forEach((r) => { if (r.dataset.id === m.id && !$('.badge', r)) r.querySelector('.nm').insertAdjacentHTML('afterend', `<span class="badge ${vcls(env.data.verdict)}" style="height:18px;padding:0 5px;font-size:10px">${esc(vtxt(env.data.verdict))}</span>`); });
     disposers.filter((d) => d.lab).forEach((d) => d()); disposers = disposers.filter((d) => !d.lab);
     renderResult(env, m);
   } catch (e) {
@@ -405,7 +407,7 @@ async function runBacktest(m) {
 function renderResult(env, m) {
   const d = env.data, res = $('#lab-res'); if (!res) return;
   const st = d.stats, un = st.unseen, v = d.verdict, leakBad = d.leak_check && !d.leak_check.ok, p = d.params || {};
-  const vc = v === 'PASS' ? 'pass' : v === 'FAIL' ? 'fail' : '';
+  const vc = vcls(v), pw = d.power;
   const ex = un.excess_vs_matched_pt;
   const STAT = [['CAGR', 'cagr_pct', 2, 0], ['Volatility', 'vol_pct', 2, 0], ['Sharpe', 'sharpe', 2, 1], ['Max drawdown', 'max_dd_pct', 2, 0], ['Time in market', 'time_in_market_pct', 1, 0], ['Trades / yr', 'trades_per_year', 1, 1], ['Bench CAGR', 'bench_cagr_pct', 2, 0], ['Bench max DD', 'bench_max_dd_pct', 2, 0], ['Excess vs bench', 'excess_vs_bench_pt', 2, 2], ['Excess vs matched', 'excess_vs_matched_pt', 2, 2]];
   const cell = (x, k, dp, kind) => (kind === 1 ? num(x[k], dp) : kind === 2 ? signed(x[k], dp, { suffix: ' pt' }) : pct(x[k], dp));
@@ -413,9 +415,11 @@ function renderResult(env, m) {
   const ys = d.yearly || [], per = Math.ceil(ys.length / 3);
   const ycol = (rows) => html`<div><div class="yr yh"><span>Year</span><span>Strat</span><span>Bench</span><span>Diff</span></div>${rows.map((y) => html`<div class="yr"><span>${y.year}</span><span>${signed(y.strat_pct, 1)}</span><span class="muted">${num(y.bench_pct, 1)}</span><span>${signed(y.strat_pct - y.bench_pct, 1)}</span></div>`)}</div>`;
   res.innerHTML = html`
-    <section class="panel"><div class="vhero"><span class="badge lg ${vc}">${v}</span>${leakBad ? html`<span class="badge lg leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
+    <section class="panel"><div class="vhero"><span class="badge lg ${vc}">${vtxt(v)}</span>${leakBad ? html`<span class="badge lg leak">! LEAK</span>` : ''}<div class="reason">${d.verdict_reason}</div>
+      ${pw ? html`<div class="sub ${pw.unseen_decisions < pw.min_needed ? 'warn' : 'dim'}" style="margin-top:4px">Power: ${int(pw.unseen_decisions)} position changes in the unseen period (need ${int(pw.min_needed)})</div>` : ''}
       <div class="eng">${d.model?.name || m.name} · ${d.sym} · ${fmtDate(d.window?.first)} to ${fmtDate(d.window?.last)} · ${int(d.window?.bars)} bars · cost ${p.cost_bps} bps · cash ${p.cash === 'tbill' ? 'T-bill' : 'zero'} · margin ${pct((p.margin_rate ?? 0) * 100, 1)} above 1× · split ${fmtDate(d.split_date)}</div></div>
-      <div class="src">Only PASS supports calling a model predictive. Unseen-period numbers decide the verdict.</div></section>
+      <div class="src">Only PASS supports calling a model predictive. INCONCLUSIVE = too few decisions to confirm or reject. Unseen-period numbers decide the verdict.</div></section>
+    <section class="panel" id="p-robust"></section>
     <section class="panel"><div class="ph"><span class="lbl">Equity · log scale</span><span class="meta">start = 1.00×</span></div><div class="pb" style="padding-bottom:4px">
       <div class="legend" id="lg-eq" style="margin-bottom:4px"></div>
       <div id="c-eq" style="height:270px"></div><div class="lbl" style="margin:8px 0 2px">Drawdown</div><div id="c-dd" style="height:90px"></div><div class="lbl" style="margin:8px 0 2px">Exposure</div><div id="c-ex" style="height:64px"></div></div>
@@ -435,6 +439,7 @@ function renderResult(env, m) {
         <div style="margin-top:8px">${notes(d.warnings)}</div></div>
         <div class="src">${at ? at.method : 'pre-tax'}</div></section></div>
     <section class="panel"><div class="ph"><span class="lbl">Yearly returns</span><span class="meta">% · diff in pt</span></div><div class="pb flush"><div class="yearly">${ycol(ys.slice(0, per))}${ycol(ys.slice(per, 2 * per))}${ycol(ys.slice(2 * per))}</div></div><div class="src">calendar years in the tested window</div></section>`;
+  renderRobustPanel(m, d);
   // charts
   const s = d.series, x = toMs(s.dates), g = 'lab', splitMs = Date.parse(d.split_date + 'T00:00:00Z'), reg = [{ x0: splitMs, x1: x[x.length - 1], color: 'rgba(255,255,255,0.03)' }];
   const mk = [{ x: splitMs, label: 'UNSEEN →' }];
@@ -450,6 +455,46 @@ function renderResult(env, m) {
     .set({ x, series: [{ key: 'bd', y: s.bench_drawdown, color: '#8A8A93', width: 1.25, dash: [5, 4], noDot: true }, { key: 'dd', y: s.drawdown, color: '#FF4D5E', width: 1.25, fill: { color: 'rgba(255,77,94,0.16)', to: 0 }, noDot: true }] });
   mkc('#c-ex', { yFmt: (v) => v.toFixed(1) + '×', yDomain: [0, 1.5], markers: [{ x: splitMs }], noHLine: true, tooltip: (i) => tipRows(s.dates[i], [{ l: 'EXPOSURE', v: num(s.exposure[i], 2) + '×' }]) })
     .set({ x, series: [{ key: 'ex', y: s.exposure, color: 'rgba(237,237,239,0.75)', width: 1, step: true, fill: { color: 'rgba(237,237,239,0.14)', to: 0 }, noDot: true }] });
+}
+
+/* ---------------- Lab: robustness (on demand) ---------------- */
+function robustBody(r) {
+  const k = r.rule, rl = r.real, B = Object.keys(r.synthetic);
+  const sy = (b) => r.synthetic[b], yn = (ok) => html`<span class="badge ${ok ? 'ok' : 'fail'}" style="height:18px;padding:0 5px;font-size:10px">${ok ? 'YES' : 'NO'}</span>`;
+  const row = (l, f) => html`<tr><td>${l}</td>${B.map((b) => html`<td class="num">${f(sy(b))}</td>`)}</tr>`;
+  const cg = (c) => num(c.p5, 1) + ' / ' + num(c.p50, 1) + ' / ' + num(c.p95, 1);
+  const hist = (b) => { const h = sy(b).gap_hist, mx = Math.max(...h.counts, 1), zi = h.edges.findIndex((e) => e >= 0);
+    return html`<div class="rhist" aria-label="Histogram of CAGR gap vs benchmark, block ${b}">${h.counts.map((c, i) => html`<i class="${h.edges[i + 1] <= 0 ? 'neg' : 'pos'}" style="height:${Math.max(2, Math.round(c / mx * 100))}%" title="${num(h.edges[i], 1)} to ${num(h.edges[i + 1], 1)} pt/yr: ${c} paths"></i>`)}</div>
+      <div class="rhist-ax"><span>${signed(h.edges[0], 0)}</span><span>0</span><span>${signed(h.edges[h.edges.length - 1], 0)} pt/yr</span></div>`; };
+  return html`<div class="pb">
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span class="badge lg ${k.robust ? 'pass' : 'fail'}">${k.robust ? 'ROBUST' : 'NOT ROBUST'}</span>
+      <span class="sub">beats ${r.benchmark} in ≥ ${Math.round(k.min_beat * 100)}% of block-20 paths and 5th-worst max drop inside ${num(k.max_drop_ok, 0)}% in both</span></div>
+    ${k.robust ? '' : html`<div style="margin-bottom:8px">${k.failed.map((f) => html`<div class="note warn">${f}</div>`)}</div>`}
+    <div class="kv" style="margin-bottom:10px"><div class="lbl">Real history</div><div class="v">${fmtDate(rl.from)} to ${fmtDate(rl.to)}: CAGR ${pct(rl.model_cagr, 2)} vs ${pct(rl.bench_cagr, 2)} <span class="sub">(${signed(rl.gap, 2, { suffix: ' pt' })})</span> · max drop ${pct(rl.model_maxdd, 1)} vs ${pct(rl.bench_maxdd, 1)} · Sharpe ${num(rl.model_sharpe, 2)} vs ${num(rl.bench_sharpe, 2)}</div></div>
+    <div style="margin:0 -12px"><table class="tbl"><thead><tr><th>${int(r.paths)} synthetic paths</th>${B.map((b) => html`<th>Block ${b}d<br><span class="dim">robust ${k['block' + b] ? 'yes' : 'no'}</span></th>`)}</tr></thead><tbody>
+      ${row('Model CAGR 5 / 50 / 95 %', (s) => cg(s.model_cagr))}${row('Benchmark CAGR 5 / 50 / 95 %', (s) => cg(s.bench_cagr))}
+      ${row('P(model beats benchmark)', (s) => pct(s.p_beat * 100, 0))}${row('Median CAGR gap', (s) => signed(s.gap_median, 2, { suffix: ' pt' }))}
+      ${row('Max drop, median', (s) => pct(s.model_maxdd.median, 1))}${row('Max drop, 5th worst', (s) => pct(s.model_maxdd.p5, 1))}
+      ${row('Sharpe, median (bench)', (s) => num(s.model_sharpe_median, 2) + ' (' + num(s.bench_sharpe_median, 2) + ')')}${row('Decisions per path, median', (s) => num(s.decisions_median, 0))}</tbody></table></div>
+    <div class="rh-wrap">${B.map((b) => html`<div><div class="lbl" style="margin:10px 0 4px">CAGR gap vs benchmark, block ${b}d</div>${hist(b)}</div>`)}</div>
+    <div style="margin-top:8px">${notes(r.warnings)}</div></div>
+    <div class="src">seed ${r.seed} · signal re-run on every synthetic price path · ${r.source}</div>`;
+}
+function renderRobustPanel(m, d) {
+  const host = $('#p-robust'); if (!host) return;
+  const key = m.id + '|' + d.sym, cur = S.lab.rob?.[key];
+  const head = (meta) => html`<div class="ph"><span class="lbl">ROBUSTNESS</span><span class="meta">${meta}</span></div>`;
+  const note = html`<div class="sub" style="padding:8px 12px">Robustness (synthetic reshuffles of real history, not a forecast)</div>`;
+  if (cur) { host.innerHTML = head('seed ' + cur.env.data.seed) + note + robustBody(cur.env.data); return; }
+  host.innerHTML = head('on demand') + note + html`<div class="pb"><button class="btn" id="f-rob" type="button">Run robustness (500 paths)</button><div id="robbar"></div>
+    <div class="sub dim" style="margin-top:8px">Full history vs buy &amp; hold, then the signal re-run on 500 block-bootstrap reshuffles (20-day and 60-day blocks). Not run automatically.</div></div>`;
+  $('#f-rob').onclick = async () => {
+    const btn = $('#f-rob'), bar = $('#robbar'); btn.disabled = true; btn.textContent = 'Running'; bar.innerHTML = '<div class="rail-load"></div>';
+    try {
+      const env = await api('/api/robust?' + qs({ model: m.id, sym: d.sym, start: S.lab.params.start, cash: S.lab.params.cash ? 'tbill' : 'none', paths: 500 }));
+      (S.lab.rob ||= {})[key] = { env }; if (S.view === 'lab' && host.isConnected) renderRobustPanel(m, d);
+    } catch (e) { if (host.isConnected) { bar.innerHTML = ''; btn.disabled = false; btn.textContent = 'Run robustness (500 paths)'; bar.insertAdjacentHTML('afterend', `<div class="err"><span>${esc(e.message)}</span></div>`); } }
+  };
 }
 
 /* ---------------- RISK done; ABOUT ---------------- */

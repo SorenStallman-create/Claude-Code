@@ -49,6 +49,10 @@ async function mockApi(path, method, body) {
     if (q.get('tax') === '0') { delete d.series.equity_after_tax; delete d.after_tax; }
     return ok(d, { source: 'mock backtest (synthetic series)', as_of: d.window.last });
   }
+  if (p === '/api/robust') {
+    const d = JSON.parse(JSON.stringify(await mj('robust'))), id = q.get('model'); d.model = { id, name: ([...(await mj('models')), ...extraModels].find((x) => x.id === id) || { name: id }).name };
+    await new Promise((r) => setTimeout(r, 400)); return ok(d, { source: 'mock robustness (illustrative numbers)', as_of: d.as_of });
+  }
   throw new Error('no mock for ' + p);
 }
 

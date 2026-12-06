@@ -254,3 +254,73 @@ def test_s1_blend_uses_real_and_synthetic_qld(isolated):
 def test_s1_only_for_qqq(isolated):
     with pytest.raises(lab.MTError):
         lab.run("s1", sym="SPY", record=False)
+
+
+# ---------------------------------------------------------------- verdict tiers and robustness
+def test_min_decisions_constant_shared():
+    assert lab.MIN_UNSEEN_DECISIONS == P.MIN_UNSEEN_DECISIONS == 8
+
+
+def test_inconclusive_when_too_few_decisions(isolated):
+    # one OUT stretch inside the unseen period (bars >= 60% of window) = 2 position changes, no losing edge forced
+    lab.add_plugin_code("few", "import numpy as np\nNAME='Few'\nSYMBOL='SYN'\n"
+                        "def signal(d):\n    n=len(d['adj']); e=np.ones(n); e[:260]=np.nan; e[1700:1703]=0.0\n    return e\n")
+    r = lab.run("few", "SYN", start=2004, record=False)
+    assert r["power"] == {"unseen_decisions": 2, "min_needed": 8}
+    assert r["verdict"] == "INCONCLUSIVE", r["verdict_reason"]
+    assert r["verdict_reason"].startswith("too few trades to judge: 2 position changes in unseen period (need 8)")
+
+
+def test_fail_when_few_decisions_but_loses(isolated, monkeypatch):
+    lab.add_plugin_code("few", "import numpy as np\nNAME='Few'\nSYMBOL='SYN'\n"
+                        "def signal(d):\n    n=len(d['adj']); e=np.ones(n); e[:260]=np.nan; e[1700:1760]=0.0\n    return e\n")
+    r = lab.run("few", "SYN", start=2004, record=False)
+    ex = r["stats"]["unseen"]["excess_vs_matched_pt"]
+    assert r["power"]["unseen_decisions"] < 8 and ex < 0
+    monkeypatch.setattr(lab, "INCONCLUSIVE_LOSS_PT", -ex / 2)       # lost by more than the allowed margin -> FAIL, not INCONCLUSIVE
+    assert lab.run("few", "SYN", start=2004, record=False)["verdict"] == "FAIL"
+    monkeypatch.setattr(lab, "INCONCLUSIVE_LOSS_PT", -ex * 2)       # within the margin -> INCONCLUSIVE
+    assert lab.run("few", "SYN", start=2004, record=False)["verdict"] == "INCONCLUSIVE"
+
+
+def test_enough_decisions_never_inconclusive(isolated):
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    assert r["power"]["unseen_decisions"] >= 8 and r["verdict"] in ("PASS", "FAIL")
+
+
+def test_buyhold_stays_baseline(isolated):
+    assert lab.run("buyhold", "SYN", start=2004, record=False)["verdict"] == "BASELINE"
+
+
+def test_robust_deterministic_and_shaped(isolated):
+    from mt.app import robust
+    a = robust.run("trend200", "SYN", start=2004, paths=40, data=(isolated, np.full(len(isolated["adj"]), 0.02 / 252)))
+    b = robust.run("trend200", "SYN", start=2004, paths=40, data=(isolated, np.full(len(isolated["adj"]), 0.02 / 252)))
+    assert a == b
+    assert a["label"].startswith("Robustness (synthetic reshuffles of real history, not a forecast)")
+    assert set(a["synthetic"]) == {"20", "60"} and a["seed"] == 20261206
+    s = a["synthetic"]["20"]
+    assert s["model_cagr"]["p5"] <= s["model_cagr"]["p50"] <= s["model_cagr"]["p95"]
+    assert 0 <= s["p_beat"] <= 1 and sum(s["gap_hist"]["counts"]) == 40
+    assert s["decisions_median"] > 0            # signal re-run on every path: a trend rule must switch on synthetic data
+    assert isinstance(a["rule"]["robust"], bool)
+
+
+def test_robust_seed_changes_paths_and_cap(isolated):
+    from mt.app import robust
+    dat = (isolated, np.zeros(len(isolated["adj"])))
+    a = robust.run("trend200", "SYN", start=2004, paths=20, data=dat)
+    c = robust.run("trend200", "SYN", start=2004, paths=20, data=dat, seed=1)
+    assert a["synthetic"]["20"]["model_cagr"] != c["synthetic"]["20"]["model_cagr"]
+    with pytest.raises(lab.MTError):
+        robust.run("trend200", "SYN", start=2004, paths=robust.MAX_PATHS + 1, data=dat)
+
+
+def test_robust_endpoint_and_cache(srv):
+    st, j = jget(srv, "/api/robust?model=trend200&sym=SYN&start=2004&paths=20")
+    assert st == 200 and j["ok"], j
+    assert j["data"]["paths"] == 20 and "rule" in j["data"]
+    st, j2 = jget(srv, "/api/robust?model=trend200&sym=SYN&start=2004&paths=20")
+    assert j2["data"] == j["data"]
+    st, j3 = jget(srv, "/api/robust")
+    assert j3["ok"] is False

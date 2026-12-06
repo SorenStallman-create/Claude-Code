@@ -123,6 +123,7 @@ DRIFT_SHRINK = 0.25
 MIN_HIST = 252                    # bars before the first usable vol forecast
 MIN_EXCESS_PT = 1.0               # pass threshold, pt/yr over the exposure-matched baseline
 ALPHA = 0.05
+MIN_UNSEEN_DECISIONS = 8          # fewer position changes than this in the unseen period: the test has no power
 SPLIT = 0.6
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 FRED_SRC = "FRED (St. Louis Fed)"
@@ -723,7 +724,7 @@ def backtest(sym, signal, start=None, cost_bps=5.0, cash_mode=None, n_boot=2000,
     if signal == "random":
         warns.append("random is the noise control: a PASS here is a false positive, and counts as one")
     tr_u = res["unseen"]["trades_per_year"] * res["unseen"]["n"] / 252.0
-    if tr_u < 8:
+    if tr_u < MIN_UNSEEN_DECISIONS:
         warns.append(f"only ~{tr_u:.0f} position changes in the unseen period: a verdict on so few decisions has very low power "
                      "(a real edge can fail here; so can a lucky one pass)")
     if res["unseen"]["n"] < 1000:

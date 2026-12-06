@@ -16,6 +16,8 @@ from mt.core import MTError
 HERE = Path(__file__).resolve().parent
 EXAMPLE = HERE / "example_trend_vol.py"
 CAP = 1.5
+MIN_UNSEEN_DECISIONS = P.MIN_UNSEEN_DECISIONS   # fewer position changes than this in the unseen period -> INCONCLUSIVE, not FAIL
+INCONCLUSIVE_LOSS_PT = 1.0                       # ...unless it already lost to the exposure-matched baseline by more than this
 S1_W_QLD = 0.2            # live S1 sleeve: 80% QQQ + 20% QLD when IN
 QLD_LEV, QLD_EXPENSE = 2.0, 0.0095
 S1_GROSS = (1 - S1_W_QLD) + S1_W_QLD * QLD_LEV   # 1.2 x QQQ gross exposure when IN
@@ -398,6 +400,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
     p = bt["p"]
     ex = uns["excess_vs_matched_pt"]
     leak = leak_check(fn, d, e)
+    unseen_dec = int((T[k:] > 0.02).sum())      # position changes (decisions) in the unseen period
     if mid == "buyhold":
         verdict, reason = "BASELINE", "reference only; nothing to test"
     else:
@@ -411,7 +414,11 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
             why.append(f"develop-period excess {dev['excess_vs_matched_pt']:+.2f} pt/yr has the wrong sign")
         if not leak["ok"]:
             why.insert(0, f"LOOK-AHEAD LEAK: signal changed on truncated data at {len(leak['mismatches'])} of {leak['checked']} sampled bars")
-        if why:
+        if why and leak["ok"] and unseen_dec < MIN_UNSEEN_DECISIONS and ex > -INCONCLUSIVE_LOSS_PT:
+            verdict = "INCONCLUSIVE"
+            reason = (f"too few trades to judge: {unseen_dec} position changes in unseen period (need {MIN_UNSEEN_DECISIONS}); "
+                      f"unseen excess {ex:+.2f} pt/yr over exposure-matched, p={p:.3f}: no power to confirm or reject")
+        elif why:
             verdict, reason = "FAIL", ("no edge: " if leak["ok"] else "") + "; ".join(why)
         else:
             verdict, reason = "PASS", f"unseen excess {ex:+.2f} pt/yr over exposure-matched, p={p:.3f}, develop sign holds"
@@ -419,9 +426,8 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
             reason += f" (matched baseline: QQQ at {S1_GROSS:.1f} x time-in = {uns['time_in_market_pct'] * S1_GROSS / 100:.2f} avg gross exposure in the unseen period)"
     if not leak["ok"]:
         warns.append("LEAK: the signal uses information from the future; results are meaningless")
-    unseen_trades = uns["trades_per_year"] * uns["n"] / 252.0
-    if mid != "buyhold" and unseen_trades < 8:
-        warns.append(f"only ~{unseen_trades:.0f} position changes in the unseen period: very low power")
+    if mid != "buyhold" and unseen_dec < MIN_UNSEEN_DECISIONS:
+        warns.append(f"only {unseen_dec} position changes in the unseen period: very low power")
     if uns["n"] < 1000:
         warns.append(f"unseen period is only {uns['n']} bars (<4y): low power")
     # trials ledger: every run of a distinct (model version, symbol, start, cost, cash) is one trial
@@ -462,6 +468,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
            "split_date": P._dstr(dts[k]),
            "stats": {"develop": dev, "unseen": uns, "full": full},
            "after_tax": at, "verdict": verdict, "verdict_reason": reason, "p_value": p,
+           "power": {"unseen_decisions": unseen_dec, "min_needed": MIN_UNSEEN_DECISIONS},
            "trials": {"n": ntr, "p_bonferroni": mult["p_bonferroni"]},
            "leak_check": leak, "yearly": yearly, "warnings": warns,
            "source": "Yahoo Finance (adjclose)" + (" + FRED DGS3MO" if cash == "tbill" else ""), "as_of": P._dstr(d["dates"][-1])}

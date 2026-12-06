@@ -261,3 +261,10 @@ code, .code-i { font: 12px var(--mono); background: rgba(255,255,255,.07); paddi
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   .rail-load::after { animation: none; width: 100%; opacity: .2; }
 }
+
+/* ---------- lab robustness ---------- */
+.rh-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rhist { display: flex; align-items: flex-end; gap: 2px; height: 64px; border-bottom: 1px solid var(--strong); }
+.rhist i { flex: 1; background: rgba(255,77,94,.55); min-height: 2px; }
+.rhist i.pos { background: rgba(61,220,151,.6); }
+.rhist-ax { display: flex; justify-content: space-between; font: 10px/1.6 var(--mono); color: var(--dim); }
