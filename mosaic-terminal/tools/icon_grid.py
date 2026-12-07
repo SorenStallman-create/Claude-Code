@@ -456,3 +456,65 @@ def save_round6(out):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 300)); x += s + 24
         dr.text((i * 300 + 20, 376), "my sketch of the Obsidian look (not their logo)" if i == 0 else n, fill=(230, 230, 240, 255))
     sheet.save(out / "compare-round6-vs-obsidian.png")
+
+
+# ---- round 7: terminal-style icon in the CRT theme (amber phosphor on black, scanlines, purple "model" cursor) ----
+AMBER, AMBER_DIM, PURPLE_L = (255, 194, 74, 255), (150, 112, 40, 255), (201, 168, 255, 255)
+
+
+def _crt_base():
+    img = vgrad((20, 14, 2), (8, 5, 0)); d = ImageDraw.Draw(img); N = BODY * K
+    bar = 96 * K                                            # title bar
+    d.rectangle([0, 0, N, bar], fill=(34, 24, 4, 255)); d.line([(0, bar), (N, bar)], fill=(70, 50, 8, 255), width=2 * K)
+    for i in range(3):
+        cx = (128 + i * 44) * K; cy = bar // 2
+        d.ellipse([cx - 11 * K, cy - 11 * K, cx + 11 * K, cy + 11 * K], fill=AMBER_DIM)
+    return img, d
+
+
+def _glow_and_scan(img, layer):
+    glow = layer.filter(ImageFilter.GaussianBlur(14 * K)); glow = Image.eval(glow, lambda v: v)  # soft phosphor bloom
+    base = Image.alpha_composite(img, Image.merge("RGBA", (*glow.split()[:3], glow.split()[3].point(lambda v: int(v * .55)))))
+    base = Image.alpha_composite(base, layer)
+    sc = Image.new("RGBA", img.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sc)
+    for y in range(0, img.size[1], 7 * K):
+        sd.rectangle([0, y, img.size[0], y + 2 * K], fill=(0, 0, 0, 46))
+    return Image.alpha_composite(base, sc)
+
+
+def concept_t1():  # prompt chevron + block cursor
+    img, d = _crt_base(); N = BODY * K
+    L = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
+    pts = [P((190, 300)), P((350, 430)), P((190, 560))]
+    ld.line(pts, fill=AMBER, width=62 * K, joint="curve")
+    for p in (pts[0], pts[-1]): ld.ellipse([p[0] - 31 * K, p[1] - 31 * K, p[0] + 31 * K, p[1] + 31 * K], fill=AMBER)
+    ld.rectangle([P((410, 502))[0], P((410, 502))[1], P((640, 560))[0], P((640, 560))[1]], fill=PURPLE_L)
+    return _glow_and_scan(img, L)
+
+
+def concept_t2():  # prompt line + rising-bars sparkline as the "output" (ties to the app)
+    img, d = _crt_base()
+    L = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
+    pts = [P((150, 250)), P((270, 330)), P((150, 410))]
+    ld.line(pts, fill=AMBER, width=46 * K, joint="curve")
+    for p in (pts[0], pts[-1]): ld.ellipse([p[0] - 23 * K, p[1] - 23 * K, p[0] + 23 * K, p[1] + 23 * K], fill=AMBER)
+    ld.rectangle([P((330, 392))[0], P((330, 392))[1], P((470, 430))[0], P((430, 430))[1] if False else P((470, 430))[1]], fill=PURPLE_L)
+    for i, h in enumerate((90, 150, 215, 290)):
+        x = 180 + i * 130
+        ld.rectangle([P((x, 700 - h))[0], P((x, 700 - h))[1], P((x + 82, 700))[0], P((x + 82, 700))[1]], fill=AMBER if i < 3 else PURPLE_L)
+    return _glow_and_scan(img, L)
+
+
+def save_round7(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    imgs = {}
+    for n, f in {"t1-terminal-prompt": concept_t1, "t2-terminal-bars": concept_t2}.items():
+        im = compose(f()); imgs[n] = im; im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (2 * 360, 400), (58, 58, 66, 255))
+    for i, im in enumerate(imgs.values()):
+        sheet.alpha_composite(im.resize((300, 300), Image.LANCZOS), (i * 360 + 20, 8))
+        x = i * 360 + 40
+        for s in (64, 32, 16):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 320)); x += s + 30
+    sheet.save(out / "compare-round7-terminal.png")
