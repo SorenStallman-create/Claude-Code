@@ -599,6 +599,39 @@ def _already_running(port):
         return False
 
 
+AUTOLOG_EVERY = 6 * 3600
+AUTOLOG_STATUS = {"last_run_utc": None, "new": 0, "have": 0, "errors": []}
+
+
+def autolog_once(syms=None):
+    """Append today's 21-day forecast for the tracked symbols to the forward ledger (idempotent per symbol/as_of/h).
+    Runs inside the app so the forward record fills even when the daily scheduled job was never switched on."""
+    from mt import launcher
+    syms = syms or list(dict.fromkeys([*launcher.sched_symbols(), "QQQ", "QLD", "SPY"]))
+    new = have = 0
+    errs = []
+    for s in syms:
+        try:
+            d = P.attach_iv(P.load_series(s), dict(P.METHOD))
+            _, added = P.log_forecast(d, 21, dict(P.METHOD))
+            new += bool(added)
+            have += not added
+        except Exception as e:  # one bad ticker or a network blip must not stop the rest
+            errs.append(f"{s}: {e}")
+    AUTOLOG_STATUS.update(last_run_utc=time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), new=new, have=have, errors=errs[:5])
+    return AUTOLOG_STATUS
+
+
+def _autolog_loop(delay=20):
+    time.sleep(delay)   # let the window and first panels load first
+    while True:
+        try:
+            autolog_once()
+        except Exception:
+            pass
+        time.sleep(AUTOLOG_EVERY)
+
+
 def serve(port=8765, open_window=True, browser=False, dry_run=False):
     """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
     from . import native
@@ -628,6 +661,8 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
+    if os.environ.get("MT_NO_AUTOLOG") != "1":
+        threading.Thread(target=_autolog_loop, daemon=True, name="mosaic-autolog").start()
     try:
         if open_window and not browser:
             try:

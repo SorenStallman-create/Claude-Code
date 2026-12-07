@@ -226,7 +226,7 @@ def forward_record(entries, series_by_sym):
     elif entries:
         out["warnings"].append("no logged forecast has matured yet (needs h trading bars after as_of)")
     else:
-        out["warnings"].append("forecast ledger is empty: log forecasts with `mt forecast log QQQ QLD`")
+        out["warnings"].append("forecast ledger is empty: the app logs a 21-day forecast for QQQ, QLD, SPY and your holdings about 20 s after it opens, then every 6 h")
     out.setdefault("by_week", [])
     out.setdefault("by_symbol", [])
     out["n_issued"], out["n_scored"], out["min_show"] = len(entries), n, MIN_SHOW

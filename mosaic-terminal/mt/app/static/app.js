@@ -159,10 +159,11 @@ function overview() {
   disposers.push(() => clearInterval(t));
 }
 function loadQuotes() {
-  return mount('p-q', async () => {
-    const hold = (await api('/api/positions').catch(() => null))?.data?.positions || [];
+  return mount('p-q', async (a) => {
+    a = a || api;
+    const hold = (await a('/api/positions').catch(() => null))?.data?.positions || [];
     const syms = [...new Set([...hold.map((r) => r.symbol), 'SPY', ...S.watch])];
-    const env = await api('/api/quote?syms=' + syms.join(','));
+    const env = await a('/api/quote?syms=' + syms.join(','));
     return { ...env, hold, syms };
   }, (env) => {
     const rows = env.data || [], by = new Map(rows.flatMap((r) => [[r.symbol, r], [r.query || r.symbol, r]])), q0 = by.get('QQQ') || rows[0];
@@ -188,7 +189,7 @@ function loadQuotes() {
   });
 }
 function loadS1() {
-  return mount('p-s1', () => api('/api/s1'), (env) => {
+  return mount('p-s1', (a) => (a || api)('/api/s1'), (env) => {
     const d = env.data, L = d.levels || {}, nc = d.next_check || {}, dc = d.data_check || {}, tw = d.target_weights || {};
     const lo = Math.min(L.exit_line, L.close) * 0.965, hi = Math.max(L.hi12, L.reentry_line, L.close) * 1.025, P = (v) => clamp(((v - lo) / (hi - lo)) * 100, 0, 100);
     const mk = (v, lab, c) => html`<div class="m ${c}" style="left:${P(v)}%"><span>${lab}<b>${num(v, 2)}</b></span></div>`;
@@ -223,7 +224,7 @@ function loadS1() {
   });
 }
 function loadPos() {
-  return mount('p-pos', () => api('/api/positions'), (env) => {
+  return mount('p-pos', (a) => (a || api)('/api/positions'), (env) => {
     const d = env.data, t = d.totals || {}, rows = d.positions || [];
     const tr = (r) => html`<tr class="clk" data-sym="${r.symbol}"><td class="sym">${r.symbol}</td><td class="num hide-n">${int(r.shares)}</td><td class="num">${num(r.last, 2)}</td><td class="num">${num(r.value, 2)}</td><td class="num">${signed(r.pnl, 2)}</td><td class="num">${signed(r.pnl_pct, 2, { suffix: '%' })}</td><td class="num hide-n">${signed(r.day_chg_pct, 2, { suffix: '%' })}</td><td class="num">${num(r.weight_pct, 1)}%</td></tr>`;
     const st = (l, a, b) => html`<div><div class="lbl">${l}</div><div class="num" style="font-size:15px;line-height:20px;margin-top:2px">${a}</div><div class="sub" style="font-size:11px;line-height:16px">${b}</div></div>`;
@@ -254,7 +255,7 @@ function lotsBlock(L) {
     ${notes(L.warnings)}`;
 }
 function loadCal() {
-  return mount('p-cal', () => api('/api/calendar'), (env) => {
+  return mount('p-cal', (a) => (a || api)('/api/calendar'), (env) => {
     const ev = env.data.events || [];
     const wd = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
     return { html: ev.length ? html`<div class="calstrip">${ev.map((e) => html`<span class="ce ${e.importance}" title="${e.source}${e.time_et ? ' · ' + e.time_et + ' ET' : ''}"><b>${wd(e.date)} ${e.date.slice(5)}</b> ${e.title}</span>`)}</div>${notes(env.data.warnings)}` : html`<div class="sub">No high or medium events in the next 14 days.</div>${notes(env.data.warnings)}`,
@@ -346,10 +347,12 @@ function forecastView() {
     <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record (live, leak-proof)')}</div>
     <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}</div></div>`);
   let env0;
-  const load = () => (env0 ||= api('/api/forecast?' + qs({ sym: S.sym, h: S.hz })));
-  mount('p-fan', async () => {
-    const env = await load();
-    const [bars, pos] = await Promise.all([api('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), api('/api/positions').catch(() => null)]);
+  const fpath = '/api/forecast?' + qs({ sym: S.sym, h: S.hz });
+  // a = cache-only api during the instant-paint peek; never memoise that promise
+  const load = (a) => (a ? a(fpath) : (env0 ||= api(fpath)));
+  mount('p-fan', async (a) => {
+    const env = await load(a), g = a || api;
+    const [bars, pos] = await Promise.all([g('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), g('/api/positions').catch(() => null)]);
     return { ...env, bars: bars?.data, pos: pos?.data };
   }, (env) => {
     const d = env.data, f = d.fan, tr = d.track_record || {}, H = d.horizon_days;
@@ -415,7 +418,7 @@ function forecastView() {
     return { html: html`<div class="kv"><div class="lbl">Vol (ann.)</div><div class="v">${pct(d.vol_ann_pct, 2)}</div><div class="lbl">EWMA 0.94</div><div class="v">${pct(vc.ewma_ann_pct, 2)}</div><div class="lbl">Realized 1Y</div><div class="v">${pct(vc.realized_1y_ann_pct, 2)}</div>
       <div class="lbl">Max DD mean</div><div class="v">${pct(m.mean, 2)}</div><div class="lbl">Max DD P50 / P95</div><div class="v">${pct(m.p50, 1)} / ${pct(m.p95, 1)}</div></div>`, src: 'drift ' + pct(d.drift_ann_pct, 2) + ' ann. · dividend drag ' + pct(d.dividend_drag_ann_pct, 2) };
   });
-  mount('p-fwd', () => api('/api/forward'), (env) => {
+  mount('p-fwd', (a) => (a || api)('/api/forward'), (env) => {
     const d = env.data, g = (nom, lo, hi, obs) => html`<div class="cov"><div class="t"></div><div class="ok" style="left:${lo}%;width:${hi - lo}%"></div><div class="nom" style="left:${nom}%"></div><div class="obs" style="left:calc(${clamp(obs, 0, 100)}% - 1px)"></div></div>`;
     const head = html`<div class="sub" style="margin-bottom:8px"><b class="${d.too_early ? 'warn' : ''}">${d.n_matured} matured</b> of ${d.n_logged} logged${d.n_pending ? ' · ' + d.n_pending + ' pending' : ''}${d.symbols?.length ? ' · ' + d.symbols.join(', ') : ''}${d.first_as_of ? ' · from ' + fmtDate(d.first_as_of) : ''} <span class="${d.too_early ? 'warn' : 'dim'}">· ${d.label}</span></div>`;
     if (!d.n_matured) return { html: html`${head}${notes(d.warnings)}`, src: srcLine(env) };
@@ -448,8 +451,9 @@ function forecastView() {
 function riskView() {
   setHead('Risk', symIn(S.sym)); bindSym('risk');
   newView(html`<div class="grid">${panel('p-held', 'Held now · risk, not direction', { cls: 'c12', primary: 1 })}${panel('p-mdd', 'Drawdown probability · ' + S.sym, { cls: 'c7' })}${panel('p-reg', 'Volatility regime · ' + S.sym, { cls: 'c5' })}</div>`);
-  const load = (() => { let p; return () => (p ||= api('/api/risk?' + qs({ sym: S.sym }))); })();
-  mount('p-held', () => api('/api/risk_held'), (env) => {
+  const rpath = '/api/risk?' + qs({ sym: S.sym });
+  const load = (() => { let p; return (a) => (a ? a(rpath) : (p ||= api(rpath))); })();
+  mount('p-held', (a) => (a || api)('/api/risk_held'), (env) => {
     const d = env.data, rows = (d.rows || []).filter((r) => !r.error), bad = (d.rows || []).filter((r) => r.error), lead = rows[0];
     if (!lead) return { html: html`<div class="pending">No held-symbol risk available</div>${bad.map((r) => html`<div class="note warn">${r.label}: ${r.error}</div>`)}`, src: srcLine(env) };
     const tg = (k) => [...new Set(rows.map((r) => k(r)).filter(Boolean))].join(' / ') || '—';
@@ -509,7 +513,7 @@ function labView() {
   loadModels();
 }
 function loadModels(selectId) {
-  return mount('p-models', () => api('/api/models'), (env) => {
+  return mount('p-models', (a) => (a || api)('/api/models'), (env) => {
     const ms = env.data || []; S.lab.models = ms;
     if (selectId) S.lab.sel = selectId;
     if (!ms.find((m) => m.id === S.lab.sel)) S.lab.sel = (ms.find((m) => m.id === 's1') || ms[0])?.id;
@@ -709,7 +713,7 @@ function openLog(m, d) {
 function scorecardView() {
   setHead('Scorecard');
   newView(html`<div class="stack">${panel('p-frec', 'Forecast record')}${panel('p-sc', 'Live month by month vs ES and NQ', { primary: 1 })}${panel('p-scbt', 'Backtest context · S1 since 2000')}</div>`);
-  mount('p-frec', () => api('/api/forward'), (env) => {
+  mount('p-frec', (a) => (a || api)('/api/forward'), (env) => {
     const d = env.data, by = Object.entries(d.issued_by_symbol || {}).map(([s, c]) => s + ' ' + c).join(' · ');
     if (!(d.n_scored >= (d.min_show || 10))) {
       return { html: html`<div class="sub">No scored forecasts yet. First results around ${d.first_scorable ? fmtDate(d.first_scorable) : 'a month after the first forecast'}; n issued so far: ${d.n_issued}${d.n_scored ? ' · ' + d.n_scored + ' scored, too few to read' : ''}</div>${by ? html`<div class="sub dim" style="margin-top:6px">Issued by symbol: ${by}</div>` : ''}`, src: srcLine(env) };
@@ -721,7 +725,7 @@ function scorecardView() {
       <div class="sub dim" style="margin-top:8px">${d.n_scored} scored of ${d.n_issued} issued${by ? ' · ' + by : ''}. Forecasts of one symbol overlap in time, so the effective n is smaller.</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
-  mount('p-sc', () => api('/api/scorecard'), (env) => {
+  mount('p-sc', (a) => (a || api)('/api/scorecard'), (env) => {
     const d = env.data, sm = d.summary, ms = d.months || [];
     if (!sm) return { html: html`<div class="pending">No live record yet</div>${notes(d.warnings)}`, src: srcLine(env) };
     const mname = (r) => new Date(r.month + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) + (r.partial ? ' (to date)' : '');
@@ -736,7 +740,7 @@ function scorecardView() {
       src: srcLine(env),
     };
   });
-  mount('p-scbt', () => api('/api/scorecard_bt'), (env) => {
+  mount('p-scbt', (a) => (a || api)('/api/scorecard_bt'), (env) => {
     const d = env.data, st = d.stats || {};
     const row = (l, x) => (x ? html`<tr><td class="sym">${l}</td><td class="num">${int(x.n)}</td><td class="num">${signed(x.avg_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${signed(x.median_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${pct(x.pct_ahead, 0)}</td><td class="num">${signed(x.worst_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.worst_month}</span></td><td class="num">${signed(x.best_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.best_month}</span></td></tr>` : '');
     return { html: html`<table class="tbl"><thead><tr><th>S1 minus</th><th>Months</th><th>Avg gap</th><th>Median gap</th><th>Months ahead</th><th>Worst month</th><th>Best month</th></tr></thead><tbody>${row('QQQ (NQ)', st.vs_qqq)}${row('SPY (ES)', st.vs_spy)}</tbody></table>
@@ -747,7 +751,7 @@ function scorecardView() {
 /* ---------------- JOURNAL ---------------- */
 function journalView() {
   setHead('Journal', html`<select class="in" id="jf-kind" aria-label="Filter by kind"><option value="">all kinds</option>${KINDS.map((k) => html`<option value="${k}" ${k === S.jr.kind ? raw('selected') : ''}>${k}</option>`)}</select><input class="in sym" id="jf-sym" placeholder="SYM" value="${S.jr.sym}" maxlength="12" spellcheck="false" aria-label="Filter by symbol">`);
-  const load = () => mount('p-jl', () => api('/api/journal?' + qs({ kind: S.jr.kind, sym: S.jr.sym, limit: 200 })), (env) => {
+  const load = () => mount('p-jl', (a) => (a || api)('/api/journal?' + qs({ kind: S.jr.kind, sym: S.jr.sym, limit: 200 })), (env) => {
     const es = env.data.entries || [];
     return { html: es.length ? html`<ul class="jlist">${es.map((e) => html`<li><div class="jmeta"><span class="num">${fmtDate(e.ts_utc)} ${String(e.ts_utc || '').slice(11, 16)}</span><span class="jk">${e.kind}</span>${e.sym ? html`<a class="sym" href="#chart/${e.sym}">${e.sym}</a>` : ''}${e.model ? html`<span class="jm">${e.model}</span>` : ''}<span class="jau">${e.author || ''}</span></div>
       <div class="jtx">${e.text}</div>${(e.tags || []).length || e.link ? html`<div class="jtg dim">${(e.tags || []).map((t) => '#' + t).join(' ')} ${e.link || ''}</div>` : ''}</li>`)}</ul>` : html`<div class="pending">No entries${S.jr.kind || S.jr.sym ? ' for this filter' : ' yet'}.</div>`,
