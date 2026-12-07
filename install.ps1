@@ -323,6 +323,19 @@ if ($pathChanged) { Write-Host '    Open a NEW Command Prompt / PowerShell / Win
 Write-Host '    Desktop app: open "Mosaic" from the Start Menu or your Desktop, or type  mosaic app'
 Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule'
 Write-Host '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on'
-Write-Host '    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add mosaic -- "%USERPROFILE%\Claude-Code\.venv\Scripts\mt.exe" mcp'
+# Connect Claude Code to Mosaic (MCP: data, backtests, journal) when Claude Code is installed
+$mtExe = Join-Path $Venv 'Scripts\mt.exe'
+$claude = Get-Command claude -ErrorAction SilentlyContinue
+if ($claude -and (Test-Path -LiteralPath $mtExe)) {
+    $ErrorActionPreference = 'Continue'
+    & $claude.Source mcp remove mosaic --scope user *> $null
+    & $claude.Source mcp add --scope user mosaic -- $mtExe mcp *> $null
+    $mcpOk = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = 'Stop'
+    if ($mcpOk) { Write-Host '    Claude Code is connected to Mosaic (MCP server "mosaic"). Restart Claude Code to use it.' -ForegroundColor Green }
+    else { Write-Host "    Connect Claude Code to Mosaic:  claude mcp add --scope user mosaic -- `"$mtExe`" mcp" }
+} else {
+    Write-Host "    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add --scope user mosaic -- `"$mtExe`" mcp"
+}
 Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
 exit 0
