@@ -1,0 +1,5 @@
+{
+ "example_trend_vol": "NAME = \"Trend + vol cap\"\nDESCRIPTION = \"200d trend gate, exposure scaled to a 22% volatility target.\"\nSYMBOL = \"QQQ\"\nimport numpy as np\n\ndef signal(d):\n    adj = d[\"adj\"]\n    n = len(adj)\n    out = np.full(n, np.nan)\n    r = np.diff(np.log(adj), prepend=np.log(adj[0]))\n    for t in range(200, n):\n        sma = adj[t-199:t+1].mean()\n        vol = r[t-20:t+1].std() * np.sqrt(252)\n        out[t] = (1.0 if adj[t] > sma else 0.0) * min(1.5, 0.22 / max(vol, 0.05))\n    return out\n",
+ "s1": "def s1(d):\n    # month-end close vs 12-month high: exit below -10% drawdown, re-enter above the re-entry line\n    ...",
+ "_default": "def signal(d):\n    adj = d[\"adj\"]\n    sma = np.convolve(adj, np.ones(200) / 200, \"full\")[: len(adj)]\n    out = np.where(adj > sma, 1.0, 0.0)\n    out[:199] = np.nan\n    return out\n"
+}

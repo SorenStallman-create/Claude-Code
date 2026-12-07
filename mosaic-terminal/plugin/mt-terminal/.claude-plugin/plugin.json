@@ -1,0 +1,26 @@
+{
+  "name": "mt-terminal",
+  "version": "0.3.0",
+  "description": "Purple-on-dark market terminal for Claude Code: tabbed /mt pane with visual percentage bars, calm purple header, S1 status line, quote band, mt read tag strip and screen.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "animation": {
+      "type": "boolean",
+      "title": "Animation",
+      "description": "Spinner and shimmer on loading titles and the status line, as in Claude Code's own UI. Off here to freeze them. Numbers and bars never animate.",
+      "default": true
+    },
+    "focus": {
+      "type": "string",
+      "title": "Focus symbol",
+      "description": "Symbol for the forecast, technicals and news blocks.",
+      "default": "QQQ"
+    },
+    "insider": {
+      "type": "string",
+      "title": "Insider symbol",
+      "description": "Symbol for the Form 4 insider flow block.",
+      "default": "NVDA"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+ "scope": "QQQ",
+ "headline": "QQQ | TREND mixed | VOL21 47 | DD252 -11.5% | VOLFC 32 skill | Direction: no demonstrated edge",
+ "bullets": [
+  {
+   "text": "TREND mixed | px 672.16 v200d -1.9% v50d -4.0% | dd252 -11.5%",
+   "grade": "context",
+   "area": "risk",
+   "source_cmd": "mt tech QQQ",
+   "evidence": "R-TREND as_of 2026-12-03 sma50 700.03 sma200 684.97 maxdd2y -22.9% bars 501"
+  },
+  {
+   "text": "QQQ 21d vol 32.3 | p05..p95 -15.3..+11.7 | cov90 83% | skill +19%",
+   "grade": "tested",
+   "area": "vol",
+   "source_cmd": "mt forecast QQQ",
+   "evidence": "R-VOLFC n=272 2004-03-31..2026-10-30 skill CI +1.7..+35.3 cov50 43% ewma 39.24 rv1y 23.51 as_of 2026-12-03"
+  },
+  {
+   "text": "Direction: no demonstrated edge | P(up) 50.8% vs base 62.1% | Brier -5.3%",
+   "grade": "no-edge",
+   "area": "risk",
+   "source_cmd": "mt forecast QQQ",
+   "evidence": "R-VOLFC walk-forward n=272 2004-03-31..2026-10-30; no trend/momentum conditioning"
+  },
+  {
+   "text": "QQQ P(<=-10%) 13.9% P(<=-20%) 1.7% | band narrow",
+   "grade": "context",
+   "area": "risk",
+   "source_cmd": "mt forecast QQQ",
+   "evidence": "R-TAIL n_windows=6705 (~319 indep) P(up) 50.81% base 62.15% cov90 83.08823529411765 calibrated=False vol_skill=True"
+  },
+  {
+   "text": "VOL 21d 47 63d 31 (up) | ATR 3.1% | 1m -1.9% 3m -6.3%",
+   "grade": "context",
+   "area": "vol",
+   "source_cmd": "mt tech QQQ",
+   "evidence": "R-TREND vol ratio 21d/63d 1.51 (>1.25 up, <0.8 dn); realized = stdev log ret x sqrt(252)"
+  }
+ ],
+ "warnings": [
+  "MISCALIBRATED: walk-forward p05-p95 band hit 83% vs nominal 90%: bands were too narrow (outcomes escaped more often than stated)"
+ ],
+ "as_of": "2026-12-03",
+ "source": "Yahoo Finance daily bars, SEC EDGAR (8-K, Form 4, XBRL); forecast = predict-v1 walk-forward (explicit rules, no model)",
+ "retrieved_utc": "2026-12-04T14:10:46Z",
+ "as_of_by_source": {
+  "tech": "2026-12-03",
+  "forecast": "2026-12-03"
+ },
+ "hidden": 1,
+ "shown_all": false
+}

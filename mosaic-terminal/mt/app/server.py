@@ -1,0 +1,649 @@
+"""Local JSON API + static file server for the Mosaic app. Binds 127.0.0.1 only."""
+import json
+import mimetypes
+import os
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+from mt import __version__
+from mt import predict as P
+from mt.core import MTError
+
+from . import lab, tracker
+
+STATIC = Path(__file__).resolve().parent / "static"
+MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
+        ".json": "application/json; charset=utf-8", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
+BAR_RANGES = {"1d": "5m", "5d": "15m", "ytd": "1d", "1mo": "1d", "3mo": "1d", "6mo": "1d", "1y": "1d", "5y": "1d", "max": "1wk"}
+TTL = 60
+_cache = {}
+_lock = threading.Lock()
+
+
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "risk_held", "cal", "fc", "risk", "score"}
+_tl = threading.local()
+
+
+def _disk_file(key):
+    import hashlib
+    return P.data_dir() / "app_cache" / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json")
+
+
+def _disk_save(key, val):
+    try:
+        f = _disk_file(key)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"saved": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "val": val}))
+        os.replace(tmp, f)
+    except (OSError, TypeError, ValueError):
+        pass  # unwritable or not serialisable: skip persistence
+
+
+def _disk_load(key):
+    try:
+        d = json.loads(_disk_file(key).read_text())
+        return d["saved"], d["val"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _mark_stale(val, warning):
+    if isinstance(val, dict):
+        return {**val, "warnings": [*(val.get("warnings") or []), warning]}
+    if isinstance(val, list):
+        return [{**r, "stale": True, "stale_warning": warning} if isinstance(r, dict) else r for r in val]
+    return val
+
+
+def cached(key, fn, ttl=TTL):
+    now = time.time()
+    with _lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+    try:
+        val = fn()
+    except (MTError, OSError) as e:
+        if key[0] not in _PERSIST:
+            raise
+        saved = _disk_load(key)
+        if saved is None:
+            raise
+        _tl.stale = True
+        return _mark_stale(saved[1], f"stale: Yahoo unreachable, data saved {saved[0]} ({e})")
+    if key[0] in _PERSIST:
+        _disk_save(key, val)
+    with _lock:
+        _cache[key] = (time.time(), val)
+        if len(_cache) > 200:
+            for k in sorted(_cache, key=lambda k: _cache[k][0])[:50]:
+                _cache.pop(k, None)
+    return val
+
+
+# ---------------------------------------------------------------- endpoint functions (each returns data or raises)
+def _build():
+    try:
+        from mt.cli import build_id
+        return build_id()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
+def ep_health(q):
+    return {"version": __version__, "build": _build(), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
+
+
+def ep_quote(q):
+    from mt import market
+    syms = [s.strip().upper() for s in (q.get("syms") or "QQQ,SPY").split(",") if s.strip()][:40]
+    if not syms:
+        raise MTError("syms required")
+    syms = list(dict.fromkeys(syms))
+    # tag each row with the symbol that was asked for: Yahoo may answer with a canonical one
+    # (BRK.B -> BRK-B, SPX -> ^GSPC, VISA -> V), and the app matches tiles on what the user typed
+    return cached(("quote", tuple(syms)), lambda: [{**r, "query": s} for s, r in zip(syms, market.quotes(syms))], 10)
+
+
+def ep_bars(q):
+    from mt import market
+    sym = (q.get("sym") or "QQQ").upper()
+    rng = q.get("range", "1y")
+    if rng not in BAR_RANGES:
+        raise MTError(f"range must be one of {', '.join(BAR_RANGES)}")
+
+    def go():
+        _, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
+        return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d %H:%M" if rng in ("1d", "5d") else "%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
+                "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min)", "as_of": b[-1]["t"].strftime("%Y-%m-%d") if b else None}
+    return cached(("bars", sym, rng), go)
+
+
+def ep_s1(q):
+    from mt import mosaic
+
+    def go():
+        s = dict(mosaic.compute_s1(False))
+        s.pop("_closes", None)
+        return s
+    return cached(("s1",), go)
+
+
+def _holdings():
+    """-> (raw holdings for positions_view, origin, lots). Lots come from the file's "lots" or one lot per ticker; S1 default without a file."""
+    from mt import mosaic, positions as pos
+    raw = mosaic.load_holdings()
+    origin = str(mosaic.HOLDINGS_FILE) if raw is not None else None
+    if raw is None:
+        raw, origin = dict(pos.S1_DEFAULT), "s1-default"
+    return tracker.positions_input(raw), origin, tracker.lots_from_holdings(raw)
+
+
+def _pos_inputs():
+    from mt import market, mosaic, positions as pos
+    raw, origin, lots = _holdings()
+    s1 = dict(mosaic.compute_s1(False))
+    s1.pop("_closes", None)
+    syms = sorted({"QQQ", "SPY"} | set(pos._parse(raw)[0]) | {x["sym"] for x in lots})
+    quotes = market.quotes(syms)
+    bars_map = {s: market.bars(s, "1y", "1d", ttl=30)[1] for s in syms}
+    return raw, origin, lots, s1, quotes, bars_map
+
+
+def ep_positions(q):
+    from mt import positions as pos
+
+    def go():
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        out = pos.positions_view(raw, quotes, bars_map, s1, origin=origin)
+        qm = pos._quote_map(quotes)
+        px = {k: v.get("price") for k, v in qm.items()}
+        out["lots"] = tracker.lots_view(lots, px)
+        return out
+    return cached(("pos",), go)
+
+
+def ep_scorecard(q):
+    """Live record since entry, month by month: position vs SPY (ES) vs QQQ (NQ)."""
+    import datetime as dt
+    from mt import positions as pos
+
+    def go():
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        shares, cost, _, entry = pos._parse(raw)
+        entry = dt.date.fromisoformat(entry or pos.DEFAULT_ENTRY)
+        tc = sum(cost.values()) if cost and all(s in cost for s in shares) else None
+        out = tracker.live_scorecard(shares, tc, bars_map, entry)
+        out["source"] = "Yahoo Finance adjusted daily closes; position = current lots replayed from the entry open (cost basis)"
+        out["as_of"] = (out.get("summary") or {}).get("through")
+        return out
+    return cached(("score",), go)
+
+
+def ep_scorecard_bt(q):
+    """S1 backtest by month since 2000 (context only, not a forecast): vs QQQ and vs SPY."""
+    def go():
+        r = lab.run("s1", "QQQ", 2000, 5.0, "tbill", tax=False, record=False)
+        m = r["monthly"]
+        try:
+            spy = lab.load_data("SPY", "zero")[0]
+            spy_m = tracker.monthly_returns(spy, m["months"])
+        except MTError as e:
+            spy_m = [None] * len(m["months"])
+            r["warnings"].append(f"SPY history unavailable: {e}")
+        st = tracker.backtest_monthly_stats(m["months"], m["strat_pct"], m["bench_pct"], spy_m)
+        return {"since": m["months"][0], "n_months": len(m["months"]), "stats": st, "months": m["months"],
+                "s1_pct": m["strat_pct"], "qqq_pct": m["bench_pct"], "spy_pct": spy_m,
+                "warnings": [w for w in r["warnings"] if "SYNTHETIC" in w or "SPY" in w] + ["backtest, after costs, pre-tax; synthetic QLD before its first real bar"],
+                "source": r["source"], "as_of": r["as_of"]}
+    return cached(("score_bt",), go, 6 * 3600)
+
+
+def ep_forward(q):
+    def go():
+        entries = P.read_ledger()
+        series = {}
+        for s in sorted({e["symbol"] for e in entries}):
+            try:
+                series[s] = P.load_series(s)
+            except MTError:
+                pass
+        out = tracker.forward_record(entries, series)
+        out["source"] = f"forecast ledger {P.ledger_path()} scored against settled Yahoo closes"
+        out["as_of"] = out.get("last_as_of")
+        return out
+    return cached(("fwd",), go, 300)
+
+
+def ep_risk_held(q):
+    """Risk, not direction, for held symbols and the portfolio at today's weights."""
+    from mt import risk
+
+    def go():
+        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
+        from mt import positions as pos
+        shares = pos._parse(raw)[0]
+        qm = pos._quote_map(quotes)
+        series, values, rows, warns = {}, {}, [], []
+        for s, sh in shares.items():
+            px = (qm.get(s) or {}).get("price")
+            try:
+                series[s] = P.load_series(s)
+                values[s] = sh * (px if px is not None else float(series[s]["close"][-1]))
+            except MTError as e:
+                rows.append({"label": s, "symbol": s, "error": str(e)})
+        order = sorted(series, key=lambda s: -values[s])
+        for s in order:
+            try:
+                rows.append(tracker.held_risk_row(s, P._py(risk.risk_report(s, d=series[s]))))
+            except MTError as e:
+                rows.append({"label": s, "symbol": s, "error": str(e)})
+        if order:
+            try:
+                ps = tracker.portfolio_series(series, values)
+                row = tracker.held_risk_row("Portfolio", P._py(risk.risk_report("PORTFOLIO", d=ps)))
+                row["note"] = ps["warnings"][0]
+                rows.insert(0, row)
+            except MTError as e:
+                rows.insert(0, {"label": "Portfolio", "symbol": "PORTFOLIO", "error": str(e)})
+        return {"rows": rows, "direction": risk.DIRECTION, "record": risk.record_string(), "warnings": warns,
+                "source": "mt.risk (tested labels shown) on Yahoo adjusted closes", "as_of": max((r.get("as_of") or "" for r in rows), default=None) or None}
+    return cached(("risk_held",), go, 300)
+
+
+def ep_calendar(q):
+    import datetime as dt
+    from mt import macro
+    today = dt.date.today()
+    frm = dt.date.fromisoformat(q.get("from") or today.isoformat())
+    to = dt.date.fromisoformat(q.get("to") or (today + dt.timedelta(days=14)).isoformat())
+    imp = q.get("imp", "medium")
+    if imp not in macro.LEVEL:
+        raise MTError("imp must be low, medium or high")
+    sym = (q.get("sym") or "").upper()
+
+    def go():
+        warns, ics, fed, earn, est = [], [], [], [], None
+        try:
+            ics = macro.parse_ics(macro.get(macro.BLS_ICS, ttl=21600, headers=macro.BLS_UA))
+        except MTError as e:
+            warns.append(f"BLS calendar unavailable: {e}")
+        try:
+            fed = macro.parse_fed_calendar(macro.get(macro.FED_CAL, ttl=21600))
+        except (MTError, ValueError, KeyError) as e:
+            warns.append(f"Fed calendar unavailable: {e}")
+        if ics:
+            last = max(e["date"] for e in ics)
+            if to.isoformat() > last:
+                warns.append(f"BLS schedule published only through {last}; later dates are missing, not empty")
+        earn_note = "earnings: pass sym for a stock; mt has no earnings calendar, only past dates from SEC 8-K item 2.02 filings"
+        if sym:
+            try:
+                from mt import read, sec
+                _, fl = sec._filings(sym, form="8-K", n=60)
+                earn = sorted({x["date"] for x in fl if "2.02" in (x.get("items") or "")})
+                e = read.next_earnings_estimate(earn, today) if earn else None
+                est = e["estimate"] if e else None
+                earn_note = f"{sym}: past earnings from SEC 8-K item 2.02; the next date is inferred from filing cadence" if earn else f"{sym}: no earnings filings found (ETF or non-filer)"
+            except MTError:
+                earn_note = f"{sym}: no earnings filings found (ETF or non-filer), so no earnings markers"
+            except Exception as e:  # noqa: BLE001
+                earn_note = f"{sym}: earnings dates unavailable ({type(e).__name__})"
+        ev = tracker.calendar_events(frm, to, ics, fed, earn, est, imp)
+        return {"from": frm.isoformat(), "to": to.isoformat(), "events": ev, "warnings": warns, "earnings_note": earn_note,
+                "source": "BLS release schedule (ICS), Federal Reserve calendar, SEC EDGAR", "as_of": today.isoformat()}
+    return cached(("cal", frm, to, imp, sym), go, 1800)
+
+
+def _journal():
+    try:
+        from . import journal
+    except ImportError:
+        raise MTError("journal module missing")
+    return journal
+
+
+def ep_journal(q):
+    j = _journal()
+    limit = max(1, min(int(q.get("limit", 100)), 500))
+    rows = j.list(limit=limit, kind=q.get("kind") or None, sym=(q.get("sym") or "").upper() or None)
+    return {"entries": rows, "n": len(rows), "source": "decision journal (local file)", "as_of": None}
+
+
+def post_journal(body):
+    j = _journal()
+    kind, text = str(body.get("kind", "note")), str(body.get("text", "")).strip()
+    if kind not in ("note", "decision", "trade", "review"):
+        raise MTError("kind must be note, decision, trade or review")
+    if not text:
+        raise MTError("text required")
+    tags = body.get("tags")
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",") if t.strip()]
+    sym = str(body.get("sym") or "").strip().upper() or None
+    return j.add(kind, text, sym=sym, model=body.get("model") or None, tags=tags or None, link=body.get("link") or None)
+
+
+def ep_forecast(q):
+    from mt import track
+    sym = (q.get("sym") or "QQQ").upper()
+    h = int(q.get("h", 21))
+    if not 1 <= h <= 252:
+        raise MTError("h must be 1..252")
+
+    def go():
+        mth = dict(P.METHOD)
+        d = P.attach_iv(P.load_series(sym), mth)
+        try:
+            tr = P.cached_eval(d, h, 5, mth)
+        except MTError as e:
+            tr = None
+            d["warnings"].append(f"track record unavailable: {e}")
+        out = P._py(P.forecast(d, h, tr, mth))
+        out["record"] = track.lookup(sym)
+        return out
+    return cached(("fc", sym, h), go)
+
+
+def ep_risk(q):
+    from mt import risk
+    sym = (q.get("sym") or "QQQ").upper()
+    return cached(("risk", sym), lambda: P._py(risk.risk_report(sym)))
+
+
+def ep_models(q):
+    return lab.list_models()
+
+
+def ep_backtest(q):
+    model = q.get("model")
+    if not model:
+        raise MTError("model required")
+    sym = q.get("sym") or None
+    start = int(q.get("start", 2000))
+    cost = float(q.get("cost_bps", 5))
+    cash = {"none": "zero", "off": "zero", "0": "zero", "false": "zero", "1": "tbill", "true": "tbill"}.get(q.get("cash", "tbill"), q.get("cash", "tbill"))
+    tax = q.get("tax", "1") not in ("0", "false", "no")
+    margin = float(q.get("margin_rate", lab.MARGIN_RATE))
+    if cash not in ("tbill", "zero"):
+        raise MTError("cash must be tbill or zero")
+    if not 0 <= cost <= 500:
+        raise MTError("cost_bps must be 0..500")
+    mid, _, _, _, tkey = lab.resolve(model)
+    f = lab.models_dir() / f"{mid}.py"
+    ver = f.stat().st_mtime_ns if f.exists() else 0
+    return cached(("bt", mid, ver, sym, start, cost, cash, tax, margin),
+                  lambda: lab.run(model, sym, start, cost, cash, margin, tax))
+
+
+def ep_robust(q):
+    from . import robust
+    model = q.get("model")
+    if not model:
+        raise MTError("model required")
+    sym = q.get("sym") or None
+    start = int(q.get("start", 2000))
+    cash = {"none": "zero", "off": "zero", "0": "zero", "false": "zero", "1": "tbill", "true": "tbill"}.get(q.get("cash", "tbill"), q.get("cash", "tbill"))
+    if cash not in ("tbill", "zero"):
+        raise MTError("cash must be tbill or zero")
+    paths = min(int(q.get("paths", robust.DEFAULT_PATHS)), robust.MAX_PATHS)
+    mid, _, _, _, _ = lab.resolve(model)
+    f = lab.models_dir() / f"{mid}.py"
+    ver = f.stat().st_mtime_ns if f.exists() else 0
+    return cached(("robust", mid, ver, sym, start, cash, paths), lambda: robust.run(model, sym, start, cash, paths), 6 * 3600)
+
+
+GET_ROUTES = {"/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
+              "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
+              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
+              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/journal": ep_journal}
+
+
+def envelope(data):
+    env = {"ok": True, "data": data, "warnings": [], "source": None, "as_of": None}
+    if getattr(_tl, "stale", False):
+        _tl.stale = False
+        env["stale"] = True
+    if isinstance(data, dict):
+        env["warnings"] = [w for w in (data.get("warnings") or []) if isinstance(w, str)]
+        env["source"] = data.get("source")
+        env["as_of"] = data.get("as_of")
+    return env
+
+
+def dispatch_get(path, q):
+    if path.startswith("/api/models/") and path.endswith("/code"):
+        mid = unquote(path[len("/api/models/"):-len("/code")])
+        return {"id": mid, "code": lab.model_code(mid)}
+    fn = GET_ROUTES.get(path)
+    if fn is None:
+        return None
+    return fn(q)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Mosaic"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *a):
+        if os.environ.get("MOSAIC_APP_LOG"):
+            sys.stderr.write("app: " + fmt % a + "\n")
+
+    # --- plumbing
+    def _send(self, code, body, ctype, extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, obj, code=200):
+        body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
+        self._send(code, body, "application/json; charset=utf-8")
+
+    def _err(self, msg, code=200):
+        self._json({"ok": False, "error": str(msg)}, code)
+
+    def _origins(self):
+        port = self.server.server_address[1]
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _host_ok(self):
+        return (self.headers.get("Host") or "") in self._origins()
+
+    # --- verbs
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        try:
+            if not self._host_ok():
+                return self._err("bad Host header", 403)
+            u = urlparse(self.path)
+            if u.path.startswith("/api/"):
+                q = {k: v[-1] for k, v in parse_qs(u.query).items()}
+                try:
+                    data = dispatch_get(u.path, q)
+                except Exception as e:  # noqa: BLE001  app errors never become a traceback page
+                    return self._err(_msg(e))
+                if data is None:
+                    return self._err("unknown endpoint", 404)
+                return self._json(envelope(data))
+            return self._static(u.path)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:  # noqa: BLE001
+            try:
+                self._err(_msg(e))
+            except Exception:  # noqa: BLE001
+                pass
+
+    def do_POST(self):
+        try:
+            if not self._host_ok():
+                return self._err("bad Host header", 403)
+            if self.headers.get("X-Mosaic") != "1":
+                return self._err("missing X-Mosaic header", 403)
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in {"http://" + h for h in self._origins()}:
+                return self._err("bad Origin", 403)
+            u = urlparse(self.path)
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 1_000_000:
+                return self._err("body too large", 413)
+            raw = self.rfile.read(n) if n else b""
+            if u.path not in ("/api/models", "/api/journal"):
+                return self._err("unknown endpoint", 404)
+            try:
+                body = json.loads(raw.decode("utf-8") or "{}")
+                if u.path == "/api/journal":
+                    return self._json(envelope(post_journal(body)))
+                name, code = str(body.get("name", "")).strip(), body.get("code")
+                if not name or not isinstance(code, str) or not code.strip():
+                    raise MTError("body must be {name, code}")
+                row = lab.add_plugin_code(name, code)
+                with _lock:
+                    _cache.clear()
+                return self._json(envelope(row))
+            except Exception as e:  # noqa: BLE001
+                return self._err(_msg(e))
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _static(self, path):
+        rel = unquote(path).lstrip("/") or "index.html"
+        f = (STATIC / rel).resolve()
+        try:
+            f.relative_to(STATIC.resolve())
+        except ValueError:
+            return self._err("not found", 404)
+        if f.is_dir():
+            f = f / "index.html"
+        if not f.is_file():
+            if rel == "index.html":
+                return self._send(404, b"Mosaic UI files are missing (mt/app/static/index.html)", "text/plain; charset=utf-8")
+            return self._err("not found", 404)
+        ext = f.suffix.lower()
+        ctype = MIME.get(ext) or mimetypes.guess_type(str(f))[0] or "application/octet-stream"
+        cc = "no-store" if ext == ".html" else ("public, max-age=86400" if ext == ".woff2" else "no-cache")
+        self._send(200, f.read_bytes(), ctype, {"Cache-Control": cc})
+
+
+def _msg(e):
+    if isinstance(e, MTError):
+        return str(e)
+    if os.environ.get("MOSAIC_APP_DEBUG"):
+        traceback.print_exc()
+    return f"{type(e).__name__}: {e}"
+
+
+def make_server(port=8765, host="127.0.0.1"):
+    ThreadingHTTPServer.daemon_threads = True
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+# ---------------------------------------------------------------- window launcher
+def _browser_candidates():
+    if sys.platform == "darwin":
+        base = "/Applications"
+        return [f"{base}/{n}.app/Contents/MacOS/{n}" for n in ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")]
+    if os.name == "nt":
+        out = []
+        for env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            root = os.environ.get(env)
+            if root:
+                out += [os.path.join(root, r) for r in (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe",
+                                                       r"BraveSoftware\Brave-Browser\Application\brave.exe")]
+        return out
+    import shutil
+    return [p for p in (shutil.which(n) for n in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                                                   "microsoft-edge", "brave-browser")) if p]
+
+
+def launch_window(url):
+    profile = P.data_dir() / "app-profile"
+    for exe in _browser_candidates():
+        if os.path.exists(exe):
+            try:
+                subprocess.Popen([exe, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1440,900"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return True
+            except OSError:
+                continue
+    return webbrowser.open(url)
+
+
+def _already_running(port):
+    """True when a Mosaic app server already answers /api/health on this port."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        return isinstance(d, dict) and "version" in (d.get("data") if isinstance(d.get("data"), dict) else d)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def serve(port=8765, open_window=True, browser=False, dry_run=False):
+    """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
+    from . import native
+    if dry_run:
+        try:
+            name, detail = native.backend()
+            print(f"dry-run: native window via pywebview/{name} ({detail}); no browser would be used")
+        except native.NativeUnavailable as e:
+            print(f"dry-run: native window unavailable: {e}\ndry-run: would fall back to the browser --app window")
+        return
+    try:
+        srv = make_server(port)
+    except OSError as e:
+        if port and _already_running(port):
+            url = f"http://127.0.0.1:{port}/"
+            print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
+            if open_window:
+                if not browser:
+                    try:
+                        native.open_window(url, P.data_dir() / "webview")
+                        return
+                    except native.NativeUnavailable as ne:
+                        print(f"Native window unavailable: {ne}", flush=True)
+                launch_window(url)
+            return
+        raise MTError(f"cannot bind 127.0.0.1:{port}: {e} (try --port)")
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        if open_window and not browser:
+            try:
+                print("Mosaic starting (native window).", flush=True)
+                native.open_window(url, P.data_dir() / "webview")
+                return   # window closed -> quit
+            except native.NativeUnavailable as e:
+                print(f"Native window unavailable: {e}. Falling back to the browser window.", flush=True)
+        print(f"Mosaic app running at {url}  (close this window or press Ctrl-C to quit)", flush=True)
+        if open_window:
+            launch_window(url)
+        while t.is_alive():
+            t.join(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if t.is_alive():
+            srv.shutdown()
+        srv.server_close()

@@ -1,0 +1,519 @@
+ticker,name,cik,in_sp500,in_ndx,sources,asof
+MMM,3M,66740,1,0,wiki_sp500,2026-12-05
+AOS,A. O. Smith,91142,1,0,wiki_sp500,2026-12-05
+ABT,Abbott Laboratories,1800,1,0,wiki_sp500,2026-12-05
+ABBV,AbbVie,1551152,1,0,wiki_sp500,2026-12-05
+ACN,Accenture,1467373,1,0,wiki_sp500,2026-12-05
+ADBE,Adobe Inc.,796343,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AMD,Advanced Micro Devices,2488,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AES,AES Corporation,874761,1,0,wiki_sp500,2026-12-05
+AFL,Aflac,4977,1,0,wiki_sp500,2026-12-05
+A,Agilent Technologies,1090872,1,0,wiki_sp500,2026-12-05
+APD,Air Products,2969,1,0,wiki_sp500,2026-12-05
+ABNB,Airbnb,1559720,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AKAM,Akamai Technologies,1086222,1,0,wiki_sp500,2026-12-05
+ALB,Albemarle Corporation,915913,1,0,wiki_sp500,2026-12-05
+ARE,Alexandria Real Estate Equities,1035443,1,0,wiki_sp500,2026-12-05
+ALGN,Align Technology,1097149,1,0,wiki_sp500,2026-12-05
+ALLE,Allegion,1579241,1,0,wiki_sp500,2026-12-05
+LNT,Alliant Energy,352541,1,0,wiki_sp500,2026-12-05
+ALL,Allstate,899051,1,0,wiki_sp500,2026-12-05
+GOOGL,Alphabet Inc. (Class A),1652044,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+GOOG,Alphabet Inc. (Class C),1652044,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MO,Altria,764180,1,0,wiki_sp500,2026-12-05
+AMZN,Amazon,1018724,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AMCR,Amcor,1748790,1,0,wiki_sp500,2026-12-05
+AEE,Ameren,1002910,1,0,wiki_sp500,2026-12-05
+AEP,American Electric Power,4904,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AXP,American Express,4962,1,0,wiki_sp500,2026-12-05
+AIG,American International Group,5272,1,0,wiki_sp500,2026-12-05
+AMT,American Tower,1053507,1,0,wiki_sp500,2026-12-05
+AWK,American Water Works,1410636,1,0,wiki_sp500,2026-12-05
+AMP,Ameriprise Financial,820027,1,0,wiki_sp500,2026-12-05
+AME,Ametek,1037868,1,0,wiki_sp500,2026-12-05
+AMGN,Amgen,318154,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+APH,Amphenol,820313,1,0,wiki_sp500,2026-12-05
+ADI,Analog Devices,6281,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AON,Aon plc,315293,1,0,wiki_sp500,2026-12-05
+APA,APA Corporation,1841666,1,0,wiki_sp500,2026-12-05
+APO,Apollo Global Management,1858681,1,0,wiki_sp500,2026-12-05
+AAPL,Apple Inc.,320193,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AMAT,Applied Materials,6951,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+APP,AppLovin,1751008,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+APTV,Aptiv,1521332,1,0,wiki_sp500,2026-12-05
+ACGL,Arch Capital Group,947484,1,0,wiki_sp500,2026-12-05
+ADM,Archer Daniels Midland,7084,1,0,wiki_sp500,2026-12-05
+ARES,Ares Management,1176948,1,0,wiki_sp500,2026-12-05
+ANET,Arista Networks,1596532,1,0,wiki_sp500,2026-12-05
+AJG,Arthur J. Gallagher & Co.,354190,1,0,wiki_sp500,2026-12-05
+AIZ,Assurant,1267238,1,0,wiki_sp500,2026-12-05
+T,AT&T,732717,1,0,wiki_sp500,2026-12-05
+ATO,Atmos Energy,731802,1,0,wiki_sp500,2026-12-05
+ADSK,Autodesk,769397,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+ADP,Automatic Data Processing,8670,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+AZO,AutoZone,866787,1,0,wiki_sp500,2026-12-05
+AVY,Avery Dennison,8818,1,0,wiki_sp500,2026-12-05
+AXON,Axon Enterprise,1069183,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+BKR,Baker Hughes,1701605,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+BALL,Ball Corporation,9389,1,0,wiki_sp500,2026-12-05
+BAC,Bank of America,70858,1,0,wiki_sp500,2026-12-05
+BAX,Baxter International,10456,1,0,wiki_sp500,2026-12-05
+BDX,Becton Dickinson,10795,1,0,wiki_sp500,2026-12-05
+BRK-B,Berkshire Hathaway,1067983,1,0,wiki_sp500,2026-12-05
+BBY,Best Buy,764478,1,0,wiki_sp500,2026-12-05
+TECH,Bio-Techne,842023,1,0,wiki_sp500,2026-12-05
+BIIB,Biogen,875045,1,0,wiki_sp500,2026-12-05
+BLK,BlackRock,2012383,1,0,wiki_sp500,2026-12-05
+BX,Blackstone Inc.,1393818,1,0,wiki_sp500,2026-12-05
+XYZ,"Block, Inc.",1512673,1,0,wiki_sp500,2026-12-05
+BE,Bloom Energy,1664703,1,0,wiki_sp500,2026-12-05
+BNY,BNY Mellon,1390777,1,0,wiki_sp500,2026-12-05
+BA,Boeing,12927,1,0,wiki_sp500,2026-12-05
+BKNG,Booking Holdings,1075531,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+BSX,Boston Scientific,885725,1,0,wiki_sp500,2026-12-05
+BMY,Bristol Myers Squibb,14272,1,0,wiki_sp500,2026-12-05
+AVGO,Broadcom,1730168,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+BR,Broadridge Financial Solutions,1383312,1,0,wiki_sp500,2026-12-05
+BRO,Brown & Brown,79282,1,0,wiki_sp500,2026-12-05
+BF-B,Brown–Forman,14693,1,0,wiki_sp500,2026-12-05
+BG,Bunge Global,1996862,1,0,wiki_sp500,2026-12-05
+BXP,"BXP, Inc.",1037540,1,0,wiki_sp500,2026-12-05
+CHRW,C.H. Robinson,1043277,1,0,wiki_sp500,2026-12-05
+CDNS,Cadence Design Systems,813672,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+CPT,Camden Property Trust,906345,1,0,wiki_sp500,2026-12-05
+COF,Capital One,927628,1,0,wiki_sp500,2026-12-05
+CAH,Cardinal Health,721371,1,0,wiki_sp500,2026-12-05
+CCL,Carnival Corporation,815097,1,0,wiki_sp500,2026-12-05
+CARR,Carrier Global,1783180,1,0,wiki_sp500,2026-12-05
+CVNA,Carvana,1690820,1,0,wiki_sp500,2026-12-05
+CASY,Casey's,726958,1,0,wiki_sp500,2026-12-05
+CAT,Caterpillar Inc.,18230,1,0,wiki_sp500,2026-12-05
+CBOE,Cboe Global Markets,1374310,1,0,wiki_sp500,2026-12-05
+CBRE,CBRE Group,1138118,1,0,wiki_sp500,2026-12-05
+CDW,CDW Corporation,1402057,1,0,wiki_sp500,2026-12-05
+COR,Cencora,1140859,1,0,wiki_sp500,2026-12-05
+CNC,Centene Corporation,1071739,1,0,wiki_sp500,2026-12-05
+CNP,CenterPoint Energy,1130310,1,0,wiki_sp500,2026-12-05
+CF,CF Industries,1324404,1,0,wiki_sp500,2026-12-05
+CRL,Charles River Laboratories,1100682,1,0,wiki_sp500,2026-12-05
+SCHW,Charles Schwab Corporation,316709,1,0,wiki_sp500,2026-12-05
+CHTR,Charter Communications,1091667,1,0,wiki_sp500,2026-12-05
+CVX,Chevron Corporation,93410,1,0,wiki_sp500,2026-12-05
+CMG,Chipotle Mexican Grill,1058090,1,0,wiki_sp500,2026-12-05
+CB,Chubb Limited,896159,1,0,wiki_sp500,2026-12-05
+CHD,Church & Dwight,313927,1,0,wiki_sp500,2026-12-05
+CIEN,Ciena,936395,1,0,wiki_sp500,2026-12-05
+CI,Cigna,1739940,1,0,wiki_sp500,2026-12-05
+CINF,Cincinnati Financial,20286,1,0,wiki_sp500,2026-12-05
+CTAS,Cintas,723254,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+CSCO,Cisco,858877,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+C,Citigroup,831001,1,0,wiki_sp500,2026-12-05
+CFG,Citizens Financial Group,759944,1,0,wiki_sp500,2026-12-05
+CLX,Clorox,21076,1,0,wiki_sp500,2026-12-05
+CME,CME Group,1156375,1,0,wiki_sp500,2026-12-05
+CMS,CMS Energy,811156,1,0,wiki_sp500,2026-12-05
+KO,Coca-Cola Company (The),21344,1,0,wiki_sp500,2026-12-05
+CTSH,Cognizant,1058290,1,0,wiki_sp500,2026-12-05
+COHR,Coherent Corp.,820318,1,0,wiki_sp500,2026-12-05
+COIN,Coinbase,1679788,1,0,wiki_sp500,2026-12-05
+CL,Colgate-Palmolive,21665,1,0,wiki_sp500,2026-12-05
+CMCSA,Comcast,1166691,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+FIX,Comfort Systems USA,1035983,1,0,wiki_sp500,2026-12-05
+COP,ConocoPhillips,1163165,1,0,wiki_sp500,2026-12-05
+ED,Consolidated Edison,1047862,1,0,wiki_sp500,2026-12-05
+STZ,Constellation Brands,16918,1,0,wiki_sp500,2026-12-05
+CEG,Constellation Energy,1868275,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+COO,Cooper Companies (The),711404,1,0,wiki_sp500,2026-12-05
+CPRT,Copart,900075,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+GLW,Corning Inc.,24741,1,0,wiki_sp500,2026-12-05
+CPAY,Corpay,1175454,1,0,wiki_sp500,2026-12-05
+CSGP,CoStar Group,1057352,1,0,wiki_sp500,2026-12-05
+COST,Costco,909832,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+CRH,CRH plc,849395,1,0,wiki_sp500,2026-12-05
+CRWD,CrowdStrike,1535527,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+CCI,Crown Castle,1051470,1,0,wiki_sp500,2026-12-05
+CSX,CSX Corporation,277948,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+CMI,Cummins,26172,1,0,wiki_sp500,2026-12-05
+CVS,CVS Health,64803,1,0,wiki_sp500,2026-12-05
+DHR,Danaher Corporation,313616,1,0,wiki_sp500,2026-12-05
+DRI,Darden Restaurants,940944,1,0,wiki_sp500,2026-12-05
+DDOG,Datadog,1561550,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+DVA,DaVita,927066,1,0,wiki_sp500,2026-12-05
+DECK,Deckers Brands,910521,1,0,wiki_sp500,2026-12-05
+DE,Deere & Company,315189,1,0,wiki_sp500,2026-12-05
+DELL,Dell Technologies,1571996,1,0,wiki_sp500,2026-12-05
+DAL,Delta Air Lines,27904,1,0,wiki_sp500,2026-12-05
+DVN,Devon Energy,1090012,1,0,wiki_sp500,2026-12-05
+DXCM,Dexcom,1093557,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+FANG,Diamondback Energy,1539838,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+DLR,Digital Realty,1297996,1,0,wiki_sp500,2026-12-05
+DG,Dollar General,29534,1,0,wiki_sp500,2026-12-05
+DLTR,Dollar Tree,935703,1,0,wiki_sp500,2026-12-05
+D,Dominion Energy,715957,1,0,wiki_sp500,2026-12-05
+DPZ,Domino's,1286681,1,0,wiki_sp500,2026-12-05
+DASH,DoorDash,1792789,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+DOV,Dover Corporation,29905,1,0,wiki_sp500,2026-12-05
+DOW,Dow Inc.,1751788,1,0,wiki_sp500,2026-12-05
+DHI,D. R. Horton,882184,1,0,wiki_sp500,2026-12-05
+DTE,DTE Energy,936340,1,0,wiki_sp500,2026-12-05
+DUK,Duke Energy,1326160,1,0,wiki_sp500,2026-12-05
+DD,DuPont,1666700,1,0,wiki_sp500,2026-12-05
+ETN,Eaton Corporation,1551182,1,0,wiki_sp500,2026-12-05
+EBAY,eBay Inc.,1065088,1,0,wiki_sp500,2026-12-05
+ECHO,EchoStar,1415404,1,0,wiki_sp500,2026-12-05
+ECL,Ecolab,31462,1,0,wiki_sp500,2026-12-05
+EIX,Edison International,827052,1,0,wiki_sp500,2026-12-05
+EW,Edwards Lifesciences,1099800,1,0,wiki_sp500,2026-12-05
+ELV,Elevance Health,1156039,1,0,wiki_sp500,2026-12-05
+EME,Emcor,105634,1,0,wiki_sp500,2026-12-05
+EMR,Emerson Electric,32604,1,0,wiki_sp500,2026-12-05
+ETR,Entergy,65984,1,0,wiki_sp500,2026-12-05
+EOG,EOG Resources,821189,1,0,wiki_sp500,2026-12-05
+EQT,EQT Corporation,33213,1,0,wiki_sp500,2026-12-05
+EFX,Equifax,33185,1,0,wiki_sp500,2026-12-05
+EQIX,Equinix,1101239,1,0,wiki_sp500,2026-12-05
+ERIE,Erie Indemnity,922621,1,0,wiki_sp500,2026-12-05
+ESS,Essex Property Trust,920522,1,0,wiki_sp500,2026-12-05
+EL,Estée Lauder Companies (The),1001250,1,0,wiki_sp500,2026-12-05
+EG,Everest Group,1095073,1,0,wiki_sp500,2026-12-05
+EVRG,Evergy,1711269,1,0,wiki_sp500,2026-12-05
+P,Everpure,1474432,1,0,wiki_sp500,2026-12-05
+ES,Eversource Energy,72741,1,0,wiki_sp500,2026-12-05
+EXC,Exelon,1109357,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+EXE,Expand Energy,895126,1,0,wiki_sp500,2026-12-05
+EXPE,Expedia Group,1324424,1,0,wiki_sp500,2026-12-05
+EXPD,Expeditors International,746515,1,0,wiki_sp500,2026-12-05
+EXR,Extra Space Storage,1289490,1,0,wiki_sp500,2026-12-05
+XOM,ExxonMobil,2115436,1,0,wiki_sp500,2026-12-05
+FFIV,"F5, Inc.",1048695,1,0,wiki_sp500,2026-12-05
+FDS,FactSet,1013237,1,0,wiki_sp500,2026-12-05
+FICO,Fair Isaac,814547,1,0,wiki_sp500,2026-12-05
+FAST,Fastenal,815556,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+FRT,Federal Realty Investment Trust,34903,1,0,wiki_sp500,2026-12-05
+FDX,FedEx,1048911,1,0,wiki_sp500,2026-12-05
+FDXF,FedEx Freight,2082247,1,0,wiki_sp500,2026-12-05
+FERG,Ferguson Enterprises,2011641,1,0,wiki_sp500,2026-12-05
+FIS,Fidelity National Information Services,1136893,1,0,wiki_sp500,2026-12-05
+FITB,Fifth Third Bancorp,35527,1,0,wiki_sp500,2026-12-05
+FSLR,First Solar,1274494,1,0,wiki_sp500,2026-12-05
+FE,FirstEnergy,1031296,1,0,wiki_sp500,2026-12-05
+FISV,Fiserv,798354,1,0,wiki_sp500,2026-12-05
+FLEX,Flex Ltd.,866374,1,0,wiki_sp500,2026-12-05
+F,Ford Motor Company,37996,1,0,wiki_sp500,2026-12-05
+FTNT,Fortinet,1262039,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+FTV,Fortive,1659166,1,0,wiki_sp500,2026-12-05
+FOXA,Fox Corporation (Class A),1754301,1,0,wiki_sp500,2026-12-05
+FOX,Fox Corporation (Class B),1754301,1,0,wiki_sp500,2026-12-05
+BEN,Franklin Resources,38777,1,0,wiki_sp500,2026-12-05
+FCX,Freeport-McMoRan,831259,1,0,wiki_sp500,2026-12-05
+GRMN,Garmin,1121788,1,0,wiki_sp500,2026-12-05
+IT,Gartner,749251,1,0,wiki_sp500,2026-12-05
+GE,GE Aerospace,40545,1,0,wiki_sp500,2026-12-05
+GEHC,GE HealthCare,1932393,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+GEV,GE Vernova,1996810,1,0,wiki_sp500,2026-12-05
+GEN,Gen Digital,849399,1,0,wiki_sp500,2026-12-05
+GNRC,Generac,1474735,1,0,wiki_sp500,2026-12-05
+GD,General Dynamics,40533,1,0,wiki_sp500,2026-12-05
+GIS,General Mills,40704,1,0,wiki_sp500,2026-12-05
+GM,General Motors,1467858,1,0,wiki_sp500,2026-12-05
+GPC,Genuine Parts Company,40987,1,0,wiki_sp500,2026-12-05
+GILD,Gilead Sciences,882095,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+GPN,Global Payments,1123360,1,0,wiki_sp500,2026-12-05
+GL,Globe Life,320335,1,0,wiki_sp500,2026-12-05
+GDDY,GoDaddy,1609711,1,0,wiki_sp500,2026-12-05
+GS,Goldman Sachs,886982,1,0,wiki_sp500,2026-12-05
+HAL,Halliburton,45012,1,0,wiki_sp500,2026-12-05
+HIG,Hartford (The),874766,1,0,wiki_sp500,2026-12-05
+HAS,Hasbro,46080,1,0,wiki_sp500,2026-12-05
+HCA,HCA Healthcare,860730,1,0,wiki_sp500,2026-12-05
+DOC,Healthpeak Properties,765880,1,0,wiki_sp500,2026-12-05
+HSIC,Henry Schein,1000228,1,0,wiki_sp500,2026-12-05
+HSY,Hershey Company (The),47111,1,0,wiki_sp500,2026-12-05
+HPE,Hewlett Packard Enterprise,1645590,1,0,wiki_sp500,2026-12-05
+HLT,Hilton Worldwide,1585689,1,0,wiki_sp500,2026-12-05
+HD,Home Depot (The),354950,1,0,wiki_sp500,2026-12-05
+HONA,Honeywell Aerospace,2089271,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+HON,Honeywell Technologies,773840,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+HRL,Hormel Foods,48465,1,0,wiki_sp500,2026-12-05
+HST,Host Hotels & Resorts,1070750,1,0,wiki_sp500,2026-12-05
+HWM,Howmet Aerospace,4281,1,0,wiki_sp500,2026-12-05
+HPQ,HP Inc.,47217,1,0,wiki_sp500,2026-12-05
+HUBB,Hubbell Incorporated,48898,1,0,wiki_sp500,2026-12-05
+HUM,Humana,49071,1,0,wiki_sp500,2026-12-05
+HBAN,Huntington Bancshares,49196,1,0,wiki_sp500,2026-12-05
+HII,Huntington Ingalls Industries,1501585,1,0,wiki_sp500,2026-12-05
+IBM,IBM,51143,1,0,wiki_sp500,2026-12-05
+IEX,IDEX Corporation,832101,1,0,wiki_sp500,2026-12-05
+IDXX,Idexx Laboratories,874716,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+ITW,Illinois Tool Works,49826,1,0,wiki_sp500,2026-12-05
+ILMN,"Illumina, Inc.",1110803,1,0,wiki_sp500,2026-12-05
+INCY,Incyte,879169,1,0,wiki_sp500,2026-12-05
+IR,Ingersoll Rand,1699150,1,0,wiki_sp500,2026-12-05
+PODD,Insulet Corporation,1145197,1,0,wiki_sp500,2026-12-05
+INTC,Intel,50863,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+IBKR,Interactive Brokers,1381197,1,0,wiki_sp500,2026-12-05
+ICE,Intercontinental Exchange,1571949,1,0,wiki_sp500,2026-12-05
+IFF,International Flavors & Fragrances,51253,1,0,wiki_sp500,2026-12-05
+IP,International Paper,51434,1,0,wiki_sp500,2026-12-05
+INTU,Intuit,896878,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+ISRG,Intuitive Surgical,1035267,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+IVZ,Invesco,914208,1,0,wiki_sp500,2026-12-05
+INVH,Invitation Homes,1687229,1,0,wiki_sp500,2026-12-05
+IQV,IQVIA,1478242,1,0,wiki_sp500,2026-12-05
+IRM,Iron Mountain,1020569,1,0,wiki_sp500,2026-12-05
+JBHT,J.B. Hunt,728535,1,0,wiki_sp500,2026-12-05
+JBL,Jabil,898293,1,0,wiki_sp500,2026-12-05
+JKHY,Jack Henry & Associates,779152,1,0,wiki_sp500,2026-12-05
+J,Jacobs Solutions,52988,1,0,wiki_sp500,2026-12-05
+JNJ,Johnson & Johnson,200406,1,0,wiki_sp500,2026-12-05
+JCI,Johnson Controls,833444,1,0,wiki_sp500,2026-12-05
+JPM,JPMorgan Chase,19617,1,0,wiki_sp500,2026-12-05
+KDP,Keurig Dr Pepper,1418135,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+KEY,KeyCorp,91576,1,0,wiki_sp500,2026-12-05
+KEYS,Keysight Technologies,1601046,1,0,wiki_sp500,2026-12-05
+KMB,Kimberly-Clark,55785,1,0,wiki_sp500,2026-12-05
+KIM,Kimco Realty,879101,1,0,wiki_sp500,2026-12-05
+KMI,Kinder Morgan,1506307,1,0,wiki_sp500,2026-12-05
+KKR,KKR & Co.,1404912,1,0,wiki_sp500,2026-12-05
+KLAC,KLA Corporation,319201,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+KHC,Kraft Heinz,1637459,1,0,wiki_sp500,2026-12-05
+KR,Kroger,56873,1,0,wiki_sp500,2026-12-05
+LHX,L3Harris,202058,1,0,wiki_sp500,2026-12-05
+LH,Labcorp,920148,1,0,wiki_sp500,2026-12-05
+LRCX,Lam Research,707549,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+LVS,Las Vegas Sands,1300514,1,0,wiki_sp500,2026-12-05
+LDOS,Leidos,1336920,1,0,wiki_sp500,2026-12-05
+LEN,Lennar,920760,1,0,wiki_sp500,2026-12-05
+LII,Lennox International,1069202,1,0,wiki_sp500,2026-12-05
+LLY,Lilly (Eli),59478,1,0,wiki_sp500,2026-12-05
+LIN,Linde plc,1707925,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+LYV,Live Nation Entertainment,1335258,1,0,wiki_sp500,2026-12-05
+LMT,Lockheed Martin,936468,1,0,wiki_sp500,2026-12-05
+L,Loews Corporation,60086,1,0,wiki_sp500,2026-12-05
+LOW,Lowe's,60667,1,0,wiki_sp500,2026-12-05
+LULU,Lululemon Athletica,1397187,1,0,wiki_sp500,2026-12-05
+LITE,Lumentum,1633978,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+LYB,LyondellBasell,1489393,1,0,wiki_sp500,2026-12-05
+MTB,M&T Bank,36270,1,0,wiki_sp500,2026-12-05
+MPC,Marathon Petroleum,1510295,1,0,wiki_sp500,2026-12-05
+MAR,Marriott International,1048286,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MRSH,Marsh McLennan,62709,1,0,wiki_sp500,2026-12-05
+MLM,Martin Marietta Materials,916076,1,0,wiki_sp500,2026-12-05
+MRVL,Marvell Technology,1835632,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MAS,Masco,62996,1,0,wiki_sp500,2026-12-05
+MA,Mastercard,1141391,1,0,wiki_sp500,2026-12-05
+MKC,McCormick & Company,63754,1,0,wiki_sp500,2026-12-05
+MCD,McDonald's,63908,1,0,wiki_sp500,2026-12-05
+MCK,McKesson,927653,1,0,wiki_sp500,2026-12-05
+MDT,Medtronic,1613103,1,0,wiki_sp500,2026-12-05
+MRK,Merck & Co.,310158,1,0,wiki_sp500,2026-12-05
+META,Meta Platforms,1326801,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MET,MetLife,1099219,1,0,wiki_sp500,2026-12-05
+MTD,Mettler Toledo,1037646,1,0,wiki_sp500,2026-12-05
+MGM,MGM Resorts,789570,1,0,wiki_sp500,2026-12-05
+MCHP,Microchip Technology,827054,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MU,Micron Technology,723125,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MSFT,Microsoft,789019,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MAA,Mid-America Apartment Communities,912595,1,0,wiki_sp500,2026-12-05
+MRNA,Moderna,1682852,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MDLZ,Mondelez International,1103982,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MPWR,Monolithic Power Systems,1280452,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MNST,Monster Beverage,865752,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+MCO,Moody's Corporation,1059556,1,0,wiki_sp500,2026-12-05
+MS,Morgan Stanley,895421,1,0,wiki_sp500,2026-12-05
+MOS,Mosaic Company (The),1285785,1,0,wiki_sp500,2026-12-05
+MSI,Motorola Solutions,68505,1,0,wiki_sp500,2026-12-05
+MSCI,MSCI,1408198,1,0,wiki_sp500,2026-12-05
+NDAQ,"Nasdaq, Inc.",1120193,1,0,wiki_sp500,2026-12-05
+NTAP,NetApp,1002047,1,0,wiki_sp500,2026-12-05
+NFLX,Netflix,1065280,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+NEM,Newmont,1164727,1,0,wiki_sp500,2026-12-05
+NWSA,News Corp (Class A),1564708,1,0,wiki_sp500,2026-12-05
+NWS,News Corp (Class B),1564708,1,0,wiki_sp500,2026-12-05
+NEE,NextEra Energy,753308,1,0,wiki_sp500,2026-12-05
+NKE,"Nike, Inc.",320187,1,0,wiki_sp500,2026-12-05
+NI,NiSource,1111711,1,0,wiki_sp500,2026-12-05
+NDSN,Nordson Corporation,72331,1,0,wiki_sp500,2026-12-05
+NSC,Norfolk Southern,702165,1,0,wiki_sp500,2026-12-05
+NTRS,Northern Trust,73124,1,0,wiki_sp500,2026-12-05
+NOC,Northrop Grumman,1133421,1,0,wiki_sp500,2026-12-05
+NCLH,Norwegian Cruise Line Holdings,1513761,1,0,wiki_sp500,2026-12-05
+NRG,NRG Energy,1013871,1,0,wiki_sp500,2026-12-05
+NUE,Nucor,73309,1,0,wiki_sp500,2026-12-05
+NVDA,Nvidia,1045810,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+NVR,"NVR, Inc.",906163,1,0,wiki_sp500,2026-12-05
+NXPI,NXP Semiconductors,1413447,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+ORLY,O'Reilly Automotive,898173,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+OXY,Occidental Petroleum,797468,1,0,wiki_sp500,2026-12-05
+OKTA,"Okta, Inc.",1660134,1,0,wiki_sp500,2026-12-05
+ODFL,Old Dominion,878927,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+OMC,Omnicom Group,29989,1,0,wiki_sp500,2026-12-05
+ON,ON Semiconductor,1097864,1,0,wiki_sp500,2026-12-05
+OKE,Oneok,1039684,1,0,wiki_sp500,2026-12-05
+ORCL,Oracle Corporation,1341439,1,0,wiki_sp500,2026-12-05
+OTIS,Otis Worldwide,1781335,1,0,wiki_sp500,2026-12-05
+PCAR,Paccar,75362,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PKG,Packaging Corporation of America,75677,1,0,wiki_sp500,2026-12-05
+PLTR,Palantir Technologies,1321655,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PANW,Palo Alto Networks,1327567,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PH,Parker Hannifin,76334,1,0,wiki_sp500,2026-12-05
+PAYX,Paychex,723531,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PYPL,PayPal,1633917,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PNR,Pentair,77360,1,0,wiki_sp500,2026-12-05
+PEP,PepsiCo,77476,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PFE,Pfizer,78003,1,0,wiki_sp500,2026-12-05
+PCG,PG&E Corporation,1004980,1,0,wiki_sp500,2026-12-05
+PM,Philip Morris International,1413329,1,0,wiki_sp500,2026-12-05
+PSX,Phillips 66,1534701,1,0,wiki_sp500,2026-12-05
+PNW,Pinnacle West Capital,764622,1,0,wiki_sp500,2026-12-05
+PNC,PNC Financial Services,713676,1,0,wiki_sp500,2026-12-05
+PPG,PPG Industries,79879,1,0,wiki_sp500,2026-12-05
+PPL,PPL Corporation,922224,1,0,wiki_sp500,2026-12-05
+PFG,Principal Financial Group,1126328,1,0,wiki_sp500,2026-12-05
+PG,Procter & Gamble,80424,1,0,wiki_sp500,2026-12-05
+PGR,Progressive Corporation,80661,1,0,wiki_sp500,2026-12-05
+PLD,Prologis,1045609,1,0,wiki_sp500,2026-12-05
+PRU,Prudential Financial,1137774,1,0,wiki_sp500,2026-12-05
+PTC,PTC Inc.,857005,1,0,wiki_sp500,2026-12-05
+PEG,Public Service Enterprise Group,788784,1,0,wiki_sp500,2026-12-05
+PSA,Public Storage,1393311,1,0,wiki_sp500,2026-12-05
+PHM,PulteGroup,822416,1,0,wiki_sp500,2026-12-05
+Q,Qnity Electronics,2058873,1,0,wiki_sp500,2026-12-05
+QCOM,Qualcomm,804328,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+PWR,Quanta Services,1050915,1,0,wiki_sp500,2026-12-05
+DGX,Quest Diagnostics,1022079,1,0,wiki_sp500,2026-12-05
+RL,Ralph Lauren Corporation,1037038,1,0,wiki_sp500,2026-12-05
+RJF,Raymond James Financial,720005,1,0,wiki_sp500,2026-12-05
+RDDT,Reddit,1713445,1,0,wiki_sp500,2026-12-05
+O,Realty Income,726728,1,0,wiki_sp500,2026-12-05
+REG,Regency Centers,910606,1,0,wiki_sp500,2026-12-05
+REGN,Regeneron Pharmaceuticals,872589,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+RF,Regions Financial Corporation,1281761,1,0,wiki_sp500,2026-12-05
+RSG,Republic Services,1060391,1,0,wiki_sp500,2026-12-05
+RMD,ResMed,943819,1,0,wiki_sp500,2026-12-05
+RVTY,Revvity,31791,1,0,wiki_sp500,2026-12-05
+HOOD,Robinhood Markets,1783879,1,0,wiki_sp500,2026-12-05
+ROK,Rockwell Automation,1024478,1,0,wiki_sp500,2026-12-05
+ROL,"Rollins, Inc.",84839,1,0,wiki_sp500,2026-12-05
+ROP,Roper Technologies,882835,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+ROST,Ross Stores,745732,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+RCL,Royal Caribbean Group,884887,1,0,wiki_sp500,2026-12-05
+RTX,RTX Corporation,101829,1,0,wiki_sp500,2026-12-05
+SPGI,S&P Global,64040,1,0,wiki_sp500,2026-12-05
+CRM,Salesforce,1108524,1,0,wiki_sp500,2026-12-05
+SNDK,Sandisk,2023554,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+SBAC,SBA Communications,1034054,1,0,wiki_sp500,2026-12-05
+SLB,Schlumberger,87347,1,0,wiki_sp500,2026-12-05
+STX,Seagate Technology,1137789,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+SRE,Sempra,1032208,1,0,wiki_sp500,2026-12-05
+NOW,ServiceNow,1373715,1,0,wiki_sp500,2026-12-05
+SHW,Sherwin-Williams,89800,1,0,wiki_sp500,2026-12-05
+SPG,Simon Property Group,1063761,1,0,wiki_sp500,2026-12-05
+SKYD,Skydance,2041610,1,0,wiki_sp500,2026-12-05
+SWKS,Skyworks Solutions,4127,1,0,wiki_sp500,2026-12-05
+SJM,J.M. Smucker Company (The),91419,1,0,wiki_sp500,2026-12-05
+SW,Smurfit Westrock,2005951,1,0,wiki_sp500,2026-12-05
+SNA,Snap-on,91440,1,0,wiki_sp500,2026-12-05
+SOLV,Solventum,1964738,1,0,wiki_sp500,2026-12-05
+SO,Southern Company,92122,1,0,wiki_sp500,2026-12-05
+LUV,Southwest Airlines,92380,1,0,wiki_sp500,2026-12-05
+SWK,Stanley Black & Decker,93556,1,0,wiki_sp500,2026-12-05
+SBUX,Starbucks,829224,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+STT,State Street Corporation,93751,1,0,wiki_sp500,2026-12-05
+STLD,Steel Dynamics,1022671,1,0,wiki_sp500,2026-12-05
+STE,Steris,1757898,1,0,wiki_sp500,2026-12-05
+SYK,Stryker Corporation,310764,1,0,wiki_sp500,2026-12-05
+SMCI,Supermicro,1375365,1,0,wiki_sp500,2026-12-05
+SYF,Synchrony Financial,1601712,1,0,wiki_sp500,2026-12-05
+SNPS,Synopsys,883241,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+SYY,Sysco,96021,1,0,wiki_sp500,2026-12-05
+TMUS,T-Mobile US,1283699,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+TROW,T. Rowe Price,1113169,1,0,wiki_sp500,2026-12-05
+TTWO,Take-Two Interactive,946581,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+TPR,"Tapestry, Inc.",1116132,1,0,wiki_sp500,2026-12-05
+TRGP,Targa Resources,1389170,1,0,wiki_sp500,2026-12-05
+TGT,Target Corporation,27419,1,0,wiki_sp500,2026-12-05
+TEL,TE Connectivity,1385157,1,0,wiki_sp500,2026-12-05
+TDY,Teledyne Technologies,1094285,1,0,wiki_sp500,2026-12-05
+TER,Teradyne,97210,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+TSLA,"Tesla, Inc.",1318605,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+TXN,Texas Instruments,97476,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+TPL,Texas Pacific Land Corporation,1811074,1,0,wiki_sp500,2026-12-05
+TXT,Textron,217346,1,0,wiki_sp500,2026-12-05
+TMO,Thermo Fisher Scientific,97745,1,0,wiki_sp500,2026-12-05
+TJX,TJX Companies,109198,1,0,wiki_sp500,2026-12-05
+TKO,TKO Group Holdings,1973266,1,0,wiki_sp500,2026-12-05
+TSCO,Tractor Supply,916365,1,0,wiki_sp500,2026-12-05
+TT,Trane Technologies,1466258,1,0,wiki_sp500,2026-12-05
+TDG,TransDigm Group,1260221,1,0,wiki_sp500,2026-12-05
+TRV,Travelers Companies (The),86312,1,0,wiki_sp500,2026-12-05
+TRMB,Trimble Inc.,864749,1,0,wiki_sp500,2026-12-05
+TFC,Truist Financial,92230,1,0,wiki_sp500,2026-12-05
+TWLO,Twilio,1447669,1,0,wiki_sp500,2026-12-05
+TYL,Tyler Technologies,860731,1,0,wiki_sp500,2026-12-05
+TSN,Tyson Foods,100493,1,0,wiki_sp500,2026-12-05
+USB,U.S. Bancorp,36104,1,0,wiki_sp500,2026-12-05
+UBER,Uber,1543151,1,0,wiki_sp500,2026-12-05
+UDR,"UDR, Inc.",74208,1,0,wiki_sp500,2026-12-05
+ULTA,Ulta Beauty,1403568,1,0,wiki_sp500,2026-12-05
+UNP,Union Pacific Corporation,100885,1,0,wiki_sp500,2026-12-05
+UAL,United Airlines Holdings,100517,1,0,wiki_sp500,2026-12-05
+UPS,United Parcel Service,1090727,1,0,wiki_sp500,2026-12-05
+URI,United Rentals,1067701,1,0,wiki_sp500,2026-12-05
+UNH,UnitedHealth Group,731766,1,0,wiki_sp500,2026-12-05
+UHS,Universal Health Services,352915,1,0,wiki_sp500,2026-12-05
+VLO,Valero Energy,1035002,1,0,wiki_sp500,2026-12-05
+VEEV,Veeva Systems,1393052,1,0,wiki_sp500,2026-12-05
+VTR,Ventas,740260,1,0,wiki_sp500,2026-12-05
+VLTO,Veralto,1967680,1,0,wiki_sp500,2026-12-05
+VRSN,Verisign,1014473,1,0,wiki_sp500,2026-12-05
+VRSK,Verisk Analytics,1442145,1,0,wiki_sp500,2026-12-05
+VZ,Verizon,732712,1,0,wiki_sp500,2026-12-05
+VRTX,Vertex Pharmaceuticals,875320,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+VRT,Vertiv,1674101,1,0,wiki_sp500,2026-12-05
+VTRS,Viatris,1792044,1,0,wiki_sp500,2026-12-05
+VICI,Vici Properties,1705696,1,0,wiki_sp500,2026-12-05
+V,Visa Inc.,1403161,1,0,wiki_sp500,2026-12-05
+VST,Vistra Corp.,1692819,1,0,wiki_sp500,2026-12-05
+VMRK,Vivmark Residential,906107,1,0,wiki_sp500,2026-12-05
+VMC,Vulcan Materials Company,1396009,1,0,wiki_sp500,2026-12-05
+VYLR,Vylor,2128626,1,0,wiki_sp500,2026-12-05
+WRB,W. R. Berkley Corporation,11544,1,0,wiki_sp500,2026-12-05
+GWW,W. W. Grainger,277135,1,0,wiki_sp500,2026-12-05
+WAB,Wabtec,943452,1,0,wiki_sp500,2026-12-05
+WMT,Walmart,104169,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+DIS,Walt Disney Company (The),1744489,1,0,wiki_sp500,2026-12-05
+WM,Waste Management,823768,1,0,wiki_sp500,2026-12-05
+WAT,Waters Corporation,1000697,1,0,wiki_sp500,2026-12-05
+WEC,WEC Energy Group,783325,1,0,wiki_sp500,2026-12-05
+WFC,Wells Fargo,72971,1,0,wiki_sp500,2026-12-05
+WELL,Welltower,766704,1,0,wiki_sp500,2026-12-05
+WST,West Pharmaceutical Services,105770,1,0,wiki_sp500,2026-12-05
+WDC,Western Digital,106040,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+WY,Weyerhaeuser,106535,1,0,wiki_sp500,2026-12-05
+WSM,"Williams-Sonoma, Inc.",719955,1,0,wiki_sp500,2026-12-05
+WMB,Williams Companies,107263,1,0,wiki_sp500,2026-12-05
+WTW,Willis Towers Watson,1140536,1,0,wiki_sp500,2026-12-05
+WDAY,"Workday, Inc.",1327811,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+WYNN,Wynn Resorts,1174922,1,0,wiki_sp500,2026-12-05
+XEL,Xcel Energy,72903,1,1,wiki_sp500+wiki_ndx+nasdaq_api_ndx,2026-12-05
+XYL,Xylem Inc.,1524472,1,0,wiki_sp500,2026-12-05
+YUM,Yum! Brands,1041061,1,0,wiki_sp500,2026-12-05
+ZBRA,Zebra Technologies,877212,1,0,wiki_sp500,2026-12-05
+ZBH,Zimmer Biomet,1136869,1,0,wiki_sp500,2026-12-05
+ZTS,Zoetis,1555280,1,0,wiki_sp500,2026-12-05
+ALNY,Alnylam Pharmaceuticals,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+ARM,Arm Holdings,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+ASML,ASML Holding,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+ALAB,Astera Labs,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+CCEP,Coca-Cola Europacific Partners,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+CRWV,CoreWeave,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+FER,Ferrovial,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+MELI,Mercado Libre,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+MSTR,MicroStrategy,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+NBIS,Nebius Group,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+PDD,PDD Holdings,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+RKLB,Rocket Lab,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+SHOP,Shopify,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+SPCX,SpaceX,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05
+TRI,Thomson Reuters,,0,1,wiki_ndx+nasdaq_api_ndx,2026-12-05

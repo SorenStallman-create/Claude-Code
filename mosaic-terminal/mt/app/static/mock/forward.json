@@ -1,0 +1,8 @@
+{"n_logged": 96, "n_issued": 96, "n_matured": 48, "n_scored": 48, "n_pending": 48, "min_n": 30, "min_show": 10, "too_early": false, "label": "n = 48",
+ "symbols": ["QLD", "QQQ", "SPY"], "issued_by_symbol": {"QLD": 32, "QQQ": 32, "SPY": 32}, "first_as_of": "2026-12-03", "last_as_of": "2027-01-29", "first_scorable": "2027-01-04", "distinct_origins": 96,
+ "hit90": {"k": 41, "n": 48, "pct": 85.4, "ci95": [72.8, 92.8]}, "hit50": {"k": 23, "n": 48, "pct": 47.9, "ci95": [34.5, 61.6]},
+ "hit90_word": {"word": "calibrated", "sign": "="}, "hit50_word": {"word": "calibrated", "sign": "="},
+ "brier": {"model": 0.251, "coin": 0.25, "base_rate": 0.252, "skill_vs_coin_pct": -0.4}, "pinball_skill_pct": 0.8, "pinball_mean": 0.00412, "up_share_pct": 56.3,
+ "by_symbol": [{"symbol": "QLD", "n": 16, "hit90_pct": 81.3, "hit50_pct": 43.8, "hit90_ci95": [57.0, 93.4], "hit50_ci95": [23.1, 66.8]}, {"symbol": "QQQ", "n": 16, "hit90_pct": 87.5, "hit50_pct": 50.0, "hit90_ci95": [64.0, 96.5], "hit50_ci95": [28.0, 72.0]}, {"symbol": "SPY", "n": 16, "hit90_pct": 87.5, "hit50_pct": 50.0, "hit90_ci95": [64.0, 96.5], "hit50_ci95": [28.0, 72.0]}],
+ "by_week": [{"week": "2026-12-07", "n": 12, "hit90_pct": 83.3, "hit50_pct": 41.7}, {"week": "2026-12-14", "n": 12, "hit90_pct": 91.7, "hit50_pct": 50.0}, {"week": "2026-12-21", "n": 12, "hit90_pct": 83.3, "hit50_pct": 58.3}, {"week": "2026-12-28", "n": 12, "hit90_pct": 83.3, "hit50_pct": 41.7}],
+ "pending": [], "warnings": ["mock data, illustrative only"], "source": "mock forecast ledger", "as_of": "2027-01-29"}

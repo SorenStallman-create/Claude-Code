@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mosaic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/geist-latin-wght-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/geist-mono-latin-wght-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-wdth-normal.woff2">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <nav class="rail" aria-label="Views">
+    <div class="wordmark">MOSAIC</div>
+    <ul id="nav">
+      <li><a href="#overview" data-view="overview"><kbd>1</kbd>Overview</a></li>
+      <li><a href="#chart" data-view="chart"><kbd>2</kbd>Chart</a></li>
+      <li><a href="#forecast" data-view="forecast"><kbd>3</kbd>Forecast</a></li>
+      <li><a href="#lab" data-view="lab"><kbd>4</kbd>Lab</a></li>
+      <li><a href="#risk" data-view="risk"><kbd>5</kbd>Risk</a></li>
+      <li><a href="#about" data-view="about"><kbd>6</kbd>About</a></li>
+      <li><a href="#scorecard" data-view="scorecard"><kbd>7</kbd>Scorecard</a></li>
+      <li><a href="#journal" data-view="journal"><kbd>8</kbd>Journal</a></li>
+    </ul>
+    <button id="sbtn" class="kbtn sbtn" type="button" aria-pressed="true" aria-label="Sound"><span>Sound</span></button>
+    <button id="kbtn" class="kbtn" type="button" aria-label="Jump to"><span>Jump</span><kbd id="kmod">Ctrl K</kbd></button>
+  </nav>
+  <main>
+    <header class="vhead"><h1 id="vtitle"></h1><div id="vtools" class="tools"></div></header>
+    <div id="tape" class="tape" aria-label="Watchlist quotes" hidden></div>
+    <div id="view" tabindex="-1"></div>
+  </main>
+  <footer id="status" class="status"></footer>
+</div>
+<div id="layer"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

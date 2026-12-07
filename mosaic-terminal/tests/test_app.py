@@ -1,0 +1,487 @@
+"""App backend tests: offline (synthetic series, no network)."""
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import numpy as np
+import pytest
+
+from mt import predict as P
+from mt.app import lab, server
+
+
+def _dates(n):
+    d = np.arange(np.datetime64("2004-01-01"), np.datetime64("2004-01-01") + np.timedelta64(int(n * 1.5), "D"))
+    return d[np.array([x.astype(object).weekday() < 5 for x in d])][:n]
+
+
+def _series(n=2200, seed=5, mu=0.0004):
+    r = np.random.default_rng(seed).normal(mu, 0.011, n)
+    return P.make_series(_dates(n), 100 * np.cumprod(1 + r), symbol="SYN")
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("MT_DATA", str(tmp_path / "data"))
+    monkeypatch.setenv("MT_CONFIG", str(tmp_path / "cfg"))
+    monkeypatch.setenv("MT_CACHE", str(tmp_path / "cache"))
+    d = _series()
+    monkeypatch.setattr(lab, "load_data", lambda sym, cash: (d, np.full(len(d["adj"]), 0.02 / 252) if cash == "tbill" else None))
+    server._cache.clear()
+    return d
+
+
+@pytest.fixture
+def srv():
+    s = server.make_server(0)
+    port = s.server_address[1]
+    t = threading.Thread(target=s.serve_forever, daemon=True)
+    t.start()
+    yield port
+    s.shutdown()
+    s.server_close()
+
+
+def call(port, path, method="GET", body=None, headers=None, host=None):
+    h = {"Host": host or f"127.0.0.1:{port}"}
+    h.update(headers or {})
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, headers=h,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.headers, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def jget(port, path):
+    st, _, b = call(port, path)
+    return st, json.loads(b)
+
+
+# ---------------------------------------------------------------- engine
+def test_buyhold_matches_benchmark():
+    r = lab.run("buyhold", "SYN", start=2004, record=False)
+    assert r["verdict"] == "BASELINE"
+    assert abs(r["stats"]["full"]["cagr_pct"] - r["stats"]["full"]["bench_cagr_pct"]) < 1e-6
+    assert r["series"]["equity"][0] == 1.0 and len(r["series"]["dates"]) == len(r["series"]["equity"])
+    assert r["leak_check"]["ok"]
+
+
+def test_stats_match_predict_engine(isolated):
+    d = isolated
+    c = np.full(len(d["adj"]), 0.02 / 252)
+    ref = P.run_backtest(d, "trend200", 2004, 5.0, c)
+    r = lab.run("trend200", "SYN", start=2004, cost_bps=5.0, cash="tbill", record=False)
+    for k in ("develop", "unseen", "full"):
+        assert r["stats"][k]["cagr_pct"] == pytest.approx(ref[k]["strategy"]["cagr_pct"], abs=1e-3)
+        assert r["stats"][k]["excess_vs_matched_pt"] == pytest.approx(ref[k]["excess_vs_matched_pt"], abs=1e-3)
+    assert r["p_value"] == pytest.approx(ref["p_value"])
+
+
+def test_leak_detected_and_forces_fail(tmp_path):
+    code = ("import numpy as np\nNAME='Peeker'\nSYMBOL='SYN'\ndef signal(d):\n"
+            "    a=d['adj']; out=np.full(len(a),np.nan); out[:-1]=(a[1:]>a[:-1]).astype(float); out[-1]=1.0; return out\n")
+    lab.add_plugin_code("Peeker", code)
+    r = lab.run("peeker", "SYN", start=2004, record=False)
+    assert not r["leak_check"]["ok"] and r["leak_check"]["mismatches"]
+    assert r["verdict"] == "FAIL" and "LEAK" in r["verdict_reason"]
+
+
+def test_margin_costs_reduce_return():
+    code = "import numpy as np\ndef signal(d):\n    return np.full(len(d['adj']),1.5)\n"
+    lab.add_plugin_code("Lev15", code)
+    cheap = lab.run("lev15", "SYN", start=2004, margin_rate=0.0, record=False)
+    dear = lab.run("lev15", "SYN", start=2004, margin_rate=0.113, record=False)
+    assert dear["stats"]["full"]["cagr_pct"] < cheap["stats"]["full"]["cagr_pct"]
+    assert max(dear["series"]["exposure"]) == 1.5
+
+
+def test_exposure_clipped():
+    lab.add_plugin_code("Big", "import numpy as np\ndef signal(d):\n    return np.full(len(d['adj']),3.0)\n")
+    r = lab.run("big", "SYN", start=2004, record=False)
+    assert max(r["series"]["exposure"]) == 1.5 and any("clipped" in w for w in r["warnings"])
+
+
+def test_after_tax_below_pretax_and_taxes_paid():
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    at = r["after_tax"]
+    assert at["tax_paid_pct_of_final"] > 0
+    assert at["cagr_pct"] < r["stats"]["full"]["cagr_pct"]
+    assert r["series"]["equity_after_tax"][-1] < r["series"]["equity"][-1]
+    assert lab.run("trend200", "SYN", start=2004, tax=False, record=False)["after_tax"] is None
+
+
+def test_trials_recorded_once():
+    lab.run("trend200", "SYN", start=2004)
+    n1 = P.count_trials()
+    lab.run("trend200", "SYN", start=2004)
+    assert P.count_trials() == n1 >= 1
+    lab.run("rsi2", "SYN", start=2004)
+    assert P.count_trials() == n1 + 1
+
+
+def test_too_short_is_error(monkeypatch):
+    d = _series(400)
+    monkeypatch.setattr(lab, "load_data", lambda s, c: (d, None))
+    with pytest.raises(Exception):
+        lab.run("buyhold", "SYN", start=2004, cash="zero")
+
+
+# ---------------------------------------------------------------- plugins
+def test_plugin_validation_rejects_bad_code():
+    for code in ("def signal(d:\n", "x=1\n", "def signal(d):\n    raise ValueError('boom')\n",
+                 "def signal(d):\n    return [1,2]\n", "import os\nraise SystemExit(3)\n"):
+        with pytest.raises(Exception) as ei:
+            lab.add_plugin_code("bad", code)
+        assert type(ei.value).__name__ == "MTError"
+    assert not (lab.models_dir() / "bad.py").exists()
+
+
+def test_models_list_has_builtins_and_example():
+    ids = {m["id"]: m for m in lab.list_models()}
+    assert {"buyhold", "s1", "trend200", "mom12_1", "rsi2", "example_trend_vol"} <= set(ids)
+    assert ids["example_trend_vol"]["kind"] == "plugin" and ids["s1"]["file"] is None
+    assert "def sig_s1" in lab.model_code("s1")
+
+
+def test_example_plugin_runs():
+    r = lab.run("example_trend_vol", "SYN", start=2004, record=False)
+    assert r["leak_check"]["ok"] and r["verdict"] in ("PASS", "FAIL")
+
+
+# ---------------------------------------------------------------- server
+def test_health_and_envelope(srv):
+    st, j = jget(srv, "/api/health")
+    assert st == 200 and j["ok"] and "models_dir" in j["data"] and set(j) >= {"data", "warnings", "source", "as_of"}
+
+
+def test_backtest_endpoint(srv):
+    st, j = jget(srv, "/api/backtest?model=trend200&sym=SYN&start=2004&cash=tbill")
+    assert st == 200 and j["ok"], j
+    d = j["data"]
+    assert d["verdict"] in ("PASS", "FAIL") and len(d["series"]["dates"]) <= 1500
+    assert set(d["stats"]) == {"develop", "unseen", "full"}
+
+
+def test_app_errors_are_json_200(srv):
+    st, j = jget(srv, "/api/backtest?model=nope")
+    assert st == 200 and j["ok"] is False and "unknown model" in j["error"]
+    st, j = jget(srv, "/api/backtest?model=s1&start=abc")
+    assert st == 200 and j["ok"] is False
+
+
+def test_bad_host_rejected(srv):
+    st, _, _ = call(srv, "/api/health", host="evil.example:80")
+    assert st == 403
+
+
+def test_post_security_and_roundtrip(srv):
+    code = "import numpy as np\nNAME='Always in'\ndef signal(d):\n    return np.ones(len(d['adj']))\n"
+    body = {"name": "Always in", "code": code}
+    st, _, b = call(srv, "/api/models", "POST", body)
+    assert st == 403 and not json.loads(b)["ok"]
+    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": "http://evil.example"})
+    assert st == 403
+    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": f"http://127.0.0.1:{srv}"})
+    j = json.loads(b)
+    assert st == 200 and j["ok"] and j["data"]["id"] == "always_in" and j["data"]["kind"] == "plugin"
+    st, j = jget(srv, "/api/models")
+    assert "always_in" in [m["id"] for m in j["data"]]
+    st, j = jget(srv, "/api/models/always_in/code")
+    assert "np.ones" in j["data"]["code"]
+    st, _, b = call(srv, "/api/models", "POST", {"name": "x", "code": "def signal(d:"}, {"X-Mosaic": "1"})
+    assert st == 200 and json.loads(b)["ok"] is False
+
+
+def test_static_serving(srv, monkeypatch, tmp_path):
+    st_dir = tmp_path / "static"
+    (st_dir / "fonts").mkdir(parents=True)
+    (st_dir / "index.html").write_text("<html>hi</html>")
+    (st_dir / "app.js").write_text("export {}")
+    (st_dir / "app.css").write_text("a{}")
+    (st_dir / "fonts" / "f.woff2").write_bytes(b"wOF2")
+    (st_dir / "logo.svg").write_text("<svg/>")
+    monkeypatch.setattr(server, "STATIC", st_dir)
+    st, h, b = call(srv, "/")
+    assert st == 200 and b"hi" in b and h["Content-Type"].startswith("text/html") and "no-store" in h["Cache-Control"]
+    for path, ct in (("/app.js", "javascript"), ("/app.css", "text/css"), ("/fonts/f.woff2", "font/woff2"), ("/logo.svg", "image/svg+xml")):
+        st, h, _ = call(srv, path)
+        assert st == 200 and ct in h["Content-Type"], path
+    st, _, _ = call(srv, "/../../etc/passwd")
+    assert st in (403, 404)
+    st, _, _ = call(srv, "/%2e%2e/%2e%2e/etc/passwd")
+    assert st == 404
+
+
+def test_cli_registered():
+    from mt import cli
+    ap, failed = cli.build()
+    assert "app" not in failed
+    a = ap.parse_args(["model", "list", "--json"])
+    assert a.action == "list"
+    assert ap.parse_args(["app", "--no-open", "--port", "9"]).port == 9
+
+
+def test_s1_blend_uses_real_and_synthetic_qld(isolated):
+    d = isolated
+    n = len(d["adj"])
+    k = 800   # QLD "starts" at bar k
+    r = np.r_[0.0, d["adj"][1:] / d["adj"][:-1] - 1.0]
+    rq = 2 * r + 0.0003
+    qa = 50 * np.cumprod(1 + rq[k:])
+    qld = P.make_series(d["dates"][k:], qa, symbol="QLD")
+    res = lab.run("s1", sym="QQQ", start=2005, qld=qld, record=False)
+    assert res["model"]["name"] == "S1 (80% QQQ + 20% QLD)"
+    assert any("SYNTHETIC QLD" in w for w in res["warnings"])
+    assert any("rebalanced daily" in w for w in res["warnings"])
+    assert res["leak_check"]["ok"] and res["after_tax"] is not None
+    # IN-sleeve return: synthetic before QLD's first bar, real after
+    c = np.full(n, 0.02 / 252)
+    ri, synth, first = lab.s1_in_return(d, c, qld)
+    assert synth[:k].sum() == k - 1 and not synth[k + 1:].any() and first == str(d["dates"][k])
+    assert ri[5] == pytest.approx(0.8 * r[5] + 0.2 * (2 * r[5] - c[5] - 0.0095 / 252))
+    assert ri[k + 10] == pytest.approx(0.8 * r[k + 10] + 0.2 * rq[k + 10])
+    # QQQ-only rule is the old model and differs from the blend
+    q = lab.run("s1_qqq", sym="QQQ", start=2005, record=False)
+    assert q["model"]["name"] == "S1 rule, QQQ only" and q["stats"]["full"]["cagr_pct"] != res["stats"]["full"]["cagr_pct"]
+    assert res["stats"]["full"]["bench_cagr_pct"] == pytest.approx(q["stats"]["full"]["bench_cagr_pct"])
+    ids = {m["id"] for m in lab.list_models()}
+    assert {"s1", "s1_qqq"} <= ids
+
+
+def test_s1_only_for_qqq(isolated):
+    with pytest.raises(lab.MTError):
+        lab.run("s1", sym="SPY", record=False)
+
+
+# ---------------------------------------------------------------- verdict tiers and robustness
+def test_min_decisions_constant_shared():
+    assert lab.MIN_UNSEEN_DECISIONS == P.MIN_UNSEEN_DECISIONS == 8
+
+
+def test_inconclusive_when_too_few_decisions(isolated):
+    # one OUT stretch inside the unseen period (bars >= 60% of window) = 2 position changes, no losing edge forced
+    lab.add_plugin_code("few", "import numpy as np\nNAME='Few'\nSYMBOL='SYN'\n"
+                        "def signal(d):\n    n=len(d['adj']); e=np.ones(n); e[:260]=np.nan; e[1700:1703]=0.0\n    return e\n")
+    r = lab.run("few", "SYN", start=2004, record=False)
+    assert r["power"] == {"unseen_decisions": 2, "min_needed": 8}
+    assert r["verdict"] == "INCONCLUSIVE", r["verdict_reason"]
+    assert r["verdict_reason"].startswith("too few trades to judge: 2 position changes in unseen period (need 8)")
+
+
+def test_fail_when_few_decisions_but_loses(isolated, monkeypatch):
+    lab.add_plugin_code("few", "import numpy as np\nNAME='Few'\nSYMBOL='SYN'\n"
+                        "def signal(d):\n    n=len(d['adj']); e=np.ones(n); e[:260]=np.nan; e[1700:1760]=0.0\n    return e\n")
+    r = lab.run("few", "SYN", start=2004, record=False)
+    ex = r["stats"]["unseen"]["excess_vs_matched_pt"]
+    assert r["power"]["unseen_decisions"] < 8 and ex < 0
+    monkeypatch.setattr(lab, "INCONCLUSIVE_LOSS_PT", -ex / 2)       # lost by more than the allowed margin -> FAIL, not INCONCLUSIVE
+    assert lab.run("few", "SYN", start=2004, record=False)["verdict"] == "FAIL"
+    monkeypatch.setattr(lab, "INCONCLUSIVE_LOSS_PT", -ex * 2)       # within the margin -> INCONCLUSIVE
+    assert lab.run("few", "SYN", start=2004, record=False)["verdict"] == "INCONCLUSIVE"
+
+
+def test_enough_decisions_never_inconclusive(isolated):
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    assert r["power"]["unseen_decisions"] >= 8 and r["verdict"] in ("PASS", "FAIL")
+
+
+def test_buyhold_stays_baseline(isolated):
+    assert lab.run("buyhold", "SYN", start=2004, record=False)["verdict"] == "BASELINE"
+
+
+def test_robust_deterministic_and_shaped(isolated):
+    from mt.app import robust
+    a = robust.run("trend200", "SYN", start=2004, paths=40, data=(isolated, np.full(len(isolated["adj"]), 0.02 / 252)))
+    b = robust.run("trend200", "SYN", start=2004, paths=40, data=(isolated, np.full(len(isolated["adj"]), 0.02 / 252)))
+    assert a == b
+    assert a["label"].startswith("Robustness (synthetic reshuffles of real history, not a forecast)")
+    assert set(a["synthetic"]) == {"20", "60"} and a["seed"] == 20261206
+    s = a["synthetic"]["20"]
+    assert s["model_cagr"]["p5"] <= s["model_cagr"]["p50"] <= s["model_cagr"]["p95"]
+    assert 0 <= s["p_beat"] <= 1 and sum(s["gap_hist"]["counts"]) == 40
+    assert s["decisions_median"] > 0            # signal re-run on every path: a trend rule must switch on synthetic data
+    assert isinstance(a["rule"]["robust"], bool)
+
+
+def test_robust_seed_changes_paths_and_cap(isolated):
+    from mt.app import robust
+    dat = (isolated, np.zeros(len(isolated["adj"])))
+    a = robust.run("trend200", "SYN", start=2004, paths=20, data=dat)
+    c = robust.run("trend200", "SYN", start=2004, paths=20, data=dat, seed=1)
+    assert a["synthetic"]["20"]["model_cagr"] != c["synthetic"]["20"]["model_cagr"]
+    with pytest.raises(lab.MTError):
+        robust.run("trend200", "SYN", start=2004, paths=robust.MAX_PATHS + 1, data=dat)
+
+
+def test_robust_endpoint_and_cache(srv):
+    st, j = jget(srv, "/api/robust?model=trend200&sym=SYN&start=2004&paths=20")
+    assert st == 200 and j["ok"], j
+    assert j["data"]["paths"] == 20 and "rule" in j["data"]
+    st, j2 = jget(srv, "/api/robust?model=trend200&sym=SYN&start=2004&paths=20")
+    assert j2["data"] == j["data"]
+    st, j3 = jget(srv, "/api/robust")
+    assert j3["ok"] is False
+
+
+# ---------------------------------------------------------------- native window (pywebview fully mocked; no GUI)
+def test_native_dry_run_reports_backend(monkeypatch, capsys):
+    from mt.app import native
+    monkeypatch.setattr(native, "backend", lambda: ("cocoa", "system WKWebView"))
+    server.serve(dry_run=True)
+    assert "pywebview/cocoa" in capsys.readouterr().out
+
+
+def test_native_dry_run_reports_fallback(monkeypatch, capsys):
+    from mt.app import native
+
+    def boom():
+        raise native.NativeUnavailable("no toolkit")
+    monkeypatch.setattr(native, "backend", boom)
+    server.serve(dry_run=True)
+    out = capsys.readouterr().out
+    assert "no toolkit" in out and "fall back" in out
+
+
+def test_serve_uses_native_window_and_quits_with_it(monkeypatch):
+    from mt.app import native
+    seen = {}
+    monkeypatch.setattr(native, "open_window", lambda url, storage_path=None: seen.setdefault("url", url))
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("browser", url))
+    server.serve(port=0)
+    assert seen["url"].startswith("http://127.0.0.1:") and "browser" not in seen
+
+
+def test_serve_falls_back_to_browser_with_one_line_reason(monkeypatch, capsys):
+    from mt.app import native
+
+    def boom(url, storage_path=None):
+        raise native.NativeUnavailable("pywebview is not usable")
+    monkeypatch.setattr(native, "open_window", boom)
+    seen = {}
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("browser", url))
+
+    class T:   # the serve thread is "dead" at once so the fallback loop ends
+        def __init__(self, *a, **k): pass
+        def start(self): pass
+        def is_alive(self): return False
+    monkeypatch.setattr(server.threading, "Thread", T)
+    server.serve(port=0)
+    assert "browser" in seen and "Native window unavailable: pywebview is not usable" in capsys.readouterr().out
+
+
+def test_serve_browser_flag_skips_native(monkeypatch):
+    from mt.app import native
+    monkeypatch.setattr(native, "open_window", lambda *a, **k: pytest.fail("native used"))
+    seen = {}
+    monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("b", url))
+
+    class T:
+        def __init__(self, *a, **k): pass
+        def start(self): pass
+        def is_alive(self): return False
+    monkeypatch.setattr(server.threading, "Thread", T)
+    server.serve(port=0, browser=True)
+    assert "b" in seen
+
+
+def test_native_open_window_wraps_failures(monkeypatch):
+    import sys
+    import types
+    from mt.app import native
+    wv = types.ModuleType("webview")
+    wv.create_window = lambda *a, **k: types.SimpleNamespace(events=types.SimpleNamespace(shown=[]))
+
+    def start(*a, **k):
+        raise RuntimeError("no gui")
+    wv.start = start
+    monkeypatch.setitem(sys.modules, "webview", wv)
+    monkeypatch.setattr(native, "backend", lambda: ("gtk", "x"))
+    with pytest.raises(native.NativeUnavailable, match="no gui"):
+        native.open_window("http://127.0.0.1:1/")
+
+
+def test_icons_present():
+    from mt.app import native
+    for n in ("icon.svg", "icon-1024.png", "icon.icns", "icon.ico"):
+        assert (native.ICON_DIR / n).stat().st_size > 500
+
+
+def test_spy_qqq_benchmarks_present():
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    for per in ("develop", "unseen", "full"):
+        s = r["stats"][per]
+        for k in ("spy_cagr_pct", "spy_max_dd_pct", "excess_vs_spy_pt", "qqq_cagr_pct", "qqq_max_dd_pct", "excess_vs_qqq_pt"):
+            assert isinstance(s[k], float)
+        assert abs(s["excess_vs_spy_pt"] - (s["cagr_pct"] - s["spy_cagr_pct"])) < 1e-9
+    assert r["after_tax"]["spy_cagr_pct"] < r["stats"]["full"]["spy_cagr_pct"]
+    assert r["after_tax"]["qqq_cagr_pct"] is not None
+    assert len(r["series"]["spy"]) == len(r["series"]["equity"]) and r["series"]["spy"][0] == 1.0
+
+
+def test_spy_failure_is_a_warning(monkeypatch):
+    d = _series()
+    def ld(sym, cash):
+        if sym == "SPY":
+            raise lab.MTError("offline")
+        return d, None
+    monkeypatch.setattr(lab, "load_data", ld)
+    r = lab.run("trend200", "SYN", start=2004, cash="zero", record=False)
+    assert r["series"]["spy"] is None and any("SPY benchmark unavailable" in w for w in r["warnings"])
+    assert "spy_cagr_pct" not in r["stats"]["unseen"] and r["stats"]["unseen"]["qqq_cagr_pct"] is not None
+
+
+# ---------------------------------------------------------------- forecast record (forward ledger)
+def test_forward_empty_ledger(srv):
+    st, j = jget(srv, "/api/forward")
+    d = j["data"]
+    assert st == 200 and d["n_issued"] == 0 and d["n_scored"] == 0 and d["first_scorable"] is None
+    assert d["by_week"] == [] and d["by_symbol"] == [] and d["min_show"] == 10
+
+
+def test_forward_scored_hit_rates(isolated, srv):
+    d = isolated
+    ents = []
+    for i in range(20):  # 20 issue dates, h=5, all scorable
+        y = float(np.log(d["close"][i + 5] / d["close"][i]))
+        wide = i < 18  # 18 of 20 inside both bands: 90% band hits 18/20
+        lo, hi = (y - 0.01, y + 0.01) if wide else (y + 0.01, y + 0.02)
+        q = {"p05": lo, "p25": lo if i < 10 else y + 0.005, "p50": y, "p75": hi, "p95": hi}
+        ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][i]), "price": float(d["close"][i]), "q_logret": q,
+                     "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
+    ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][-1]), "price": 1.0, "q_logret": q, "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
+    P.ledger_path().parent.mkdir(parents=True, exist_ok=True)
+    P.ledger_path().write_text("\n".join(json.dumps(e) for e in ents) + "\n")
+    monkey = server.P.load_series
+    server.P.load_series = lambda s: d
+    try:
+        st, j = jget(srv, "/api/forward")
+    finally:
+        server.P.load_series = monkey
+    r = j["data"]
+    assert r["n_issued"] == 21 and r["n_scored"] == 20
+    assert r["hit90"]["k"] == 18 and r["hit90"]["pct"] == 90.0 and r["hit90_word"]["word"] == "calibrated"
+    assert r["by_symbol"][0]["symbol"] == "SYN" and r["by_symbol"][0]["n"] == 20
+    assert sum(w["n"] for w in r["by_week"]) == 20
+    assert r["first_scorable"] == str(np.busday_offset(str(d["dates"][0]), 5))
+
+
+def test_cached_serves_last_good_with_warning_when_fn_raises():
+    from mt.core import MTError
+    key = ("quote", ("ZZZ",))
+    server._cache.pop(key, None)
+    assert server.cached(key, lambda: [{"symbol": "ZZZ", "price": 1.5}], 0) == [{"symbol": "ZZZ", "price": 1.5}]
+
+    def boom():
+        raise MTError("Yahoo down")
+    got = server.cached(key, boom, 0)
+    assert got[0]["price"] == 1.5 and got[0]["stale"] and "stale: Yahoo unreachable, data saved" in got[0]["stale_warning"]
+    assert server.envelope(got)["stale"] is True
+    k2 = ("s1",)
+    server.cached(k2, lambda: {"v": 1, "warnings": []}, 0)
+    d = server.cached(k2, boom, 0)
+    assert d["v"] == 1 and d["warnings"][0].startswith("stale: Yahoo unreachable, data saved")
+    with pytest.raises(MTError):
+        server.cached(("bars", "NEVER", "1y"), boom, 0)

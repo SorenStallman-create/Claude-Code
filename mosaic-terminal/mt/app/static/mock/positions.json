@@ -1,0 +1,126 @@
+{
+  "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min for some venues); S1 via mt.mosaic (QQQ plain close); drawdown on adjusted daily closes",
+  "as_of": "2026-12-04 21:00 UTC",
+  "retrieved_utc": "2026-12-06T16:45:00Z",
+  "warnings": [
+    "holdings: built-in S1 default entry (6 QQQ + 10 QLD, 2026-11-02 open), not a file"
+  ],
+  "holdings": {
+    "origin": "s1-default",
+    "entry_date": "2026-11-02",
+    "message": null
+  },
+  "positions": [
+    {
+      "symbol": "QQQ",
+      "shares": 6,
+      "cost": 4171.92,
+      "last": 654.41,
+      "value": 3926.46,
+      "pnl": -245.46,
+      "pnl_pct": -5.88,
+      "day_chg": -106.5,
+      "day_chg_pct": -2.64,
+      "weight_pct": 84.43,
+      "market_state": "closed",
+      "age_min": 2625.0
+    },
+    {
+      "symbol": "QLD",
+      "shares": 10,
+      "cost": 837.0,
+      "last": 72.42,
+      "value": 724.2,
+      "pnl": -112.8,
+      "pnl_pct": -13.48,
+      "day_chg": -40.3,
+      "day_chg_pct": -5.27,
+      "weight_pct": 15.57,
+      "market_state": "closed",
+      "age_min": 2625.0
+    }
+  ],
+  "totals": {
+    "value": 4650.66,
+    "cost": 5008.92,
+    "cash": 0.0,
+    "pnl": -358.26,
+    "pnl_pct": -7.15,
+    "day_chg": -146.8,
+    "day_chg_pct": -3.06
+  },
+  "s1": {
+    "state": "IN",
+    "state_as_of": "2026-11-30",
+    "provisional": true,
+    "qqq_last": 654.41,
+    "exit_line": 591.82,
+    "exit_dist_pct": 10.58,
+    "exit_dist_usd": 62.59,
+    "exit_dist_pos_usd": -514.07,
+    "reentry_line": 686.72,
+    "reentry_dist_pct": -4.7,
+    "next_check": "2026-12-31",
+    "next_check_weekday": "Thu",
+    "fill_date": "2027-01-04",
+    "same": true,
+    "bar_state": "final",
+    "rule": "month-end close",
+    "live": {
+      "price": 654.41,
+      "as_of": "2026-12-04 21:00 UTC",
+      "above_pct": 10.58,
+      "fall_pct": -9.56,
+      "usd_per_share": 62.59
+    },
+    "close": {
+      "price": 654.41,
+      "as_of": "2026-12-04",
+      "above_pct": 10.58,
+      "fall_pct": -9.56,
+      "usd_per_share": 62.59
+    }
+  },
+  "drawdown": {
+    "since_entry": {
+      "start": "2026-11-02",
+      "QQQ": {
+        "ret_pct": -5.88,
+        "dd_pct": -5.88,
+        "max_dd_pct": -12.49
+      },
+      "SPY": {
+        "ret_pct": -4.13,
+        "dd_pct": -5.05,
+        "max_dd_pct": -10.04
+      },
+      "pos": {
+        "ret_pct": -7.15,
+        "dd_pct": -7.15,
+        "max_dd_pct": -14.43
+      },
+      "gap_vs_qqq_pts": -1.27,
+      "gap_vs_spy_pts": -3.02
+    },
+    "trailing_1y": {
+      "start": "2025-12-04",
+      "QQQ": {
+        "ret_pct": 5.12,
+        "dd_pct": -13.85,
+        "max_dd_pct": -19.9
+      },
+      "SPY": {
+        "ret_pct": 7.33,
+        "dd_pct": -6.55,
+        "max_dd_pct": -11.46
+      },
+      "pos": {
+        "ret_pct": 4.12,
+        "dd_pct": -16.44,
+        "max_dd_pct": -22.99
+      },
+      "gap_vs_qqq_pts": -1.0,
+      "gap_vs_spy_pts": -3.21
+    }
+  }
+}

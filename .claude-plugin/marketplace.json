@@ -1,0 +1,11 @@
+{
+  "name": "mosaic-terminal",
+  "owner": { "name": "SorenStallman-create" },
+  "plugins": [
+    {
+      "name": "mt-terminal",
+      "source": "./mosaic-terminal/plugin/mt-terminal",
+      "description": "Purple-on-dark market terminal for Claude Code: S1 status line, quote band, Terminal pane (/mt), forecast lab view, and mt guidance for Claude."
+    }
+  ]
+}

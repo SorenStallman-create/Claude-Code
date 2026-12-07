@@ -1,0 +1,327 @@
+{
+ "available": true,
+ "ledger": "/mnt/project-files/model01/forward_c2sleeve/log.csv",
+ "ledger_modified": "2026-11-30 21:31",
+ "ledger_age_days": 3,
+ "latest_check": "2026-11-30",
+ "expected_latest_check": "2026-11-30",
+ "ledger_status": "on schedule",
+ "clock_et": "2026-12-04 08:59",
+ "start_date": "2026-11-02",
+ "qqq_open_2026_11_02": 695.32,
+ "basis": {
+  "start_date": "2026-11-02",
+  "start_event": "initial paper buy at the start_date open fill (10 bp cost), logged in the first ledger rows",
+  "start_capital_usd": {
+   "A-H": 100000.0,
+   "I": 10000.0
+  },
+  "arm_return": "since_inception_pct = equity_close at the arm's mark_date close / start capital - 1 (equity as logged; tranched arms: mean of sub-accounts checked on the latest date)",
+  "qqq_same_basis": "qqq_since_inception_pct = (1 - 10.0 bp entry cost) x QQQ close on the arm's mark_date / QQQ open fill on 2026-11-02 (695.32) - 1; identical construction to arm A",
+  "qqq_price_only": "qqq_price_only_pct = same prices, no entry cost",
+  "excess_vs_qqq_pt": "since_inception_pct - qqq_since_inception_pct (percentage points)",
+  "distributions_taxes": "none logged yet: figures are price-only (no dividends, no tax)"
+ },
+ "arms": [
+  {
+   "arm": "A",
+   "name": "plain B1 (100% QQQ)",
+   "subaccounts": 1,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: hold 100% QQQ",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 94559.7,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -5.44,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": 0.0,
+   "w_qld_pct": 0.0,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "A"
+   ]
+  },
+  {
+   "arm": "B",
+   "name": "B1 + 25% QLD",
+   "subaccounts": 1,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 23.58% vs target 25% (off 1.42% > 1% band): rebalance at 12-01 open",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 92806.46,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -7.19,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -1.75,
+   "w_qld_pct": 23.6,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "B"
+   ]
+  },
+  {
+   "arm": "C",
+   "name": "Saber = S1 (20% QLD)",
+   "subaccounts": 1,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 18.80% vs target 20% (off 1.20% > 1% band): rebalance at 12-01 open",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 93157.13,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -6.84,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -1.4,
+   "w_qld_pct": 18.8,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "C"
+   ]
+  },
+  {
+   "arm": "D",
+   "name": "C tranched x5 (shadow)",
+   "subaccounts": 5,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 18.80% vs target 20% (off 1.20% > 1% band): rebalance at 12-01 open",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 93157.13,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -6.84,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -1.4,
+   "w_qld_pct": 18.8,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "D0"
+   ]
+  },
+  {
+   "arm": "E",
+   "name": "Bulwark v2 half-step",
+   "subaccounts": 1,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "HALF",
+   "latest_action": "CHECK: STATE CHANGE FULL->HALF (dd -11.03% <= -10%): sell 50% of QQQ at 12-01 open, proceeds to T-bills",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 94559.7,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -5.44,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": 0.0,
+   "w_qld_pct": 0.0,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "E"
+   ]
+  },
+  {
+   "arm": "F",
+   "name": "Saber v2 half-step x5",
+   "subaccounts": 5,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "HALF",
+   "latest_action": "CHECK: STATE CHANGE FULL->HALF (dd -11.03% <= -10%): sell half of the 20/80 QLD/QQQ mix at 12-01 open, proceeds to T-bills",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 93157.13,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -6.84,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -1.4,
+   "w_qld_pct": 18.8,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "F0"
+   ]
+  },
+  {
+   "arm": "G",
+   "name": "60% QLD x5 (paper only)",
+   "subaccounts": 5,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 58.14% vs target 60% (off 1.86% > 1% band): rebalance at 12-01 open",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 90351.99,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -9.65,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -4.21,
+   "w_qld_pct": 58.1,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "G0"
+   ]
+  },
+  {
+   "arm": "H",
+   "name": "30% QLD x5",
+   "subaccounts": 5,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 28.41% vs target 30% (off 1.59% > 1% band): rebalance at 12-01 open",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 92455.85,
+   "start_usd": 100000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -7.54,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -2.1,
+   "w_qld_pct": 28.4,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "H0"
+   ]
+  },
+  {
+   "arm": "I",
+   "name": "S2: S1, whole shares, $10k",
+   "subaccounts": 1,
+   "subs_at_latest": 1,
+   "latest_check": "2026-11-30",
+   "mark_date": "2026-11-30",
+   "state": "IN",
+   "latest_action": "CHECK: QLD weight 18.10% vs 20% (off 1.90% > 1% band): rebalance whole shares toward 1.2x at 12-01 open (gross now 1.176x)",
+   "number_basis": "pre-fill close mark, price-only",
+   "pre_fill": true,
+   "expected_check": "2026-11-30",
+   "stale": false,
+   "equity_usd": 9319.41,
+   "start_usd": 10000.0,
+   "start_date": "2026-11-02",
+   "since_inception_pct": -6.81,
+   "qqq_since_inception_pct": -5.44,
+   "qqq_price_only_pct": -5.35,
+   "excess_vs_qqq_pt": -1.37,
+   "w_qld_pct": 18.1,
+   "gross": null,
+   "behind": [],
+   "fills_unlogged": [
+    "I0"
+   ]
+  }
+ ],
+ "notes": [
+  "check rows exist but the post-fill row is not logged yet (equity is the pre-fill close mark of 2026-11-30; the orders fill at the next open)",
+  "tranched arms D/F/G/H: only sub-accounts checked on the latest date are used for equity (others check on later sessions p=4/8/12/16)"
+ ],
+ "other_logs": {
+  "forward_c3": {
+   "path": "/mnt/project-files/model01/forward_c3/log.md",
+   "last_line": "2026-11-30: B1 month-end check. QQQ price close 658.15, 12-month high 739.77 (dd -11.03%), 10-month average 682.01. State IN (no change). Next check 2026-12-31.",
+   "modified": "2026-11-30"
+  },
+  "ndx_adds": {
+   "path": "/mnt/project-files/model01/forward_ndx_adds/log.csv",
+   "last_line": "2026-11-30,BASKET,,658.15,102038.81,weekly mark; basket +2.04% vs QQQ control 91,618.43 (-8.38%); excess +10.42 pt; 10 bp costs not charged",
+   "modified": "2026-11-30"
+  }
+ },
+ "retrieved_utc": "2026-12-04T13:59:34Z",
+ "sources": {
+  "arms": {
+   "source": "Mosaic arms ledger /mnt/project-files/model01/forward_c2sleeve/log.csv (written by Model Testing 3); modified 2026-11-30 21:31",
+   "as_of": "latest check row 2026-11-30; expected 2026-11-30",
+   "fields": [
+    "available",
+    "ledger",
+    "ledger_modified",
+    "ledger_age_days",
+    "latest_check",
+    "expected_latest_check",
+    "ledger_status",
+    "arms",
+    "notes",
+    "start_date"
+   ]
+  },
+  "benchmark": {
+   "source": "QQQ opening fill and check-date closes as recorded in the ledger rows (not live prices)",
+   "as_of": "start 2026-11-02 open; marks at each arm's mark_date",
+   "fields": [
+    "qqq_open_2026_11_02",
+    "basis"
+   ]
+  },
+  "schedule": {
+   "source": "computed NYSE calendar: checks p=0 and p=4/8/12/16 sessions after each month-end",
+   "as_of": "2026-12-04 08:59 ET",
+   "fields": [
+    "clock_et"
+   ]
+  },
+  "other_logs": {
+   "source": "last line of model01/forward_c3/log.md and forward_ndx_adds/log.csv",
+   "as_of": "file modified dates in the entries",
+   "fields": [
+    "other_logs"
+   ]
+  }
+ }
+}

@@ -1,0 +1,486 @@
+{
+  "as_of": "2026-12-03",
+  "universe": "all",
+  "universe_n": 119,
+  "universe_total": 119,
+  "skill": {
+    "tag": "no-edge",
+    "composite": "all6 equal weight (pre-registered)",
+    "oos": true,
+    "survivorship_bias": true,
+    "ic": 0.0020119494508172493,
+    "icir": 0.010712525697519766,
+    "spread_pct_yr": -5.121515870149969,
+    "excess_pct_yr": -1.1825232657342921,
+    "p": 0.6276861569215393,
+    "p_bonferroni": 1.0,
+    "n_months": 81
+  },
+  "rows": [
+    {
+      "symbol": "MU",
+      "name": "Micron Technology, Inc.",
+      "rank": 1,
+      "score": 1.094,
+      "factors": {
+        "mom12_1": 3.0,
+        "trend": -0.16,
+        "lowvol": -2.95,
+        "quality": 2.48,
+        "growth": 2.85,
+        "value": 1.33
+      },
+      "price": 761.1,
+      "vol_ann_pct": 87.3,
+      "ret_1m_pct": -10.99,
+      "dd_pct": -37.3,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 26143248724.0
+    },
+    {
+      "symbol": "SPG",
+      "name": "Simon Property Group, Inc.",
+      "rank": 2,
+      "score": 0.786,
+      "factors": {
+        "mom12_1": 0.31,
+        "trend": 0.59,
+        "lowvol": 1.11,
+        "quality": 1.71,
+        "growth": 0.2,
+        "value": null
+      },
+      "price": 230.54,
+      "vol_ann_pct": 19.3,
+      "ret_1m_pct": 3.81,
+      "dd_pct": -2.6,
+      "warnings": [
+        "NOFUND: value dropped (incomplete XBRL facts)"
+      ],
+      "flags": [
+        "NOFUND"
+      ],
+      "adv_usd": 285224247.0
+    },
+    {
+      "symbol": "V",
+      "name": "Visa Inc.",
+      "rank": 3,
+      "score": 0.779,
+      "factors": {
+        "mom12_1": 0.34,
+        "trend": 1.15,
+        "lowvol": 0.84,
+        "quality": 2.9,
+        "growth": 0.09,
+        "value": -0.64
+      },
+      "price": 430.33,
+      "vol_ann_pct": 23.2,
+      "ret_1m_pct": 2.55,
+      "dd_pct": -1.4,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 2631458006.0
+    },
+    {
+      "symbol": "LLY",
+      "name": "Eli Lilly and Company",
+      "rank": 4,
+      "score": 0.694,
+      "factors": {
+        "mom12_1": 0.57,
+        "trend": 1.19,
+        "lowvol": 0.03,
+        "quality": 0.83,
+        "growth": 2.51,
+        "value": -0.97
+      },
+      "price": 1390.95,
+      "vol_ann_pct": 34.9,
+      "ret_1m_pct": -1.19,
+      "dd_pct": -3.6,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 3471114623.0
+    },
+    {
+      "symbol": "XOM",
+      "name": "ExxonMobil Holdings Corporation",
+      "rank": 5,
+      "score": 0.679,
+      "factors": {
+        "mom12_1": 1.27,
+        "trend": 0.22,
+        "lowvol": 0.55,
+        "quality": null,
+        "growth": null,
+        "value": null
+      },
+      "price": 161.37,
+      "vol_ann_pct": 27.4,
+      "ret_1m_pct": -8.49,
+      "dd_pct": -13.8,
+      "warnings": [
+        "NOFUND: quality,growth,value dropped (no XBRL facts)"
+      ],
+      "flags": [
+        "NOFUND"
+      ],
+      "adv_usd": 2310831970.0
+    },
+    {
+      "symbol": "MA",
+      "name": "Mastercard Incorporated",
+      "rank": 6,
+      "score": 0.648,
+      "factors": {
+        "mom12_1": 0.04,
+        "trend": 1.12,
+        "lowvol": 0.81,
+        "quality": 2.69,
+        "growth": 0.13,
+        "value": -0.91
+      },
+      "price": 666.83,
+      "vol_ann_pct": 23.6,
+      "ret_1m_pct": 3.04,
+      "dd_pct": -0.9,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 1848534069.0
+    },
+    {
+      "symbol": "CVX",
+      "name": "Chevron Corporation",
+      "rank": 7,
+      "score": 0.566,
+      "factors": {
+        "mom12_1": 1.18,
+        "trend": 0.5,
+        "lowvol": 0.72,
+        "quality": -0.34,
+        "growth": 0.5,
+        "value": 0.83
+      },
+      "price": 212.33,
+      "vol_ann_pct": 24.9,
+      "ret_1m_pct": -4.96,
+      "dd_pct": -9.8,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 1850387833.0
+    },
+    {
+      "symbol": "COP",
+      "name": "ConocoPhillips",
+      "rank": 8,
+      "score": 0.516,
+      "factors": {
+        "mom12_1": 1.54,
+        "trend": 0.61,
+        "lowvol": 0.25,
+        "quality": -0.24,
+        "growth": -0.02,
+        "value": 0.96
+      },
+      "price": 137.51,
+      "vol_ann_pct": 31.8,
+      "ret_1m_pct": -4.14,
+      "dd_pct": -10.7,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 922093591.0
+    },
+    {
+      "symbol": "TGT",
+      "name": "Target Corporation",
+      "rank": 9,
+      "score": 0.491,
+      "factors": {
+        "mom12_1": 1.87,
+        "trend": 1.36,
+        "lowvol": 0.3,
+        "quality": -0.19,
+        "growth": -0.75,
+        "value": 0.36
+      },
+      "price": 175.95,
+      "vol_ann_pct": 31.0,
+      "ret_1m_pct": 14.76,
+      "dd_pct": -0.2,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 647952224.0
+    },
+    {
+      "symbol": "HON",
+      "name": "Honeywell International Inc.",
+      "rank": 10,
+      "score": 0.491,
+      "factors": {
+        "mom12_1": -0.19,
+        "trend": -0.31,
+        "lowvol": 0.54,
+        "quality": -0.4,
+        "growth": 2.85,
+        "value": 0.46
+      },
+      "price": 237.32,
+      "vol_ann_pct": 27.6,
+      "ret_1m_pct": 6.26,
+      "dd_pct": -8.8,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 607851050.0
+    },
+    {
+      "symbol": "REGN",
+      "name": "Regeneron Pharmaceuticals, Inc.",
+      "rank": 11,
+      "score": 0.49,
+      "factors": {
+        "mom12_1": 0.45,
+        "trend": 1.59,
+        "lowvol": 0.14,
+        "quality": 0.39,
+        "growth": 0.39,
+        "value": -0.01
+      },
+      "price": 1001.37,
+      "vol_ann_pct": 33.4,
+      "ret_1m_pct": 2.98,
+      "dd_pct": 0.0,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 721015761.0
+    },
+    {
+      "symbol": "MO",
+      "name": "Altria Group, Inc.",
+      "rank": 12,
+      "score": 0.456,
+      "factors": {
+        "mom12_1": 0.71,
+        "trend": 0.64,
+        "lowvol": 0.66,
+        "quality": 1.12,
+        "growth": -1.03,
+        "value": 0.65
+      },
+      "price": 77.13,
+      "vol_ann_pct": 25.8,
+      "ret_1m_pct": 0.25,
+      "dd_pct": -2.2,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 583083101.0
+    },
+    {
+      "symbol": "CSX",
+      "name": "CSX Corporation",
+      "rank": 13,
+      "score": 0.402,
+      "factors": {
+        "mom12_1": 0.92,
+        "trend": 0.68,
+        "lowvol": 0.85,
+        "quality": 0.98,
+        "growth": -0.62,
+        "value": -0.4
+      },
+      "price": 52.68,
+      "vol_ann_pct": 23.1,
+      "ret_1m_pct": 4.15,
+      "dd_pct": -1.0,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 538879727.0
+    },
+    {
+      "symbol": "UNP",
+      "name": "Union Pacific Corporation",
+      "rank": 14,
+      "score": 0.4,
+      "factors": {
+        "mom12_1": 0.5,
+        "trend": 0.53,
+        "lowvol": 0.83,
+        "quality": 1.26,
+        "growth": -0.49,
+        "value": -0.23
+      },
+      "price": 301.96,
+      "vol_ann_pct": 23.3,
+      "ret_1m_pct": -0.48,
+      "dd_pct": -2.8,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 779663644.0
+    },
+    {
+      "symbol": "MET",
+      "name": "MetLife, Inc.",
+      "rank": 15,
+      "score": 0.397,
+      "factors": {
+        "mom12_1": 0.57,
+        "trend": 0.74,
+        "lowvol": 0.79,
+        "quality": -1.21,
+        "growth": 0.09,
+        "value": 1.4
+      },
+      "price": 99.48,
+      "vol_ann_pct": 23.9,
+      "ret_1m_pct": -1.18,
+      "dd_pct": -3.9,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 318433410.0
+    },
+    {
+      "symbol": "COF",
+      "name": "Capital One Financial Corporation",
+      "rank": 16,
+      "score": 0.388,
+      "factors": {
+        "mom12_1": -0.77,
+        "trend": -1.06,
+        "lowvol": 0.3,
+        "quality": null,
+        "growth": 0.76,
+        "value": 2.71
+      },
+      "price": 179.46,
+      "vol_ann_pct": 31.0,
+      "ret_1m_pct": -13.66,
+      "dd_pct": -30.4,
+      "warnings": [
+        "NOFUND: quality dropped (incomplete XBRL facts)"
+      ],
+      "flags": [
+        "NOFUND"
+      ],
+      "adv_usd": 813631117.0
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation",
+      "rank": 17,
+      "score": 0.371,
+      "factors": {
+        "mom12_1": -0.12,
+        "trend": -2.2,
+        "lowvol": -1.03,
+        "quality": 2.78,
+        "growth": 2.85,
+        "value": -0.05
+      },
+      "price": 150.57,
+      "vol_ann_pct": 50.3,
+      "ret_1m_pct": -27.04,
+      "dd_pct": -37.1,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 35189652586.0
+    },
+    {
+      "symbol": "TXN",
+      "name": "Texas Instruments Incorporated",
+      "rank": 18,
+      "score": 0.369,
+      "factors": {
+        "mom12_1": 2.09,
+        "trend": 0.58,
+        "lowvol": -0.84,
+        "quality": 0.56,
+        "growth": 0.52,
+        "value": -0.69
+      },
+      "price": 294.63,
+      "vol_ann_pct": 47.5,
+      "ret_1m_pct": -5.72,
+      "dd_pct": -11.3,
+      "warnings": [],
+      "flags": [],
+      "adv_usd": 2118748112.0
+    },
+    {
+      "symbol": "USB",
+      "name": "U.S. Bancorp",
+      "rank": 19,
+      "score": 0.369,
+      "factors": {
+        "mom12_1": 0.24,
+        "trend": -0.05,
+        "lowvol": 0.88,
+        "quality": null,
+        "growth": -1.12,
+        "value": 1.9
+      },
+      "price": 56.94,
+      "vol_ann_pct": 22.6,
+      "ret_1m_pct": -4.93,
+      "dd_pct": -13.0,
+      "warnings": [
+        "NOFUND: quality dropped (incomplete XBRL facts)"
+      ],
+      "flags": [
+        "NOFUND"
+      ],
+      "adv_usd": 438621717.0
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase & Co.",
+      "rank": 20,
+      "score": 0.36,
+      "factors": {
+        "mom12_1": -0.2,
+        "trend": -0.03,
+        "lowvol": 0.85,
+        "quality": null,
+        "growth": -0.03,
+        "value": 1.22
+      },
+      "price": 320.91,
+      "vol_ann_pct": 23.1,
+      "ret_1m_pct": -5.05,
+      "dd_pct": -12.1,
+      "warnings": [
+        "NOFUND: quality dropped (incomplete XBRL facts)"
+      ],
+      "flags": [
+        "NOFUND"
+      ],
+      "adv_usd": 2514676101.0
+    }
+  ],
+  "weights": {
+    "mom12_1": 1.0,
+    "trend": 1.0,
+    "lowvol": 1.0,
+    "quality": 1.0,
+    "growth": 1.0,
+    "value": 1.0,
+    "rev1m": 0.0
+  },
+  "weights_source": "equal weight of the six pre-registered factors (none passed the unseen test)",
+  "warnings": [],
+  "source": "Yahoo Finance daily bars (adj close = total return) + SEC EDGAR XBRL companyfacts (point-in-time, filed <= as-of)",
+  "retrieved_utc": "2026-12-04T14:11:04Z",
+  "min_adv_usd": 20000000.0,
+  "test_cache_date": "2026-12-04",
+  "survivors": [],
+  "factor_verdicts": {
+    "mom12_1": "FAIL",
+    "trend": "FAIL",
+    "lowvol": "FAIL",
+    "quality": "FAIL",
+    "growth": "PASS",
+    "value": "FAIL",
+    "rev1m": "FAIL"
+  }
+}

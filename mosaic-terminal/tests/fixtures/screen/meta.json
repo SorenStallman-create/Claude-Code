@@ -1,0 +1,95 @@
+{
+"AAPL": {
+"name": "Apple Inc.",
+"splits": [
+[
+735393,
+7.0
+],
+[
+737668,
+4.0
+]
+]
+},
+"MSFT": {
+"name": "Microsoft Corporation",
+"splits": []
+},
+"JPM": {
+"name": "JPMorgan Chase & Co.",
+"splits": []
+},
+"XOM": {
+"name": "ExxonMobil Holdings Corporation",
+"splits": []
+},
+"KO": {
+"name": "The Coca-Cola Company",
+"splits": [
+[
+734728,
+2.0
+]
+]
+},
+"PG": {
+"name": "The Procter & Gamble Company",
+"splits": []
+},
+"JNJ": {
+"name": "Johnson & Johnson",
+"splits": []
+},
+"NVDA": {
+"name": "NVIDIA Corporation",
+"splits": [
+[
+732408,
+2.0
+],
+[
+732930,
+1.5
+],
+[
+737991,
+4.0
+],
+[
+739047,
+10.0
+]
+]
+},
+"AMZN": {
+"name": "Amazon.com, Inc.",
+"splits": [
+[
+738312,
+20.0
+]
+]
+},
+"WMT": {
+"name": "Walmart Inc.",
+"splits": [
+[
+738942,
+3.0
+]
+]
+},
+"HD": {
+"name": "The Home Depot, Inc.",
+"splits": []
+},
+"CVX": {
+"name": "Chevron Corporation",
+"splits": []
+},
+"SPY": {
+"name": "State Street SPDR S&P 500 ETF Trust",
+"splits": []
+}
+}

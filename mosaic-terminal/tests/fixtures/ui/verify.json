@@ -1,0 +1,63 @@
+{
+ "retrieved_utc": "2026-12-04T14:00:32Z",
+ "passed": 10,
+ "warned": 1,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "S&P 500 close: Yahoo vs FRED SP500",
+   "status": "PASS",
+   "detail": "Yahoo 2026-12-02 7,401.26 vs FRED SP500 7,401.26 (0.000% apart, tol 0.02%)"
+  },
+  {
+   "check": "Nasdaq-100 close: Yahoo vs FRED NASDAQ100",
+   "status": "PASS",
+   "detail": "Yahoo 2026-12-03 27,610.99 vs FRED NASDAQ100 27,610.99 (0.000% apart, tol 0.02%)"
+  },
+  {
+   "check": "VIX close: Yahoo vs FRED VIXCLS",
+   "status": "PASS",
+   "detail": "Yahoo 2026-12-02 18.38 vs FRED VIXCLS 18.38 (0.000% apart, tol 0.1%)"
+  },
+  {
+   "check": "10y yield: Treasury.gov vs FRED",
+   "status": "PASS",
+   "detail": "10y 2026-12-02: Treasury.gov 5.07 vs FRED 5.07 (0.0bp); mt rates date 2026-12-03"
+  },
+  {
+   "check": "BTC: Yahoo vs CoinGecko",
+   "status": "PASS",
+   "detail": "Yahoo BTC-USD 51,882.73 vs CoinGecko 52,203.00 (0.614% apart, tol 1.0%)"
+  },
+  {
+   "check": "QQQ close: query1 vs query2 host",
+   "status": "PASS",
+   "detail": "mt QQQ close 666.26 vs Yahoo query2 666.26 (0.000% apart, tol 0.001%)"
+  },
+  {
+   "check": "QQQ quote vs latest 1-minute bar",
+   "status": "WARN",
+   "detail": "mt quote 672.16 vs last 1m bar (incl. extended hours) 658.36 (2.095% apart, tol 0.5%)"
+  },
+  {
+   "check": "AAPL fundamentals: 4 quarters sum to TTM",
+   "status": "PASS",
+   "detail": "sum of 4 quarters 478,834,000,000 vs TTM/FY revenue 478,834,000,000 (0.000% apart, tol 0.5%)"
+  },
+  {
+   "check": "Berkshire 13F total vs SEC summary page",
+   "status": "PASS",
+   "detail": "mt total 304,196,581,325 vs SEC summary page 304,196,581,325 (0.000% apart, tol 0.0001%)"
+  },
+  {
+   "check": "CFTC ES asset-manager net vs raw rows",
+   "status": "PASS",
+   "detail": "mt AssetMgr net 2026-11-24 916,550 vs CFTC raw long-short 916,550 (0.000% apart, tol 0.0001%)"
+  },
+  {
+   "check": "S1 state vs saber_signal.py",
+   "status": "PASS",
+   "detail": "S1 state, date, 12m high, 10m average match saber_signal.py"
+  }
+ ]
+}

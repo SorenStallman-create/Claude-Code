@@ -1,0 +1,11 @@
+# Keep installer scripts runnable on every OS regardless of the checkout machine.
+*.sh text eol=lf
+*.command text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# pre-registered protocols are hashed byte for byte: never let a checkout rewrite their line endings
+mosaic-terminal/tools/**/PREREG*.md text eol=lf
+mosaic-terminal/tools/**/PROTOCOL*.md text eol=lf
+mosaic-terminal/tools/**/*.sha256 text eol=lf
