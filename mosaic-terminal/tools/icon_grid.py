@@ -406,3 +406,53 @@ def save_round5(out):
         for s in (64, 32, 16):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 300)); x += s + 24
     sheet.save(out / "compare-round5-dock-sizes.png")
+
+
+# ---- round 6: shard rework, clearly not a single purple crystal (cluster / tile-built fragment / rising market shards) ----
+def concept_n1():  # cluster: three shards of different size, pointing different ways, overlapping in depth
+    img, d = _dbg()
+    _facets(d, [([(150, 640), (250, 300), (330, 640)], 2), ([(250, 300), (330, 640), (290, 470)], 3)])                     # left shard
+    _facets(d, [([(300, 690), (470, 140), (640, 690)], 3), ([(470, 140), (640, 690), (520, 420)], 5), ([(470, 140), (300, 690), (400, 420)], 2)])  # tall centre shard
+    _facets(d, [([(560, 700), (680, 400), (790, 560), (720, 700)], 4), ([(680, 400), (790, 560), (700, 520)], 6)])          # right shard, leaning
+    return img
+
+
+def concept_n2():  # a leaning fragment built from grouted mosaic tiles, with a bright glint running diagonally
+    img, d = _dbg()
+    cols, rows = 5, 6; x0, y0, cw, ch = 170, 130, 96, 92; sl = 34
+    fs = []
+    for r in range(rows):
+        for c in range(cols):
+            xa = x0 + c * cw + (rows - r) * sl * .5; xb = xa + cw; y = y0 + r * ch
+            xa2 = xa - sl * .5; xb2 = xb - sl * .5
+            glint = abs((c * 1.0 + r * 0.8) - 4.6)
+            ti = 6 if glint < .45 else 5 if glint < 1.2 else 4 if glint < 2.2 else 2 if (c + r) % 2 else 3
+            fs.append(([(xa, y), (xb, y), (xb2, y + ch), (xa2, y + ch)], ti))
+    _facets(d, fs, grout=3.2)
+    return img
+
+
+def concept_n3():  # rising shards: four slanted-top columns, chart bars as crystals
+    img, d = _dbg()
+    base = 690; xs = [150, 290, 430, 570]; tops = [520, 430, 300, 150]; w = 120
+    for i, (x, t) in enumerate(zip(xs, tops)):
+        _facets(d, [([(x, base), (x, t + 70), (x + w, t), (x + w, base)], 2 + i), ([(x, t + 70), (x + w, t), (x + w * .45, t - 22)], 6 if i == 3 else 5)])
+    return img
+
+
+def save_round6(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    names = [("ref-obsidian-like", concept_m2), ("n1-shard-cluster", concept_n1), ("n2-tile-fragment", concept_n2), ("n3-rising-shards", concept_n3)]
+    imgs = {}
+    for n, f in names:
+        im = compose(f()); imgs[n] = im
+        if n != "ref-obsidian-like": im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (4 * 300, 400), (58, 58, 66, 255)); dr = ImageDraw.Draw(sheet)
+    for i, (n, im) in enumerate(imgs.items()):
+        sheet.alpha_composite(im.resize((270, 270), Image.LANCZOS), (i * 300 + 15, 8))
+        x = i * 300 + 30
+        for s in (64, 32, 16):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 300)); x += s + 24
+        dr.text((i * 300 + 20, 376), "my sketch of the Obsidian look (not their logo)" if i == 0 else n, fill=(230, 230, 240, 255))
+    sheet.save(out / "compare-round6-vs-obsidian.png")
