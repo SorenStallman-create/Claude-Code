@@ -485,3 +485,27 @@ def test_cached_serves_last_good_with_warning_when_fn_raises():
     assert d["v"] == 1 and d["warnings"][0].startswith("stale: Yahoo unreachable, data saved")
     with pytest.raises(MTError):
         server.cached(("bars", "NEVER", "1y"), boom, 0)
+
+
+def test_autolog_fills_ledger_and_survives_bad_symbol(tmp_path, monkeypatch):
+    """The app logs forecasts itself (the forward record must not stay empty); one failing ticker does not stop the rest."""
+    import numpy as np
+    from mt import predict as P
+    from mt.app import server as S
+    from mt.core import MTError
+    monkeypatch.setenv("MT_DATA", str(tmp_path))
+    rng = np.random.default_rng(1)
+    n = 800
+    dates = np.datetime64("2023-01-02", "D") + np.arange(n).astype("timedelta64[D]")
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+
+    def fake(sym):
+        if sym == "BAD":
+            raise MTError("no data for BAD")
+        return {"symbol": sym, "dates": dates, "close": close.copy(), "adj": close.copy(), "meta": {}, "warnings": [], "retrieved_utc": "x"}
+    monkeypatch.setattr(P, "load_series", fake)
+    st = S.autolog_once(["QQQ", "BAD", "SPY"])
+    assert st["new"] == 2, st["errors"]
+    assert st["new"] == 2 and len(st["errors"]) == 1 and "BAD" in st["errors"][0]
+    assert {e["symbol"] for e in P.read_ledger()} == {"QQQ", "SPY"}
+    assert S.autolog_once(["QQQ", "SPY"])["new"] == 0   # idempotent per symbol/as_of/h

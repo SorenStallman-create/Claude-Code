@@ -60,7 +60,6 @@ async function mockApi(path, method, body) {
 /* ---- stale-while-revalidate: last good GET envelope per path in localStorage ---- */
 const LS_P = 'mosaic.c.', LS_CAP = 3e6, LS_MAX = 3e5;
 export const cacheStats = { offlineHits: 0 };
-let peekMode = false, peekSaved = null;
 const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(LS_P + path)); return v && v.env ? v : null; } catch { return null; } };
 function lsPut(path, env) {
   try {
@@ -78,20 +77,23 @@ function lsPut(path, env) {
   } catch { /* quota or private mode: caching is best effort */ }
 }
 export const savedLabel = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-// Runs fn with api() answering from the saved cache only (no network). Resolves {value, saved} or null on any miss.
+// Instant paint: runs loader(cacheApi) where cacheApi answers from the saved copy only (no network).
+// Only loaders that take that argument are peeked, so a peek never touches a real api() call
+// (an earlier global 'peek mode' made concurrent real calls fail with 'no saved copy').
+// Resolves {value, saved} or null on any miss.
 export async function peek(fn) {
-  if (MOCK) return null;
-  peekMode = true; peekSaved = null;
-  try { const value = await fn(); return peekSaved ? { value, saved: peekSaved } : null; } catch { return null; } finally { peekMode = false; }
+  if (MOCK || fn.length < 1) return null;
+  let saved = null;
+  const cacheApi = async (path) => {
+    const c = lsGet(path); if (!c) throw new Error('no saved copy');
+    saved = Math.min(saved ?? c.t, c.t); return c.env;
+  };
+  try { const value = await fn(cacheApi); return saved ? { value, saved } : null; } catch { return null; }
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
   const t0 = performance.now();
   const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health');
-  if (peekMode) {
-    const c = cacheable && lsGet(path); if (!c) throw new Error('no saved copy');
-    peekSaved = Math.min(peekSaved ?? c.t, c.t); return c.env;
-  }
   let env;
   try {
     if (MOCK) env = await mockApi(path, method, body);
