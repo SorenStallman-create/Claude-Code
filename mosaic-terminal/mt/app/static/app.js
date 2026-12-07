@@ -148,12 +148,12 @@ function loadQuotes() {
     const env = await api('/api/quote?syms=' + syms.join(','));
     return { ...env, hold, syms };
   }, (env) => {
-    const rows = env.data || [], by = new Map(rows.map((r) => [r.symbol, r])), q0 = by.get('QQQ') || rows[0];
+    const rows = env.data || [], by = new Map(rows.flatMap((r) => [[r.symbol, r], [r.query || r.symbol, r]])), q0 = by.get('QQQ') || rows[0];
     if (q0) { S.market = q0.market_state; renderStatus(); }
     const held = new Set(env.hold.map((h) => h.symbol));
-    const items = [...env.hold.map((h) => ({ sym: h.symbol, w: Math.max(2, h.weight_pct || 0), wt: h.weight_pct, held: true })), ...env.syms.filter((s) => !held.has(s)).map((s) => ({ sym: s, w: 12, held: false }))]
+    const items = [...env.hold.map((h) => ({ sym: h.symbol, w: Math.max(2, h.weight_pct || 0), wt: h.weight_pct, held: true })), ...env.syms.filter((s) => !held.has(s) && !held.has(by.get(s)?.symbol)).map((s) => ({ sym: s, w: 12, held: false }))]
       .map((it) => { const r = by.get(it.sym) || {}; return { ...it, c: r.change_pct ?? null, p: r.price ?? null, name: r.name, lo52: r.wk52_low ?? null, hi52: r.wk52_high ?? null }; });
-    const mine = S.watch.filter((s) => !held.has(s));
+    const mine = S.watch.filter((s) => !held.has(s) && !held.has(by.get(s)?.symbol));
     return {
       html: html`<div class="tess" role="group"></div>`,
       meta: html`${mine.map((s) => html`<button class="wchip" data-rm="${s}" type="button" title="Remove ${s} from the watchlist" aria-label="Remove ${s}">${s} ×</button>`)}<input class="in" id="qadd" placeholder="+ SYMBOL" maxlength="10" aria-label="Add symbol to watchlist">`.toString(),

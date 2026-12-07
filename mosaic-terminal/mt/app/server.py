@@ -61,7 +61,10 @@ def ep_quote(q):
     syms = [s.strip().upper() for s in (q.get("syms") or "QQQ,SPY").split(",") if s.strip()][:40]
     if not syms:
         raise MTError("syms required")
-    return cached(("quote", tuple(syms)), lambda: market.quotes(syms), 10)
+    syms = list(dict.fromkeys(syms))
+    # tag each row with the symbol that was asked for: Yahoo may answer with a canonical one
+    # (BRK.B -> BRK-B, SPX -> ^GSPC, VISA -> V), and the app matches tiles on what the user typed
+    return cached(("quote", tuple(syms)), lambda: [{**r, "query": s} for s, r in zip(syms, market.quotes(syms))], 10)
 
 
 def ep_bars(q):
