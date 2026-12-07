@@ -518,3 +518,38 @@ def save_round7(out):
         for s in (64, 32, 16):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 320)); x += s + 30
     sheet.save(out / "compare-round7-terminal.png")
+
+
+# ---- round 8: simple bezel-and-screen terminal, own proportions, Retro CRT colours (amber-tinted metal bezel, black screen, amber prompt) ----
+def concept_t3():
+    N = BODY * K
+    img = vgrad((255, 232, 170), (128, 92, 30))                                   # warm metallic bezel, light to dark
+    d = ImageDraw.Draw(img)
+    m = 64 * K; r = 120 * K
+    d.rounded_rectangle([m - 5 * K, m - 5 * K, N - m + 5 * K, N - m + 5 * K], radius=r + 5 * K, fill=(70, 50, 12, 255))   # dark seam
+    screen = vgrad((14, 9, 0), (6, 4, 0))
+    sm = Image.new("L", (N, N), 0); ImageDraw.Draw(sm).rounded_rectangle([m, m, N - m, N - m], radius=r, fill=255)
+    img.paste(screen, (0, 0), sm)
+    L = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
+    pts = [P((172, 196)), P((250, 258)), P((172, 320))]
+    ld.line(pts, fill=AMBER, width=34 * K, joint="curve")
+    for p in (pts[0], pts[-1]): ld.ellipse([p[0] - 17 * K, p[1] - 17 * K, p[0] + 17 * K, p[1] + 17 * K], fill=AMBER)
+    ld.rectangle([P((290, 300))[0], P((290, 300))[1], P((398, 322))[0], P((398, 322))[1]], fill=AMBER)
+    glow = L.filter(ImageFilter.GaussianBlur(10 * K))
+    img = Image.alpha_composite(img, Image.merge("RGBA", (*glow.split()[:3], glow.split()[3].point(lambda v: int(v * .6)))))
+    img = Image.alpha_composite(img, L)
+    sc = Image.new("RGBA", img.size, (0, 0, 0, 0)); sd = ImageDraw.Draw(sc)
+    for y in range(m, N - m, 7 * K): sd.rectangle([m, y, N - m, y + 2 * K], fill=(0, 0, 0, 50))
+    sc.putalpha(Image.composite(sc.split()[3], Image.new("L", (N, N), 0), sm))
+    return Image.alpha_composite(img, sc)
+
+
+def save_round8(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    im = compose(concept_t3()); im.save(out / "t3-terminal-bezel.png")
+    sheet = Image.new("RGBA", (760, 320), (58, 58, 66, 255)); sheet.alpha_composite(im.resize((280, 280), Image.LANCZOS), (20, 20)); x = 330
+    for s in (128, 64, 32, 16):
+        sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 20)); x += s + 20
+    sheet.save(out / "t3-dock-sizes.png")
+    return im
