@@ -12,9 +12,11 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 $Root = $PSScriptRoot
 $Branch = $env:MOSAIC_BRANCH
 if (-not $Branch -and (Test-Path (Join-Path $Root 'update-branch'))) { $Branch = (Get-Content (Join-Path $Root 'update-branch') -TotalCount 1).Trim() }
-if (-not $Branch) { $Branch = 'claude/project-thread-fspb99' }
+if (-not $Branch) { $Branch = 'HEAD' }   # HEAD = the repository's main (default) branch
+if ($Branch -in @('claude/project-thread-fspb99','claude/project-thread-sxwm4v','claude/project-thread-64nxh0','claude/project-thread-6hooj0')) { $Branch = 'HEAD' }   # merged work branches -> main
+$Ref = if ($Branch -eq 'HEAD') { 'HEAD' } else { "refs/heads/$Branch" }
 $Repo = if ($env:MOSAIC_REPO) { $env:MOSAIC_REPO } else { 'sorenstallman-create/claude-code' }
-$Url = if ($env:MOSAIC_ZIP_URL) { $env:MOSAIC_ZIP_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
+$Url = if ($env:MOSAIC_ZIP_URL) { $env:MOSAIC_ZIP_URL } else { "https://github.com/$Repo/archive/$Ref.zip" }
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ('mosaic-update-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 function Version($r) { $f = Join-Path $r 'mosaic-terminal\mt\__init__.py'; if (Test-Path $f) { ((Select-String -Path $f -Pattern '__version__\s*=\s*"([^"]+)"').Matches | Select-Object -First 1).Groups[1].Value } else { '?' } }

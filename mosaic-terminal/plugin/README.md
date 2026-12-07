@@ -32,7 +32,7 @@ Requires `mt` on PATH: `cd mosaic-terminal && pip install -e .`
 /plugin install mt-terminal --marketplace SorenStallman-create/Claude-Code
 ```
 
-Answer `y` to add the marketplace, then pick a scope. The repository root holds `.claude-plugin/marketplace.json`; the mod is `mosaic-terminal/plugin/mt-terminal/`. The branch with it is `claude/project-thread-fspb99`; to try it before it is merged, run from a checkout of that branch:
+Answer `y` to add the marketplace, then pick a scope. The repository root holds `.claude-plugin/marketplace.json`; the mod is `mosaic-terminal/plugin/mt-terminal/`. It is on the main branch; to try it from a local checkout, run:
 
 ```
 claude --plugin-dir mosaic-terminal/plugin/mt-terminal

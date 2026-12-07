@@ -7,28 +7,20 @@ One download, one double-click. You do not need git, Homebrew, admin rights, a G
 **Mac** (open Terminal, paste, press Return):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.sh | bash
+curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/HEAD/get-mosaic.sh | bash
 ```
 
 **Windows** (open PowerShell, paste, press Return):
 
 ```
-irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.ps1 | iex
+irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/HEAD/get-mosaic.ps1 | iex
 ```
 
 This installs (or updates) into `~/Claude-Code` (Windows: `%USERPROFILE%\Claude-Code`), keeps your `holdings.json`, and puts **Mosaic** on your Desktop (Mac: `~/Applications/Mosaic.app`; Windows: Desktop and Start Menu). Double-click it: the app opens in its own native window (not a browser) and quits when you close the window. Press `?` in the app for keyboard shortcuts. If the native window cannot start, `mosaic app` prints why and falls back to a Chrome/Edge window; `mosaic app --browser` forces that.
 
-**Try the app branch before it is merged** (same thing, with the branch named):
+These lines always install the main branch, where finished work is merged. To update later, run the same line again or double-click **update.command** (Windows: **Update-Windows.bat**). No ZIP or browser step is needed.
 
-```
-curl -fsSL https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-sxwm4v/get-mosaic.sh | MOSAIC_BRANCH=claude/project-thread-sxwm4v bash
-```
-
-```
-$env:MOSAIC_BRANCH='claude/project-thread-sxwm4v'; irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-sxwm4v/get-mosaic.ps1 | iex
-```
-
-(The script is fetched from the branch too, so it carries the Desktop launcher.) The ZIP route below still works if you prefer it.
+The ZIP route below still works if you prefer it.
 
 ## Mac (ZIP route)
 
@@ -99,7 +91,7 @@ Run `mosaic doctor` and read the `fix:` lines. The common ones:
 
 ## Update
 
-**One step (no git, no token):** double-click **update.command** (Mac) or **Update-Windows.bat**. It downloads the latest of the configured branch (default `claude/project-thread-fspb99`; change it by putting another branch name in a file called `update-branch` in this folder, or set `MOSAIC_BRANCH`), copies it over this folder, keeps `holdings.json` and your ledgers, reinstalls only if the dependencies changed, and prints the version and commit. If the repository is private and the download is refused, download the ZIP in your browser once and run the update again: it uses the newest `claude-code*.zip` in Downloads.
+**One step (no git, no token):** double-click **update.command** (Mac) or **Update-Windows.bat**. It downloads the latest of the main branch (default; old work-branch names in `update-branch` are treated as main; change it by putting another branch name in a file called `update-branch` in this folder, or set `MOSAIC_BRANCH`), copies it over this folder, keeps `holdings.json` and your ledgers, reinstalls only if the dependencies changed, and prints the version and commit. If the repository is private and the download is refused, download the ZIP in your browser once and run the update again: it uses the newest `Claude-Code*.zip` in Downloads.
 
 Manual alternative: if the folder came from a ZIP: download the new ZIP, extract it, and run **Install-Mac.command** / **Install-Windows.bat** from the new folder (running it again is safe and upgrades in place; your settings live outside the folder and are kept). If you used git: `mosaic update`.
 

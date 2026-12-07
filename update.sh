@@ -10,7 +10,7 @@
 # live outside this folder (~/.config/mosaic-terminal, ~/.local/share/mosaic-terminal) and are never touched.
 set -uo pipefail
 
-DEFAULT_BRANCH="claude/project-thread-fspb99"
+DEFAULT_BRANCH="HEAD"   # HEAD = the repository's main (default) branch, where finished work is merged
 DEFAULT_REPO="sorenstallman-create/claude-code"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ZIP_ARG=""
@@ -29,8 +29,10 @@ main() {
   BRANCH="${MOSAIC_BRANCH:-}"
   if [ -z "$BRANCH" ] && [ -f "$ROOT/update-branch" ]; then BRANCH="$(head -n1 "$ROOT/update-branch" | tr -d '[:space:]')"; fi
   BRANCH="${BRANCH:-$DEFAULT_BRANCH}"
+  case "$BRANCH" in claude/project-thread-fspb99|claude/project-thread-sxwm4v|claude/project-thread-64nxh0|claude/project-thread-6hooj0) BRANCH=HEAD ;; esac   # merged work branches -> main
+  if [ "$BRANCH" = HEAD ]; then REF=HEAD; else REF="refs/heads/$BRANCH"; fi
   REPO="${MOSAIC_REPO:-$DEFAULT_REPO}"
-  URL="${MOSAIC_ZIP_URL:-https://github.com/$REPO/archive/refs/heads/$BRANCH.zip}"
+  URL="${MOSAIC_ZIP_URL:-https://github.com/$REPO/archive/$REF.zip}"
   TMP="$(mktemp -d "${TMPDIR:-/tmp}/mosaic-update.XXXXXX")" || die "cannot create a temp folder"
   trap 'rm -rf "$TMP"' EXIT
   [ -f "$ROOT/mosaic-terminal/pyproject.toml" ] || die "$ROOT is not the project folder (mosaic-terminal/pyproject.toml missing)."
@@ -48,7 +50,7 @@ main() {
     if { [ "$CODE" != "200" ] && [ "${URL#file:}" = "$URL" ]; } || ! unzip -tq "$ZIP" >/dev/null 2>&1; then
       say "  No direct download (HTTP $CODE). The repository is probably private, so there is no public ZIP link."
       DL="${MOSAIC_DOWNLOADS:-$HOME/Downloads}"
-      FOUND="$(ls -t "$DL"/claude-code*.zip 2>/dev/null | head -n1 || true)"
+      FOUND="$(ls -t "$DL"/[Cc]laude-[Cc]ode*.zip 2>/dev/null | head -n1 || true)"
       if [ -z "$FOUND" ]; then
         die "Could not fetch the update automatically." \
             "1. In Chrome open https://github.com/$REPO and pick the branch '$BRANCH'." \

@@ -1,14 +1,15 @@
 # One-line install/update (Windows), no GitHub sign-in. Paste in PowerShell:
-#   irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/project-thread-fspb99/get-mosaic.ps1 | iex
+#   irm https://raw.githubusercontent.com/sorenstallman-create/claude-code/HEAD/get-mosaic.ps1 | iex
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
 $Repo = if ($env:MOSAIC_REPO) { $env:MOSAIC_REPO } else { 'sorenstallman-create/claude-code' }
-$Branch = if ($env:MOSAIC_BRANCH) { $env:MOSAIC_BRANCH } else { 'claude/project-thread-fspb99' }
+$Branch = if ($env:MOSAIC_BRANCH) { $env:MOSAIC_BRANCH } else { 'HEAD' }   # HEAD = the repository's main (default) branch
+$Ref = if ($Branch -eq 'HEAD') { 'HEAD' } else { "refs/heads/$Branch" }
 $Dest = if ($env:MOSAIC_DIR) { $env:MOSAIC_DIR } else { Join-Path $env:USERPROFILE 'Claude-Code' }
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ('mosaic-get-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 Write-Host "Downloading $Repo ($Branch)"
-try { Invoke-WebRequest -Uri "https://codeload.github.com/$Repo/zip/refs/heads/$Branch" -OutFile "$Tmp\m.zip" -UseBasicParsing }
+try { Invoke-WebRequest -Uri "https://codeload.github.com/$Repo/zip/$Ref" -OutFile "$Tmp\m.zip" -UseBasicParsing }
 catch { throw 'Download failed. If the repository is private this link cannot work; ask Claude.' }
 Expand-Archive -Path "$Tmp\m.zip" -DestinationPath "$Tmp\x" -Force
 $src = (Get-ChildItem "$Tmp\x" -Directory | Select-Object -First 1).FullName
