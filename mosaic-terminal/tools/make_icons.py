@@ -34,8 +34,8 @@ def svg():
 def png(size):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from icon_grid import compose, concept_t3
-    return compose(concept_t3()).resize((size, size), Image.LANCZOS)
+    from icon_grid import compose, concept_t4
+    return compose(concept_t4()).resize((size, size), Image.LANCZOS)
 
 
 def icns():

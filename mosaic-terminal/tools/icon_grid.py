@@ -553,3 +553,63 @@ def save_round8(out):
         sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 20)); x += s + 20
     sheet.save(out / "t3-dock-sizes.png")
     return im
+
+
+# ---- round 9: old CRT look (matches the app's Retro CRT theme): dim phosphor-brown bezel, dashed amber panel frame, chunky amber prompt with bloom,
+#      purple badge, heavy scanlines + vignette ----
+def concept_t4():
+    N = BODY * K
+    img = vgrad((40, 28, 6), (14, 10, 1)); d = ImageDraw.Draw(img)                 # CRT plastic, not polished metal
+    m = 58 * K; r = 110 * K
+    sm = Image.new("L", (N, N), 0); ImageDraw.Draw(sm).rounded_rectangle([m, m, N - m, N - m], radius=r, fill=255)
+    scr = vgrad((13, 9, 0), (5, 3, 0)); img.paste(scr, (0, 0), sm)
+    d = ImageDraw.Draw(img)
+    # dashed panel frame inside the screen
+    fm = m + 34 * K; fr = 70 * K; dash, gap = 26 * K, 16 * K
+    import math as _m
+    def rr_points(x0, y0, x1, y1, rad, step=4 * K):
+        pts = []
+        for (cx, cy, a0) in ((x1 - rad, y0 + rad, -90), (x1 - rad, y1 - rad, 0), (x0 + rad, y1 - rad, 90), (x0 + rad, y0 + rad, 180)):
+            for a in range(a0, a0 + 91, 6): pts.append((cx + rad * _m.cos(_m.radians(a)), cy + rad * _m.sin(_m.radians(a))))
+        pts.append(pts[0]); return pts
+    raw = rr_points(fm, fm, N - fm, N - fm, fr); pts = []
+    for (xa, ya), (xb, yb) in zip(raw, raw[1:]):
+        n_ = max(1, int(_m.hypot(xb - xa, yb - ya) // (3 * K)))
+        pts += [(xa + (xb - xa) * i / n_, ya + (yb - ya) * i / n_) for i in range(n_)]
+    pts.append(raw[-1])
+    acc = 0.0; on = True
+    for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+        seg = _m.hypot(xb - xa, yb - ya)
+        if on: d.line([(xa, ya), (xb, yb)], fill=(150, 110, 34, 255), width=3 * K)
+        acc += seg
+        if acc >= (dash if on else gap): on = not on; acc = 0.0
+    L = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(L)
+    # chunky squared chevron + block cursor (monospace feel)
+    def poly(pts_): ld.polygon([P(p) for p in pts_], fill=AMBER)
+    poly([(176, 214), (214, 176), (322, 266), (322, 296), (214, 386), (176, 348), (252, 281)])                 # '>' with square joins
+    poly([(352, 332), (470, 332), (470, 372), (352, 372)])                                                      # '_'
+    ld.rectangle([P((176, 450))[0], P((176, 450))[1], P((392, 506))[0], P((392, 506))[1]], fill=(125, 82, 235, 255))  # purple badge
+    for y, w in ((552, 360), (602, 250)):                                                                       # dim amber text lines
+        ld.rectangle([P((176, y))[0], P((176, y))[1], P((176 + w, y + 22))[0], P((176 + w, y + 22))[1]], fill=(190, 140, 44, 255))
+    glow = L.filter(ImageFilter.GaussianBlur(11 * K))
+    img = Image.alpha_composite(img, Image.merge("RGBA", (*glow.split()[:3], glow.split()[3].point(lambda v: int(v * .85)))))
+    img = Image.alpha_composite(img, L)
+    # scanlines + vignette, clipped to the screen
+    ov = Image.new("RGBA", img.size, (0, 0, 0, 0)); od = ImageDraw.Draw(ov)
+    for y in range(0, N, 6 * K): od.rectangle([0, y, N, y + 2 * K], fill=(0, 0, 0, 70))
+    vg = Image.new("L", (N, N), 0); ImageDraw.Draw(vg).ellipse([-N * .15, -N * .15, N * 1.15, N * 1.15], fill=255); vg = vg.filter(ImageFilter.GaussianBlur(N * .12))
+    dark = Image.new("RGBA", img.size, (0, 0, 0, 120)); dark.putalpha(vg.point(lambda v: 120 - int(v * 120 / 255)))
+    ov = Image.alpha_composite(ov, dark)
+    clip = Image.new("L", (N, N), 0); clip.paste(sm, (0, 0)); ov.putalpha(Image.composite(ov.split()[3], Image.new("L", (N, N), 0), clip))
+    return Image.alpha_composite(img, ov)
+
+
+def save_round9(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    im = compose(concept_t4()); im.save(out / "t4-old-crt.png")
+    sheet = Image.new("RGBA", (760, 320), (58, 58, 66, 255)); sheet.alpha_composite(im.resize((280, 280), Image.LANCZOS), (20, 20)); x = 330
+    for s in (128, 64, 32, 16):
+        sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 20)); x += s + 20
+    sheet.save(out / "t4-dock-sizes.png")
+    return im
