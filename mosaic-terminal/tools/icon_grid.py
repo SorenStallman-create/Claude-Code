@@ -275,3 +275,61 @@ def save_final(out):
         sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 20)); x += s + 14 if s > 32 else s + 14
     sheet.save(out / "final-dock-sizes.png")
     return im
+
+
+# ---- round 4: letterless marks (brand-identity rules: primitives on a grid, fills not strokes, one colour family, legible at 16 px;
+#      CVD-safe because tiles differ by LIGHTNESS steps of one purple hue, never by hue) ----
+import math
+
+
+def _bg():
+    img = vgrad((40, 18, 96), (20, 9, 52)); return img, ImageDraw.Draw(img)
+
+
+def _rot_sq(cx, cy, half, ang):
+    return [(cx + half * math.cos(ang + k * math.pi / 2 + math.pi / 4) * math.sqrt(2), cy + half * math.sin(ang + k * math.pi / 2 + math.pi / 4) * math.sqrt(2)) for k in range(4)]
+
+
+def concept_j():  # faceted tessera: a hexagonal gem cut into 6 lightness-stepped facets
+    img, d = _bg(); cx, cy, r = 412, 412, 270
+    pts = [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(-90, 270, 60)]
+    tones = [(214, 190, 255), (178, 140, 255), (140, 98, 240), (104, 64, 205), (150, 108, 245), (196, 164, 255)]
+    for i in range(6):
+        _poly(d, [(cx, cy), pts[i], pts[(i + 1) % 6]], tones[i] + (255,))
+    return sheen(img)
+
+
+def concept_k():  # fan of five tiles turning about one pivot, lightness stepping up
+    img, d = _bg()
+    tones = [(70, 40, 150), (98, 60, 198), (130, 90, 236), (172, 134, 255), (222, 202, 255)]
+    pivot = (412, 640)
+    for i, t in enumerate(tones):
+        ang = math.radians(-44 + 22 * i); w, h = 150, 400
+        corners = [(-w / 2, -h), (w / 2, -h), (w / 2, 0), (-w / 2, 0)]
+        pts = [(pivot[0] + x * math.cos(ang) - y * math.sin(ang), pivot[1] + x * math.sin(ang) + y * math.cos(ang)) for x, y in corners]
+        d.polygon([P(p) for p in pts], fill=t + (255,))
+    return sheen(img)
+
+
+def concept_l():  # nested turning tiles: five squares, each smaller and turned 9 degrees, lightness stepping up toward the centre
+    img, d = _bg()
+    tones = [(70, 40, 150), (96, 58, 196), (128, 86, 232), (170, 130, 255), (222, 202, 255)]
+    for i, t in enumerate(tones):
+        half = 330 * (0.78 ** i) / math.sqrt(2) * 1.0
+        d.polygon([P(p) for p in _rot_sq(412, 412, half, math.radians(9 * i))], fill=t + (255,))
+    return img
+
+
+def save_round4(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    imgs = {}
+    for n, f in {"j-facet-gem": concept_j, "k-tile-fan": concept_k, "l-turning-tiles": concept_l}.items():
+        im = compose(f()); imgs[n] = im; im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (3 * 330, 400), (58, 58, 66, 255))
+    for i, im in enumerate(imgs.values()):
+        sheet.alpha_composite(im.resize((300, 300), Image.LANCZOS), (i * 330 + 15, 10))
+        x = i * 330 + 30
+        for s in (64, 32, 16):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 330)); x += s + 24
+    sheet.save(out / "compare-round4-dock-sizes.png")
