@@ -333,3 +333,76 @@ def save_round4(out):
         for s in (64, 32, 16):
             sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 330)); x += s + 24
     sheet.save(out / "compare-round4-dock-sizes.png")
+
+
+# ---- round 5: darker gem variations (not a cube): brilliant octagon, shard, classic cut, tessera-cut gem ----
+DK = [(26, 12, 66), (44, 22, 102), (66, 36, 140), (92, 54, 182), (122, 80, 220), (160, 120, 245), (198, 168, 255)]
+
+
+def _dbg():
+    img = vgrad((26, 12, 60), (11, 5, 30)); return img, ImageDraw.Draw(img)
+
+
+def _facets(d, facets, grout=0.0):
+    for poly, ti in facets:
+        pts = poly
+        if grout:
+            cx, cy = sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
+            pts = [(x + (cx - x) / max(1e-6, math.hypot(cx - x, cy - y)) * grout, y + (cy - y) / max(1e-6, math.hypot(cx - x, cy - y)) * grout) for x, y in pts]
+        _poly(d, pts, DK[ti] + (255,))
+
+
+def concept_m1():  # brilliant-cut octagon, top view: 8 crown quads + 8 star triangles, light from upper left
+    img, d = _dbg(); cx = cy = 412
+    ro, ri = 290, 150
+    fs = []
+    for k in range(8):
+        a0, a1 = math.radians(k * 45 - 22.5), math.radians(k * 45 + 22.5); am = (a0 + a1) / 2
+        o0, o1 = (cx + ro * math.cos(a0), cy + ro * math.sin(a0)), (cx + ro * math.cos(a1), cy + ro * math.sin(a1))
+        i0, i1 = (cx + ri * math.cos(a0), cy + ri * math.sin(a0)), (cx + ri * math.cos(a1), cy + ri * math.sin(a1))
+        lit = (math.cos(am - math.radians(225)) + 1) / 2   # facing upper-left = brighter
+        fs.append(([o0, o1, i1, i0], 1 + round(lit * 4)))
+        tip = (cx + (ro * .62) * math.cos(am), cy + (ro * .62) * math.sin(am))
+    for k in range(8):
+        a0, a1 = math.radians(k * 45 - 22.5), math.radians(k * 45 + 22.5); am = (a0 + a1) / 2
+        lit = (math.cos(am - math.radians(225)) + 1) / 2
+        fs.append(([(cx + ri * math.cos(a0), cy + ri * math.sin(a0)), (cx + ri * math.cos(a1), cy + ri * math.sin(a1)), (cx, cy)], 2 + round(lit * 4)))
+    _facets(d, fs, grout=0.8)
+    return img
+
+
+def concept_m2():  # asymmetric crystal shard: five facets around an off-centre point
+    img, d = _dbg()
+    P_ = [(440, 96), (668, 318), (590, 706), (292, 728), (150, 396)]; C = (418, 430)
+    tones = [5, 3, 1, 2, 4]
+    _facets(d, [([C, P_[i], P_[(i + 1) % 5]], tones[i]) for i in range(5)], grout=0.6)
+    return img
+
+
+def concept_m3():  # classic brilliant side cut: crown + pavilion, 6 facets, wider than tall
+    img, d = _dbg()
+    G1, G2, G3, G4, T1, T2, E = (130, 420), (310, 420), (514, 420), (694, 420), (290, 290), (534, 290), (412, 710)
+    _facets(d, [([G1, T1, G2], 4), ([T1, T2, G3, G2], 6), ([T2, G4, G3], 3), ([G1, G2, E], 2), ([G2, G3, E], 4), ([G3, G4, E], 1)])
+    return img
+
+
+def concept_m4():  # the same cut, set as grouted mosaic tiles (ties the gem to the Mosaic name)
+    img, d = _dbg()
+    G1, G2, G3, G4, T1, T2, E = (130, 420), (310, 420), (514, 420), (694, 420), (290, 290), (534, 290), (412, 710)
+    _facets(d, [([G1, T1, G2], 4), ([T1, T2, G3, G2], 6), ([T2, G4, G3], 3), ([G1, G2, E], 2), ([G2, G3, E], 4), ([G3, G4, E], 1)], grout=7)
+    return img
+
+
+def save_round5(out):
+    from pathlib import Path
+    out = Path(out); out.mkdir(parents=True, exist_ok=True)
+    imgs = {}
+    for n, f in {"m1-brilliant-octagon": concept_m1, "m2-crystal-shard": concept_m2, "m3-classic-cut": concept_m3, "m4-tessera-cut": concept_m4}.items():
+        im = compose(f()); imgs[n] = im; im.save(out / f"{n}.png")
+    sheet = Image.new("RGBA", (4 * 300, 380), (58, 58, 66, 255))
+    for i, im in enumerate(imgs.values()):
+        sheet.alpha_composite(im.resize((270, 270), Image.LANCZOS), (i * 300 + 15, 8))
+        x = i * 300 + 30
+        for s in (64, 32, 16):
+            sheet.alpha_composite(im.resize((s, s), Image.LANCZOS), (x, 300)); x += s + 24
+    sheet.save(out / "compare-round5-dock-sizes.png")
