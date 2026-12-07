@@ -224,7 +224,9 @@ def mosaic(grout, gapcol, seed=7, n=24, poly=None, shade=1.0, round_r=0, pal=Non
         d.polygon(ins, fill=col)
     m = Image.new("L", (N, N), 0); ImageDraw.Draw(m).polygon([P(p) for p in (poly or M_BLOCKY)], fill=255)
     if mask_img is not None:
-        w = 560; h = round(w * mask_img.height / mask_img.width)
+        h = 440; w = 482  # skinnier than the reference's own aspect (was 560 wide), more square corners
+        mask_img = mask_img.filter(ImageFilter.MinFilter(9)).filter(ImageFilter.GaussianBlur(3)).point(lambda v: 255 if v > 127 else 0)  # thin the strokes a little, keep edges clean
+        mask_img = mask_img.crop(mask_img.getbbox())
         m = Image.new("L", (N, N), 0); m.paste(mask_img.resize((w * K, h * K), Image.LANCZOS), (((BODY - w) // 2) * K, ((BODY - h) // 2 + 8) * K))
     if round_r:  # soft-round every corner: blur then threshold
         m = m.filter(ImageFilter.GaussianBlur(round_r * K)).point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.GaussianBlur(.8 * K))
@@ -257,8 +259,8 @@ M_ROUND = [(150, 660), (150, 185), (300, 172), (415, 430), (530, 172), (728, 190
 
 def concept_final():
     from pathlib import Path
-    mk = Image.open(Path(__file__).with_name("m_mask.png")).convert("L")  # M silhouette traced from Soren's reference (his own pick), smoothed
-    return mosaic((12, 6, 30), (190, 160, 255), seed=7, mask_img=mk, shade=0.56, round_r=0, pal=PAL[:6] + [(190, 120, 255), (150, 90, 235)], wts=[5, 5, 4, 5, 4, 1.6, 1.5, 1.5])  # purples only: no peach/sky, which go brown when darkened
+    mk = Image.open(Path(__file__).with_name("m_mask_sq.png")).convert("L")  # M silhouette traced from Soren's reference (his own pick), smoothed
+    return mosaic((12, 6, 30), (190, 160, 255), seed=7, n=17, mask_img=mk, shade=0.56, round_r=0, pal=PAL[:6] + [(190, 120, 255), (150, 90, 235)], wts=[5, 5, 4, 5, 4, 1.6, 1.5, 1.5])  # purples only: no peach/sky, which go brown when darkened
 
 
 def save_final(out):
