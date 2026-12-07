@@ -17,6 +17,7 @@ async function mockApi(path, method, body) {
   const ok = (data, extra = {}) => ({ ok: true, data, warnings: data?.warnings && Array.isArray(data.warnings) ? data.warnings : [], source: data?.source, as_of: data?.as_of, ...extra });
   if (p === '/api/health') return ok(await mj('health'));
   if (p === '/api/s1') return ok(await mj('s1'));
+  if (p === '/api/forward') return ok(await mj('forward'));
   if (p === '/api/positions') return ok(await mj('positions'));
   if (p === '/api/quote') {
     const rows = await mj('quote'), want = (q.get('syms') || '').split(',').filter(Boolean), base = rows[0];
@@ -56,8 +57,41 @@ async function mockApi(path, method, body) {
   throw new Error('no mock for ' + p);
 }
 
+/* ---- stale-while-revalidate: last good GET envelope per path in localStorage ---- */
+const LS_P = 'mosaic.c.', LS_CAP = 3e6, LS_MAX = 3e5;
+export const cacheStats = { offlineHits: 0 };
+let peekMode = false, peekSaved = null;
+const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(LS_P + path)); return v && v.env ? v : null; } catch { return null; } };
+function lsPut(path, env) {
+  try {
+    const s = JSON.stringify({ t: Date.now(), env });
+    if (s.length > LS_MAX) { localStorage.removeItem(LS_P + path); return; }
+    localStorage.setItem(LS_P + path, s);
+    const rows = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i); if (!k.startsWith(LS_P)) continue;
+      const v = localStorage.getItem(k); let t = 0; try { t = JSON.parse(v).t; } catch { /* corrupt: evict first */ }
+      rows.push({ k, t, n: v.length });
+    }
+    let tot = rows.reduce((a, r) => a + r.n, 0);
+    for (const r of rows.sort((a, b) => a.t - b.t)) { if (tot <= LS_CAP) break; localStorage.removeItem(r.k); tot -= r.n; }
+  } catch { /* quota or private mode: caching is best effort */ }
+}
+export const savedLabel = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+// Runs fn with api() answering from the saved cache only (no network). Resolves {value, saved} or null on any miss.
+export async function peek(fn) {
+  if (MOCK) return null;
+  peekMode = true; peekSaved = null;
+  try { const value = await fn(); return peekSaved ? { value, saved: peekSaved } : null; } catch { return null; } finally { peekMode = false; }
+}
+
 export async function api(path, { method = 'GET', body } = {}) {
   const t0 = performance.now();
+  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health');
+  if (peekMode) {
+    const c = cacheable && lsGet(path); if (!c) throw new Error('no saved copy');
+    peekSaved = Math.min(peekSaved ?? c.t, c.t); return c.env;
+  }
   let env;
   try {
     if (MOCK) env = await mockApi(path, method, body);
@@ -66,10 +100,14 @@ export async function api(path, { method = 'GET', body } = {}) {
       env = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status + ': response was not JSON' }));
     }
   } catch (e) {
+    const c = e instanceof TypeError && cacheable && lsGet(path);
+    if (c) { cacheStats.offlineHits++; meta.offline = true; meta.offlineSaved = c.t; ping(); return { ...c.env, offline: c.t }; }
     if (e instanceof TypeError) e = new Error('server unreachable');
     throw e;
   }
-  meta.latency = Math.round(performance.now() - t0); if (env.as_of) meta.asOf = env.as_of; ping();
+  meta.latency = Math.round(performance.now() - t0); if (env.as_of) meta.asOf = env.as_of;
+  if (cacheable && env.ok) { meta.offline = false; meta.stale = !!env.stale; if (!env.stale) lsPut(path, env); }
+  ping();
   if (!env.ok) throw new Error(env.error || 'request failed');
   return env;
 }

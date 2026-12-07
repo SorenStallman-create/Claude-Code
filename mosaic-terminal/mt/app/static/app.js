@@ -1,4 +1,4 @@
-import { api, MOCK, meta, onMeta } from './api.js';
+import { api, MOCK, meta, onMeta, peek, savedLabel, cacheStats } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { renderTessera } from './tessera.js';
@@ -35,23 +35,40 @@ const notes = (arr, c = 'warn') => (arr || []).map((w) => html`<div class="note 
 async function mount(id, loader, render) {
   const p = document.getElementById(id); if (!p) return;
   const body = $('[data-body]', p);
-  try {
-    const env = await loader();
-    if (!p.isConnected) return;
+  let base = '', shown = null;
+  const paint = (env, note) => {
     const before = body.dataset.ready ? snap(body) : null, wasSkel = !!body.querySelector('.skel');
     const r = render(env, body, p) || {};
     if (r.html != null) body.innerHTML = r.html;
     body.dataset.ready = '1';
     if (wasSkel && !reduced()) { body.classList.add('in'); setTimeout(() => body.classList.remove('in'), 220); }
-    const st = r.src != null ? r.src : srcLine(env);
-    $('[data-src]', p).textContent = st; const ph = $('.ph', p); if (ph && st) ph.title = st;
-    if (p.dataset.primary != null) setSrc(st);
+    base = r.src != null ? r.src : srcLine(env);
+    setPanelSrc(base, note);
     if (r.meta != null) $('[data-meta]', p).innerHTML = r.meta;
     r.after?.(body);
     flashChanged(body, before);
     return env;
+  };
+  const setPanelSrc = (b, note) => {
+    const st = b + (note ? ' · ' + note : '');
+    $('[data-src]', p).textContent = st; const ph = $('.ph', p); if (ph && st) ph.title = st;
+    if (p.dataset.primary != null) setSrc(st);
+  };
+  try {
+    // stale-while-revalidate: paint the saved copy at once (if any), then replace it with the fresh one
+    if (!body.dataset.ready) {
+      const pk = await peek(loader);
+      if (pk && p.isConnected) { try { paint(pk.value, 'saved ' + savedLabel(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
+    }
+    const hits0 = cacheStats.offlineHits;
+    const env = await loader();
+    if (!p.isConnected) return;
+    const off = cacheStats.offlineHits > hits0, note = off ? 'offline · showing data saved ' + savedLabel(meta.offlineSaved) : meta.stale ? 'offline · server is showing saved data' : null;
+    if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|offline .*)$/, ''), note); return env; }
+    return paint(env, note);
   } catch (e) {
     if (!p.isConnected) return;
+    if (shown) { setPanelSrc(base, 'offline · showing data saved ' + savedLabel(shown.saved) + ' (' + e.message + ')'); return; }
     body.innerHTML = html`<div class="err"><span>${e.message}</span><button class="btn sm" data-retry>Retry</button></div>`;
     $('[data-src]', p).textContent = '';
     $('[data-retry]', body).onclick = () => { body.innerHTML = '<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div>'; mount(id, loader, render); };
@@ -559,6 +576,9 @@ function renderResult(env, m) {
   const cell = (x, k, dp, kind) => (kind === 1 ? num(x[k], dp) : kind === 2 ? signed(x[k], dp, { suffix: ' pt' }) : pct(x[k], dp));
   const at = d.after_tax, tr = d.trials || {}, lc = d.leak_check || {};
   const ys = d.yearly || [], per = Math.ceil(ys.length / 3);
+  const sg = (x) => (x == null ? '—' : raw((x < 0 ? '▼ ' : '') + signed(x, 2, { suffix: '%' })));
+  const fu = st.full || {}, cmpRows = [{ n: 'Model', c: fu.cagr_pct, a: at?.cagr_pct, dd: fu.max_dd_pct, uc: un.cagr_pct, udd: un.max_dd_pct }]
+    .concat([['QQQ', 'qqq'], ['SPY', 'spy']].filter(([, k]) => fu[k + '_cagr_pct'] != null).map(([n, k]) => ({ n: n + ' buy & hold', c: fu[k + '_cagr_pct'], a: at?.[k + '_cagr_pct'], dd: fu[k + '_max_dd_pct'], uc: un[k + '_cagr_pct'], udd: un[k + '_max_dd_pct'] })));
   const ycol = (rows) => html`<div><div class="yr yh"><span>Year</span><span>Strat</span><span>Bench</span><span>Diff</span></div>${rows.map((y) => html`<div class="yr"><span>${y.year}</span><span>${signed(y.strat_pct, 1)}</span><span class="muted">${num(y.bench_pct, 1)}</span><span>${signed(y.strat_pct - y.bench_pct, 1)}</span></div>`)}</div>`;
   res.innerHTML = html`
     <section class="panel slab"><div class="verdict">
@@ -572,6 +592,8 @@ function renderResult(env, m) {
       <div class="legend" id="lg-eq" style="margin-bottom:4px"></div>
       <div id="c-eq" style="height:250px"></div><div class="lbl" style="margin:6px 0 0">Drawdown</div><div id="c-dd" style="height:76px"></div><div class="lbl" style="margin:6px 0 0">Exposure</div><div id="c-ex" style="height:56px"></div></div>
       <div class="src">${srcLine(env)}</div></section>
+    <section class="panel"><div class="ph"><span class="lbl">Model vs buy &amp; hold</span><span class="meta">after tax · QQQ and SPY</span></div><div class="pb flush"><table class="tbl" id="t-cmp"><thead><tr><th></th><th>CAGR<br><span class="dim">pre-tax</span></th><th>CAGR<br><span class="dim">after tax</span></th><th>Max DD<br><span class="dim">full</span></th><th class="hlcol">CAGR unseen<br><span class="dim">pre-tax</span></th><th class="hlcol">Max DD unseen</th></tr></thead>
+      <tbody>${cmpRows.map((r) => html`<tr><td class="sym">${r.n}</td><td class="num">${sg(r.c)}</td><td class="num">${sg(r.a)}</td><td class="num">${sg(r.dd)}</td><td class="num hlcol">${sg(r.uc)}</td><td class="num hlcol">${sg(r.udd)}</td></tr>`)}</tbody></table></div><div class="src">${at ? 'after tax: ' + at.method + '; buy &amp; hold taxed once at the end' : 'pre-tax only'} · ▼ = loss</div></section>
     <section class="panel" id="p-robust"></section>
     <div class="statgrid">
       <section class="panel"><div class="ph"><span class="lbl">Performance</span><span class="meta">unseen first</span></div><div class="pb flush"><table class="tbl"><thead><tr><th></th><th class="hlcol">Unseen<br><span class="dim">${fmtDate(d.split_date).slice(0, 4)}–${fmtDate(d.window?.last).slice(0, 4)}</span></th><th>Develop<br><span class="dim">${fmtDate(d.window?.first).slice(0, 4)}–${fmtDate(d.split_date).slice(0, 4)}</span></th><th>Full</th></tr></thead>
@@ -594,6 +616,7 @@ function renderResult(env, m) {
   const mk = [{ x: splitMs, label: 'UNSEEN →' }];
   const atS = s.equity_after_tax;
   const eq = [{ key: 'eq', label: 'STRATEGY', y: s.equity, color: '@model', width: 1.75, tag: true, tick: true, fill: { color: '@fill/.10' } }, { key: 'bn', label: 'BENCHMARK', y: s.bench, color: '@bench', width: 1.25, dash: [5, 4] }];
+  if (s.spy) eq.push({ key: 'spy', label: 'SPY', y: s.spy, color: '@dim', width: 1.25, dash: [2, 3] });
   if (atS) eq.push({ key: 'at', label: 'AFTER-TAX', y: atS, color: '@model/.55', width: 1, dash: [2, 3] });
   const last = (a) => a[a.length - 1];
   $('#lg-eq').innerHTML = eq.map((e) => `<span style="color:${e.key === 'bn' ? 'var(--bench)' : 'var(--model)'}"><i class="${e.dash ? 'dash' : ''}" style="border-color:${col(e.color)}"></i>${e.label}<b>${multFmt(last(e.y))}</b></span>`).join('');
@@ -685,7 +708,19 @@ function openLog(m, d) {
 /* ---------------- SCORECARD ---------------- */
 function scorecardView() {
   setHead('Scorecard');
-  newView(html`<div class="stack">${panel('p-sc', 'Live month by month vs ES and NQ', { primary: 1 })}${panel('p-scbt', 'Backtest context · S1 since 2000')}</div>`);
+  newView(html`<div class="stack">${panel('p-frec', 'Forecast record')}${panel('p-sc', 'Live month by month vs ES and NQ', { primary: 1 })}${panel('p-scbt', 'Backtest context · S1 since 2000')}</div>`);
+  mount('p-frec', () => api('/api/forward'), (env) => {
+    const d = env.data, by = Object.entries(d.issued_by_symbol || {}).map(([s, c]) => s + ' ' + c).join(' · ');
+    if (!(d.n_scored >= (d.min_show || 10))) {
+      return { html: html`<div class="sub">No scored forecasts yet. First results around ${d.first_scorable ? fmtDate(d.first_scorable) : 'a month after the first forecast'}; n issued so far: ${d.n_issued}${d.n_scored ? ' · ' + d.n_scored + ' scored, too few to read' : ''}</div>${by ? html`<div class="sub dim" style="margin-top:6px">Issued by symbol: ${by}</div>` : ''}`, src: srcLine(env) };
+    }
+    const cell = (lbl, nom, h, w) => html`<div class="cell"><div class="row"><span class="lbl">${lbl}</span><span class="val">${pct(h.pct, 0)}</span></div><div class="sub">target ${nom} · ${w.sign} ${w.word}</div><div class="sub dim">${h.k} of ${h.n} · 95% range ${num(h.ci95[0], 0)}–${num(h.ci95[1], 0)}</div></div>`;
+    const wk = d.by_week || [];
+    return { html: html`<div class="rec">${cell('90% band hit-rate', 90, d.hit90, d.hit90_word)}${cell('50% band hit-rate', 50, d.hit50, d.hit50_word)}</div>
+      ${wk.length ? html`<div class="sub dim" style="margin-top:10px">By issue week, 90% / 50% hit-rate (n)</div><div style="display:flex;gap:6px;align-items:flex-end;height:48px;margin-top:4px">${wk.map((w) => html`<div title="week of ${w.week}: 90% band ${w.hit90_pct}%, 50% band ${w.hit50_pct}%, n ${w.n}" style="flex:1;max-width:44px;text-align:center"><div style="height:${Math.max(2, w.hit90_pct * 0.3)}px;background:currentColor;opacity:.55"></div><div class="sub dim" style="font-size:10px">${num(w.hit90_pct, 0)}/${num(w.hit50_pct, 0)} (${w.n})</div></div>`)}</div>` : ''}
+      <div class="sub dim" style="margin-top:8px">${d.n_scored} scored of ${d.n_issued} issued${by ? ' · ' + by : ''}. Forecasts of one symbol overlap in time, so the effective n is smaller.</div>
+      <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
+  });
   mount('p-sc', () => api('/api/scorecard'), (env) => {
     const d = env.data, sm = d.summary, ms = d.months || [];
     if (!sm) return { html: html`<div class="pending">No live record yet</div>${notes(d.warnings)}`, src: srcLine(env) };
@@ -875,7 +910,7 @@ function openAddModel() {
 /* ---------------- status bar ---------------- */
 function renderStatus() {
   const open = S.market && S.market !== 'closed';
-  $('#status').innerHTML = html`<span><i class="${open ? 'on' : ''}"></i>Market <b>${(S.market || '—').toUpperCase()}</b></span><span>Data as of <b>${meta.asOf || '—'}</b></span><span>API <b>${meta.latency == null ? '—' : meta.latency + ' ms'}</b></span><span>Build <b>${meta.health?.build || '—'}</b></span>${MOCK ? html`<span class="warn">! Mock data</span>` : ''}<span class="srcs" title="${srcText}">${srcText ? 'Source: ' + srcText : ''}</span><span class="sp">Read-only · no orders</span>`;
+  $('#status').innerHTML = html`<span><i class="${open ? 'on' : ''}"></i>Market <b>${(S.market || '—').toUpperCase()}</b></span><span>Data as of <b>${meta.asOf || '—'}</b></span><span>API <b>${meta.latency == null ? '—' : meta.latency + ' ms'}</b></span><span>Build <b>${meta.health?.build || '—'}</b></span>${MOCK ? html`<span class="warn">! Mock data</span>` : ''}${meta.offline || meta.stale ? html`<span class="warn">Offline: cached data</span>` : ''}<span class="srcs" title="${srcText}">${srcText ? 'Source: ' + srcText : ''}</span><span class="sp">Read-only · no orders</span>`;
 }
 onMeta(renderStatus);
 

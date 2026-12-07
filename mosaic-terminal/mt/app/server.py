@@ -28,13 +28,60 @@ _cache = {}
 _lock = threading.Lock()
 
 
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "risk_held", "cal", "fc", "risk", "score"}
+_tl = threading.local()
+
+
+def _disk_file(key):
+    import hashlib
+    return P.data_dir() / "app_cache" / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json")
+
+
+def _disk_save(key, val):
+    try:
+        f = _disk_file(key)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"saved": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()), "val": val}))
+        os.replace(tmp, f)
+    except (OSError, TypeError, ValueError):
+        pass  # unwritable or not serialisable: skip persistence
+
+
+def _disk_load(key):
+    try:
+        d = json.loads(_disk_file(key).read_text())
+        return d["saved"], d["val"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _mark_stale(val, warning):
+    if isinstance(val, dict):
+        return {**val, "warnings": [*(val.get("warnings") or []), warning]}
+    if isinstance(val, list):
+        return [{**r, "stale": True, "stale_warning": warning} if isinstance(r, dict) else r for r in val]
+    return val
+
+
 def cached(key, fn, ttl=TTL):
     now = time.time()
     with _lock:
         hit = _cache.get(key)
         if hit and now - hit[0] < ttl:
             return hit[1]
-    val = fn()
+    try:
+        val = fn()
+    except (MTError, OSError) as e:
+        if key[0] not in _PERSIST:
+            raise
+        saved = _disk_load(key)
+        if saved is None:
+            raise
+        _tl.stale = True
+        return _mark_stale(saved[1], f"stale: Yahoo unreachable, data saved {saved[0]} ({e})")
+    if key[0] in _PERSIST:
+        _disk_save(key, val)
     with _lock:
         _cache[key] = (time.time(), val)
         if len(_cache) > 200:
@@ -364,6 +411,9 @@ GET_ROUTES = {"/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_
 
 def envelope(data):
     env = {"ok": True, "data": data, "warnings": [], "source": None, "as_of": None}
+    if getattr(_tl, "stale", False):
+        _tl.stale = False
+        env["stale"] = True
     if isinstance(data, dict):
         env["warnings"] = [w for w in (data.get("warnings") or []) if isinstance(w, str)]
         env["source"] = data.get("source")

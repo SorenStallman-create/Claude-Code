@@ -219,6 +219,7 @@ def forward_record(entries, series_by_sym):
                     "brier": {"model": round(bm, 4), "coin": round(bh, 4), "base_rate": round(sc["brier_base"], 4),
                               "skill_vs_coin_pct": round((1 - bm / bh) * 100, 1) if bh > 0 else None},
                     "pinball_skill_pct": round(sc["pinball_skill_pct"], 1), "up_share_pct": round(float(up.mean() * 100), 1)})
+        out.update(_fwd_extras(rows, entries, n, k90, k50))
         out["warnings"].append("matured forecasts of one symbol overlap in time and are not independent; the effective n is smaller")
         if n < MIN_FWD:
             out["warnings"].append(f"n = {n}: hit-rates this small are noise (a 90% band misses twice in ten by chance fairly often)")
@@ -226,7 +227,45 @@ def forward_record(entries, series_by_sym):
         out["warnings"].append("no logged forecast has matured yet (needs h trading bars after as_of)")
     else:
         out["warnings"].append("forecast ledger is empty: log forecasts with `mt forecast log QQQ QLD`")
+    out.setdefault("by_week", [])
+    out.setdefault("by_symbol", [])
+    out["n_issued"], out["n_scored"], out["min_show"] = len(entries), n, MIN_SHOW
+    out["issued_by_symbol"] = {s_: sum(1 for e in entries if e["symbol"] == s_) for s_ in out["symbols"]}
+    try:
+        out["first_scorable"] = min(str(np.busday_offset(e["as_of"], int(e["h"]), roll="forward")) for e in entries) if entries else None
+    except (ValueError, KeyError, TypeError):
+        out["first_scorable"] = None
     return out
+
+
+MIN_SHOW = 10
+
+
+def _band_word(k, n, nominal):
+    """Word + sign: calibrated when the Wilson range holds the nominal rate, else too narrow (-) / too wide (+)."""
+    lo, hi = wilson(k, n)
+    if lo <= nominal <= hi:
+        return {"word": "calibrated", "sign": "="}
+    return {"word": "too narrow", "sign": "-"} if hi < nominal else {"word": "too wide", "sign": "+"}
+
+
+def _fwd_extras(rows, entries, n, k90, k50):
+    """Band words, per-symbol and by-issue-week hit rates, mean pinball. Ledger-only: QLIKE is not recorded there, so it is not reported."""
+    def agg(rs):
+        m = len(rs)
+        a, b = sum(r["in90"] for r in rs), sum(r["in50"] for r in rs)
+        return {"n": m, "hit90_pct": round(a / m * 100, 1), "hit50_pct": round(b / m * 100, 1), "hit90_ci95": wilson(a, m), "hit50_ci95": wilson(b, m)}
+    wk = {}
+    for r in rows:
+        d = np.datetime64(r["as_of"], "D")
+        wk.setdefault(str(d - ((d.astype(int) + 3) % 7)), []).append(r)  # Monday of the issue week
+    by_sym = {}
+    for r in rows:
+        by_sym.setdefault(r["symbol"], []).append(r)
+    return {"hit90_word": _band_word(k90, n, 90), "hit50_word": _band_word(k50, n, 50),
+            "pinball_mean": round(float(np.mean([r["pinball_model"] for r in rows])), 5),
+            "by_symbol": [{"symbol": s_, **agg(v)} for s_, v in sorted(by_sym.items())],
+            "by_week": [{"week": w, **agg(v)} for w, v in sorted(wk.items())]}
 
 
 # ---------------------------------------------------------------- B2 held-symbol risk

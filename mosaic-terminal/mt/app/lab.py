@@ -274,6 +274,32 @@ def _stats(sl, held, ret, c, strat, turn, dts, mdaily, gross=1.0):
             "from": P._dstr(dts[sl][0]), "to": P._dstr(dts[sl][-1]), "n": int(len(s))}, s, em, cc
 
 
+def _other_bench(osym, sdates, c, dts, k, m, sym, bq, R, warns, cash):
+    """Buy & hold of osym (QQQ / SPY) over the same dates. -> (equity series aligned to sdates, per-period stats dict) or None.
+    If osym is the model's own symbol, reuse the existing benchmark. Failure to load adds a warning."""
+    if osym == sym:
+        r = R
+    else:
+        try:
+            od, _ = load_data(osym, "zero")
+        except Exception as ex:  # noqa: BLE001  (network / data failure must not kill the run)
+            warns.append(f"{osym} benchmark unavailable ({ex}); comparison skipped")
+            return None
+        px = np.asarray(od["adj"], float)
+        j = np.searchsorted(od["dates"], sdates, side="right") - 1
+        if (j < 0).any() or (sdates[0] - od["dates"][j[0]]).astype(int) > 7:
+            warns.append(f"{osym} history does not cover the test window; comparison skipped")
+            return None
+        pp = px[j]
+        r = pp[1:] / pp[:-1] - 1.0
+    out = {}
+    for nm, sl in (("develop", slice(0, k)), ("unseen", slice(k, m)), ("full", slice(0, m))):
+        pf = P.perf(r[sl], dts[sl], c[sl])
+        out[nm] = {"cagr_pct": pf["cagr_pct"], "max_dd_pct": pf["max_dd_pct"]}
+    eqo = bq if osym == sym else np.r_[1.0, np.cumprod(1.0 + r)]
+    return eqo, out
+
+
 def after_tax(dates, p, held, ret, c, mdaily, cost_bps, first):
     """Taxable-account simulation. Rebalances to target exposure each bar at the prior close, average-cost lots with a
     weighted entry date (long-term after 365 days), losses netted and carried, tax paid out of equity each Dec 31.
@@ -396,6 +422,19 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
     dev, _, _, _ = _stats(slice(0, k), H, R, C, S, T, dts, mdaily, gross)
     uns, us, ue, uc = _stats(slice(k, m), H, R, C, S, T, dts, mdaily, gross)
     full, _, _, _ = _stats(slice(0, m), H, R, C, S, T, dts, mdaily, gross)
+    sdates = np.r_[d["dates"][first - 1], dts]
+    bq = np.r_[1.0, np.cumprod(1.0 + R)]
+    obs = {}
+    for osym in ("QQQ", "SPY"):
+        ob = _other_bench(osym, sdates, C, dts, k, m, sym, bq, R, warns, cash)
+        if ob is None:
+            continue
+        obs[osym] = ob
+        pre = osym.lower()
+        for nm, stt in (("develop", dev), ("unseen", uns), ("full", full)):
+            stt[pre + "_cagr_pct"] = ob[1][nm]["cagr_pct"]
+            stt[pre + "_max_dd_pct"] = ob[1][nm]["max_dd_pct"]
+            stt["excess_vs_" + pre + "_pt"] = stt["cagr_pct"] - ob[1][nm]["cagr_pct"]
     bt = P.boot_compare(us, ue, uc, B=2000, block=21, seed=11)
     p = bt["p"]
     ex = uns["excess_vs_matched_pt"]
@@ -438,10 +477,8 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
     mult = P.multiplicity(p, ntr)
     # series
     eq = np.r_[1.0, np.cumprod(1.0 + S)]
-    bq = np.r_[1.0, np.cumprod(1.0 + R)]
     dd, bdd = _dd(eq), _dd(bq)
     expo = np.r_[H[0], H]
-    sdates = np.r_[d["dates"][first - 1], dts]
     at = None
     at_eq = None
     if tax:
@@ -454,6 +491,9 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
         btax = max(g, 0.0) * (TAX_LT if span > 365 else TAX_ST)
         at = {"cagr_pct": cg(ate[-1]), "bench_cagr_pct": cg(bq[-1] - btax), "tax_paid_pct_of_final": float(paid / ate[-1] * 100),
               "cagr_if_liquidated_pct": cg(ate[-1] - liq), "method": TAX_METHOD}
+        for osym, (eqo, _) in obs.items():   # buy & hold taxed once at the end, same treatment as the bench above
+            go = eqo[-1] - 1.0
+            at[osym.lower() + "_cagr_pct"] = cg(eqo[-1] - max(go, 0.0) * (TAX_LT if span > 365 else TAX_ST))
     yrs_arr = dts.astype("datetime64[Y]").astype(int) + 1970
     yearly = [{"year": int(y), "strat_pct": float((np.prod(1 + S[yrs_arr == y]) - 1) * 100),
                "bench_pct": float((np.prod(1 + R[yrs_arr == y]) - 1) * 100)} for y in np.unique(yrs_arr)]
@@ -468,6 +508,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
            "window": {"first": P._dstr(dts[0]), "last": P._dstr(dts[-1]), "bars": int(m)},
            "params": {"cost_bps": cost_bps, "cash": cash, "margin_rate": margin_rate, "cap": CAP, "lag": 1, "split": P.SPLIT},
            "series": {"dates": sd, "equity": L(eq), "bench": L(bq), "equity_after_tax": L(at_eq) if at_eq is not None else None,
+                      "qqq": L(obs["QQQ"][0]) if "QQQ" in obs else None, "spy": L(obs["SPY"][0]) if "SPY" in obs else None,
                       "drawdown": L(np.asarray(dd) * 100), "bench_drawdown": L(np.asarray(bdd) * 100), "exposure": L(expo)},
            "split_date": P._dstr(dts[k]),
            "stats": {"develop": dev, "unseen": uns, "full": full},

@@ -43,6 +43,7 @@ Bind 127.0.0.1 only. Reject requests whose Host is not 127.0.0.1:PORT/localhost:
 | GET | /api/scorecard | live month by month since entry: position vs SPY (ES) vs QQQ (NQ), gaps, cumulative |
 | GET | /api/scorecard_bt | S1 backtest monthly since 2000 vs QQQ and SPY: avg gap, % months ahead, worst month (context) |
 | GET | /api/forward | forecast ledger scored (mt.predict.score_ledger): 90/50 band hit-rates with Wilson range, P(up) Brier vs 0.5 coin; `too_early` when n < 30 |
+| | (forward, extra fields) | Forecast record panel, ledger only, no lookahead: `n_issued`, `n_scored`, `min_show` (10; below it the UI shows the empty state), `first_scorable` (earliest as_of + h business days; null if ledger empty), `issued_by_symbol`, `hit90`/`hit50` {k,n,pct,ci95 Wilson}, `hit90_word`/`hit50_word` {word: calibrated / too narrow / too wide, sign: = / - / +; calibrated when the Wilson range holds the nominal 90/50}, `pinball_mean` (QLIKE is not stored in the ledger, so not reported), `by_symbol[]` and `by_week[]` (Monday of issue week) with n and hit rates. Mock: static/mock/forward.json |
 | GET | /api/risk_held | mt.risk for held symbols and the portfolio (today's weights): drawdown odds, vol regime, sizing hint, tested tags; no direction |
 | GET | /api/calendar?from=&to=&sym=&imp= | BLS + FOMC events (and past SEC 8-K item 2.02 earnings dates for a stock sym; next date inferred). mt has no earnings calendar |
 | GET/POST | /api/journal | decision journal via mt/app/journal.py (`ok:false "journal module missing"` if absent); POST needs X-Mosaic: 1, body {kind,text,sym,model,tags,link} |
@@ -52,11 +53,12 @@ Views: 7 Scorecard, 8 Journal (G S, G J). The Lab runs robustness (200 paths) au
 ### Backtest `data`
 ```
 {model:{id,name}, sym, window:{first,last,bars}, params:{cost_bps, cash, margin_rate, cap, lag:1, split:0.6},
- series:{dates:[...], equity:[...], bench:[...], equity_after_tax:[...], drawdown:[...], bench_drawdown:[...], exposure:[...]},  # equity starts 1.0; downsample to <=1500 points
+ series:{dates:[...], equity:[...], bench:[...], equity_after_tax:[...], drawdown:[...], bench_drawdown:[...], exposure:[...], qqq:[...]|null, spy:[...]|null},  # qqq/spy = buy & hold of each over the same dates (null if its history failed to load); equity starts 1.0; downsample to <=1500 points
  split_date:"YYYY-MM-DD",
  stats:{develop:{...}, unseen:{...}, full:{...}},   # each: cagr_pct, vol_pct, sharpe, max_dd_pct, time_in_market_pct, trades_per_year,
-                                                    #       bench_cagr_pct, bench_max_dd_pct, excess_vs_bench_pt, excess_vs_matched_pt
- after_tax:{cagr_pct, bench_cagr_pct, tax_paid_pct_of_final, method:"avg-cost lots, VA+fed 29.75% short / 20.75% long, losses carried"},
+                                                    #       bench_cagr_pct, bench_max_dd_pct, excess_vs_bench_pt, excess_vs_matched_pt,
+                                                    #       qqq_/spy_ cagr_pct + max_dd_pct, excess_vs_qqq_pt, excess_vs_spy_pt (omitted if that history failed; warning added)
+ after_tax:{cagr_pct, bench_cagr_pct, qqq_cagr_pct, spy_cagr_pct (buy & hold taxed once at the end, as bench), tax_paid_pct_of_final, method:"avg-cost lots, VA+fed 29.75% short / 20.75% long, losses carried"},
  verdict:"PASS"|"FAIL"|"INCONCLUSIVE"|"BASELINE", verdict_reason, power:{unseen_decisions, min_needed}, p_value, trials:{n, p_bonferroni},
  leak_check:{ok:bool, checked:int, mismatches:[{date, full, truncated}]},
  yearly:[{year, strat_pct, bench_pct}],

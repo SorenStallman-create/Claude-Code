@@ -407,3 +407,81 @@ def test_icons_present():
     from mt.app import native
     for n in ("icon.svg", "icon-1024.png", "icon.icns", "icon.ico"):
         assert (native.ICON_DIR / n).stat().st_size > 500
+
+
+def test_spy_qqq_benchmarks_present():
+    r = lab.run("trend200", "SYN", start=2004, record=False)
+    for per in ("develop", "unseen", "full"):
+        s = r["stats"][per]
+        for k in ("spy_cagr_pct", "spy_max_dd_pct", "excess_vs_spy_pt", "qqq_cagr_pct", "qqq_max_dd_pct", "excess_vs_qqq_pt"):
+            assert isinstance(s[k], float)
+        assert abs(s["excess_vs_spy_pt"] - (s["cagr_pct"] - s["spy_cagr_pct"])) < 1e-9
+    assert r["after_tax"]["spy_cagr_pct"] < r["stats"]["full"]["spy_cagr_pct"]
+    assert r["after_tax"]["qqq_cagr_pct"] is not None
+    assert len(r["series"]["spy"]) == len(r["series"]["equity"]) and r["series"]["spy"][0] == 1.0
+
+
+def test_spy_failure_is_a_warning(monkeypatch):
+    d = _series()
+    def ld(sym, cash):
+        if sym == "SPY":
+            raise lab.MTError("offline")
+        return d, None
+    monkeypatch.setattr(lab, "load_data", ld)
+    r = lab.run("trend200", "SYN", start=2004, cash="zero", record=False)
+    assert r["series"]["spy"] is None and any("SPY benchmark unavailable" in w for w in r["warnings"])
+    assert "spy_cagr_pct" not in r["stats"]["unseen"] and r["stats"]["unseen"]["qqq_cagr_pct"] is not None
+
+
+# ---------------------------------------------------------------- forecast record (forward ledger)
+def test_forward_empty_ledger(srv):
+    st, j = jget(srv, "/api/forward")
+    d = j["data"]
+    assert st == 200 and d["n_issued"] == 0 and d["n_scored"] == 0 and d["first_scorable"] is None
+    assert d["by_week"] == [] and d["by_symbol"] == [] and d["min_show"] == 10
+
+
+def test_forward_scored_hit_rates(isolated, srv):
+    d = isolated
+    ents = []
+    for i in range(20):  # 20 issue dates, h=5, all scorable
+        y = float(np.log(d["close"][i + 5] / d["close"][i]))
+        wide = i < 18  # 18 of 20 inside both bands: 90% band hits 18/20
+        lo, hi = (y - 0.01, y + 0.01) if wide else (y + 0.01, y + 0.02)
+        q = {"p05": lo, "p25": lo if i < 10 else y + 0.005, "p50": y, "p75": hi, "p95": hi}
+        ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][i]), "price": float(d["close"][i]), "q_logret": q,
+                     "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
+    ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][-1]), "price": 1.0, "q_logret": q, "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
+    P.ledger_path().parent.mkdir(parents=True, exist_ok=True)
+    P.ledger_path().write_text("\n".join(json.dumps(e) for e in ents) + "\n")
+    monkey = server.P.load_series
+    server.P.load_series = lambda s: d
+    try:
+        st, j = jget(srv, "/api/forward")
+    finally:
+        server.P.load_series = monkey
+    r = j["data"]
+    assert r["n_issued"] == 21 and r["n_scored"] == 20
+    assert r["hit90"]["k"] == 18 and r["hit90"]["pct"] == 90.0 and r["hit90_word"]["word"] == "calibrated"
+    assert r["by_symbol"][0]["symbol"] == "SYN" and r["by_symbol"][0]["n"] == 20
+    assert sum(w["n"] for w in r["by_week"]) == 20
+    assert r["first_scorable"] == str(np.busday_offset(str(d["dates"][0]), 5))
+
+
+def test_cached_serves_last_good_with_warning_when_fn_raises():
+    from mt.core import MTError
+    key = ("quote", ("ZZZ",))
+    server._cache.pop(key, None)
+    assert server.cached(key, lambda: [{"symbol": "ZZZ", "price": 1.5}], 0) == [{"symbol": "ZZZ", "price": 1.5}]
+
+    def boom():
+        raise MTError("Yahoo down")
+    got = server.cached(key, boom, 0)
+    assert got[0]["price"] == 1.5 and got[0]["stale"] and "stale: Yahoo unreachable, data saved" in got[0]["stale_warning"]
+    assert server.envelope(got)["stale"] is True
+    k2 = ("s1",)
+    server.cached(k2, lambda: {"v": 1, "warnings": []}, 0)
+    d = server.cached(k2, boom, 0)
+    assert d["v"] == 1 and d["warnings"][0].startswith("stale: Yahoo unreachable, data saved")
+    with pytest.raises(MTError):
+        server.cached(("bars", "NEVER", "1y"), boom, 0)
