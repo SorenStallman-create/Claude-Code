@@ -1,13 +1,14 @@
 import { api, MOCK, meta, onMeta, peek, savedLabel, cacheStats } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
+import { mountGlobe } from './globe.js';
 import { renderTessera } from './tessera.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
-const VIEWS = ['overview', 'chart', 'forecast', 'lab', 'risk', 'about', 'scorecard', 'journal'];
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal' };
+const VIEWS = ['overview', 'chart', 'forecast', 'lab', 'risk', 'about', 'scorecard', 'journal', 'globe'];
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal', globe: 'Globe' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -769,6 +770,19 @@ function journalView() {
   load();
 }
 
+/* ---------------- GLOBE ---------------- */
+function globeView() {
+  setHead('Globe');
+  newView(html`<div id="gl-root" class="gl-wrap"></div>`);
+  const initial = decodeURIComponent(location.hash.slice(1)).split('/')[1];
+  const off = mountGlobe($('#gl-root'), {
+    initial,
+    onChart: (sym, v) => go(v, sym),
+    fetchQuote: (sym) => api('/api/quote?' + qs({ syms: sym })).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data?.rows?.[0] || null)),
+  });
+  disposers.push(off);
+}
+
 /* ---------------- RISK done; ABOUT ---------------- */
 function aboutView() {
   setHead('About');
@@ -933,8 +947,8 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', l: 'lab', r: 'risk', a: 'about', s: 'scorecard', j: 'journal' };
-  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', l: 'lab', r: 'risk', a: 'about', s: 'scorecard', j: 'journal', g: 'globe' };
+  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal', globe: 'Globe' };
   const actions = () => [
     ...VIEWS.map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
     { l: 'Refresh data', keys: 'R', run: () => click('#refresh') || route() },
@@ -953,7 +967,7 @@ const SH = (() => {
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 8', 'Switch view (7 Scorecard, 8 Journal)'], ['G then O C F L R A S J', 'Go to Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+    const rows = [['1 – 9', 'Switch view (7 Scorecard, 8 Journal, 9 Globe)'], ['G then O C F L R A S J', 'Go to Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal, Globe (G G)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
       [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
@@ -964,7 +978,7 @@ const SH = (() => {
     if (mod && k === 'Enter') { if (S.view === 'lab' && !layerOpen) { e.preventDefault(); click('#f-run'); } return; }
     if (layerOpen || mod || e.altKey || typing) return;
     if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
-    if (k.length === 1 && '12345678'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['12345678'.indexOf(k)]); return; }
+    if (k.length === 1 && '123456789'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['123456789'.indexOf(k)]); return; }
     const l = k.toLowerCase();
     if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
     if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
@@ -986,7 +1000,7 @@ const SH = (() => {
   new MutationObserver(() => Object.entries(TIPS).forEach(([sel, k]) => { const el = document.querySelector(sel); if (el && !el.dataset.tip) { el.dataset.tip = '1'; el.title = (el.title || el.textContent.trim() || 'Focus') + ' (' + k + ')'; } })).observe(document.body, { childList: true, subtree: true });
   return { actions, recent, kbds, help };
 })();
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, lab: labView, risk: riskView, about: aboutView, scorecard: scorecardView, journal: journalView };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, lab: labView, risk: riskView, about: aboutView, scorecard: scorecardView, journal: journalView, globe: globeView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();

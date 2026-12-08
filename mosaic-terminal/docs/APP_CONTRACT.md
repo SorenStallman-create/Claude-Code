@@ -113,3 +113,6 @@ Built-ins exposed: buyhold, s1, trend200, mom12_1, rsi2 (from mt.predict.SIGNALS
 - Forecast pages carry the tested record (track.lookup: 90%/50% band coverage, n, label) and a fixed line: "Direction: no proven edge in tested data. Bands: calibrated range, not a call."
 - Risk/PEAD outputs show their NO-EDGE / risk-control-only verdict labels as returned.
 - Lab verdict badge, unseen-period stats first, leak check, trials count. Never call a model "predictive" without PASS.
+
+## Globe view (key 9, `G G`, `#globe/SYM`)
+Dependency-free canvas orthographic globe (`static/globe.js`, data in `static/globe-data.js`). Companies at HQ, size = market cap on a log scale clamped to $20B..$4T. Arcs: competitor = dashed with the ⇄ glyph, supplier -> customer = solid with direction chevrons (←/→ in the side list); never colour alone. Click or `/` search focuses a company's web and flies to it; side card shows facts, live price (`/api/quote`, US listings), open chart/forecast, and typical 13F holders (no percentages yet). Keys: arrows rotate, `+`/`-` zoom, `0` reset, Esc clears. Data is a curated seed (36 semis and big-tech names), not live; extend by editing `globe-data.js`.

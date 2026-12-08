@@ -1,0 +1,199 @@
+// Globe view: dependency-free canvas orthographic globe. Companies at HQ, size = market cap (log, capped), arcs = competitor / supplier / customer.
+// Encoding never relies on colour alone: competitor = dashed + "⇄", supply = solid with direction chevrons + "→"; sizes are labelled.
+import { COMPANIES, COMP, SUP, LAND, AS_OF, holdersOf } from './globe-data.js';
+import { esc, num, deltaPct, $, clamp } from './util.js';
+import { reduced } from './motion.js';
+import { onTheme } from './theme.js';
+
+const D2R = Math.PI / 180;
+const GROUPS = [['all', 'All', null], ['semis', 'Semis', ['Semis', 'Foundry', 'Memory']], ['equip', 'Equipment and EDA', ['Equipment', 'EDA']], ['big', 'Big tech', ['Big tech', 'Software', 'Hardware']]];
+const CAP_MIN = 20, CAP_MAX = 4000; // $B: log scale clamps here so mega-caps cannot swamp the rest
+const capR = (cap) => 3 + 11 * clamp((Math.log(cap) - Math.log(CAP_MIN)) / (Math.log(CAP_MAX) - Math.log(CAP_MIN)), 0, 1);
+const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : '$' + num(b, 0) + 'B');
+
+function landCells() {
+  const bin = atob(LAND.b64), out = [];
+  for (let i = 0; i < LAND.w * LAND.h; i++) if ((bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) out.push([90 - ((i / LAND.w | 0) + .5) * 2, -180 + ((i % LAND.w) + .5) * 2]);
+  return out;
+}
+// Spread HQs that sit on top of each other (Silicon Valley) on a small spiral so every one stays clickable. Offsets are display-only.
+function spread() {
+  const seen = new Set();
+  for (const c of COMPANIES) { c.dl = c.lat; c.dn = c.lon; }
+  for (const c of COMPANIES) {
+    if (seen.has(c.sym)) continue;
+    const near = COMPANIES.filter((o) => Math.hypot(o.lat - c.lat, (o.lon - c.lon) * Math.cos(c.lat * D2R)) < 1.6);
+    if (near.length < 2) continue;
+    const la = near.reduce((s, o) => s + o.lat, 0) / near.length, lo = near.reduce((s, o) => s + o.lon, 0) / near.length;
+    near.sort((a, b) => b.cap - a.cap).forEach((o, k) => { const r = k ? 2.6 * Math.sqrt(k + .4) : 0, a = k * 2.4; o.dl = la + r * Math.sin(a); o.dn = lo + r * Math.cos(a) / Math.cos(la * D2R); seen.add(o.sym); });
+  }
+}
+
+export function mountGlobe(root, { onChart, fetchQuote, initial }) {
+  spread();
+  const BY = new Map(COMPANIES.map((c) => [c.sym, c]));
+  const nbr = new Map(COMPANIES.map((c) => [c.sym, { c: [], sup: [], cus: [] }]));
+  COMP.forEach(([a, b]) => { nbr.get(a).c.push(b); nbr.get(b).c.push(a); });
+  SUP.forEach(([s, c]) => { nbr.get(s).cus.push(c); nbr.get(c).sup.push(s); });
+  const edges = [...COMP.map(([a, b]) => ({ a, b, t: 'c' })), ...SUP.map(([a, b]) => ({ a, b, t: 's' }))];
+  const land = landCells();
+  const st = { lon: -100, lat: 22, k: 1, sel: null, hov: null, grp: 'all', q: '', auto: !reduced(), vx: 0, vy: 0, dirty: true, drag: null, anim: null };
+  root.innerHTML = `<div class="gl"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of companies. Arrow keys rotate, plus and minus zoom, Enter opens the first match, Escape clears."></canvas>
+    <div class="gl-tip" id="gl-tip" hidden></div>
+    <div class="gl-bar"><div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>
+      <input class="in" id="symin" placeholder="Find company" aria-label="Find company or ticker" autocomplete="off" spellcheck="false" maxlength="24">
+      <button class="btn" id="gl-auto" type="button" aria-pressed="${st.auto}">Spin</button><button class="btn" id="gl-reset" type="button">Reset <kbd>0</kbd></button></div>
+    <div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap, log scale, capped ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span></div></div>
+    <aside class="gl-side" id="gl-side" aria-live="polite"></aside></div>`;
+  const cv = $('#gl-cv', root), ctx = cv.getContext('2d'), stage = $('#gl-stage', root), tip = $('#gl-tip', root), side = $('#gl-side', root);
+  let W = 0, H = 0, dpr = 1, col = {};
+  const readCol = () => { const s = getComputedStyle(root); const g = (n) => s.getPropertyValue(n).trim(); col = { text: g('--text'), rgb: g('--text-rgb') || '239,231,214', muted: g('--muted'), dim: g('--dim'), model: g('--model'), mrgb: g('--model-rgb') || '160,112,255', fill: g('--fill'), bg: g('--bg'), panel: g('--panel'), raised: g('--raised') }; st.dirty = true; };
+  const resize = () => { const r = stage.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); W = Math.max(300, r.width); H = Math.max(300, r.height); cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; st.dirty = true; };
+
+  // ---- projection
+  const R = () => Math.min(W, H) * 0.42 * st.k;
+  const vec = (lat, lon) => {
+    const p = lat * D2R, l = (lon - st.lon) * D2R, p0 = st.lat * D2R, cp = Math.cos(p);
+    return [cp * Math.sin(l), Math.cos(p0) * Math.sin(p) - Math.sin(p0) * cp * Math.cos(l), Math.sin(p0) * Math.sin(p) + Math.cos(p0) * cp * Math.cos(l)];
+  };
+  const scr = (v, e = 1) => [W / 2 + v[0] * e * R(), H / 2 - v[1] * e * R()];
+  const vis = (v, e = 1) => v[2] > 0 || v[0] * v[0] * e * e + v[1] * v[1] * e * e > 1;
+  const inGroup = (c) => { const g = GROUPS.find((x) => x[0] === st.grp)[2]; return !g || g.includes(c.sector); };
+  const webOf = (sym) => { const n = nbr.get(sym); return new Set([sym, ...n.c, ...n.sup, ...n.cus]); };
+
+  // ---- draw
+  let nodes = []; // screen-space hit list
+  function draw(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const r = R(), cx = W / 2, cy = H / 2, web = st.sel ? webOf(st.sel) : null, focus = (c) => !web || web.has(c.sym);
+    // sphere: flat fill and a hairline rim (no gradients, per the app's colour rules)
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = col.panel; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(${col.rgb},.55)`; ctx.stroke();
+    // graticule
+    ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${col.rgb},.09)`;
+    for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 4) { const v = vec(la, lo); if (v[2] > 0) { const [x, y] = scr(v); on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
+    for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 4) { const v = vec(la, lo); if (v[2] > 0) { const [x, y] = scr(v); on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
+    // land dots
+    const ds = Math.max(1.2, r / 190); ctx.fillStyle = `rgba(${col.rgb},.34)`;
+    for (const [la, lo] of land) { const v = vec(la, lo); if (v[2] > 0.02) { const [x, y] = scr(v); ctx.fillRect(x - ds / 2, y - ds / 2, ds, ds); } }
+    // arcs
+    const flow = !reduced() && web;
+    for (const e of edges) {
+      const A = BY.get(e.a), B = BY.get(e.b), hot = web && (e.a === st.sel || e.b === st.sel), dimEdge = web && !hot;
+      if (!inGroup(A) && !inGroup(B)) continue;
+      const va = vec(A.dl, A.dn), vb = vec(B.dl, B.dn), dot = clamp(va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2], -1, 1), om = Math.acos(dot);
+      if (om < 1e-3) continue;
+      const lift = 0.04 + 0.22 * (om / Math.PI), pts = [], N = 36;
+      for (let i = 0; i <= N; i++) { const u = i / N, s0 = Math.sin((1 - u) * om) / Math.sin(om), s1 = Math.sin(u * om) / Math.sin(om), el = 1 + lift * Math.sin(Math.PI * u); const v = [s0 * va[0] + s1 * vb[0], s0 * va[1] + s1 * vb[1], s0 * va[2] + s1 * vb[2]]; pts.push({ v, el, p: scr(v, el), ok: vis(v, el) }); }
+      const alpha = dimEdge ? .05 : hot ? .95 : web ? .1 : .2;
+      ctx.lineWidth = hot ? 1.8 : 1; ctx.strokeStyle = e.t === 's' ? `rgba(${col.mrgb},${alpha})` : `rgba(${col.rgb},${alpha})`; ctx.setLineDash(e.t === 'c' ? [5, 4] : []);
+      ctx.beginPath(); let on = false; for (const q of pts) { if (q.ok) { on ? ctx.lineTo(q.p[0], q.p[1]) : ctx.moveTo(q.p[0], q.p[1]); on = true; } else on = false; } ctx.stroke(); ctx.setLineDash([]);
+      if (e.t === 's' && !dimEdge) { // direction chevrons travelling supplier -> customer; static mid chevron when motion is reduced
+        const marks = hot && flow ? [((t / 2600) % 1), ((t / 2600 + .5) % 1)] : hot || !web ? [0.5] : [];
+        for (const u of marks) { const i = clamp(Math.round(u * N), 1, N - 1), a = pts[i - 1], b = pts[i + 1]; if (!pts[i].ok || !a.ok || !b.ok) continue; const ang = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]), [x, y] = pts[i].p; ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.strokeStyle = `rgba(${col.mrgb},${hot ? 1 : .45})`; ctx.lineWidth = hot ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(-3.5, -3.5); ctx.lineTo(1.5, 0); ctx.lineTo(-3.5, 3.5); ctx.stroke(); ctx.restore(); }
+      }
+    }
+    // nodes
+    nodes = [];
+    const order = [...COMPANIES].sort((a, b) => a.cap - b.cap);
+    for (const c of order) {
+      const v = vec(c.dl, c.dn); if (v[2] <= 0.03) continue;
+      const [x, y] = scr(v), rad = capR(c.cap) * Math.sqrt(st.k), f = focus(c) && inGroup(c), isSel = c.sym === st.sel, isHov = c.sym === st.hov;
+      nodes.push({ c, x, y, r: rad, f });
+      ctx.globalAlpha = f ? 1 : .16;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = isSel ? col.model : `rgba(${col.rgb},.88)`; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = col.bg; ctx.stroke();
+      if (isSel || isHov) { ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = isSel ? col.model : col.text; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    // labels (priority: selected, hovered, web, then by size; skip collisions)
+    ctx.font = '600 11px "Geist Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle';
+    const boxes = [], prio = [...nodes].sort((a, b) => (b.c.sym === st.sel) - (a.c.sym === st.sel) || (b.c.sym === st.hov) - (a.c.sym === st.hov) || (web && web.has(b.c.sym)) - (web && web.has(a.c.sym)) || b.c.cap - a.c.cap);
+    for (const n of prio) {
+      if (!n.f) continue; const must = n.c.sym === st.sel || n.c.sym === st.hov || (web && web.has(n.c.sym));
+      if (!must && st.k < 1.25 && n.c.cap < 200) continue;
+      const w = ctx.measureText(n.c.sym).width + 6, bx = { x: n.x + n.r + 5, y: n.y - 8, w, h: 16 };
+      if (!must && boxes.some((q) => bx.x < q.x + q.w && bx.x + bx.w > q.x && bx.y < q.y + q.h && bx.y + bx.h > q.y)) continue;
+      boxes.push(bx); ctx.fillStyle = `rgba(${col.rgb},.9)`; ctx.fillText(n.c.sym, bx.x + 2, n.y + .5);
+    }
+  }
+
+  // ---- loop
+  let raf = 0, last = 0, alive = true;
+  function frame(t) {
+    if (!alive) return; raf = requestAnimationFrame(frame);
+    const dt = Math.min(50, t - last); last = t;
+    if (st.anim) { const a = st.anim, u = Math.min(1, (t - a.t0) / a.ms), e = 1 - (1 - u) ** 3; st.lon = a.lon0 + a.dlon * e; st.lat = a.lat0 + a.dlat * e; st.k = a.k0 + (a.k1 - a.k0) * e; if (u >= 1) st.anim = null; st.dirty = true; }
+    else if (!st.drag && (Math.abs(st.vx) > .01 || Math.abs(st.vy) > .01)) { st.lon += st.vx; st.lat = clamp(st.lat + st.vy, -80, 80); st.vx *= .93; st.vy *= .93; st.dirty = true; }
+    else if (st.auto && !st.drag && !st.sel && !document.hidden) { st.lon += dt * 0.006; st.dirty = true; }
+    const animating = !!(st.sel && !reduced());
+    if (st.dirty || animating) { st.dirty = false; draw(t); }
+  }
+  const flyTo = (lat, lon, k) => { let dl = ((lon - st.lon + 540) % 360) - 180; if (reduced()) { st.lon += dl; st.lat = lat; st.k = k; st.dirty = true; return; } st.anim = { t0: performance.now(), ms: 650, lon0: st.lon, lat0: st.lat, k0: st.k, dlon: dl, dlat: lat - st.lat, k1: k }; st.vx = st.vy = 0; };
+
+  // ---- side panel
+  const row = (sym, glyph, word) => { const c = BY.get(sym); return `<li><button type="button" class="gl-row" data-s="${sym}"><span class="gl-g" aria-hidden="true">${glyph}</span><b>${esc(sym)}</b><span class="gl-n">${esc(c.name)}</span><span class="gl-w">${word}</span><span class="gl-c">${fmtCap(c.cap)}</span></button></li>`; };
+  function paintSide() {
+    const c = st.sel && BY.get(st.sel);
+    if (!c) {
+      const top = [...COMPANIES].filter(inGroup).sort((a, b) => b.cap - a.cap).slice(0, 12);
+      side.innerHTML = `<div class="ph"><span class="lbl">Companies</span><span class="meta dim">${COMPANIES.length} in seed set</span></div><p class="gl-lead">Pick a company to light up its web: who it competes with, who supplies it and who it sells to. The idea is to read a stock the way large investors do, as a position in a supply chain.</p>
+        <ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search, arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ locations, links and rounded market caps are curated by hand, not live. Silicon Valley markers are fanned out so each stays clickable.</div>`;
+      return;
+    }
+    const n = nbr.get(c.sym), hs = holdersOf(c), rank = [...COMPANIES].sort((a, b) => b.cap - a.cap).findIndex((x) => x.sym === c.sym) + 1;
+    const grp = (title, glyph, word, list) => list.length ? `<div class="gl-sub">${title} <span class="dim">${list.length}</span></div><ul class="gl-list">${list.sort((a, b) => BY.get(b).cap - BY.get(a).cap).map((s) => row(s, glyph, word)).join('')}</ul>` : '';
+    side.innerHTML = `<div class="ph"><span class="lbl">${esc(c.sector)}</span><button class="btn sm ghost" id="gl-clear" type="button">Clear <kbd>Esc</kbd></button></div>
+      <h2 class="gl-h">${esc(c.name)} <span class="gl-t">${esc(c.sym)}</span></h2><p class="gl-lead">${esc(c.role)}</p>
+      <dl class="gl-kv"><dt>HQ</dt><dd>${esc(c.city)}</dd><dt>Market cap</dt><dd>≈ ${fmtCap(c.cap)} <span class="dim">#${rank} of ${COMPANIES.length}</span></dd><dt>Price</dt><dd id="gl-px" class="dim">${c.us ? 'loading' : 'not tracked (non-US listing)'}</dd></dl>
+      <div class="gl-act"><button class="btn sm" id="gl-chart" type="button" ${c.us ? '' : 'disabled'}>Open chart</button><button class="btn sm" id="gl-fc" type="button" ${c.us ? '' : 'disabled'}>Forecast</button></div>
+      ${grp('Competitors', '⇄', 'competes', n.c)}${grp('Suppliers', '←', 'supplies', n.sup)}${grp('Customers', '→', 'buys from', n.cus)}
+      <div class="gl-sub">Institutions (13F) ${hs ? '' : ''}</div>${hs ? `<ul class="gl-chips">${hs.map((h) => `<li>${esc(h)}</li>`).join('')}</ul><div class="gl-foot dim">Typical largest holders, no percentages yet. Live 13F weights are not wired in this build.</div>` : `<div class="gl-foot dim">Not applicable: shares trade outside the US, so 13F filings cover little or none of it.</div>`}
+      <div class="gl-foot dim">Seed data (${AS_OF}). Links are curated from public filings and news; verify before relying on one.</div>`;
+    $('#gl-clear', side).onclick = () => select(null);
+    $('#gl-chart', side).onclick = () => onChart(c.sym, 'chart'); $('#gl-fc', side).onclick = () => onChart(c.sym, 'forecast');
+    if (c.us && fetchQuote) fetchQuote(c.sym).then((q) => { const el = $('#gl-px', side); if (!el || st.sel !== c.sym) return; if (!q || q.price == null) { el.textContent = 'unavailable'; return; } el.className = ''; el.innerHTML = `${num(q.price, 2, { prefix: '$' })} ${deltaPct(q.change_pct, 2)}`; }).catch(() => { const el = $('#gl-px', side); if (el) el.textContent = 'unavailable'; });
+  }
+  function select(sym, fly = true) {
+    st.sel = sym; st.hov = null; paintSide(); st.dirty = true; side.scrollTop = 0;
+    history.replaceState(null, '', '#globe' + (sym ? '/' + sym : ''));
+    if (sym && fly) { const c = BY.get(sym); flyTo(c.dl, c.dn, Math.max(st.k, 1.3)); } else if (!sym && fly) flyTo(st.lat, st.lon, 1);
+  }
+
+  // ---- input
+  const pick = (x, y) => { let best = null, bd = 1e9; for (const n of nodes) { const d = Math.hypot(n.x - x, n.y - y); if (d <= n.r + 5 && d < bd && (n.f || !st.sel)) { best = n; bd = d; } } return best; };
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); const [x, y] = pos(e); st.drag = { x, y, lon: st.lon, lat: st.lat, moved: 0, lx: x, ly: y }; st.anim = null; st.vx = st.vy = 0; });
+  cv.addEventListener('pointermove', (e) => {
+    const [x, y] = pos(e), d = st.drag;
+    if (d) { const s = 0.28 / st.k; d.moved += Math.abs(x - d.lx) + Math.abs(y - d.ly); st.vx = -(x - d.lx) * s; st.vy = (y - d.ly) * s; st.lon = d.lon - (x - d.x) * s; st.lat = clamp(d.lat + (y - d.y) * s, -80, 80); d.lx = x; d.ly = y; st.dirty = true; tip.hidden = true; return; }
+    const h = pick(x, y), s = h ? h.c.sym : null; cv.style.cursor = h ? 'pointer' : 'grab';
+    if (s !== st.hov) { st.hov = s; st.dirty = true; }
+    if (h) { tip.hidden = false; tip.innerHTML = `<b>${esc(h.c.sym)}</b> ${esc(h.c.name)}<br><span class="dim">${esc(h.c.city)} · ≈ ${fmtCap(h.c.cap)}</span>`; tip.style.left = Math.min(x + 14, W - 190) + 'px'; tip.style.top = (y + 14) + 'px'; } else tip.hidden = true;
+  });
+  cv.addEventListener('pointerup', (e) => { const d = st.drag; st.drag = null; if (d && d.moved < 5) { const [x, y] = pos(e), h = pick(x, y); if (h) select(h.c.sym); else if (st.sel) select(null, false); st.vx = st.vy = 0; } });
+  cv.addEventListener('pointerleave', () => { if (st.hov) { st.hov = null; st.dirty = true; } tip.hidden = true; });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); st.k = clamp(st.k * Math.exp(-e.deltaY * .0015), .7, 6); st.dirty = true; }, { passive: false });
+  const key = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const k = e.key, s = 6 / st.k;
+    if (k === 'ArrowLeft') st.lon -= s; else if (k === 'ArrowRight') st.lon += s; else if (k === 'ArrowUp') st.lat = clamp(st.lat + s, -80, 80); else if (k === 'ArrowDown') st.lat = clamp(st.lat - s, -80, 80);
+    else if (k === '+' || k === '=') st.k = clamp(st.k * 1.2, .7, 6); else if (k === '-' || k === '_') st.k = clamp(st.k / 1.2, .7, 6);
+    else if (k === '0') { select(null, false); flyTo(22, -100, 1); return; } else if (k === 'Escape' && st.sel) { select(null, false); return; }
+    else return;
+    e.preventDefault(); st.anim = null; st.dirty = true;
+  };
+  document.addEventListener('keydown', key);
+  side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (b) select(b.dataset.s); });
+  $('#gl-grp', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.grp = b.dataset.g; $('#gl-grp', root).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (!st.sel) paintSide(); st.dirty = true; });
+  $('#gl-auto', root).onclick = (e) => { st.auto = !st.auto; e.currentTarget.setAttribute('aria-pressed', String(st.auto)); };
+  $('#gl-reset', root).onclick = () => { select(null, false); flyTo(22, -100, 1); };
+  const si = $('#symin', root);
+  si.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { si.value = ''; si.blur(); } if (e.key === 'Enter') { const q = si.value.trim().toLowerCase(); const m = COMPANIES.find((c) => c.sym.toLowerCase() === q) || COMPANIES.find((c) => c.name.toLowerCase().includes(q) || c.sym.toLowerCase().startsWith(q)); if (m && q) { select(m.sym); si.blur(); } else si.classList.add('bad'); } else si.classList.remove('bad'); });
+
+  const ro = new ResizeObserver(resize); ro.observe(stage);
+  const offTheme = onTheme(readCol);
+  readCol(); resize(); paintSide();
+  if (initial && BY.has(initial.toUpperCase())) select(initial.toUpperCase());
+  raf = requestAnimationFrame(frame);
+  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); offTheme && offTheme(); document.removeEventListener('keydown', key); };
+}
