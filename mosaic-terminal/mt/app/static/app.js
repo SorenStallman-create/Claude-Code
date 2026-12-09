@@ -802,11 +802,17 @@ function aboutView() {
       <div class="lbl">Trials</div><div class="v">every run counts; Bonferroni shown</div>
       <div class="lbl">Leak check</div><div class="v">signal re-run on truncated data at ~24 bars</div>
       <div class="lbl">Tax</div><div class="v">VA + federal 29.75% short / 20.75% long, avg-cost</div></div></div><div class="src">fixed; shown so results can be read honestly</div></section>
+    <section class="panel c6" id="p-upd"><div class="ph"><span class="lbl">Update</span><span class="meta" id="upd-st"></span></div><div class="pb"><button class="btn primary" id="upd-go" type="button">Update Mosaic</button><pre class="updlog" id="upd-log" hidden></pre></div><div class="foot">fetches the latest version, keeps your holdings and ledgers; quit and reopen when it says done</div></section>
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
-      <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal</div>
+      <div class="lbl">1 – 9</div><div class="v">Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal, Globe</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
       <div class="lbl">T</div><div class="v">Cycle colour theme</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
+  const updPaint = (d) => { const st = $('#upd-st'), lg = $('#upd-log'), b = $('#upd-go'); if (!st) return; st.textContent = d.running ? 'running…' : d.rc == null ? '' : d.rc === 0 ? '✓ done, quit and reopen Mosaic' : '✗ failed (see log)'; lg.hidden = !(d.log || []).length; lg.textContent = (d.log || []).join('\n'); lg.scrollTop = lg.scrollHeight; b.disabled = !!d.running || d.available === false; };
+  let updT = 0; const updPoll = async () => { try { const r = await api('/api/update'); updPaint(r.data); if (r.data.running) updT = setTimeout(updPoll, 1500); } catch (e) { const st = $('#upd-st'); if (st) st.textContent = e.message; } };
+  disposers.push(() => clearTimeout(updT));
+  $('#upd-go').onclick = async () => { try { await api('/api/update', { method: 'POST', body: {} }); } catch (e) { toast(e.message, 'err'); } updPoll(); };
+  updPoll();
   const th = $('#themes');
   th.onclick = (e) => { const b = e.target.closest('.th'); if (b) setTheme(b.dataset.t); };
   const sync = () => $$('.th', th).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === theme())));
@@ -960,6 +966,7 @@ const SH = (() => {
     { l: 'Chart: longer range', keys: ']', run: () => rangeStep(1) },
     { l: 'Chart: toggle SMA', keys: 'S', run: () => { click('#s50'); click('#s200'); } },
     { l: 'Sound: ' + (soundOn() ? 'turn off' : 'turn on'), keys: '⇧ M', run: toggleSound },
+    { l: 'Update Mosaic', keys: '', run: () => { go('about'); setTimeout(() => click('#upd-go'), 400); } },
     { l: 'Theme: next', keys: 'T', run: cycleTheme },
     ...THEMES.map(([id, name]) => ({ l: 'Theme: ' + name, keys: theme() === id ? 'active' : '', run: () => setTheme(id) })),
     { l: 'Keyboard shortcuts', keys: '?', run: () => help() },

@@ -116,3 +116,6 @@ Built-ins exposed: buyhold, s1, trend200, mom12_1, rsi2 (from mt.predict.SIGNALS
 
 ## Globe view (key 9, `G G`, `#globe/SYM`)
 Dependency-free canvas orthographic globe (`static/globe.js`, data in `static/globe-data.js`). Companies at HQ, size = market cap on a log scale clamped to $20B..$4T. Arcs: competitor = dashed with the ⇄ glyph, supplier -> customer = solid with direction chevrons (←/→ in the side list); never colour alone. Click or `/` search focuses a company's web and flies to it; side card shows facts, live price (`/api/quote`, US listings), open chart/forecast, and typical 13F holders (no percentages yet). Keys: arrows rotate, `+`/`-` zoom, `0` reset, Esc clears. Data is a curated seed (36 semis and big-tech names), not live; extend by editing `globe-data.js`.
+
+## Update (About page, palette, menu bar, Dock)
+`GET /api/update` = status + log tail; `POST /api/update` (X-Mosaic) starts `update.sh` / `update.ps1` (`mt/app/updater.py`). Entry points: About > Update, palette "Update Mosaic", native menu bar item Mosaic > Update Mosaic (Mac top bar, Windows menu strip, via pywebview menu) and the Mac Dock icon's right-click menu (`applicationDockMenu:` added at runtime). The updater pulls the repo default branch (HEAD); quit and reopen after it says done.

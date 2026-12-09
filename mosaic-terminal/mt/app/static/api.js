@@ -15,6 +15,7 @@ async function mockApi(path, method, body) {
   const u = new URL(path, location.href), p = u.pathname, q = u.searchParams;
   await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40)));
   const ok = (data, extra = {}) => ({ ok: true, data, warnings: data?.warnings && Array.isArray(data.warnings) ? data.warnings : [], source: data?.source, as_of: data?.as_of, ...extra });
+  if (p === '/api/update') return ok({ running: false, available: true, rc: null, log: [] });
   if (p === '/api/health') return ok(await mj('health'));
   if (p === '/api/s1') return ok(await mj('s1'));
   if (p === '/api/forward') return ok(await mj('forward'));

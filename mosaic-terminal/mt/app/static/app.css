@@ -798,3 +798,5 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .gl-foot { margin-top: 14px; font-size: 11px; line-height: 1.5; }
 @media (max-width: 900px) { .gl { grid-template-columns: 1fr; grid-template-rows: minmax(360px, 1fr) auto; } .gl-side { border-left: 0; border-top: var(--bw) solid var(--rule); max-height: 45vh; } }
 @media (prefers-reduced-motion: reduce) { .gl-row { transition: none; } }
+
+.updlog { margin: 10px 0 0; max-height: 180px; overflow: auto; padding: 8px; border: 1px solid var(--hair); font: 11px/1.5 var(--mono); color: var(--muted); white-space: pre-wrap; }

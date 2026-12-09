@@ -119,6 +119,53 @@ def _win_icon_and_dark(window):
         pass
 
 
+def _do_update(win):
+    """Menu / Dock click: start the in-app updater, then show the About page where the log is."""
+    try:
+        from . import updater
+        updater.start()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        win.evaluate_js("location.hash='#about'")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _mac_dock_menu(win):
+    """Right-click the Dock icon -> 'Update Mosaic'. Adds applicationDockMenu: to the running app delegate's class."""
+    try:
+        import objc
+        from AppKit import NSApplication, NSMenu, NSMenuItem
+        from Foundation import NSObject
+        from PyObjCTools import AppHelper
+
+        class _Upd(NSObject):
+            def doUpdate_(self, sender):
+                import threading
+                threading.Thread(target=_do_update, args=(win,), daemon=True).start()
+        target = _Upd.alloc().init()
+        _keep.append(target)
+
+        def dock(self, sender):
+            m = NSMenu.alloc().init()
+            it = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("Update Mosaic", "doUpdate:", "")
+            it.setTarget_(target)
+            m.addItem_(it)
+            return m
+
+        def install():
+            d = NSApplication.sharedApplication().delegate()
+            if d is not None:
+                objc.classAddMethod(d.__class__, b"applicationDockMenu:", objc.selector(dock, selector=b"applicationDockMenu:", signature=b"@@:@"))
+        AppHelper.callAfter(install)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+_keep = []
+
+
 def open_window(url, storage_path=None):
     """Create the window and block until it is closed. Raises NativeUnavailable if it cannot start."""
     wv = _webview()
@@ -131,8 +178,17 @@ def open_window(url, storage_path=None):
                 win.events.shown += lambda: _win_icon_and_dark(win)
             except Exception:
                 pass
-        start = (lambda: _mac_dock_and_dark()) if sys.platform == "darwin" else None
+        def start():
+            if sys.platform == "darwin":
+                _mac_dock_and_dark()
+                _mac_dock_menu(win)
         kw = {"private_mode": False}
+        try:   # menu bar item (Mac top bar, Windows menu strip): Mosaic > Update Mosaic
+            from webview.menu import Menu, MenuAction
+            import threading
+            kw["menu"] = [Menu("Mosaic", [MenuAction("Update Mosaic", lambda: threading.Thread(target=_do_update, args=(win,), daemon=True).start())])]
+        except Exception:  # noqa: BLE001
+            pass
         if storage_path:
             Path(storage_path).mkdir(parents=True, exist_ok=True)
             kw["storage_path"] = str(storage_path)
