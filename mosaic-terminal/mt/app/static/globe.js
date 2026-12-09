@@ -10,7 +10,7 @@ const GROUPS = [['all', 'All', null], ['semis', 'Semis', ['Semis', 'Foundry', 'M
 const CAP_MIN = 20, CAP_MAX = 4000; // $B: log scale clamps here so mega-caps cannot swamp the rest
 const capR = (cap) => 3 + 11 * clamp((Math.log(cap) - Math.log(CAP_MIN)) / (Math.log(CAP_MAX) - Math.log(CAP_MIN)), 0, 1);
 const capTxt = (c) => (c.capEst ? 'n/a' : '≈ ' + fmtCap(c.cap));
-const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : '$' + num(b, 0) + 'B');
+const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : b >= 1 ? '$' + num(b, 0) + 'B' : '$' + num(b * 1000, 0) + 'M');
 
 function landCells() {
   const bin = atob(LAND.b64), out = [];

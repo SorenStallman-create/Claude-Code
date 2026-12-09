@@ -17,6 +17,17 @@ STATES = {"AL": (32.8, -86.8), "AK": (64.2, -149.5), "AZ": (34.3, -111.7), "AR":
           "WI": (44.6, -89.9), "WY": (43.0, -107.5)}
 
 
+# Exchange suffix -> (city, lat, lon): last-resort position (labelled approx.) for a foreign listing whose HQ no source gave
+EXCH_CITY = {"AX": ("Sydney", -33.87, 151.21), "L": ("London", 51.51, -0.13), "T": ("Tokyo", 35.68, 139.69), "HK": ("Hong Kong", 22.32, 114.17), "TO": ("Toronto", 43.65, -79.38),
+             "V": ("Vancouver", 49.28, -123.12), "DE": ("Frankfurt", 50.11, 8.68), "F": ("Frankfurt", 50.11, 8.68), "PA": ("Paris", 48.86, 2.35), "SW": ("Zurich", 47.37, 8.54),
+             "KS": ("Seoul", 37.57, 126.98), "KQ": ("Seoul", 37.57, 126.98), "TW": ("Taipei", 25.03, 121.57), "TWO": ("Taipei", 25.03, 121.57), "SS": ("Shanghai", 31.23, 121.47),
+             "SZ": ("Shenzhen", 22.54, 114.06), "NS": ("Mumbai", 19.08, 72.88), "BO": ("Mumbai", 19.08, 72.88), "SI": ("Singapore", 1.35, 103.82), "AS": ("Amsterdam", 52.37, 4.90),
+             "MI": ("Milan", 45.46, 9.19), "MC": ("Madrid", 40.42, -3.70), "ST": ("Stockholm", 59.33, 18.07), "CO": ("Copenhagen", 55.68, 12.57), "OL": ("Oslo", 59.91, 10.75),
+             "HE": ("Helsinki", 60.17, 24.94), "SA": ("Sao Paulo", -23.55, -46.63), "MX": ("Mexico City", 19.43, -99.13), "NZ": ("Auckland", -36.85, 174.76),
+             "JO": ("Johannesburg", -26.20, 28.05), "TA": ("Tel Aviv", 32.09, 34.78), "BR": ("Brussels", 50.85, 4.35), "LS": ("Lisbon", 38.72, -9.14), "VI": ("Vienna", 48.21, 16.37),
+             "IR": ("Dublin", 53.35, -6.26), "KL": ("Kuala Lumpur", 3.14, 101.69), "JK": ("Jakarta", -6.21, 106.85), "BK": ("Bangkok", 13.76, 100.50), "SR": ("Riyadh", 24.71, 46.68)}
+
+
 def search(q, n=8):
     q = (q or "").strip()
     if len(q) < 1:
@@ -93,8 +104,8 @@ def _wikidata_by_name(name):
     import json as _j
     import re
     from mt.core import get
-    base = re.sub(r"(?i)^the\s+|[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|plc|incorporated|group)\.?$", "", (name or "").strip()).strip(" ,.")
-    base = re.sub(r"(?i)[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|plc|incorporated)\.?$", "", base).strip(" ,.")
+    base = re.sub(r"(?i)^the\s+|[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|limited|plc|incorporated|group|sa|ag|nv|se|oyj|ab|asa|spa)\.?$", "", (name or "").strip()).strip(" ,.")
+    base = re.sub(r"(?i)[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|limited|plc|incorporated|group|sa|ag|nv|se|oyj|ab|asa|spa)\.?$", "", base).strip(" ,.")
     if len(base) < 3:
         return None
     q = ('SELECT ?hqLabel ?coord WHERE { ?c rdfs:label "%s"@en . ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . ?c wdt:P31/wdt:P279* wd:Q4830453 . '
@@ -153,6 +164,9 @@ def profile(sym):
                 where, lat, lon, prec, hq_src = w[0], w[1], w[2], "city", "Wikidata by name (check: can be wrong)"
         except Exception as e:  # noqa: BLE001
             why.append(f"Wikidata name: {type(e).__name__}")
+    if lat is None and "." in sym and sym.rsplit(".", 1)[1].upper() in EXCH_CITY:   # last resort: the listing's exchange city, labelled approx.
+        c, lat, lon = EXCH_CITY[sym.rsplit(".", 1)[1].upper()]
+        where, prec, hq_src = c + " (approx.)", "approx", "approx.: exchange city, HQ not found"
     price = shares = cap = None
     cap_src = None
     try:
@@ -169,8 +183,8 @@ def profile(sym):
     if cap is None:
         try:
             v = _nasdaq_cap(sym)
-            if v:
-                cap, cap_src = round(v, 1), "Nasdaq.com"
+            if v and v > 0:
+                cap, cap_src = round(v, 3), "Nasdaq.com"
         except Exception as e:  # noqa: BLE001
             why.append(f"Nasdaq: {str(e)[:50]}")
     if cap is None and wd and wd["cap_b"]:
