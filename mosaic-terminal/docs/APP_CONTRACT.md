@@ -119,3 +119,6 @@ Dependency-free canvas orthographic globe (`static/globe.js`, data in `static/gl
 
 ## Update (About page, palette, menu bar, Dock)
 `GET /api/update` = status + log tail; `POST /api/update` (X-Mosaic) starts `update.sh` / `update.ps1` (`mt/app/updater.py`). Entry points: About > Update, palette "Update Mosaic", native menu bar item Mosaic > Update Mosaic (Mac top bar, Windows menu strip, via pywebview menu) and the Mac Dock icon's right-click menu (`applicationDockMenu:` added at runtime). The updater pulls the repo default branch (HEAD); quit and reopen after it says done.
+
+## Company search (every view) and globe lookups
+Header box on every view (`/` focuses it): name or ticker, seed companies first then Yahoo search (`GET /api/search?q=`). Enter opens the Chart (or focuses the company when on Globe), Shift+Enter shows it on the Globe. `GET /api/company?sym=X` (mt/app/company.py) builds a profile for any ticker: HQ from Wikidata (SEC address + Nominatim as fallback), market cap = SEC shares x last price (default size when unavailable), peers = Yahoo "similar stocks" (drawn dashed, labelled "similar", never called verified competitors). Suppliers and customers exist only for the seed set.

@@ -15,6 +15,8 @@ async function mockApi(path, method, body) {
   const u = new URL(path, location.href), p = u.pathname, q = u.searchParams;
   await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40)));
   const ok = (data, extra = {}) => ({ ok: true, data, warnings: data?.warnings && Array.isArray(data.warnings) ? data.warnings : [], source: data?.source, as_of: data?.as_of, ...extra });
+  if (p === '/api/search') { const k = (q.get('q') || '').toLowerCase(); return ok({ results: k.length > 1 ? [{ sym: 'PLTR', name: 'Palantir Technologies Inc. (mock)', exch: 'NASDAQ', type: 'EQUITY' }].filter((r) => (r.sym + r.name).toLowerCase().includes(k)) : [] }); }
+  if (p === '/api/company') { const s = (q.get('sym') || '').toUpperCase(), h = hash(s); return ok({ company: { sym: s, name: s + ' (mock)', sector: 'Software', city: 'Miami', lat: 25.77, lon: -80.19, cap: null, us: true }, peers: [{ sym: 'AMD' }, { sym: 'NVDA' }, { sym: 'NEWCO', name: 'Newco (mock)', sector: 'Software', city: 'Denver', lat: 39.7 + (h % 3), lon: -105, cap: 40, us: true }], warnings: ['mock data'] }); }
   if (p === '/api/update') return ok({ running: false, available: true, rc: null, log: [] });
   if (p === '/api/health') return ok(await mj('health'));
   if (p === '/api/s1') return ok(await mj('s1'));
