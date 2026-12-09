@@ -402,7 +402,17 @@ def ep_robust(q):
     return cached(("robust", mid, ver, sym, start, cash, paths), lambda: robust.run(model, sym, start, cash, paths), 6 * 3600)
 
 
-GET_ROUTES = {"/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+def ep_update(q):
+    from . import updater
+    return updater.status()
+
+
+def post_update(body):
+    from . import updater
+    return updater.start()
+
+
+GET_ROUTES = {"/api/update": ep_update, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
@@ -507,12 +517,14 @@ class Handler(BaseHTTPRequestHandler):
             if n > 1_000_000:
                 return self._err("body too large", 413)
             raw = self.rfile.read(n) if n else b""
-            if u.path not in ("/api/models", "/api/journal"):
+            if u.path not in ("/api/models", "/api/journal", "/api/update"):
                 return self._err("unknown endpoint", 404)
             try:
                 body = json.loads(raw.decode("utf-8") or "{}")
                 if u.path == "/api/journal":
                     return self._json(envelope(post_journal(body)))
+                if u.path == "/api/update":
+                    return self._json(envelope(post_update(body)))
                 name, code = str(body.get("name", "")).strip(), body.get("code")
                 if not name or not isinstance(code, str) or not code.strip():
                     raise MTError("body must be {name, code}")
