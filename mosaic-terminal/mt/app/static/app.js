@@ -2,6 +2,7 @@ import { api, MOCK, meta, onMeta, peek, savedLabel, cacheStats } from './api.js'
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountGlobe } from './globe.js';
+import { COMPANIES as SEED } from './globe-data.js';
 import { renderTessera } from './tessera.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
@@ -778,6 +779,7 @@ function globeView() {
   const off = mountGlobe($('#gl-root'), {
     initial,
     onChart: (sym, v) => go(v, sym),
+    fetchCompany: (sym) => api('/api/company?' + qs({ sym })).then((r) => r.data),
     fetchQuote: (sym) => api('/api/quote?' + qs({ syms: sym })).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data?.rows?.[0] || null)),
   });
   disposers.push(off);
@@ -952,7 +954,7 @@ const SH = (() => {
     const i = RANGES.findIndex((r) => r[1] === S.range), n = RANGES[clamp(i + d, 0, RANGES.length - 1)];
     click(`#rng button[data-v="${n[1]}"]`);
   };
-  const focusSym = () => { const el = $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
+  const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
   const GO = { o: 'overview', c: 'chart', f: 'forecast', l: 'lab', r: 'risk', a: 'about', s: 'scorecard', j: 'journal', g: 'globe' };
   const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', lab: 'Lab', risk: 'Risk', about: 'About', scorecard: 'Scorecard', journal: 'Journal', globe: 'Globe' };
   const actions = () => [
@@ -1007,6 +1009,44 @@ const SH = (() => {
   new MutationObserver(() => Object.entries(TIPS).forEach(([sel, k]) => { const el = document.querySelector(sel); if (el && !el.dataset.tip) { el.dataset.tip = '1'; el.title = (el.title || el.textContent.trim() || 'Focus') + ' (' + k + ')'; } })).observe(document.body, { childList: true, subtree: true });
   return { actions, recent, kbds, help };
 })();
+/* ---------------- global company search (every view): name or ticker ---------------- */
+(function gsearch() {
+  const inp = $('#gsearch'), ul = $('#gres'); if (!inp) return;
+  let rows = [], sel = -1, seq = 0, t = 0;
+  const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); sel = -1; };
+  const paint = () => {
+    ul.innerHTML = rows.length ? rows.map((r, i) => `<li role="option" id="gr${i}" aria-selected="${i === sel}" data-i="${i}"><b>${esc(r.sym)}</b><span class="n">${esc(r.name)}</span><span class="t">${esc(r.tag)}</span></li>`).join('') + '<li class="hint" aria-hidden="true"><kbd>↵</kbd> chart (globe when on Globe) <kbd>⇧↵</kbd> show on globe <kbd>Esc</kbd> close</li>' : '<li class="hint">No match</li>';
+    ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
+  };
+  const local = (q) => { const k = q.toLowerCase(); return SEED.filter((c) => c.sym.toLowerCase().startsWith(k) || c.name.toLowerCase().includes(k)).sort((a, b) => (b.sym.toLowerCase() === k) - (a.sym.toLowerCase() === k) || b.cap - a.cap).slice(0, 6).map((c) => ({ sym: c.sym, name: c.name, tag: 'seed' })); };
+  const run = async () => {
+    const q = inp.value.trim(); if (!q) { close(); return; }
+    rows = local(q); sel = rows.length ? 0 : -1; paint();
+    const my = ++seq;
+    try {
+      const r = await api('/api/search?' + qs({ q })); if (my !== seq) return;
+      const have = new Set(rows.map((x) => x.sym));
+      rows = rows.concat((r.data.results || []).filter((x) => !have.has(x.sym)).map((x) => ({ sym: x.sym, name: x.name, tag: x.exch || x.type || '' })));
+      if (sel < 0 && rows.length) sel = 0; paint();
+    } catch (e) { /* offline: seed matches only */ }
+  };
+  const open = (r, globe) => {
+    if (!r) return; close(); inp.value = ''; inp.blur();
+    if (S.view === 'globe' || globe) { if (S.view === 'globe') window.dispatchEvent(new CustomEvent('mosaic:globe', { detail: { sym: r.sym } })); else go('globe', r.sym); }
+    else go('chart', r.sym);
+  };
+  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 160); });
+  inp.addEventListener('focus', () => { if (inp.value.trim()) run(); });
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) { sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length; paint(); $('#gr' + sel)?.scrollIntoView({ block: 'nearest' }); } }
+    else if (e.key === 'Enter') { e.preventDefault(); const q = inp.value.trim().toUpperCase(); open(rows[sel] || (q ? { sym: q } : null), e.shiftKey); }
+    else if (e.key === 'Escape') { if (!ul.hidden) { close(); } else { inp.value = ''; inp.blur(); } }
+  });
+  ul.addEventListener('mousedown', (e) => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); open(rows[+li.dataset.i], e.shiftKey); } });
+  inp.addEventListener('blur', () => setTimeout(close, 120));
+})();
+
 const VIEW_FN = { overview, chart: chartView, forecast: forecastView, lab: labView, risk: riskView, about: aboutView, scorecard: scorecardView, journal: journalView, globe: globeView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });

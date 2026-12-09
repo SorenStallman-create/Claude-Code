@@ -407,12 +407,25 @@ def ep_update(q):
     return updater.status()
 
 
+def ep_search(q):
+    from . import company
+    return {"results": company.search(q.get("q", ""), 8), "source": "Yahoo Finance search", "as_of": None}
+
+
+def ep_company(q):
+    from . import company
+    sym = (q.get("sym") or "").upper()
+    if not sym:
+        raise MTError("sym required")
+    return cached(("company", sym, q.get("peers", "1")), lambda: company.company(sym, q.get("peers", "1") != "0"), 6 * 3600)
+
+
 def post_update(body):
     from . import updater
     return updater.start()
 
 
-GET_ROUTES = {"/api/update": ep_update, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
