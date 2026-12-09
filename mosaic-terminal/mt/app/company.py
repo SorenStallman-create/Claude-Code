@@ -48,74 +48,149 @@ def _geo(city, state, country_desc):
     return None, None, None
 
 
-def _wikidata_hq(sym):
-    """Ticker -> (name, hq city label, lat, lon) from Wikidata (stock-exchange ticker qualifier P249, headquarters P159, coordinates P625)."""
+def _wikidata(sym):
+    """Ticker -> {name, hq, lat, lon, cap_b, cap_date} from Wikidata (ticker qualifier P249 on stock exchange P414, HQ P159 + coordinates P625,
+    market capitalisation P2226 with point-in-time P585). None if the ticker is not found."""
     import json as _j
-    q = ('SELECT ?cLabel ?hqLabel ?coord WHERE { ?c p:P414 ?s . ?s pq:P249 "%s" . OPTIONAL { ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . } '
-         'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3' % sym.replace('"', ""))
     from mt.core import get
-    j = _j.loads(get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}, ttl=30 * 86400, timeout=12, retries=0,
+    q = ('SELECT ?cLabel ?hqLabel ?coord ?mc ?mcd WHERE { ?c p:P414 ?s . ?s pq:P249 "%s" . ?s ps:P414 ?ex . ?ex rdfs:label ?exl . FILTER(lang(?exl) = "en" && regex(?exl, "New York Stock Exchange|Nasdaq|NYSE", "i")) OPTIONAL { ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . } '
+         'OPTIONAL { ?c p:P2226 ?m . ?m ps:P2226 ?mc . OPTIONAL { ?m pq:P585 ?mcd } } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 40'
+         % sym.replace('"', ""))
+    j = _j.loads(get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}, ttl=7 * 86400, timeout=15, retries=0,
+                     headers={"User-Agent": "mosaic-terminal/0.1 research-tool", "Accept": "application/sparql-results+json"}))
+    rows = j["results"]["bindings"]
+    if not rows:
+        return None
+    out = {"name": None, "hq": None, "lat": None, "lon": None, "cap_b": None, "cap_date": None}
+    for b in rows:
+        lab = b.get("cLabel", {}).get("value")
+        if lab and not (lab.startswith("Q") and lab[1:].isdigit()):
+            out["name"] = out["name"] or lab
+        c = b.get("coord", {}).get("value", "")
+        if c.startswith("Point(") and out["lat"] is None:
+            lon, lat = c[6:-1].split()
+            out.update(lat=float(lat), lon=float(lon), hq=b.get("hqLabel", {}).get("value"))
+        mc, d = b.get("mc", {}).get("value"), (b.get("mcd", {}).get("value") or "")[:10]
+        if mc and d and (out["cap_date"] is None or d > out["cap_date"]):
+            try:
+                out.update(cap_b=float(mc) / 1e9, cap_date=d)
+            except ValueError:
+                pass
+    return out
+
+
+def _nasdaq_cap(sym):
+    """Market cap in $B from Nasdaq.com's public quote summary (same site mt already uses as a second price source), or None."""
+    import json as _j
+    from mt.core import get
+    j = _j.loads(get(f"https://api.nasdaq.com/api/quote/{sym}/summary", {"assetclass": "stocks"}, ttl=6 * 3600, timeout=10, retries=0))
+    v = ((j.get("data") or {}).get("summaryData") or {}).get("MarketCap", {}).get("value")
+    return float(str(v).replace("$", "").replace(",", "")) / 1e9 if v else None
+
+
+def _wikidata_by_name(name):
+    """Fallback when the ticker is not on Wikidata: exact English label of a company (legal suffixes stripped) -> HQ coordinates."""
+    import json as _j
+    import re
+    from mt.core import get
+    base = re.sub(r"(?i)^the\s+|[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|plc|incorporated|group)\.?$", "", (name or "").strip()).strip(" ,.")
+    base = re.sub(r"(?i)[,.]?\s+(inc|corp|corporation|co|company|holdings?|ltd|plc|incorporated)\.?$", "", base).strip(" ,.")
+    if len(base) < 3:
+        return None
+    q = ('SELECT ?hqLabel ?coord WHERE { ?c rdfs:label "%s"@en . ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . ?c wdt:P31/wdt:P279* wd:Q4830453 . '
+         'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3' % base.replace('"', ""))
+    j = _j.loads(get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}, ttl=7 * 86400, timeout=15, retries=0,
                      headers={"User-Agent": "mosaic-terminal/0.1 research-tool", "Accept": "application/sparql-results+json"}))
     for b in j["results"]["bindings"]:
         c = b.get("coord", {}).get("value", "")
         if c.startswith("Point("):
             lon, lat = c[6:-1].split()
-            return b.get("cLabel", {}).get("value"), b.get("hqLabel", {}).get("value"), float(lat), float(lon)
+            return b.get("hqLabel", {}).get("value"), float(lat), float(lon)
     return None
 
 
 def profile(sym):
+    import datetime as dt
     sym = sym.upper().strip()
-    name = sector = where = None
+    name = sector = industry = where = None
     lat = lon = prec = None
+    why = []
     try:
         hit = next((r for r in search(sym, 6) if r["sym"] == sym), None)
         if hit:
-            name, sector = hit["name"], hit.get("industry") or hit.get("sector")
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        w = _wikidata_hq(sym)
-        if w:
-            name = name or w[0]
-            where, lat, lon, prec = w[1], w[2], w[3], "city"
-    except Exception:  # noqa: BLE001
-        pass
+            name, sector, industry = hit["name"], hit.get("sector"), hit.get("industry")
+    except Exception as e:  # noqa: BLE001
+        why.append(f"Yahoo search: {type(e).__name__}")
+    wd = None
     cik = None
+    hq_src = None
     try:
         cik = sec.cik_for(sym)
-        if lat is None:
-            subs = sec._subs(cik)
-            a = (subs.get("addresses") or {}).get("business") or {}
-            st, desc = a.get("stateOrCountry"), a.get("stateOrCountryDescription")
-            city = (a.get("city") or "").title()
-            lat, lon, prec = _geo(city, st, None if st in STATES else (desc or "").title())
+        subs = sec._subs(cik)
+        a = (subs.get("addresses") or {}).get("business") or {}
+        st, desc = a.get("stateOrCountry"), a.get("stateOrCountryDescription")
+        city = (a.get("city") or "").title()
+        la, lo, pr = _geo(city, st, None if st in STATES else (desc or "").title())
+        if la is not None:
             where = ", ".join(x for x in (city, st if st in STATES else (desc or "").title()) if x)
-            name = name or subs.get("name")
-            sector = sector or subs.get("sicDescription")
-    except Exception:  # noqa: BLE001
-        pass
+            lat, lon, prec, hq_src = la, lo, pr, "SEC filing address"
+        name = name or subs.get("name")
+        sector = sector or subs.get("sicDescription")
+    except Exception as e:  # noqa: BLE001
+        why.append(f"SEC: {str(e)[:60]}")
+    try:
+        wd = _wikidata(sym)
+        if wd:
+            name = name or wd["name"]
+            if lat is None and wd["lat"] is not None:
+                where, lat, lon, prec, hq_src = wd["hq"], wd["lat"], wd["lon"], "city", "Wikidata (check: can be wrong)"
+    except Exception as e:  # noqa: BLE001
+        why.append(f"Wikidata: {type(e).__name__}")
+    if lat is None and name:
+        try:
+            w = _wikidata_by_name(name)
+            if w:
+                where, lat, lon, prec, hq_src = w[0], w[1], w[2], "city", "Wikidata by name (check: can be wrong)"
+        except Exception as e:  # noqa: BLE001
+            why.append(f"Wikidata name: {type(e).__name__}")
     price = shares = cap = None
+    cap_src = None
     try:
         price = market.quote_one(sym).get("price")
-        if cik:
+    except Exception as e:  # noqa: BLE001
+        why.append(f"price: {type(e).__name__}")
+    try:
+        if cik and price:
             shares = ((sec._fund_data(sym) or {}).get("shares_outstanding") or {}).get("value")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        why.append(f"SEC shares: {str(e)[:60]}")
     if price and shares:
-        cap = round(price * shares / 1e9, 1)
+        cap, cap_src = round(price * shares / 1e9, 1), "SEC shares x last price"
+    if cap is None:
+        try:
+            v = _nasdaq_cap(sym)
+            if v:
+                cap, cap_src = round(v, 1), "Nasdaq.com"
+        except Exception as e:  # noqa: BLE001
+            why.append(f"Nasdaq: {str(e)[:50]}")
+    if cap is None and wd and wd["cap_b"]:
+        try:
+            age = (dt.date.today() - dt.date.fromisoformat(wd["cap_date"])).days
+        except ValueError:
+            age = 9999
+        if age <= 800:
+            cap, cap_src = round(wd["cap_b"], 1), "Wikidata, " + wd["cap_date"]
     if not name:
         raise MTError(f"unknown symbol {sym}")
-    return {"sym": sym, "name": name, "sector": sector or "", "city": where or "", "lat": lat, "lon": lon, "geo": prec, "cap": cap, "price": price, "us": True,
-            "note": None if cap else "market cap unavailable: drawn at a default size"}
+    note = None if cap else "market cap unavailable (" + ("; ".join(why) or "no source had it") + "): drawn at a default size"
+    return {"sym": sym, "name": name, "sector": sector or "", "industry": industry or "", "city": where or "", "lat": lat, "lon": lon, "geo": prec, "hq_src": hq_src, "cap": cap,
+            "cap_src": cap_src, "price": price, "us": True, "note": note}
 
 
-def peers(sym, n=5):
-    try:
-        j = get_json(f"https://query2.finance.yahoo.com/v6/finance/recommendationsbysymbol/{sym.upper()}", ttl=6 * 3600, timeout=8, retries=0)
-        return [r["symbol"] for r in (j["finance"]["result"][0]["recommendedSymbols"])][:n]
-    except Exception:  # noqa: BLE001
-        return []
+def peers(sym, industry=None, n=5):
+    """Real industry peers from the curated group table (see peers_table.py). No generic 'similar stocks' fallback: none is better than wrong."""
+    from .peers_table import peers_for
+    return peers_for(industry, sym, n)
 
 
 def company(sym, with_peers=True):
@@ -123,11 +198,11 @@ def company(sym, with_peers=True):
     if not sym or len(sym) > 12:
         raise MTError("bad symbol")
     main = profile(sym)
-    out = {"company": main, "peers": [], "warnings": [], "source": "SEC EDGAR (shares), Yahoo Finance (price, similar stocks), Wikidata (HQ), OpenStreetMap (HQ coordinates)", "as_of": None}
+    out = {"company": main, "peers": [], "warnings": [], "source": "SEC EDGAR (shares), Yahoo Finance (price, similar stocks), Wikidata (HQ, cap fallback), OpenStreetMap (HQ coordinates)", "as_of": None}
     if main["lat"] is None:
         out["warnings"].append("HQ location not found: shown in the list but not on the globe")
     if with_peers:
-        ps = peers(sym)
+        ps = peers(sym, main.get("industry"))
 
         def one(p):
             try:
@@ -135,9 +210,14 @@ def company(sym, with_peers=True):
             except Exception:  # noqa: BLE001
                 return None
         with ThreadPoolExecutor(4) as ex:
-            out["peers"] = [r for r in ex.map(one, ps) if r]
+            got = [r for r in ex.map(one, ps) if r]
+        # drop a peer whose own sector is known and differs from this company's (an airline's peer list must not contain a cruise line)
+        keep = [r for r in got if not (r.get("sector") and main.get("sector") and r["sector"] != main["sector"])]
+        if len(keep) < len(got):
+            out["warnings"].append("dropped peers from a different sector: " + ", ".join(r["sym"] for r in got if r not in keep))
+        out["peers"] = keep
         if not out["peers"]:
-            out["warnings"].append("no similar stocks found for this symbol")
+            out["warnings"].append("no industry peer group on file for this company, so no competitors are drawn")
         else:
-            out["warnings"].append("peers are Yahoo's 'similar stocks', not verified competitors; suppliers and customers are only known for the seed set")
+            out["warnings"].append("peers are companies in the same industry (curated groups), not verified rivals; suppliers and customers are only known for the seed set")
     return out
