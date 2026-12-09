@@ -10,7 +10,7 @@ const GROUPS = [['all', 'All', null], ['semis', 'Semis', ['Semis', 'Foundry', 'M
 const CAP_MIN = 20, CAP_MAX = 4000; // $B: log scale clamps here so mega-caps cannot swamp the rest
 const capR = (cap) => 3 + 11 * clamp((Math.log(cap) - Math.log(CAP_MIN)) / (Math.log(CAP_MAX) - Math.log(CAP_MIN)), 0, 1);
 const capTxt = (c) => (c.capEst ? 'n/a' : '≈ ' + fmtCap(c.cap));
-const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : '$' + num(b, 0) + 'B');
+const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : b >= 1 ? '$' + num(b, 0) + 'B' : '$' + num(b * 1000, 0) + 'M');
 
 function landCells() {
   const bin = atob(LAND.b64), out = [];
@@ -145,7 +145,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, initial })
     const grp = (title, glyph, word, list) => list.length ? `<div class="gl-sub">${title} <span class="dim">${list.length}</span></div><ul class="gl-list">${list.sort((a, b) => BY.get(b).cap - BY.get(a).cap).map((s) => row(s, glyph, word)).join('')}</ul>` : '';
     side.innerHTML = `<div class="ph"><span class="lbl">${esc(c.sector)}</span><button class="btn sm ghost" id="gl-clear" type="button">Clear <kbd>Esc</kbd></button></div>
       <h2 class="gl-h">${esc(c.name)} <span class="gl-t">${esc(c.sym)}</span></h2><p class="gl-lead">${esc(c.role)}</p>
-      <dl class="gl-kv"><dt>HQ</dt><dd>${esc(c.city)}</dd><dt>Market cap</dt><dd>${capTxt(c)} <span class="dim">${c.capEst ? '' : '#' + rank + ' of ' + ALL.filter((x) => !x.capEst).length}</span></dd><dt>Price</dt><dd id="gl-px" class="dim">${c.us ? 'loading' : 'not tracked (non-US listing)'}</dd></dl>
+      <dl class="gl-kv"><dt>HQ</dt><dd>${esc(c.city)}${c.hqSrc ? ` <span class="dim">${esc(c.hqSrc)}</span>` : ''}</dd><dt>Market cap</dt><dd>${capTxt(c)} <span class="dim">${c.capSrc ? esc(c.capSrc) + ' ' : ''}${c.capEst ? '' : '#' + rank + ' of ' + ALL.filter((x) => !x.capEst).length}</span></dd><dt>Price</dt><dd id="gl-px" class="dim">${c.us ? 'loading' : 'not tracked (non-US listing)'}</dd></dl>
       <div class="gl-act"><button class="btn sm" id="gl-chart" type="button" ${c.us ? '' : 'disabled'}>Open chart</button><button class="btn sm" id="gl-fc" type="button" ${c.us ? '' : 'disabled'}>Forecast</button></div>
       ${grp('Competitors', '⇄', 'competes', n.c)}${grp('Suppliers', '←', 'supplies', n.sup)}${grp('Customers', '→', 'buys from', n.cus)}${c.dyn ? '<div class="gl-foot dim">Suppliers and customers are only mapped for the seed companies. Similar stocks come from Yahoo and are not verified competitors.</div>' : ''}
       <div class="gl-sub">Institutions (13F) ${hs ? '' : ''}</div>${hs ? `<ul class="gl-chips">${hs.map((h) => `<li>${esc(h)}</li>`).join('')}</ul><div class="gl-foot dim">Typical largest holders, no percentages yet. Live 13F weights are not wired in this build.</div>` : `<div class="gl-foot dim">Not applicable: shares trade outside the US, so 13F filings cover little or none of it.</div>`}
@@ -155,26 +155,30 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, initial })
     if (c.us && fetchQuote) fetchQuote(c.sym).then((q) => { const el = $('#gl-px', side); if (!el || st.sel !== c.sym) return; if (!q || q.price == null) { el.textContent = 'unavailable'; return; } el.className = ''; el.innerHTML = `${num(q.price, 2, { prefix: '$' })} ${deltaPct(q.change_pct, 2)}`; }).catch(() => { const el = $('#gl-px', side); if (el) el.textContent = 'unavailable'; });
   }
   const addCo = (p) => {
-    let c = BY.get(p.sym); if (c) return c;
-    c = { sym: p.sym, name: p.name || p.sym, sector: p.sector || 'Other', city: p.city || '', lat: p.lat, lon: p.lon, cap: p.cap || 60, capEst: !p.cap, role: (p.sector ? p.sector + '. ' : '') + 'Found by search; HQ from Wikidata/SEC, size from SEC shares times last price.', us: p.us !== false, dyn: true };
+    let c = BY.get(p.sym);
+    if (c) { if (c.dyn && p.name) Object.assign(c, { name: p.name, sector: p.sector || c.sector, city: p.city || c.city, lat: p.lat ?? c.lat, lon: p.lon ?? c.lon, capEst: !p.cap, cap: p.cap || c.cap, capSrc: p.cap_src, hqSrc: p.hq_src, note: p.note }); return c; }
+    c = { sym: p.sym, name: p.name || p.sym, sector: p.sector || 'Other', city: p.city || '', lat: p.lat, lon: p.lon, cap: p.cap || 60, capEst: !p.cap, capSrc: p.cap_src, hqSrc: p.hq_src, note: p.note, role: (p.sector ? p.sector + '. ' : '') + 'Found by search; HQ from Wikidata/SEC, size from SEC shares times last price.', us: p.us !== false, dyn: true };
     ALL.push(c); BY.set(c.sym, c); nbr.set(c.sym, { c: [], sup: [], cus: [] }); return c;
   };
   const addSim = (a, b) => { if (a === b || sim.has(ek(a, b)) || nbr.get(a).c.includes(b)) return; sim.add(ek(a, b)); nbr.get(a).c.push(b); nbr.get(b).c.push(a); edges.push({ a, b, t: 'c' }); };
   let loadSeq = 0;
   async function ensure(sym) {
     sym = String(sym || '').toUpperCase().trim(); if (!sym) return;
-    if (BY.has(sym) && !(BY.get(sym).dyn && !nbr.get(sym).c.length && !BY.get(sym).full)) { select(sym); return; }
-    const my = ++loadSeq; st.sel = null; st.dirty = true;
-    side.innerHTML = `<div class="ph"><span class="lbl">Searching</span></div><p class="gl-lead">Looking up ${esc(sym)}: name, HQ, market cap and similar stocks. First lookup can take a few seconds.</p>`;
+    const have = BY.get(sym);
+    if (have && (!have.dyn || have.full)) { select(sym); return; }   // seed companies and fully looked-up ones: nothing to fetch
+    const my = ++loadSeq;
+    if (have) { select(sym); } else { st.sel = null; st.dirty = true; side.innerHTML = `<div class="ph"><span class="lbl">Searching</span></div><p class="gl-lead">Looking up ${esc(sym)}: name, HQ, market cap and industry peers. First lookup can take a few seconds.</p>`; }
     try {
       const d = await fetchCompany(sym); if (my !== loadSeq) return;
-      const c = addCo(d.company); c.full = true;
+      const c = addCo(d.company); c.full = true;   // every company we focus gets its own full peer list, merged with the links it already has
       (d.peers || []).forEach((p) => { const o = addCo(p); if (p.sym !== sym) addSim(sym, o.sym); });
       spread(ALL); st.dirty = true;
       if (c.lat == null) { st.sel = c.sym; paintSide(); side.insertAdjacentHTML('beforeend', '<div class="gl-foot dim">HQ location not found, so it cannot be drawn on the globe.</div>'); return; }
-      select(c.sym);
+      if (st.sel === c.sym) paintSide(); else select(c.sym);
+      if (!have) st.dirty = true;
       if ((d.warnings || []).length) side.insertAdjacentHTML('beforeend', `<div class="gl-foot dim">${d.warnings.map(esc).join('<br>')}</div>`);
-    } catch (e) { if (my === loadSeq) { side.innerHTML = `<div class="ph"><span class="lbl">Not found</span></div><p class="gl-lead">Could not add ${esc(sym)}: ${esc(e.message || e)}</p><button class="btn sm" id="gl-clear" type="button">Back</button>`; $('#gl-clear', side).onclick = () => select(null, false); } }
+      if (c.note) side.insertAdjacentHTML('beforeend', `<div class="gl-foot dim">${esc(c.note)}</div>`);
+    } catch (e) { if (my === loadSeq) { if (have) { side.insertAdjacentHTML('beforeend', `<div class="gl-foot dim">Could not load peers for ${esc(sym)}: ${esc(e.message || e)}</div>`); } else { side.innerHTML = `<div class="ph"><span class="lbl">Not found</span></div><p class="gl-lead">Could not add ${esc(sym)}: ${esc(e.message || e)}</p><button class="btn sm" id="gl-clear" type="button">Back</button>`; $('#gl-clear', side).onclick = () => select(null, false); } } }
   }
   const onFocusEvt = (e) => ensure(e.detail && e.detail.sym);
   window.addEventListener('mosaic:globe', onFocusEvt);
@@ -195,7 +199,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, initial })
     if (s !== st.hov) { st.hov = s; st.dirty = true; }
     if (h) { tip.hidden = false; tip.innerHTML = `<b>${esc(h.c.sym)}</b> ${esc(h.c.name)}<br><span class="dim">${esc(h.c.city)} · ${capTxt(h.c)}</span>`; tip.style.left = Math.min(x + 14, W - 190) + 'px'; tip.style.top = (y + 14) + 'px'; } else tip.hidden = true;
   });
-  cv.addEventListener('pointerup', (e) => { const d = st.drag; st.drag = null; if (d && d.moved < 5) { const [x, y] = pos(e), h = pick(x, y); if (h) select(h.c.sym); else if (st.sel) select(null, false); st.vx = st.vy = 0; } });
+  cv.addEventListener('pointerup', (e) => { const d = st.drag; st.drag = null; if (d && d.moved < 5) { const [x, y] = pos(e), h = pick(x, y); if (h) ensure(h.c.sym); else if (st.sel) select(null, false); st.vx = st.vy = 0; } });
   cv.addEventListener('pointerleave', () => { if (st.hov) { st.hov = null; st.dirty = true; } tip.hidden = true; });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); st.k = clamp(st.k * Math.exp(-e.deltaY * .0015), .7, 6); st.dirty = true; }, { passive: false });
   const key = (e) => {
@@ -208,7 +212,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, initial })
     e.preventDefault(); st.anim = null; st.dirty = true;
   };
   document.addEventListener('keydown', key);
-  side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (b) select(b.dataset.s); });
+  side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (b) ensure(b.dataset.s); });
   $('#gl-grp', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.grp = b.dataset.g; $('#gl-grp', root).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (!st.sel) paintSide(); st.dirty = true; });
   $('#gl-auto', root).onclick = (e) => { st.auto = !st.auto; e.currentTarget.setAttribute('aria-pressed', String(st.auto)); };
   $('#gl-reset', root).onclick = () => { select(null, false); flyTo(22, -100, 1); };
