@@ -61,7 +61,7 @@ def check(symbol, shares, price, hold_days, account_usd, holdings, stop_pct=None
 
     hold_days: days already held (0 for a new buy); None means unknown (treated as short-term, with a WARN).
     account_usd: total account value in USD (None when unknown).
-    holdings: current positions as [{"symbol": str, "value": usd}] (None or [] when none).
+    holdings: current positions as [{"symbol": str, "value": usd}]; [] when none held, None when unknown (no holdings file).
     stop_pct: planned stop-loss as a percent of price (8 means 8%); default 8.
     """
     checks = []
@@ -77,12 +77,14 @@ def check(symbol, shares, price, hold_days, account_usd, holdings, stop_pct=None
     stop_given = stop_pct not in (None, "")
     stop = _num(stop_pct) if stop_given else DEFAULT_STOP
     stop_bad = stop is None or stop <= 0 or stop >= 100
-    held = []
+    held, unpriced = [], []
     for h in holdings or []:
         s = _symbol(h.get("symbol")) if isinstance(h, dict) else None
         v = _num(h.get("value")) if isinstance(h, dict) else None
         if s and v is not None:
             held.append((s, v))
+        elif s:
+            unpriced.append(s)
 
     out = {"symbol": sym, "shares": sh, "price": px, "hold_days": hd, "account_usd": acct, "stop_pct": None if stop_bad else stop,
            "stop_source": "param" if stop_given else "default", "position_usd": None, "pct_of_account": None,
@@ -115,8 +117,16 @@ def check(symbol, shares, price, hold_days, account_usd, holdings, stop_pct=None
         out["overall"] = _overall(checks)
         return out
 
-    # ---- position and tax
+    # ---- position and tax (a product that underflows to 0 or overflows to inf cannot be sized or shown)
     pos = sh * px
+    per_share = px * stop / 100
+    ok = pos > 0 and per_share > 0 and math.isfinite(pos) and math.isfinite(per_share)
+    if ok and acct:
+        ok = math.isfinite(pos / acct * 100) and math.isfinite(acct * RISK_PCT / 100 / per_share)
+    if not ok:
+        add("size", "Position size", "FAIL", "shares x price is out of range: cannot size this order")
+        out["overall"] = _overall(checks)
+        return out
     out["position_usd"] = round(pos, 2)
     out["pct_of_account"] = round(pos / acct * 100, 2) if acct else None
     if hd is None:
@@ -139,22 +149,23 @@ def check(symbol, shares, price, hold_days, account_usd, holdings, stop_pct=None
             f"short-term {TAX_ST * 100:.2f}%: net +{out['after_tax']['net_pct']:.2f}% of position; "
             + (f"{days_lt} days to long-term ({TAX_LT * 100:.2f}%)" if days_lt is not None else "hold days unknown"))
 
-    # ---- 1%-loss sizing
-    per_share = px * stop / 100
+    # ---- 1%-loss sizing: the stop-out loss must fit the budget; the whole-share max is shown for reference
     budget = acct * RISK_PCT / 100 if acct else None
     if acct:
         max_sh = math.floor(budget / per_share + 1e-9)
         loss = sh * per_share
         out["size"] = {"max_shares": max_sh, "risk_budget_usd": round(budget, 2), "loss_at_stop_usd": round(loss, 2),
                        "loss_pct_of_account": round(loss / acct * 100, 3), "stop_pct": stop}
-        if sh <= max_sh:
-            add("size", "1% loss rule", "PASS", f"max {max_sh} sh at -{stop:g}% stop; loses ${loss:,.0f} ({loss / acct * 100:.2f}% of account)")
-        else:
-            add("size", "1% loss rule", "FAIL", f"max {max_sh} sh at -{stop:g}% stop; {sh:g} sh loses ${loss:,.0f} ({loss / acct * 100:.2f}% of account)")
+        verdict = "PASS" if loss <= budget * (1 + 1e-9) else "FAIL"
+        add("size", "1% loss rule", verdict, f"{sh:g} sh loses ${loss:,.0f} ({loss / acct * 100:.2f}% of account) at -{stop:g}% stop; whole-share max {max_sh}")
     else:
         add("size", "1% loss rule", "WARN", "needs an account size")
 
-    # ---- concentration
+    # ---- concentration (existing positions count only when the holdings are known and every line is priced)
+    if holdings is None:
+        add("held", "Holdings", "WARN", "unknown (no holdings file, or it could not be read): existing positions are not counted")
+    elif unpriced:
+        add("held", "Holdings", "WARN", "no price for " + ", ".join(sorted(set(unpriced))) + ": left out of the caps")
     core = sym in CORE
     same_before = sum(v for s, v in held if s == sym)
     nc_before = sum(v for s, v in held if s not in CORE)

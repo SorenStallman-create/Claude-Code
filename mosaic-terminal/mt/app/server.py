@@ -323,12 +323,14 @@ def ep_drops(q):
 
 
 def ep_tradecheck(q):
-    """Pre-trade checklist for a hand-placed order (mt.app.tradecheck). Price falls back to the last quote; account from the holdings file, else the param."""
+    """Pre-trade checklist for a hand-placed order (mt.app.tradecheck). A typed price is used as typed (invalid means FAIL); a blank one falls
+    back to the last quote. Account and positions come from the holdings file; with no file, positions are unknown (the S1 placeholder is not counted)."""
     from . import tradecheck as TC
     sym = (q.get("symbol") or "").strip().upper()
+    typed_px = q.get("price") not in (None, "")
     px = TC._num(q.get("price"))
     warns = []
-    if (px is None or px <= 0) and TC._symbol(sym):
+    if not typed_px and TC._symbol(sym):
         try:
             row = (ep_quote({"syms": sym}) or [{}])[0]
             px = TC._num(row.get("price"))
@@ -336,17 +338,21 @@ def ep_tradecheck(q):
                 warns.append(f"no live price for {sym}: enter one")
         except (MTError, OSError, KeyError, TypeError, IndexError) as e:
             warns.append(f"price lookup failed: {e}")
-    holdings, hold_acct, pv = [], None, {}
+    holdings, hold_acct, pv = None, None, {}
     try:
         pv = ep_positions({})
-        holdings = [{"symbol": r.get("symbol"), "value": r.get("value")} for r in (pv.get("positions") or [])]
+        if (pv.get("holdings") or {}).get("origin") not in (None, "s1-default"):   # a real holdings file
+            holdings = [{"symbol": r.get("symbol"), "value": r.get("value")} for r in (pv.get("positions") or [])]
         hold_acct = _account()
     except (MTError, OSError, KeyError, TypeError) as e:
         warns.append(f"holdings unavailable: {e}")
-    acct, src = TC.resolve_account(q.get("account_usd") or q.get("account"), hold_acct)
+    typed_acct = TC._num(q.get("account_usd") or q.get("account"))
+    acct, src = TC.resolve_account(typed_acct, hold_acct)
+    if typed_acct and hold_acct and typed_acct != hold_acct:
+        warns.append(f"account_usd {typed_acct:,.0f} not used: the holdings file sets the account size ({hold_acct:,.0f})")
     out = TC.check(sym, q.get("shares"), px, q.get("hold_days") if q.get("hold_days") not in (None, "") else None,
                    acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None)
-    out["price_source"] = "param" if TC._num(q.get("price")) else ("quote" if px is not None else None)
+    out["price_source"] = ("param" if typed_px else "quote") if px is not None and px > 0 else None
     out["account_source"] = src
     out["warnings"] = warns + out["warnings"]
     out["source"] = "Trade check: arithmetic on your inputs, holdings file for account size and positions, Yahoo last price when no price is given"

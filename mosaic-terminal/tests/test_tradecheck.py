@@ -180,3 +180,81 @@ def test_mcp_tool_registered_and_runs(monkeypatch):
     monkeypatch.setattr(mcp, "_server", lambda: server)
     out = mcp.t_trade_check({"symbol": "NVDA", "shares": 5, "price": None, "account_usd": 1000})
     assert out["seen"] == {"symbol": "NVDA", "shares": 5, "account_usd": 1000}
+
+
+def test_fractional_shares_judged_on_loss_not_floored_max():
+    # budget 100; 8% stop on 100 = 8 per share, so 12.5 sh is exactly the budget and 12.1 sh is inside it
+    assert status(TC.check("NVDA", 12.1, 100, 0, 10_000, []), "size") == "PASS"
+    assert status(TC.check("NVDA", 12.5, 100, 0, 10_000, []), "size") == "PASS"
+    assert status(TC.check("NVDA", 12.6, 100, 0, 10_000, []), "size") == "FAIL"
+
+
+@pytest.mark.parametrize("sh, px, acct, stop", [(1e-200, 1e-200, 10_000, None), (1e200, 1e200, 10_000, None),
+                                                (1e10, 1e10, 1e-300, None), (1, 1e-300, 10_000, 1e-300)])
+def test_extreme_magnitudes_fail_cleanly(sh, px, acct, stop):
+    import json
+    r = TC.check("NVDA", sh, px, 0, acct, [], stop_pct=stop)
+    json.dumps(r, allow_nan=False)  # no inf or nan reaches the JSON layer
+    assert r["overall"] == "FAIL"
+
+
+def test_unpriced_holding_is_flagged_not_silently_dropped():
+    r = TC.check("NVDA", 10, 100, 0, 10_000, [{"symbol": "QLD", "value": None}])
+    assert status(r, "held") == "WARN"
+    assert "QLD" in next(c["detail"] for c in r["checks"] if c["id"] == "held")
+    assert r["overall"] == "WARN"
+
+
+def test_unknown_holdings_warn_and_count_nothing():
+    r = TC.check("NVDA", 10, 100, 400, 10_000, None)
+    assert status(r, "held") == "WARN"
+    assert r["concentration"]["conviction_before_usd"] == 0
+    assert r["overall"] == "WARN"
+
+
+def _pv(origin, rows=(("QQQ", 3600.0), ("QLD", 900.0)), total=4500.0):
+    return {"holdings": {"origin": origin, "entry_date": "2026-11-02", "message": None},
+            "positions": [{"symbol": s, "value": v} for s, v in rows], "totals": {"value": total, "cash": 0.0}, "as_of": "2026-12-10"}
+
+
+def test_endpoint_s1_placeholder_is_not_counted_as_holdings(monkeypatch):
+    from mt.app import server
+    monkeypatch.setattr(server, "ep_positions", lambda q: _pv("s1-default"))
+    monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 555.0}])
+    r = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": "100", "account_usd": "10000"})
+    assert r["concentration"]["conviction_before_usd"] == 0
+    assert status(r, "held") == "WARN"
+    assert r["account_usd"] == 10_000 and r["account_source"] == "param"
+
+
+def test_endpoint_typed_price_is_used_as_typed(monkeypatch):
+    from mt.app import server
+    calls = []
+    monkeypatch.setattr(server, "ep_positions", lambda q: _pv("/x/holdings.json", (), 0.0))
+    monkeypatch.setattr(server, "ep_quote", lambda q: calls.append(q) or [{"price": 555.0}])
+    for bad in ("0", "-5", "abc"):
+        r = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": bad, "account_usd": "10000"})
+        assert status(r, "price") == "FAIL" and r["price_source"] is None
+    assert calls == []  # an entered price is never replaced by the quote
+    ok = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": "", "account_usd": "10000"})
+    assert ok["price_source"] == "quote" and calls
+
+
+def test_endpoint_typed_account_is_flagged_when_holdings_file_sets_it(monkeypatch):
+    from mt.app import server
+    monkeypatch.setattr(server, "ep_positions", lambda q: _pv("/x/holdings.json"))
+    monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 555.0}])
+    r = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": "100", "account_usd": "3000"})
+    assert r["account_usd"] == 4500.0 and r["account_source"] == "holdings"
+    assert any("not used" in w for w in r["warnings"])
+
+
+def test_endpoint_unreadable_holdings_warn(monkeypatch):
+    from mt.app import server
+
+    def boom(q):
+        raise server.MTError("quote service down")
+    monkeypatch.setattr(server, "ep_positions", boom)
+    monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 555.0}])
+    r = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": "100", "account_usd": "10000", "hold_days": "0"})
+    assert status(r, "held") == "WARN" and r["overall"] == "WARN"

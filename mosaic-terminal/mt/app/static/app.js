@@ -805,7 +805,7 @@ function checkView() {
         ${field('price', 'Price', d.price, { ph: 'last quote', help: 'blank = last quote' })}
         ${field('hold_days', 'Days held', d.hold_days, { mode: 'numeric', help: '0 for a new buy' })}
         ${field('stop_pct', 'Stop %', d.stop_pct, { help: 'planned stop, 8 = −8%' })}
-        ${field('account_usd', 'Account $', d.account_usd, { ph: 'holdings file', help: 'blank = holdings file' })}
+        ${field('account_usd', 'Account $', d.account_usd, { ph: 'from holdings file', help: 'used only when there is no holdings file' })}
         <div class="ck-go"><button class="btn primary" type="submit" id="ck-run">Run check</button><span class="sub dim">Enter runs it · Esc leaves a field</span></div>
       </form></div><div class="src">CHECKLIST, not advice · the 1% rule and the 10% caps are your rules as written in the terminal docs</div></section>
     <section class="panel c7" id="p-ck-out"><div class="ph"><span class="lbl">Result</span><span class="meta" id="ck-meta"></span></div>
@@ -814,7 +814,9 @@ function checkView() {
   form.onsubmit = (e) => { e.preventDefault(); runCheck(); };
   if (d.symbol && d.shares) runCheck();
 }
+let checkRun = 0;   // a newer run supersedes one still in flight, so a slow answer never overwrites a newer result
 async function runCheck() {
+  const run = ++checkRun;
   const get = (id) => $('#ck-' + id).value.trim();
   const v = { symbol: get('symbol').toUpperCase(), shares: get('shares'), price: get('price'), hold_days: get('hold_days'), stop_pct: get('stop_pct'), account_usd: get('account_usd') };
   save('check', v);
@@ -823,10 +825,12 @@ async function runCheck() {
   try {
     const q = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
     const r = await api('/api/tradecheck?' + qs(q));
+    if (run !== checkRun) return;
     out.innerHTML = renderCheck(r.data);
-    meta.textContent = r.data.overall + ' · ' + r.data.symbol;
+    meta.textContent = r.data.overall + ' · ' + (r.data.symbol || 'no symbol');
     src.textContent = srcLine(r) + (r.data.price_source === 'quote' ? ' · price: last quote' : '');
   } catch (e) {
+    if (run !== checkRun) return;
     out.innerHTML = html`<div class="err"><span>${e.message}</span></div>`;
     src.textContent = '';
   }
@@ -836,11 +840,11 @@ function renderCheck(d) {
   const sign = { PASS: '\u2713', WARN: '!', FAIL: '\u2717' };
   const at = d.after_tax, sz = d.size, lev = d.leverage;
   const row = (l, v) => html`<div class="lbl">${l}</div><div class="v">${v}</div>`;
-  const summary = `<div class="ck-sum"><span class="tag ${CK_CLS[d.overall] || ''}">${sign[d.overall] || '?'} ${d.overall}</span> <b>${esc(d.symbol || 'no symbol')}</b>${d.shares != null ? ' · ' + num(d.shares, 0) + ' sh' : ''}${d.price != null ? ' @ ' + usd(d.price, 2) : ''}</div>`;
+  const summary = `<div class="ck-sum"><span class="tag ${CK_CLS[d.overall] || ''}">${sign[d.overall] || '?'} ${d.overall}</span> <b>${esc(d.symbol || 'no symbol')}</b>${d.shares != null ? ' · ' + num(d.shares, Number.isInteger(d.shares) ? 0 : 2) + ' sh' : ''}${d.price != null ? ' @ ' + usd(d.price, 2) : ''}</div>`;
   const kv = d.position_usd == null ? '' : `<div class="kv">${row('Position', usd(d.position_usd, 0) + (d.pct_of_account != null ? ' · ' + pct(d.pct_of_account, 2) + ' of account' : ' · account size unknown'))}${row('After tax, +10%', 'net ' + pct(at.net_pct, 2, { sign: true }) + ' of position · ' + (at.term === 'long' ? 'long-term ' + pct(at.rate * 100, 2) : 'short-term ' + pct(at.rate * 100, 2)) + (at.days_to_long_term != null && at.term === 'short' ? ' · ' + at.days_to_long_term + ' days to long-term' : ''))}${sz ? row('Max shares, 1% rule', num(sz.max_shares, 0) + ' sh at −' + num(sz.stop_pct, 1) + '% stop · budget ' + usd(sz.risk_budget_usd, 0)) : ''}${lev ? row('Gross exposure', num(lev.gross_pct / 100, 2) + '× (cap 1.5×)') : ''}</div>`;
   const list = `<ul class="ck-list" aria-label="Checks">${d.checks.map((c) => `<li><span class="ck-s ${CK_CLS[c.status]}"><b aria-hidden="true">${sign[c.status]}</b> ${c.status}</span><span class="ck-l">${esc(c.label)}</span><span class="ck-d dim">${esc(c.detail)}</span></li>`).join('')}</ul>`;
   const warns = (d.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join('');
-  return summary + kv + list + warns + `<div class="sub dim" style="margin-top:8px">Account: ${d.account_source || 'none'} · ${esc(d.tag || '')}. Each line is arithmetic on your inputs; you place any order by hand.</div>`;
+  return summary + kv + list + warns + `<div class="sub dim" style="margin-top:8px">Account: ${esc(d.account_source || 'none')} · ${esc(d.tag || '')}. Each line is arithmetic on your inputs; you place any order by hand.</div>`;
 }
 
 const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, check: checkView };

@@ -98,7 +98,8 @@ export async function peek(fn) {
 
 export async function api(path, { method = 'GET', body } = {}) {
   const t0 = performance.now();
-  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health');
+  // never cache or replay a trade check: a stale price or position would look current
+  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health') && !path.startsWith('/api/tradecheck');
   let env;
   try {
     if (MOCK) env = await mockApi(path, method, body);
