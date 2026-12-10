@@ -2,6 +2,9 @@
 stdout carries protocol messages only; all logging goes to stderr. Tools call the same functions the app's JSON API uses."""
 import json
 import sys
+import threading
+import time
+from collections import deque
 
 from mt import __version__
 from mt.core import MTError
@@ -118,25 +121,28 @@ def t_risk(a):
     return _server().ep_risk(_q(a, "sym"))
 
 
-def t_journal_add(a):
-    from . import journal
-    tags = a.get("tags")
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",") if t.strip()]
-    e = journal.add(a.get("kind", "note"), a.get("text"), sym=a.get("sym"), model=a.get("model"), tags=tags, link=a.get("link"), author="claude")
-    return {"entry": e, "source": "decision journal (local file)", "as_of": e.get("ts_utc")}
+def t_scout(a):
+    n = a.get("n")
+    return _server().ep_scout({"n": str(n)} if n else {})
 
 
-def t_journal_list(a):
-    from . import journal
-    if a.get("id"):
-        e = journal.get(str(a["id"]))
-        return {"entries": [e], "n": 1, "source": "decision journal (local file)", "as_of": e.get("ts_utc")}
-    lim = max(1, min(int(a.get("limit", 20)), 200))
-    q, since = str(a.get("q") or "").lower(), str(a.get("since") or "")
-    rows = journal.list(limit=100000, kind=a.get("kind") or None, sym=a.get("sym") or None)
-    rows = [e for e in rows if (not q or q in (e.get("text", "") + " " + " ".join(e.get("tags") or [])).lower()) and (not since or e.get("ts_utc", "") >= since)][:lim]
-    return {"entries": rows, "n": len(rows), "source": "decision journal (local file)", "as_of": None}
+def t_drops(a):
+    return _server().ep_drops({"top": str(a.get("top", 20))})
+
+
+def t_project_map(a):
+    from . import project
+    return project.project_map()
+
+
+def t_findings(a):
+    from . import project
+    return project.findings(a.get("topic", ""))
+
+
+def t_plan(a):
+    from . import project
+    return project.plan()
 
 
 # ---------------------------------------------------------------- agent-oriented tools
@@ -267,7 +273,6 @@ def t_forward(a):
 
 def t_data_health(a):
     from mt import predict as P
-    from . import journal
     srv, out, warns = _server(), {}, []
     out["app"] = _part("health", lambda: srv.ep_health({}), warns)
     def probe():
@@ -280,7 +285,7 @@ def t_data_health(a):
         return {"as_of": d.get("as_of"), "bar_state": d.get("bar_state"), "provisional": d.get("provisional"), "data_check": (d.get("data_check") or {}).get("status")}
     out["s1"] = _part("s1", s1, warns)
     files = {}
-    for name, p in (("journal", journal.path()), ("trials", P.trials_path()), ("forecast_ledger", P.ledger_path())):
+    for name, p in (("trials", P.trials_path()), ("forecast_ledger", P.ledger_path())):
         try:
             files[name] = {"exists": p.exists(), "modified_utc": __import__("datetime").datetime.fromtimestamp(p.stat().st_mtime, __import__("datetime").timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if p.exists() else None}
         except OSError as e:
@@ -349,7 +354,6 @@ def _s(props, req=()):
 
 
 STR, INT, NUM = {"type": "string"}, {"type": "integer"}, {"type": "number"}
-KIND = {"type": "string", "enum": ["note", "decision", "trade", "review"]}
 SYM = {"type": "string", "description": "ticker, e.g. QQQ"}
 
 TOOLS = [
@@ -370,10 +374,12 @@ TOOLS = [
     ("mosaic_forecast", "Calibrated return-distribution forecast for a symbol and horizon (trading days) with its tested track record and the forward-ledger record. Distribution, not a direction call. " + HONESTY,
      _s({"sym": SYM, "h": {"type": "integer", "description": "horizon in trading days, 1..252, default 21"}}, ["sym"]), t_forecast),
     ("mosaic_risk", "Risk report for a symbol: drawdown odds, volatility regime, sizing hint. No direction. " + HONESTY, _s({"sym": SYM}, ["sym"]), t_risk),
-    ("mosaic_journal_add", "Append an entry to the decision journal (author is recorded as claude). Append-only: to correct an entry add a new one with link = the old id. This only records; it never trades.",
-     _s({"kind": KIND, "text": STR, "sym": SYM, "model": STR, "tags": {"type": ["array", "string"], "items": STR}, "link": {"type": "string", "description": "id of an earlier entry, or a URL"}}, ["kind", "text"]), t_journal_add),
-    ("mosaic_journal_list", "List decision journal entries, newest first. Filter by kind, sym, text/tag substring q, ISO since, or fetch one by id.",
-     _s({"limit": INT, "kind": KIND, "sym": SYM, "q": STR, "since": {"type": "string", "description": "ISO timestamp/date, e.g. 2026-01-01"}, "id": STR}), t_journal_list),
+    ("mosaic_scout", "Scout: ranked screen of large caps to consider buying now (score, 1-line reason, drawdown from 52w high, trend vs 200d, 21d forecast band, after-tax note, 1%-loss position size). "
+     "Evidence: ranked screen, UNPROVEN (screener out-of-sample result is NO-EDGE); use for sizing/risk checks only, not as a buy signal. " + HONESTY, _s({"n": {"type": "integer", "description": "rows, 1..20, default 20"}}), t_scout),
+    ("mosaic_project_map", "Contents of $MOSAIC_HOME/graph/MAP.md (the Mosaic project map) if present. Read-only, size-capped.", _s({}), t_project_map),
+    ("mosaic_findings", "List the *FINDINGS.md files under MOSAIC_HOME, or read one by name filter (topic must match exactly one file). Read-only, size-capped, no paths accepted.",
+     _s({"topic": {"type": "string", "description": "name filter, e.g. 'insider'; omit to list"}}), t_findings),
+    ("mosaic_plan", "Contents of make-money-2026-12-10/GUIDE.md under MOSAIC_HOME (the current plan). Read-only, size-capped.", _s({}), t_plan),
     ("mosaic_quotes", "Batch compact quotes for up to 40 symbols in ONE call (price, day/1w/1m/3m/YTD %, 52w range, market state, staleness). May be delayed ~15 min.",
      _s({"syms": {"description": "comma-separated string or list of tickers", "type": ["string", "array"]}}, ["syms"]), t_quotes),
     ("mosaic_history", "Price history as compact arrays {dates, close} plus summary (change, high, low). Adjusted-for-nothing Yahoo closes; downsampled to max_points.",
@@ -390,18 +396,100 @@ TOOLS = [
     ("mosaic_trials", "Multiple-testing ledger: number of distinct tests ever run plus the most recent trials with verdicts. Pass p to get the multiplicity-adjusted value.",
      _s({"limit": INT, "p": NUM}), t_trials),
     ("mosaic_forward_ledger", "Forward forecast ledger: forecasts logged before outcomes and their scored record so far.", _s({"limit": INT}), t_forward),
-    ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger/journal file presence. Call first if numbers look odd.", _s({}), t_data_health),
+    ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger file presence. Call first if numbers look odd.", _s({}), t_data_health),
+    ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
+     _s({"top": INT}), t_drops),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}
 
 
+# ---------------------------------------------------------------- call log (what Claude asked, for the app's "Claude sees" view)
+CALL_LOG_MAX = 50
+_calls = deque(maxlen=CALL_LOG_MAX)    # in-memory ring buffer, newest last
+_calls_lock = threading.Lock()
+
+
+def _args_summary(args, width=80):
+    """Short one-line view of the arguments; long strings (e.g. model code) are cut so the log never holds payloads."""
+    if not args:
+        return ""
+    parts = []
+    for k, v in args.items():
+        t = v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), default=str)
+        t = t.replace("\n", " ")
+        parts.append(f"{k}={t[:28] + '...' if len(t) > 28 else t}")
+    out = " ".join(parts)
+    return out if len(out) <= width else out[:width - 3] + "..."
+
+
+def _calls_file():
+    from mt import predict as P
+    return P.data_dir() / "mcp_calls.jsonl"
+
+
+def record_call(name, args, started, ok):
+    """Log one tool call: name, args summary, UTC time, duration (ms), ok. Also mirrored to a small capped file so the app,
+    which is a separate process from the stdio server, can show it. Logging never raises."""
+    rec = {"tool": name, "args": _args_summary(args), "ts_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "ms": round((time.monotonic() - started) * 1000), "ok": bool(ok)}
+    with _calls_lock:
+        _calls.append(rec)
+        try:
+            f = _calls_file()
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+            if f.stat().st_size > 64_000:
+                keep = f.read_text(encoding="utf-8").splitlines()[-CALL_LOG_MAX:]
+                f.write_text("\n".join(keep) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    return rec
+
+
+def recent_calls(n=CALL_LOG_MAX):
+    """Newest first: the file (all MCP processes) when present, else this process's ring buffer."""
+    rows = []
+    try:
+        rows = [json.loads(x) for x in _calls_file().read_text(encoding="utf-8").splitlines()[-CALL_LOG_MAX:] if x.strip()]
+    except (OSError, ValueError):
+        pass
+    if not rows:
+        with _calls_lock:
+            rows = list(_calls)
+    return rows[::-1][:n]
+
+
+def claude_sees(watch=(), sym="QQQ", h=21):
+    """Exactly what the MCP server hands Claude: tool list, recent calls, and live results of the read-only data tools (not logged as calls)."""
+    snap = {}
+    for key, tool, args in (("holdings", "mosaic_holdings", {}), ("watchlist", "mosaic_quotes", {"syms": list(watch)[:40]} if watch else None),
+                            ("forecast", "mosaic_forecast", {"sym": sym, "h": h})):
+        if args is None:
+            snap[key] = {"tool": tool, "args": "", "ok": True, "text": "watchlist is empty", "bytes": 0}
+            continue
+        r = run_tool(tool, args, log=False)
+        text = r["content"][0]["text"]
+        snap[key] = {"tool": tool, "args": _args_summary(args), "ok": not r["isError"], "text": text, "bytes": len(text.encode())}
+    return {"tools": [{"name": t["name"], "description": t["description"], "read_only": t["annotations"]["readOnlyHint"]} for t in tool_defs()],
+            "calls": recent_calls(), "snapshot": snap, "source": "Mosaic MCP server (what Claude Code receives)", "as_of": None}
+
+
 def tool_defs():
-    return [{"name": n, "description": d, "inputSchema": s, "annotations": {"readOnlyHint": n not in ("mosaic_model_add", "mosaic_journal_add")}} for n, d, s, _ in TOOLS]
+    return [{"name": n, "description": d, "inputSchema": s, "annotations": {"readOnlyHint": n != "mosaic_model_add"}} for n, d, s, _ in TOOLS]
 
 
-def run_tool(name, args):
+def run_tool(name, args, log=True):
     """-> MCP tool result dict. Tool failures are results with isError, not protocol errors."""
+    t0 = time.monotonic()
+    r = _run_tool(name, args)
+    if log:
+        record_call(name, args, t0, not r["isError"])
+    return r
+
+
+def _run_tool(name, args):
     try:
         from mt import predict as P
         data = HANDLERS[name](args or {})
@@ -439,7 +527,7 @@ def handle(msg):
         return ok({"protocolVersion": want if want in PROTOCOLS else LATEST,
                    "capabilities": {"tools": {"listChanged": False}},
                    "serverInfo": {"name": "mosaic", "title": "Mosaic Terminal", "version": __version__},
-                   "instructions": "Mosaic: market data, the S1 rule, a model lab with walk-forward tests, and a decision journal. " + HONESTY})
+                   "instructions": "Mosaic: market data, the S1 rule, and a model lab with walk-forward, after-tax backtests. " + HONESTY})
     if method == "ping":
         return ok({})
     if method == "tools/list":

@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from mt import __version__
-from mt import predict as P
+from mt import drops, predict as P
 from mt.core import MTError
 
 from . import lab, tracker
@@ -28,7 +28,7 @@ _cache = {}
 _lock = threading.Lock()
 
 
-_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "risk_held", "cal", "fc", "risk", "score"}
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "cal", "fc", "risk", "score"}
 _tl = threading.local()
 
 
@@ -224,42 +224,6 @@ def ep_forward(q):
     return cached(("fwd",), go, 300)
 
 
-def ep_risk_held(q):
-    """Risk, not direction, for held symbols and the portfolio at today's weights."""
-    from mt import risk
-
-    def go():
-        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
-        from mt import positions as pos
-        shares = pos._parse(raw)[0]
-        qm = pos._quote_map(quotes)
-        series, values, rows, warns = {}, {}, [], []
-        for s, sh in shares.items():
-            px = (qm.get(s) or {}).get("price")
-            try:
-                series[s] = P.load_series(s)
-                values[s] = sh * (px if px is not None else float(series[s]["close"][-1]))
-            except MTError as e:
-                rows.append({"label": s, "symbol": s, "error": str(e)})
-        order = sorted(series, key=lambda s: -values[s])
-        for s in order:
-            try:
-                rows.append(tracker.held_risk_row(s, P._py(risk.risk_report(s, d=series[s]))))
-            except MTError as e:
-                rows.append({"label": s, "symbol": s, "error": str(e)})
-        if order:
-            try:
-                ps = tracker.portfolio_series(series, values)
-                row = tracker.held_risk_row("Portfolio", P._py(risk.risk_report("PORTFOLIO", d=ps)))
-                row["note"] = ps["warnings"][0]
-                rows.insert(0, row)
-            except MTError as e:
-                rows.insert(0, {"label": "Portfolio", "symbol": "PORTFOLIO", "error": str(e)})
-        return {"rows": rows, "direction": risk.DIRECTION, "record": risk.record_string(), "warnings": warns,
-                "source": "mt.risk (tested labels shown) on Yahoo adjusted closes", "as_of": max((r.get("as_of") or "" for r in rows), default=None) or None}
-    return cached(("risk_held",), go, 300)
-
-
 def ep_calendar(q):
     import datetime as dt
     from mt import macro
@@ -304,35 +268,6 @@ def ep_calendar(q):
     return cached(("cal", frm, to, imp, sym), go, 1800)
 
 
-def _journal():
-    try:
-        from . import journal
-    except ImportError:
-        raise MTError("journal module missing")
-    return journal
-
-
-def ep_journal(q):
-    j = _journal()
-    limit = max(1, min(int(q.get("limit", 100)), 500))
-    rows = j.list(limit=limit, kind=q.get("kind") or None, sym=(q.get("sym") or "").upper() or None)
-    return {"entries": rows, "n": len(rows), "source": "decision journal (local file)", "as_of": None}
-
-
-def post_journal(body):
-    j = _journal()
-    kind, text = str(body.get("kind", "note")), str(body.get("text", "")).strip()
-    if kind not in ("note", "decision", "trade", "review"):
-        raise MTError("kind must be note, decision, trade or review")
-    if not text:
-        raise MTError("text required")
-    tags = body.get("tags")
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",") if t.strip()]
-    sym = str(body.get("sym") or "").strip().upper() or None
-    return j.add(kind, text, sym=sym, model=body.get("model") or None, tags=tags or None, link=body.get("link") or None)
-
-
 def ep_forecast(q):
     from mt import track
     sym = (q.get("sym") or "QQQ").upper()
@@ -354,10 +289,49 @@ def ep_forecast(q):
     return cached(("fc", sym, h), go)
 
 
+def _account():
+    """Account value (positions + cash) from the holdings file; None when there is no file."""
+    try:
+        d = ep_positions({})
+        if (d.get("holdings") or {}).get("origin") in (None, "s1-default"):
+            return None
+        t = d.get("totals") or {}
+        return (t.get("value") or 0) + (t.get("cash") or 0) or None
+    except (MTError, OSError, KeyError, TypeError):
+        return None
+
+
+def _scout_board():
+    from . import scout
+    return cached(("scout",), lambda: P._py(scout.build(_account())), 1800)
+
+
+def ep_scout(q):
+    d = dict(_scout_board())
+    d["rows"] = d.pop("scout")[:max(1, min(int(q.get("n", 20)), 20))]
+    d.pop("drops", None)
+    d.pop("drops_rule", None)
+    return d
+
+
+def ep_drops(q):
+    """Best drops = mt.drops (ONE implementation): breadth panic state + ranked 1-day drops above the 200d average."""
+    top = max(1, min(int(q.get("top", drops.K)), drops.K))
+    d = cached(("drops", top), lambda: drops.compute(top=top), 1800)
+    return {"rows": d["rows"], "state": d["state"], "breadth_panic": d["breadth_panic"], "universe_n": d["universe_n"], "tag": "UNPROVEN",
+            "evidence": d["evidence"], "rule": drops.RULE, "as_of": d["asof"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
+
+
 def ep_risk(q):
     from mt import risk
     sym = (q.get("sym") or "QQQ").upper()
     return cached(("risk", sym), lambda: P._py(risk.risk_report(sym)))
+
+
+def ep_claude_sees(q):
+    from . import mcp
+    watch = [x for x in (q.get("watch") or "").upper().split(",") if x.strip()]
+    return mcp.claude_sees(watch, (q.get("sym") or "QQQ").upper(), int(q.get("h", 21)))
 
 
 def ep_models(q):
@@ -439,10 +413,10 @@ def post_update(body):
 
 
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
-              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
-              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/journal": ep_journal}
+              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
 
 
 def envelope(data):
@@ -458,9 +432,6 @@ def envelope(data):
 
 
 def dispatch_get(path, q):
-    if path.startswith("/api/models/") and path.endswith("/code"):
-        mid = unquote(path[len("/api/models/"):-len("/code")])
-        return {"id": mid, "code": lab.model_code(mid)}
     fn = GET_ROUTES.get(path)
     if fn is None:
         return None
@@ -543,21 +514,11 @@ class Handler(BaseHTTPRequestHandler):
             if n > 1_000_000:
                 return self._err("body too large", 413)
             raw = self.rfile.read(n) if n else b""
-            if u.path not in ("/api/models", "/api/journal", "/api/update"):
+            if u.path != "/api/update":
                 return self._err("unknown endpoint", 404)
             try:
                 body = json.loads(raw.decode("utf-8") or "{}")
-                if u.path == "/api/journal":
-                    return self._json(envelope(post_journal(body)))
-                if u.path == "/api/update":
-                    return self._json(envelope(post_update(body)))
-                name, code = str(body.get("name", "")).strip(), body.get("code")
-                if not name or not isinstance(code, str) or not code.strip():
-                    raise MTError("body must be {name, code}")
-                row = lab.add_plugin_code(name, code)
-                with _lock:
-                    _cache.clear()
-                return self._json(envelope(row))
+                return self._json(envelope(post_update(body)))
             except Exception as e:  # noqa: BLE001
                 return self._err(_msg(e))
         except (BrokenPipeError, ConnectionResetError):

@@ -1,0 +1,107 @@
+{
+ "as_of": "2026-12-09",
+ "universe": "all",
+ "evidence": "Ranked screen, unproven; sizing/risk checks only",
+ "screen_oos_tag": "NO-EDGE",
+ "account_usd": null,
+ "sizing_rule": "max 1% account loss: size = 1% of account / stop distance; stop = 1 sigma of the 21-day move, floor 5%",
+ "warnings": [
+  "mock data"
+ ],
+ "scout": [
+  {
+   "rank": 1,
+   "symbol": "AAA",
+   "name": "Alpha Corp (mock)",
+   "score": 1.2,
+   "reason": "strong QLT +1.2, GRW +0.9; weak VAL -0.4",
+   "dd_52w_pct": -4.1,
+   "trend": "above 200d",
+   "above_200d": true,
+   "price": 100,
+   "chg_1d_pct": 0.5,
+   "vol_ann_pct": 28,
+   "vol_band": {
+    "p05_pct": -9.1,
+    "p95_pct": 10.4,
+    "h": 21
+   },
+   "evidence": "Ranked screen, unproven; sizing/risk checks only",
+   "after_tax": "+10% pre-tax nets +7.0% if sold within 1y, +7.9% after 1y (VA + federal est.)",
+   "sizing": {
+    "stop_pct": 8.1,
+    "size_pct_of_account": 12.3,
+    "usd": null,
+    "rule": "1% of account / stop distance"
+   },
+   "flags": []
+  },
+  {
+   "rank": 2,
+   "symbol": "BBB",
+   "name": "Beta Inc (mock)",
+   "score": 0.9999999999999999,
+   "reason": "strong QLT +1.2, GRW +0.9; weak VAL -0.4",
+   "dd_52w_pct": -8.2,
+   "trend": "above 200d",
+   "above_200d": false,
+   "price": 100,
+   "chg_1d_pct": 0.5,
+   "vol_ann_pct": 28,
+   "vol_band": {
+    "p05_pct": -9.1,
+    "p95_pct": 10.4,
+    "h": 21
+   },
+   "evidence": "Ranked screen, unproven; sizing/risk checks only",
+   "after_tax": "+10% pre-tax nets +7.0% if sold within 1y, +7.9% after 1y (VA + federal est.)",
+   "sizing": {
+    "stop_pct": 8.1,
+    "size_pct_of_account": 12.3,
+    "usd": null,
+    "rule": "1% of account / stop distance"
+   },
+   "flags": []
+  },
+  {
+   "rank": 3,
+   "symbol": "CCC",
+   "name": "Gamma (mock)",
+   "score": 0.7999999999999998,
+   "reason": "strong QLT +1.2, GRW +0.9; weak VAL -0.4",
+   "dd_52w_pct": -12.299999999999999,
+   "trend": "above 200d",
+   "above_200d": true,
+   "price": 100,
+   "chg_1d_pct": 0.5,
+   "vol_ann_pct": 28,
+   "vol_band": {
+    "p05_pct": -9.1,
+    "p95_pct": 10.4,
+    "h": 21
+   },
+   "evidence": "Ranked screen, unproven; sizing/risk checks only",
+   "after_tax": "+10% pre-tax nets +7.0% if sold within 1y, +7.9% after 1y (VA + federal est.)",
+   "sizing": {
+    "stop_pct": 8.1,
+    "size_pct_of_account": 12.3,
+    "usd": null,
+    "rule": "1% of account / stop distance"
+   },
+   "flags": []
+  }
+ ],
+ "drops": [
+  {
+   "symbol": "DDD",
+   "name": "Delta (mock)",
+   "drop_pct": -14.2,
+   "chg_1d_pct": -0.8,
+   "trend": "above 200d",
+   "why": "above 200d",
+   "tag": "dip list, unproven"
+  }
+ ],
+ "drops_rule": "Rule: names at least 5% below their 52-week high AND (above 200d OR fundamentals z > 0); the 8 deepest drops.",
+ "drops_tag": "dip list, unproven"
+}

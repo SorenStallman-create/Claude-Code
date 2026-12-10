@@ -1,4 +1,4 @@
-"""Tax lots, monthly scorecard, forward record, held risk, calendar, journal endpoint: offline."""
+"""Tax lots, monthly scorecard, forward record, held risk, calendar: offline."""
 import datetime as dt
 import json
 import sys
@@ -85,12 +85,10 @@ def test_forward_record_small_n(isolated):
     assert empty["n_matured"] == 0 and empty["too_early"] and "hit90" not in empty
 
 
-def test_portfolio_series_and_held_row():
+def test_portfolio_series():
     a, b = _series(900, 1), _series(900, 2, mu=0.0008)
     ps = tracker.portfolio_series({"A": a, "B": b}, {"A": 80, "B": 20})
     assert len(ps["dates"]) == 900 and ps["close"][0] == 100.0
-    r = tracker.held_risk_row("X", {"symbol": "X", "cells": {"21d_10pct": {"p": 0.2, "base": 0.1}}, "regime": {"label": "high"}, "sizing": {"scale": 0.8}, "tags": {}})
-    assert r["p21_10"] == 0.2 and r["regime"] == "high" and "direction" not in r
 
 
 def test_calendar_merge():
@@ -100,42 +98,6 @@ def test_calendar_merge():
     ev = tracker.calendar_events(dt.date(2026, 12, 6), dt.date(2026, 12, 20), ics, fed, ["2026-12-12"], "2026-12-18")
     assert [(e["date"], e["kind"]) for e in ev] == [("2026-12-10", "macro"), ("2026-12-12", "earnings"), ("2026-12-16", "macro"), ("2026-12-18", "earnings")]
     assert ev[-1]["est"]
-
-
-def test_journal_endpoint_missing_and_present(srv, monkeypatch, tmp_path):
-    import mt.app as _pkg
-    monkeypatch.delattr(_pkg, "journal", raising=False)           # `from . import journal` checks the package attribute first
-    monkeypatch.setitem(sys.modules, "mt.app.journal", None)     # forces ImportError
-    st, j = jget(srv, "/api/journal")
-    assert j["ok"] is False and "journal module missing" in j["error"]
-    monkeypatch.delitem(sys.modules, "mt.app.journal")            # real module again (undo() would also drop the temp MT_DATA)
-    import mt.app.journal  # noqa: F401  re-import binds the package attribute again
-    monkeypatch.setenv("MT_DATA", str(tmp_path))                  # never touch the real journal
-    st, _, _ = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold"})
-    assert st == 403                                              # no X-Mosaic header
-    st, _, b = call(srv, "/api/journal", "POST", {"kind": "decision", "text": "hold S1", "sym": "qqq", "tags": "a, b"}, {"X-Mosaic": "1"})
-    assert json.loads(b)["data"]["sym"] == "QQQ" and json.loads(b)["data"]["tags"] == ["a", "b"]
-    st, _, b = call(srv, "/api/journal", "POST", {"kind": "bogus", "text": "x"}, {"X-Mosaic": "1"})
-    assert json.loads(b)["ok"] is False
-    st, j = jget(srv, "/api/journal?kind=decision&sym=QQQ")
-    assert j["data"]["n"] == 1
-
-
-def test_journal_module(isolated):
-    from mt.app import journal
-    from mt.core import MTError
-    e = journal.add("note", "first", sym="spy")
-    e2 = journal.add("review", "amend", link=e["id"], author="claude")
-    assert e["author"] == "soren" and e["sym"] == "SPY" and e2["author"] == "claude"
-    assert [x["id"] for x in journal.list()] == [e2["id"], e["id"]] and journal.get(e["id"])["text"] == "first"
-    assert len(journal.path().read_text().splitlines()) == 2
-    for bad in (("bogus", "x"), ("note", " "), ("note", "x" * 9000)):
-        with pytest.raises(MTError):
-            journal.add(*bad)
-    with pytest.raises(MTError):
-        journal.add("note", "x", sym="bad sym!")
-    with pytest.raises(MTError):
-        journal.add("note", "x", author="bot")
 
 
 def test_scorecard_bt_endpoint(srv, monkeypatch):

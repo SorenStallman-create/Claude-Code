@@ -178,21 +178,19 @@ def test_bad_host_rejected(srv):
 
 
 def test_post_security_and_roundtrip(srv):
-    code = "import numpy as np\nNAME='Always in'\ndef signal(d):\n    return np.ones(len(d['adj']))\n"
-    body = {"name": "Always in", "code": code}
-    st, _, b = call(srv, "/api/models", "POST", body)
+    st, _, b = call(srv, "/api/update", "POST", {})
     assert st == 403 and not json.loads(b)["ok"]
-    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": "http://evil.example"})
+    st, _, b = call(srv, "/api/update", "POST", {}, {"X-Mosaic": "1", "Origin": "http://evil.example"})
     assert st == 403
-    st, _, b = call(srv, "/api/models", "POST", body, {"X-Mosaic": "1", "Origin": f"http://127.0.0.1:{srv}"})
-    j = json.loads(b)
-    assert st == 200 and j["ok"] and j["data"]["id"] == "always_in" and j["data"]["kind"] == "plugin"
+    st, _, b = call(srv, "/api/models", "POST", {"name": "x", "code": "y"}, {"X-Mosaic": "1"})
+    assert st == 404                                              # the model lab has no UI write path any more
+    code = "import numpy as np\nNAME='Always in'\ndef signal(d):\n    return np.ones(len(d['adj']))\n"
+    row = lab.add_plugin_code("Always in", code)                  # MCP path
+    assert row["id"] == "always_in" and row["kind"] == "plugin"
     st, j = jget(srv, "/api/models")
     assert "always_in" in [m["id"] for m in j["data"]]
-    st, j = jget(srv, "/api/models/always_in/code")
-    assert "np.ones" in j["data"]["code"]
-    st, _, b = call(srv, "/api/models", "POST", {"name": "x", "code": "def signal(d:"}, {"X-Mosaic": "1"})
-    assert st == 200 and json.loads(b)["ok"] is False
+    st, j = jget(srv, "/api/claude_sees?watch=SPY&sym=QQQ")
+    assert st == 200 and j["ok"] and {"tools", "calls", "snapshot"} <= set(j["data"])
 
 
 def test_static_serving(srv, monkeypatch, tmp_path):

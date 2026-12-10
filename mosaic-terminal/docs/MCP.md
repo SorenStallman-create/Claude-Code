@@ -28,5 +28,3 @@ Honesty: no direction edge is proven; only a backtest verdict of PASS supports c
 - `mosaic_forward_ledger {limit?}` - forecasts logged before outcomes, scored on settled closes.
 
 ## Journal (append-only; author recorded as claude; records only, never trades)
-- `mosaic_journal_add {kind, text, sym?, model?, tags?, link?}` - kind note|decision|trade|review. To correct, add a new entry with `link` = old id.
-- `mosaic_journal_list {limit?, kind?, sym?, q?, since?, id?}` - newest first; `q` matches text/tags, `since` is an ISO date, `id` fetches one. `{"q":"rsi","since":"2026-01-01"}`
