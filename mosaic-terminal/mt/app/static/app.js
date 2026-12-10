@@ -779,6 +779,8 @@ function globeView() {
   const off = mountGlobe($('#gl-root'), {
     initial,
     onChart: (sym, v) => go(v, sym),
+    fetchGroups: () => api('/api/globe/groups').then((r) => r.data),
+    fetchBatch: (kind, key) => api('/api/globe/batch?' + qs({ kind, key })).then((r) => r.data),
     fetchCompany: (sym) => api('/api/company?' + qs({ sym })).then((r) => r.data),
     fetchQuote: (sym) => api('/api/quote?' + qs({ syms: sym })).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data?.rows?.[0] || null)),
   });
@@ -977,7 +979,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const rows = [['1 – 9', 'Switch view (7 Scorecard, 8 Journal, 9 Globe)'], ['G then O C F L R A S J', 'Go to Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal, Globe (G G)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
-      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette']];
+      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Globe: I / H', 'Add by industry / by place'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
   document.addEventListener('keydown', (e) => {

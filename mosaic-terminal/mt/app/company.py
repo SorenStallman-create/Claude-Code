@@ -59,16 +59,39 @@ def _geo(city, state, country_desc):
     return None, None, None
 
 
+_wd_lock = __import__("threading").Lock()
+_wd_last = [0.0]
+
+
+def _wd_get(url, params):
+    """All Wikidata calls go through here: one at a time, >= 0.5 s apart (Wikidata answers HTTP 429 to bursts); one retry after a pause."""
+    import time
+    from mt.core import MTError, get
+    for attempt in (0, 1):
+        with _wd_lock:
+            wait = _wd_last[0] + 0.5 - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                return get(url, params, ttl=7 * 86400, timeout=15, retries=0, headers={"User-Agent": "mosaic-terminal/0.1 research-tool", "Accept": "application/sparql-results+json"})
+            except MTError as e:
+                if attempt == 0 and "429" in str(e):
+                    time.sleep(3)
+                    continue
+                raise
+            finally:
+                _wd_last[0] = time.time()
+
+
 def _wikidata(sym):
     """Ticker -> {name, hq, lat, lon, cap_b, cap_date} from Wikidata (ticker qualifier P249 on stock exchange P414, HQ P159 + coordinates P625,
     market capitalisation P2226 with point-in-time P585). None if the ticker is not found."""
     import json as _j
     from mt.core import get
-    q = ('SELECT ?cLabel ?hqLabel ?coord ?mc ?mcd WHERE { ?c p:P414 ?s . ?s pq:P249 "%s" . ?s ps:P414 ?ex . ?ex rdfs:label ?exl . FILTER(lang(?exl) = "en" && regex(?exl, "New York Stock Exchange|Nasdaq|NYSE", "i")) OPTIONAL { ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . } '
+    q = ('SELECT ?cLabel ?hqLabel ?admLabel ?isCity ?coord ?mc ?mcd WHERE { ?c p:P414 ?s . ?s pq:P249 "%s" . ?s ps:P414 ?ex . ?ex rdfs:label ?exl . FILTER(lang(?exl) = "en" && regex(?exl, "New York Stock Exchange|Nasdaq|NYSE", "i")) OPTIONAL { ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . OPTIONAL { ?hq wdt:P131 ?adm . } BIND(EXISTS { ?hq wdt:P31/wdt:P279* wd:Q515 } AS ?isCity) } '
          'OPTIONAL { ?c p:P2226 ?m . ?m ps:P2226 ?mc . OPTIONAL { ?m pq:P585 ?mcd } } SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 40'
          % sym.replace('"', ""))
-    j = _j.loads(get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}, ttl=7 * 86400, timeout=15, retries=0,
-                     headers={"User-Agent": "mosaic-terminal/0.1 research-tool", "Accept": "application/sparql-results+json"}))
+    j = _j.loads(_wd_get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}))
     rows = j["results"]["bindings"]
     if not rows:
         return None
@@ -78,9 +101,13 @@ def _wikidata(sym):
         if lab and not (lab.startswith("Q") and lab[1:].isdigit()):
             out["name"] = out["name"] or lab
         c = b.get("coord", {}).get("value", "")
-        if c.startswith("Point(") and out["lat"] is None:
+        coarse = (b.get("isCity", {}).get("value") in ("false", "0") and not b.get("admLabel", {}).get("value")) or (b.get("hqLabel", {}).get("value") or "").lower() in COARSE_NAMES   # HQ entity is a country or state, not a place
+        if c.startswith("Point(") and out["lat"] is None and not coarse:
             lon, lat = c[6:-1].split()
-            out.update(lat=float(lat), lon=float(lon), hq=b.get("hqLabel", {}).get("value"))
+            hq = b.get("hqLabel", {}).get("value")
+            if b.get("isCity", {}).get("value") in ("false", "0") and b.get("admLabel", {}).get("value"):
+                hq = b["admLabel"]["value"]   # HQ is a building or campus (Willis Tower): show the city it is in
+            out.update(lat=float(lat), lon=float(lon), hq=hq)
         mc, d = b.get("mc", {}).get("value"), (b.get("mcd", {}).get("value") or "")[:10]
         if mc and d and (out["cap_date"] is None or d > out["cap_date"]):
             try:
@@ -110,14 +137,51 @@ def _wikidata_by_name(name):
         return None
     q = ('SELECT ?hqLabel ?coord WHERE { ?c rdfs:label "%s"@en . ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . ?c wdt:P31/wdt:P279* wd:Q4830453 . '
          'SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 3' % base.replace('"', ""))
-    j = _j.loads(get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}, ttl=7 * 86400, timeout=15, retries=0,
-                     headers={"User-Agent": "mosaic-terminal/0.1 research-tool", "Accept": "application/sparql-results+json"}))
+    j = _j.loads(_wd_get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}))
     for b in j["results"]["bindings"]:
         c = b.get("coord", {}).get("value", "")
-        if c.startswith("Point("):
+        if c.startswith("Point(") and (b.get("hqLabel", {}).get("value") or "").lower() not in COARSE_NAMES:
             lon, lat = c[6:-1].split()
             return b.get("hqLabel", {}).get("value"), float(lat), float(lon)
     return None
+
+
+COARSE_NAMES = {"united states", "united states of america", "united kingdom", "australia", "canada", "china", "japan", "germany", "france", "india", "switzerland", "netherlands",
+                "ireland", "israel", "brazil", "south korea", "taiwan", "mexico", "spain", "italy", "sweden", "norway", "denmark", "singapore", "south africa", "new zealand",
+                "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana",
+                "iowa", "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada",
+                "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island",
+                "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia", "wisconsin", "wyoming"}
+
+
+def _wikidata_search(name):
+    """Fuzzy fallback: Wikidata entity search by company name (run inside the query service), first business-type hit with HQ coordinates -> (city, lat, lon)."""
+    import json as _j
+    nm = (name or "").replace('"', "").strip()
+    if len(nm) < 3:
+        return None
+    q = ('SELECT ?c ?hqLabel ?admLabel ?isCity ?coord WHERE { SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch" ; wikibase:endpoint "www.wikidata.org" ; '
+         'mwapi:search "%s" ; mwapi:language "en" ; mwapi:limit "8" . ?c wikibase:apiOutputItem mwapi:item . ?num wikibase:apiOrdinal true . } '
+         '?c wdt:P31/wdt:P279* wd:Q4830453 . ?c wdt:P159 ?hq . ?hq wdt:P625 ?coord . OPTIONAL { ?hq wdt:P131 ?adm . } '
+         'BIND(EXISTS { ?hq wdt:P31/wdt:P279* wd:Q515 } AS ?isCity) SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY ?num LIMIT 5' % nm)
+    r = _j.loads(_wd_get("https://query.wikidata.org/sparql", {"query": q, "format": "json"}))
+    for b in r["results"]["bindings"]:
+        if b.get("coord", {}).get("value", "").startswith("Point("):
+            hq = b.get("hqLabel", {}).get("value")
+            if b.get("isCity", {}).get("value") in ("false", "0") and b.get("admLabel", {}).get("value"):
+                hq = b["admLabel"]["value"]
+            if (hq or "").lower() in COARSE_NAMES:
+                continue
+            lon, lat = b["coord"]["value"][6:-1].split()
+            return hq, float(lat), float(lon)
+    return None
+
+
+def _km(a, b):
+    import math
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    d = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(b[1] - a[1]) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(d))
 
 
 def profile(sym):
@@ -153,13 +217,15 @@ def profile(sym):
         wd = _wikidata(sym)
         if wd:
             name = name or wd["name"]
+            if lat is not None and hq_src == "SEC filing address" and wd["lat"] is not None and _km((lat, lon), (wd["lat"], wd["lon"])) > 400:
+                why.append(f"HQ sources disagree: SEC {where} vs Wikidata {wd['hq']}; using SEC")
             if lat is None and wd["lat"] is not None:
                 where, lat, lon, prec, hq_src = wd["hq"], wd["lat"], wd["lon"], "city", "Wikidata (check: can be wrong)"
     except Exception as e:  # noqa: BLE001
         why.append(f"Wikidata: {type(e).__name__}")
     if lat is None and name:
         try:
-            w = _wikidata_by_name(name)
+            w = _wikidata_by_name(name) or _wikidata_search(name)
             if w:
                 where, lat, lon, prec, hq_src = w[0], w[1], w[2], "city", "Wikidata by name (check: can be wrong)"
         except Exception as e:  # noqa: BLE001
@@ -198,7 +264,7 @@ def profile(sym):
         raise MTError(f"unknown symbol {sym}")
     note = None if cap else "market cap unavailable (" + ("; ".join(why) or "no source had it") + "): drawn at a default size"
     return {"sym": sym, "name": name, "sector": sector or "", "industry": industry or "", "city": where or "", "lat": lat, "lon": lon, "geo": prec, "hq_src": hq_src, "cap": cap,
-            "cap_src": cap_src, "price": price, "us": True, "note": note}
+            "cap_src": cap_src, "price": price, "us": True, "note": note, "diag": why}
 
 
 def peers(sym, industry=None, n=5):
@@ -234,4 +300,27 @@ def company(sym, with_peers=True):
             out["warnings"].append("no industry peer group on file for this company, so no competitors are drawn")
         else:
             out["warnings"].append("peers are companies in the same industry (curated groups), not verified rivals; suppliers and customers are only known for the seed set")
+    return out
+
+
+def batch(kind, key, limit=10):
+    """Profiles for an industry group or a hub, looked up in parallel. -> {companies:[profile], skipped:[sym], hub:{lat,lon}|None}."""
+    from .peers_table import HUBS, members
+    syms = members(kind, key, limit)
+    if not syms:
+        raise MTError("unknown " + str(kind))
+
+    def one(sym):
+        try:
+            return profile(sym)
+        except Exception:  # noqa: BLE001
+            return None
+    with ThreadPoolExecutor(4) as ex:
+        got = list(ex.map(one, syms))
+    out = {"companies": [g for g in got if g], "skipped": [s for s, g in zip(syms, got) if not g], "hub": None, "warnings": [],
+           "source": "curated " + ("hub" if kind == "hub" else "industry") + " list; each company's HQ and market cap from its own lookup", "as_of": None}
+    if kind == "hub" and key in HUBS:
+        out["hub"] = {"name": HUBS[key][0], "lat": HUBS[key][1], "lon": HUBS[key][2]}
+    if out["skipped"]:
+        out["warnings"].append("could not look up: " + ", ".join(out["skipped"]))
     return out
