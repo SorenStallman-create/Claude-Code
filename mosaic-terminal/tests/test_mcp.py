@@ -16,32 +16,27 @@ def _talk(tmp_path, msgs):
     return out, p.stderr
 
 
-def test_protocol_and_journal(tmp_path):
+def test_protocol_and_call_log(tmp_path):
     call = lambda i, n, a: {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": n, "arguments": a}}  # noqa: E731
     out, err = _talk(tmp_path, [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
         {"jsonrpc": "2.0", "id": 2, "method": "ping"},
         {"jsonrpc": "2.0", "id": 3, "method": "tools/list"},
-        call(4, "mosaic_journal_add", {"kind": "decision", "text": "hold S1", "sym": "qqq", "tags": ["s1"]}),
-        call(5, "mosaic_journal_list", {}),
-        call(6, "mosaic_journal_add", {"kind": "bogus", "text": "x"}),
+        call(4, "mosaic_quote", {}),
         call(7, "nope", {}),
         {"jsonrpc": "2.0", "id": 8, "method": "bogus/method"},
     ])
     by = {r["id"]: r for r in out}
-    assert len(out) == 8                                           # the notification got no reply
+    assert len(out) == 6                                           # the notification got no reply
     assert by[1]["result"]["protocolVersion"] == "2025-03-26" and by[1]["result"]["serverInfo"]["name"] == "mosaic"
     assert by[2]["result"] == {}
     names = {t["name"] for t in by[3]["result"]["tools"]}
     assert {"mosaic_s1_state", "mosaic_holdings", "mosaic_scorecard", "mosaic_quote", "mosaic_models_list", "mosaic_model_code", "mosaic_model_add",
-            "mosaic_backtest", "mosaic_robust", "mosaic_forecast", "mosaic_risk", "mosaic_journal_add", "mosaic_journal_list"} <= names
+            "mosaic_backtest", "mosaic_robust", "mosaic_forecast", "mosaic_risk"} <= names
+    assert not any("journal" in n for n in names)
     assert all(t["inputSchema"]["type"] == "object" for t in by[3]["result"]["tools"])
-    add = json.loads(by[4]["result"]["content"][0]["text"])
-    assert by[4]["result"]["isError"] is False and add["entry"]["author"] == "claude" and add["entry"]["sym"] == "QQQ"
-    lst = json.loads(by[5]["result"]["content"][0]["text"])
-    assert lst["n"] == 1 and lst["entries"][0]["id"] == add["entry"]["id"]
-    assert by[6]["result"]["isError"] is True
+    assert by[4]["result"]["isError"] is True               # syms required
     assert by[7]["error"]["code"] == -32602 and by[8]["error"]["code"] == -32601
     assert "mosaic" in err
 
@@ -131,14 +126,16 @@ def test_inline_lab_run_nothing_saved(isolated):  # noqa: F811
     assert _call("mosaic_lab_run_inline", {})[0]["isError"]
 
 
-def test_journal_filters_and_data_health(isolated, monkeypatch):  # noqa: F811
-    a = _call("mosaic_journal_add", {"kind": "note", "text": "Watching RSI pullback", "tags": ["rsi"]})[1]["entry"]
-    _call("mosaic_journal_add", {"kind": "decision", "text": "hold S1"})
-    assert _call("mosaic_journal_list", {"q": "rsi"})[1]["n"] == 1
-    assert _call("mosaic_journal_list", {"id": a["id"]})[1]["entries"][0]["id"] == a["id"]
-    assert _call("mosaic_journal_list", {"since": "2999-01-01"})[1]["n"] == 0
+def test_data_health_and_call_log(isolated, monkeypatch):  # noqa: F811
     from mt.app import server
     monkeypatch.setattr(server, "ep_quote", lambda q: [_fake_quote("SPY")])
     monkeypatch.setattr(server, "ep_s1", lambda q: {"as_of": "2026-01-02", "bar_state": "closed", "data_check": {"status": "ok"}})
     r, d = _call("mosaic_data_health", {})
-    assert not r["isError"] and d["status"] == "ok" and d["yahoo_probe"]["price"] == 100.0 and d["local_files"]["journal"]["exists"] and d["as_of"]
+    assert not r["isError"] and d["status"] == "ok" and d["yahoo_probe"]["price"] == 100.0 and "trials" in d["local_files"] and d["as_of"]
+    from mt.app import mcp
+    rows = mcp.recent_calls()
+    assert rows[0]["tool"] == "mosaic_data_health" and rows[0]["ok"] is True and rows[0]["ms"] >= 0 and rows[0]["ts_utc"].endswith("Z")
+    n = len(rows)
+    r = mcp.claude_sees(["SPY"], "QQQ", 21)                 # building the view must not log calls
+    assert len(mcp.recent_calls()) == n and {t["name"] for t in r["tools"]} >= {"mosaic_holdings"} and set(r["snapshot"]) == {"holdings", "watchlist", "forecast"}
+    assert len(mcp._calls) <= mcp.CALL_LOG_MAX

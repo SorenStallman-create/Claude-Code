@@ -304,35 +304,6 @@ def ep_calendar(q):
     return cached(("cal", frm, to, imp, sym), go, 1800)
 
 
-def _journal():
-    try:
-        from . import journal
-    except ImportError:
-        raise MTError("journal module missing")
-    return journal
-
-
-def ep_journal(q):
-    j = _journal()
-    limit = max(1, min(int(q.get("limit", 100)), 500))
-    rows = j.list(limit=limit, kind=q.get("kind") or None, sym=(q.get("sym") or "").upper() or None)
-    return {"entries": rows, "n": len(rows), "source": "decision journal (local file)", "as_of": None}
-
-
-def post_journal(body):
-    j = _journal()
-    kind, text = str(body.get("kind", "note")), str(body.get("text", "")).strip()
-    if kind not in ("note", "decision", "trade", "review"):
-        raise MTError("kind must be note, decision, trade or review")
-    if not text:
-        raise MTError("text required")
-    tags = body.get("tags")
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",") if t.strip()]
-    sym = str(body.get("sym") or "").strip().upper() or None
-    return j.add(kind, text, sym=sym, model=body.get("model") or None, tags=tags or None, link=body.get("link") or None)
-
-
 def ep_forecast(q):
     from mt import track
     sym = (q.get("sym") or "QQQ").upper()
@@ -358,6 +329,12 @@ def ep_risk(q):
     from mt import risk
     sym = (q.get("sym") or "QQQ").upper()
     return cached(("risk", sym), lambda: P._py(risk.risk_report(sym)))
+
+
+def ep_claude_sees(q):
+    from . import mcp
+    watch = [x for x in (q.get("watch") or "").upper().split(",") if x.strip()]
+    return mcp.claude_sees(watch, (q.get("sym") or "QQQ").upper(), int(q.get("h", 21)))
 
 
 def ep_models(q):
@@ -429,7 +406,7 @@ GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/company"
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
-              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/journal": ep_journal}
+              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
 
 
 def envelope(data):
@@ -445,9 +422,6 @@ def envelope(data):
 
 
 def dispatch_get(path, q):
-    if path.startswith("/api/models/") and path.endswith("/code"):
-        mid = unquote(path[len("/api/models/"):-len("/code")])
-        return {"id": mid, "code": lab.model_code(mid)}
     fn = GET_ROUTES.get(path)
     if fn is None:
         return None
@@ -530,21 +504,11 @@ class Handler(BaseHTTPRequestHandler):
             if n > 1_000_000:
                 return self._err("body too large", 413)
             raw = self.rfile.read(n) if n else b""
-            if u.path not in ("/api/models", "/api/journal", "/api/update"):
+            if u.path != "/api/update":
                 return self._err("unknown endpoint", 404)
             try:
                 body = json.loads(raw.decode("utf-8") or "{}")
-                if u.path == "/api/journal":
-                    return self._json(envelope(post_journal(body)))
-                if u.path == "/api/update":
-                    return self._json(envelope(post_update(body)))
-                name, code = str(body.get("name", "")).strip(), body.get("code")
-                if not name or not isinstance(code, str) or not code.strip():
-                    raise MTError("body must be {name, code}")
-                row = lab.add_plugin_code(name, code)
-                with _lock:
-                    _cache.clear()
-                return self._json(envelope(row))
+                return self._json(envelope(post_update(body)))
             except Exception as e:  # noqa: BLE001
                 return self._err(_msg(e))
         except (BrokenPipeError, ConnectionResetError):
