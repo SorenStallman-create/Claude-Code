@@ -276,6 +276,17 @@ def t_forward(a):
     return d
 
 
+def t_next(a):
+    from mt import next as nx
+    if a.get("track"):
+        return nx.status()
+    d = nx.compute()
+    rows = d["rows"]
+    d["rows"] = rows[:15] + rows[-15:] if len(rows) > 30 else rows
+    d["rows_note"] = f"top 15 and bottom 15 of {len(rows)} names (run `mt next --json` for all)"
+    return d
+
+
 def t_data_health(a):
     from mt import predict as P
     srv, out, warns = _server(), {}, []
@@ -414,6 +425,8 @@ TOOLS = [
          "recent_sales": {"type": "array", "description": "buy: earlier sales; a loss sale of the same symbol within 30 days WARNs",
                           "items": {"type": "object", "properties": {"symbol": {"type": "string"}, "date": {"type": "string", "description": "YYYY-MM-DD"},
                                                                    "loss": {"type": "boolean"}}}}}, ["symbol", "shares"]), t_trade_check),
+    ("mosaic_next", "Automated 1-day relative-move scores for the large-cap universe (tournament rule p11, peer-relative vol-normalised reversal): score, quintile and expected side of the universe median for the NEXT session. UNPROVEN forward until 60 scored days; weak (sealed-test rank IC 0.015), NOT tradeable after costs and tax; market direction: no skill (base rate). track=true returns the forward track record (rank IC, top-quintile beat-median rate, n days) instead. Read-only.",
+     _s({"track": {"type": "boolean"}}), t_next),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}
