@@ -753,3 +753,4 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .sees-d summary .num { margin-left: auto; font: 11px var(--mono); }
 .sees-pre { margin: 0 0 10px; padding: 8px 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 11px/16px var(--mono); color: var(--muted); background: rgba(var(--bg-rgb), .6); border: 1px solid var(--hair); }
 .sees-tools td { font-size: 12px; vertical-align: top; padding-top: 4px; padding-bottom: 4px; }
+.gs-res li b.k { font: 600 10px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--model); } .gs-res li[aria-selected="true"] b.k { color: inherit; }

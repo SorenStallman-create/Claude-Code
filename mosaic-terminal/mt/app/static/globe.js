@@ -43,7 +43,6 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   root.innerHTML = `<div class="gl"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of companies. Arrow keys rotate, plus and minus zoom, Enter opens the first match, Escape clears."></canvas>
     <div class="gl-tip" id="gl-tip" hidden></div>
     <div class="gl-bar"><div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>
-      <select class="in" id="gl-ind" aria-label="Add companies by industry"><option value="">+ Industry</option></select><select class="in" id="gl-hub" aria-label="Add companies by place"><option value="">+ Place</option></select>
       <button class="btn" id="gl-auto" type="button" aria-pressed="${st.auto}">Spin</button><button class="btn" id="gl-reset" type="button">Reset <kbd>0</kbd></button></div>
     <div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor or similar stock</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap, log scale, capped ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span></div></div>
     <aside class="gl-side" id="gl-side" aria-live="polite"></aside></div>`;
@@ -139,7 +138,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     if (!c) {
       const top = [...ALL].filter(inGroup).sort((a, b) => b.cap - a.cap).slice(0, 12);
       side.innerHTML = `<div class="ph"><span class="lbl">Companies</span><span class="meta dim">${ALL.length} in seed set</span></div><p class="gl-lead">Pick a company to light up its web: who it competes with, who supplies it and who it sells to. The idea is to read a stock the way large investors do, as a position in a supply chain.</p>
-        <ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search any company, arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ locations, links and rounded market caps are curated by hand, not live. Silicon Valley markers are fanned out so each stays clickable.</div>`;
+        <ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search a company, industry (bank) or place (australia), arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ locations, links and rounded market caps are curated by hand, not live. Silicon Valley markers are fanned out so each stays clickable.</div>`;
       return;
     }
     const n = nbr.get(c.sym), hs = holdersOf(c), rank = [...ALL].filter((x) => !x.capEst).sort((a, b) => b.cap - a.cap).findIndex((x) => x.sym === c.sym) + 1;
@@ -183,11 +182,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     } catch (e) { if (my === loadSeq) { if (have) { side.insertAdjacentHTML('beforeend', `<div class="gl-foot dim">Could not load peers for ${esc(sym)}: ${esc(e.message || e)}</div>`); } else { side.innerHTML = `<div class="ph"><span class="lbl">Not found</span></div><p class="gl-lead">Could not add ${esc(sym)}: ${esc(e.message || e)}</p><button class="btn sm" id="gl-clear" type="button">Back</button>`; $('#gl-clear', side).onclick = () => select(null, false); } } }
   }
   let HUBS = [];
-  if (fetchGroups) fetchGroups().then((d) => {
-    HUBS = d.hubs || [];
-    $('#gl-ind', root).insertAdjacentHTML('beforeend', (d.industries || []).map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${x.n})</option>`).join(''));
-    $('#gl-hub', root).insertAdjacentHTML('beforeend', HUBS.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} (${x.n})</option>`).join(''));
-  }).catch(() => { $('#gl-ind', root).hidden = $('#gl-hub', root).hidden = true; });
+  if (fetchGroups) fetchGroups().then((d) => { HUBS = d.hubs || []; }).catch(() => {});
   async function spawn(kind, key, label) {
     if (!fetchBatch) return;
     const my = ++loadSeq; st.sel = null; st.dirty = true;
@@ -205,8 +200,6 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
       if (kind === 'hub' && d.hub) flyTo(d.hub.lat, d.hub.lon, 2.2);
     } catch (e) { if (my === loadSeq) { side.innerHTML = `<div class="ph"><span class="lbl">Not added</span></div><p class="gl-lead">${esc(e.message || e)}</p><button class="btn sm" id="gl-clear" type="button">Back</button>`; $('#gl-clear', side).onclick = () => select(null, false); } }
   }
-  $('#gl-ind', root).onchange = (e) => { const v = e.target.value; e.target.value = ''; e.target.blur(); if (v) spawn('industry', v, v); };
-  $('#gl-hub', root).onchange = (e) => { const v = e.target.value, h = HUBS.find((x) => x.id === v); e.target.value = ''; e.target.blur(); if (h) spawn('hub', h.id, h.name); };
   // shift-click the globe: add the companies of the nearest hub (within 1500 km)
   const unproject = (px, py) => {
     const x = (px - W / 2) / R(), y = -(py - H / 2) / R(), r2 = x * x + y * y; if (r2 > 1) return null;
@@ -218,7 +211,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     const pt = unproject(px, py); if (!pt) return;
     const near = HUBS.map((h) => ({ h, d: km(pt, [h.lat, h.lon]) })).sort((a, b) => a.d - b.d)[0];
     if (near && near.d <= 1500) spawn('hub', near.h.id, near.h.name);
-    else { side.insertAdjacentHTML('afterbegin', '<p class="gl-lead">No coverage hub within 1,500 km of that spot. Pick a place from the + Place list, or search any company by name.</p>'); }
+    else { side.insertAdjacentHTML('afterbegin', '<p class="gl-lead">No coverage hub within 1,500 km of that spot. Search a place name (for example Australia or London) in the box at the top.</p>'); }
   }
   const cycle = (dir) => {
     const web = st.sel ? [...nbr.get(st.sel).c, ...nbr.get(st.sel).sup, ...nbr.get(st.sel).cus] : [];
@@ -226,7 +219,9 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     if (!list.length) return; const i = list.indexOf(st.sel); ensure(list[((i < 0 ? (dir > 0 ? -1 : 0) : i) + dir + list.length) % list.length]);
   };
   const onFocusEvt = (e) => ensure(e.detail && e.detail.sym);
+  const onSpawnEvt = (e) => { const d = e.detail || {}; if (d.kind && d.key) spawn(d.kind, d.key, d.label || d.key); };
   window.addEventListener('mosaic:globe', onFocusEvt);
+  window.addEventListener('mosaic:spawn', onSpawnEvt);
   function select(sym, fly = true) {
     st.sel = sym; st.hov = null; paintSide(); st.dirty = true; side.scrollTop = 0;
     history.replaceState(null, '', '#globe' + (sym ? '/' + sym : ''));
@@ -255,7 +250,6 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     else if (k === ' ') { $('#gl-auto', root).click(); }
     else if (k === 'f' || k === 'F') { const gs = GROUPS.map((x) => x[0]), nx = gs[(gs.indexOf(st.grp) + 1) % gs.length]; $('#gl-grp button[data-g="' + nx + '"]', root).click(); }
     else if (k === 'n' || k === 'N') { cycle(1); } else if (k === 'p' || k === 'P') { cycle(-1); }
-    else if (k === 'i' || k === 'I') { $('#gl-ind', root).focus(); } else if (k === 'h' || k === 'H') { $('#gl-hub', root).focus(); }
     else if (k === '0') { select(null, false); flyTo(22, -100, 1); return; } else if (k === 'Escape' && st.sel) { select(null, false); return; }
     else return;
     e.preventDefault(); st.anim = null; st.dirty = true;
@@ -269,7 +263,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   const ro = new ResizeObserver(resize); ro.observe(stage);
   const offTheme = onTheme(readCol);
   readCol(); resize(); paintSide();
-  if (initial) ensure(initial);
+  if (initial && initial.spawn) spawn(initial.spawn.kind, initial.spawn.key, initial.spawn.label); else if (initial) ensure(initial);
   raf = requestAnimationFrame(frame);
-  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); offTheme && offTheme(); document.removeEventListener('keydown', key); window.removeEventListener('mosaic:globe', onFocusEvt); };
+  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); offTheme && offTheme(); document.removeEventListener('keydown', key); window.removeEventListener('mosaic:globe', onFocusEvt); window.removeEventListener('mosaic:spawn', onSpawnEvt); };
 }
