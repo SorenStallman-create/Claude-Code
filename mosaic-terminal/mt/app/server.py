@@ -324,7 +324,9 @@ def ep_drops(q):
 
 def ep_tradecheck(q):
     """Pre-trade checklist for a hand-placed order (mt.app.tradecheck). A typed price is used as typed (invalid means FAIL); a blank one falls
-    back to the last quote. Account and positions come from the holdings file; with no file, positions are unknown (the S1 placeholder is not counted)."""
+    back to the last quote. Account and positions come from the holdings file; with no file, positions are unknown (the S1 placeholder is not counted
+    as conviction holdings, but its QQQ/QLD value is the S1 sleeve line). side=buy|sell (default buy); recent_sales is a JSON list of
+    {symbol, date, loss} (or a list) for the wash-sale check."""
     from . import tradecheck as TC
     sym = (q.get("symbol") or "").strip().upper()
     typed_px = q.get("price") not in (None, "")
@@ -338,20 +340,31 @@ def ep_tradecheck(q):
                 warns.append(f"no live price for {sym}: enter one")
         except (MTError, OSError, KeyError, TypeError, IndexError) as e:
             warns.append(f"price lookup failed: {e}")
-    holdings, hold_acct, pv = None, None, {}
+    holdings, hold_acct, pv, s1_usd = None, None, {}, None
     try:
         pv = ep_positions({})
+        rows = pv.get("positions") or []
+        s1_usd = sum(TC._num(r.get("value")) or 0.0 for r in rows if r.get("symbol") in TC.S1_SYMS)
         if (pv.get("holdings") or {}).get("origin") not in (None, "s1-default"):   # a real holdings file
-            holdings = [{"symbol": r.get("symbol"), "value": r.get("value")} for r in (pv.get("positions") or [])]
+            holdings = [{"symbol": r.get("symbol"), "value": r.get("value"), "shares": r.get("shares"), "cost": r.get("cost")} for r in rows]
         hold_acct = _account()
     except (MTError, OSError, KeyError, TypeError) as e:
         warns.append(f"holdings unavailable: {e}")
+    recent = q.get("recent_sales")
+    if isinstance(recent, str) and recent.strip():
+        try:
+            recent = json.loads(recent)
+        except ValueError:
+            warns.append("recent_sales is not valid JSON: ignored")
+            recent = None
     typed_acct = TC._num(q.get("account_usd") or q.get("account"))
     acct, src = TC.resolve_account(typed_acct, hold_acct)
     if typed_acct and hold_acct and typed_acct != hold_acct:
         warns.append(f"account_usd {typed_acct:,.0f} not used: the holdings file sets the account size ({hold_acct:,.0f})")
     out = TC.check(sym, q.get("shares"), px, q.get("hold_days") if q.get("hold_days") not in (None, "") else None,
-                   acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None)
+                   acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None,
+                   side=q.get("side") or "buy", entry_date=q.get("entry_date"), trade_date=q.get("trade_date"),
+                   cost_basis=q.get("cost_basis"), recent_sales=recent, s1_held_usd=s1_usd)
     out["price_source"] = ("param" if typed_px else "quote") if px is not None and px > 0 else None
     out["account_source"] = src
     out["warnings"] = warns + out["warnings"]

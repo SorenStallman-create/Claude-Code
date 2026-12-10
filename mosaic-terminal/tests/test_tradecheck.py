@@ -258,3 +258,178 @@ def test_endpoint_unreadable_holdings_warn(monkeypatch):
     monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 555.0}])
     r = server.ep_tradecheck({"symbol": "NVDA", "shares": "5", "price": "100", "account_usd": "10000", "hold_days": "0"})
     assert status(r, "held") == "WARN" and r["overall"] == "WARN"
+
+
+# ---- S1 sleeve: its own bucket, outside the conviction cap, with its own line
+def test_s1_symbols_match_the_built_in_s1_default():
+    from mt import positions
+    assert TC.S1_SYMS == frozenset(k for k in positions.S1_DEFAULT if k not in ("cost", "entry_date", "cash"))
+
+
+def test_s1_holding_does_not_count_toward_conviction_cap():
+    holdings = [{"symbol": "QLD", "value": 9000}]
+    r = TC.check("NVDA", 5, 100, 0, 10_000, holdings)  # QLD is S1 sleeve: conviction = 500 = 5%
+    assert r["concentration"]["conviction_total_pct"] == 5.0
+    assert status(r, "total") == "PASS"
+    assert r["s1_sleeve"]["pct_of_account"] == 90.0
+    assert r["s1_sleeve"]["line"] == "S1 sleeve: 90.00% of account"
+    assert status(r, "s1") == "PASS"
+
+
+def test_s1_buy_is_exempt_from_single_cap_but_gross_cap_still_applies():
+    r = TC.check("QLD", 20, 100, 0, 10_000, [])  # 2000 = 20% in S1 sleeve, 40% gross
+    assert status(r, "single") == "PASS" and r["concentration"]["bucket"] == "s1"
+    assert r["s1_sleeve"]["pct_of_account"] == 20.0
+    assert status(r, "gross") == "PASS" and r["leverage"]["gross_pct"] == 40.0
+    big = TC.check("QLD", 80, 100, 0, 10_000, [])  # 8000 x2 = 160% gross
+    assert status(big, "gross") == "FAIL"
+
+
+def test_s1_line_with_unknown_account_or_holdings():
+    assert TC.check("QQQ", 1, 100, 0, None, [])["s1_sleeve"]["line"] == "S1 sleeve: account size unknown"
+    r = TC.check("NVDA", 1, 100, 0, 10_000, None)
+    assert r["s1_sleeve"]["line"] == "S1 sleeve: holdings unknown" and status(r, "s1") == "WARN"
+
+
+def test_s1_held_usd_param_counts_placeholder_sleeve():
+    r = TC.check("NVDA", 5, 100, 0, 10_000, None, s1_held_usd=4500)
+    assert r["s1_sleeve"]["pct_of_account"] == 45.0
+    assert r["concentration"]["conviction_before_usd"] == 0
+
+
+# ---- long-term from dates
+def test_entry_date_anniversary_is_exact():
+    # sold on the same calendar date one year later is still short-term; the next day is long-term
+    same = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2025-12-10", trade_date="2026-12-10")
+    assert same["after_tax"]["term"] == "short" and same["after_tax"]["days_to_long_term"] == 1
+    nxt = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2025-12-10", trade_date="2026-12-11")
+    assert nxt["after_tax"]["term"] == "long" and nxt["hold_days"] == 366
+
+
+def test_entry_date_leap_year_counts_the_extra_day():
+    # 2024-02-28 -> 2025-02-28 is the same calendar date one year later: still short-term; 2025-03-01 is long-term
+    r = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2024-02-28", trade_date="2025-02-28")
+    assert r["after_tax"]["term"] == "short"
+    r3 = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2024-02-28", trade_date="2025-03-01")
+    assert r3["after_tax"]["term"] == "long" and r3["hold_days"] == 367
+    # 2024-03-01 -> 2025-02-28 is 364 days: still short
+    r2 = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2024-03-01", trade_date="2025-02-28")
+    assert r2["after_tax"]["term"] == "short" and r2["after_tax"]["days_to_long_term"] == 2
+
+
+def test_feb_29_anniversary_uses_mar_1():
+    r = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2024-02-29", trade_date="2025-02-28")
+    assert r["after_tax"]["term"] == "short"
+    r2 = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2024-02-29", trade_date="2025-03-02")
+    assert r2["after_tax"]["term"] == "long"
+
+
+def test_entry_date_overrides_hold_days_with_warning():
+    r = TC.check("NVDA", 1, 100, 10, 10_000, [], entry_date="2024-01-01", trade_date="2026-01-01")
+    assert r["after_tax"]["term"] == "long" and r["hold_days"] == 731
+    assert any("ignored" in w for w in r["warnings"])
+
+
+def test_bad_or_future_entry_date_fails_and_falls_back():
+    bad = TC.check("NVDA", 1, 100, 400, 10_000, [], entry_date="2026-13-01", trade_date="2026-12-10")
+    assert status(bad, "entry") == "FAIL" and bad["after_tax"]["term"] == "long"  # falls back to hold_days
+    fut = TC.check("NVDA", 1, 100, None, 10_000, [], entry_date="2026-12-11", trade_date="2026-12-10")
+    assert status(fut, "entry") == "FAIL" and fut["overall"] == "FAIL"
+
+
+def test_bad_trade_date_fails():
+    r = TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="yesterday")
+    assert status(r, "date") == "FAIL" and r["overall"] == "FAIL"
+
+
+# ---- side and wash sale
+def test_invalid_side_fails():
+    r = TC.check("NVDA", 1, 100, 0, 10_000, [], side="short")
+    assert status(r, "side") == "FAIL" and r["overall"] == "FAIL"
+
+
+def test_sell_at_loss_warns_with_wash_text():
+    r = TC.check("NVDA", 10, 90, 400, 10_000, [], side="sell", cost_basis=100)
+    assert status(r, "wash") == "WARN"
+    detail = next(c["detail"] for c in r["checks"] if c["id"] == "wash")
+    assert detail.startswith("Wash-sale: buying the same or substantially identical security within 30 days before or after the sale disallows the loss (IRS Pub 550)")
+    assert r["wash_sale"]["at_loss"] is True
+    assert r["size"] is None and r["concentration"] is None  # buy-only rules are skipped on a sell
+
+
+def test_sell_at_gain_passes_and_uses_holdings_cost():
+    holdings = [{"symbol": "NVDA", "value": 1200, "shares": 10, "cost": 1000}]  # basis 100
+    gain = TC.check("NVDA", 10, 120, 400, 10_000, holdings, side="sell")
+    assert status(gain, "wash") == "PASS" and gain["wash_sale"]["at_loss"] is False
+    loss = TC.check("NVDA", 10, 90, 400, 10_000, holdings, side="sell")
+    assert status(loss, "wash") == "WARN" and loss["wash_sale"]["basis_source"] == "holdings"
+
+
+def test_sell_without_basis_warns_unknown():
+    r = TC.check("NVDA", 10, 90, 400, 10_000, [], side="sell")
+    assert status(r, "wash") == "WARN" and "cost basis unknown" in next(c["detail"] for c in r["checks"] if c["id"] == "wash")
+
+
+def test_sell_ignores_stop_value():  # a bad stop does not block a sell
+    r = TC.check("NVDA", 10, 90, 400, 10_000, [], side="sell", stop_pct=150, cost_basis=100)
+    assert not any(c["id"] == "stop" for c in r["checks"])
+
+
+def test_buy_after_recent_loss_sale_within_30_days_warns():
+    recent = [{"symbol": "NVDA", "date": "2026-11-25", "loss": True}]
+    before = TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=recent)  # 15 days after sale
+    assert status(before, "wash") == "WARN"
+    assert "15 days before this buy" in next(c["detail"] for c in before["checks"] if c["id"] == "wash")
+    after = TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-11-20", recent_sales=recent)  # sale 5 days after this buy
+    assert status(after, "wash") == "WARN"
+
+
+def test_buy_outside_window_or_gain_sale_passes():
+    old = [{"symbol": "NVDA", "date": "2026-10-01", "loss": True}]
+    assert status(TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=old), "wash") == "PASS"
+    gain = [{"symbol": "NVDA", "date": "2026-12-01", "loss": False}]
+    assert status(TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=gain), "wash") == "PASS"
+    other = [{"symbol": "AMD", "date": "2026-12-01", "loss": True}]
+    assert status(TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=other), "wash") == "PASS"
+
+
+def test_window_is_inclusive_at_30_days():
+    recent = [{"symbol": "NVDA", "date": "2026-11-10", "loss": True}]
+    assert status(TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=recent), "wash") == "WARN"
+    recent31 = [{"symbol": "NVDA", "date": "2026-11-09", "loss": True}]
+    assert status(TC.check("NVDA", 1, 100, 0, 10_000, [], trade_date="2026-12-10", recent_sales=recent31), "wash") == "PASS"
+
+
+def test_bad_recent_sales_entries_warn_not_crash():
+    r = TC.check("NVDA", 1, 100, 0, 10_000, [], recent_sales=[{"symbol": "NVDA", "date": "nope"}, "x"])
+    assert any("ignored" in w for w in r["warnings"])
+    assert not any(c["id"] == "wash" for c in TC.check("NVDA", 1, 100, 0, 10_000, [], recent_sales="junk")["checks"])
+    assert json_ok(r)
+
+
+def json_ok(r):
+    import json
+    json.dumps(r, allow_nan=False)
+    return True
+
+
+def test_recent_sales_not_given_is_a_warning_not_a_row():
+    r = TC.check("NVDA", 1, 100, 0, 10_000, [])
+    assert not any(c["id"] == "wash" for c in r["checks"])
+    assert any("recent_sales not given" in w for w in r["warnings"])
+
+
+def test_endpoint_passes_side_recent_and_entry(monkeypatch):
+    import json as _json
+    from mt.app import server
+    monkeypatch.setattr(server, "ep_positions", lambda q: _pv("/x/holdings.json", (("NVDA", 1200.0),), 1200.0))
+    monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 90.0}])
+    recent = _json.dumps([{"symbol": "NVDA", "date": "2026-12-01", "loss": True}])
+    r = server.ep_tradecheck({"symbol": "NVDA", "shares": "1", "price": "", "account_usd": "", "side": "buy", "recent_sales": recent,
+                              "trade_date": "2026-12-10", "entry_date": "2025-01-01"})
+    assert status(r, "wash") == "WARN" and r["after_tax"]["term"] == "long"
+    bad = server.ep_tradecheck({"symbol": "NVDA", "shares": "1", "price": "100", "account_usd": "10000", "recent_sales": "{not json"})
+    assert any("not valid JSON" in w for w in bad["warnings"])
+    sell = server.ep_tradecheck({"symbol": "NVDA", "shares": "1", "price": "90", "account_usd": "10000", "side": "sell",
+                                 "cost_basis": "100"})
+    assert status(sell, "wash") == "WARN" and sell["side"] == "sell"
