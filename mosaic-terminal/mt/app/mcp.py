@@ -270,6 +270,17 @@ def t_drops(a):
     return drops.compute(top=int(a.get("top", drops.K)))
 
 
+def t_next(a):
+    from mt import next as nx
+    if a.get("track"):
+        return nx.status()
+    d = nx.compute()
+    rows = d["rows"]
+    d["rows"] = rows[:15] + rows[-15:] if len(rows) > 30 else rows
+    d["rows_note"] = f"top 15 and bottom 15 of {len(rows)} names (run `mt next --json` for all)"
+    return d
+
+
 def t_data_health(a):
     from mt import predict as P
     from . import journal
@@ -398,6 +409,8 @@ TOOLS = [
     ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger/journal file presence. Call first if numbers look odd.", _s({}), t_data_health),
     ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
      _s({"top": INT}), t_drops),
+    ("mosaic_next", "Automated 1-day relative-move scores for the large-cap universe (tournament rule p11, peer-relative vol-normalised reversal): score, quintile and expected side of the universe median for the NEXT session. UNPROVEN forward until 60 scored days; weak (sealed-test rank IC 0.015), NOT tradeable after costs and tax; market direction: no skill (base rate). track=true returns the forward track record (rank IC, top-quintile beat-median rate, n days) instead. Read-only.",
+     _s({"track": {"type": "boolean"}}), t_next),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}
