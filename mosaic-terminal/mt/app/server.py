@@ -322,6 +322,39 @@ def ep_drops(q):
             "evidence": d["evidence"], "rule": drops.RULE, "as_of": d["asof"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
 
 
+def ep_tradecheck(q):
+    """Pre-trade checklist for a hand-placed order (mt.app.tradecheck). Price falls back to the last quote; account from the holdings file, else the param."""
+    from . import tradecheck as TC
+    sym = (q.get("symbol") or "").strip().upper()
+    px = TC._num(q.get("price"))
+    warns = []
+    if (px is None or px <= 0) and TC._symbol(sym):
+        try:
+            row = (ep_quote({"syms": sym}) or [{}])[0]
+            px = TC._num(row.get("price"))
+            if px is None:
+                warns.append(f"no live price for {sym}: enter one")
+        except (MTError, OSError, KeyError, TypeError, IndexError) as e:
+            warns.append(f"price lookup failed: {e}")
+    holdings, hold_acct, pv = [], None, {}
+    try:
+        pv = ep_positions({})
+        holdings = [{"symbol": r.get("symbol"), "value": r.get("value")} for r in (pv.get("positions") or [])]
+        hold_acct = _account()
+    except (MTError, OSError, KeyError, TypeError) as e:
+        warns.append(f"holdings unavailable: {e}")
+    acct, src = TC.resolve_account(q.get("account_usd") or q.get("account"), hold_acct)
+    out = TC.check(sym, q.get("shares"), px, q.get("hold_days") if q.get("hold_days") not in (None, "") else None,
+                   acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None)
+    out["price_source"] = "param" if TC._num(q.get("price")) else ("quote" if px is not None else None)
+    out["account_source"] = src
+    out["warnings"] = warns + out["warnings"]
+    out["source"] = "Trade check: arithmetic on your inputs, holdings file for account size and positions, Yahoo last price when no price is given"
+    out["as_of"] = pv.get("as_of")
+    out["tag"] = "CHECKLIST"
+    return out
+
+
 def ep_risk(q):
     from mt import risk
     sym = (q.get("sym") or "QQQ").upper()
@@ -413,7 +446,7 @@ def post_update(body):
 
 
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
-              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
               "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}

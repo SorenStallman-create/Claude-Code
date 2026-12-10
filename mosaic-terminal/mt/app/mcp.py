@@ -130,6 +130,10 @@ def t_drops(a):
     return _server().ep_drops({"top": str(a.get("top", 20))})
 
 
+def t_trade_check(a):
+    return _server().ep_tradecheck({k: a.get(k) for k in ("symbol", "shares", "price", "hold_days", "account_usd", "stop_pct") if a.get(k) is not None})
+
+
 def t_project_map(a):
     from . import project
     return project.project_map()
@@ -399,6 +403,9 @@ TOOLS = [
     ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger file presence. Call first if numbers look odd.", _s({}), t_data_health),
     ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
      _s({"top": INT}), t_drops),
+    ("mosaic_trade_check", "Pre-trade checklist for an order the user places by hand (never trades): position value, % of account, after-tax estimate for +10% (VA: 29.75% short-term, 20.75% long-term, days to long-term), 1%-loss max shares at a stop (default 8%), 10% single and conviction-bet caps (QQQ SPY VOO QQQM exempt), leverage flag and 1.5x gross cap. Each check is PASS, WARN or FAIL. Account from the holdings file when present, else account_usd; price defaults to the last quote. Read-only.",
+     _s({"symbol": SYM, "shares": NUM, "price": {"type": "number", "description": "optional; default last quote"}, "hold_days": {"type": "integer", "description": "days already held, 0 for a new buy"},
+         "account_usd": NUM, "stop_pct": {"type": "number", "description": "planned stop as percent, default 8"}}, ["symbol", "shares"]), t_trade_check),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}

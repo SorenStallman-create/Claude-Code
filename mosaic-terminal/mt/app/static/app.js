@@ -8,8 +8,8 @@ import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
-const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees'];
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees', 'check'];
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees', check: 'Check' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -581,7 +581,7 @@ function aboutView() {
       <div class="lbl">Tax</div><div class="v">VA + federal 29.75% short / 20.75% long, avg-cost</div></div></div><div class="src">fixed; shown so results can be read honestly</div></section>
     <section class="panel c6" id="p-upd"><div class="ph"><span class="lbl">Update</span><span class="meta" id="upd-st"></span></div><div class="pb"><button class="btn primary" id="upd-go" type="button">Update Mosaic</button><pre class="updlog" id="upd-log" hidden></pre></div><div class="foot">fetches the latest version, keeps your holdings and ledgers; quit and reopen when it says done</div></section>
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
-      <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees</div>
+      <div class="lbl">1 – 9</div><div class="v">Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees, Check</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
       <div class="lbl">T</div><div class="v">Cycle colour theme</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
@@ -695,8 +695,8 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', a: 'about', s: 'scorecard', g: 'globe', k: 'sees' };
-  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', a: 'about', s: 'scorecard', g: 'globe', k: 'sees', e: 'check' };
+  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees', check: 'Check' };
   const actions = () => [
     ...VIEWS.map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
     { l: 'Refresh data', keys: 'R', run: () => click('#refresh') || route() },
@@ -713,7 +713,7 @@ const SH = (() => {
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 8', 'Switch view (7 Globe, 8 Claude sees)'], ['G then O C F U A S G K', 'Go to Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+    const rows = [['1 – 9', 'Switch view (7 Globe, 8 Claude sees, 9 Check)'], ['G then O C F U A S G K E', 'Go to Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees, Check'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
       ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Search: bank, australia', 'Search an industry or place to add its companies to the Globe'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
@@ -723,7 +723,7 @@ const SH = (() => {
     if (k === 'Escape') { if (layerOpen) closeLayer(); else if (typing) t.blur(); return; }
     if (layerOpen || mod || e.altKey || typing) return;
     if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
-    if (k.length === 1 && '12345678'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['12345678'.indexOf(k)]); return; }
+    if (k.length === 1 && '123456789'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['123456789'.indexOf(k)]); return; }
     const l = k.toLowerCase();
     if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
     if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
@@ -792,7 +792,58 @@ const SH = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
 })();
 
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView };
+/* ---------------- CHECK: pre-trade checklist (you place any order by hand; nothing is sent) ---------------- */
+function checkView() {
+  setHead('Check');
+  const d = { symbol: 'QQQ', shares: '', price: '', hold_days: '0', stop_pct: '8', account_usd: '', ...store('check', {}) };
+  const field = (id, label, v, o = {}) => html`<label class="ck-f"><span class="lbl">${label}</span><input class="in" id="ck-${id}" name="${id}" value="${v}" inputmode="${o.mode || 'decimal'}" maxlength="${o.max || 12}" autocomplete="off" spellcheck="false" aria-describedby="ck-help-${id}"${o.ph ? raw(` placeholder="${esc(o.ph)}"`) : ''}><span class="sub dim" id="ck-help-${id}">${o.help || ''}</span></label>`;
+  newView(html`<div class="grid">
+    <section class="panel c5" id="p-ck-form"><div class="ph"><span class="lbl">Order to check</span><span class="meta">you place it by hand · nothing is sent</span></div>
+      <div class="pb"><form id="ck-form" class="ck-form">
+        ${field('symbol', 'Symbol', d.symbol, { mode: 'text', max: 10, help: 'ticker, e.g. NVDA' })}
+        ${field('shares', 'Shares', d.shares, { help: 'shares to buy' })}
+        ${field('price', 'Price', d.price, { ph: 'last quote', help: 'blank = last quote' })}
+        ${field('hold_days', 'Days held', d.hold_days, { mode: 'numeric', help: '0 for a new buy' })}
+        ${field('stop_pct', 'Stop %', d.stop_pct, { help: 'planned stop, 8 = −8%' })}
+        ${field('account_usd', 'Account $', d.account_usd, { ph: 'holdings file', help: 'blank = holdings file' })}
+        <div class="ck-go"><button class="btn primary" type="submit" id="ck-run">Run check</button><span class="sub dim">Enter runs it · Esc leaves a field</span></div>
+      </form></div><div class="src">CHECKLIST, not advice · the 1% rule and the 10% caps are your rules as written in the terminal docs</div></section>
+    <section class="panel c7" id="p-ck-out"><div class="ph"><span class="lbl">Result</span><span class="meta" id="ck-meta"></span></div>
+      <div class="pb" id="ck-out" aria-live="polite"><div class="pending">Fill the form and run the check</div></div><div class="src" id="ck-src">&nbsp;</div></section></div>`);
+  const form = $('#ck-form');
+  form.onsubmit = (e) => { e.preventDefault(); runCheck(); };
+  if (d.symbol && d.shares) runCheck();
+}
+async function runCheck() {
+  const get = (id) => $('#ck-' + id).value.trim();
+  const v = { symbol: get('symbol').toUpperCase(), shares: get('shares'), price: get('price'), hold_days: get('hold_days'), stop_pct: get('stop_pct'), account_usd: get('account_usd') };
+  save('check', v);
+  const out = $('#ck-out'), src = $('#ck-src'), meta = $('#ck-meta');
+  out.innerHTML = '<div class="skel" role="status" aria-label="Checking"><i></i><i></i><i></i></div>';
+  try {
+    const q = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
+    const r = await api('/api/tradecheck?' + qs(q));
+    out.innerHTML = renderCheck(r.data);
+    meta.textContent = r.data.overall + ' · ' + r.data.symbol;
+    src.textContent = srcLine(r) + (r.data.price_source === 'quote' ? ' · price: last quote' : '');
+  } catch (e) {
+    out.innerHTML = html`<div class="err"><span>${e.message}</span></div>`;
+    src.textContent = '';
+  }
+}
+const CK_CLS = { PASS: 'gain', WARN: 'warn', FAIL: 'loss' };
+function renderCheck(d) {
+  const sign = { PASS: '\u2713', WARN: '!', FAIL: '\u2717' };
+  const at = d.after_tax, sz = d.size, lev = d.leverage;
+  const row = (l, v) => html`<div class="lbl">${l}</div><div class="v">${v}</div>`;
+  const summary = `<div class="ck-sum"><span class="tag ${CK_CLS[d.overall] || ''}">${sign[d.overall] || '?'} ${d.overall}</span> <b>${esc(d.symbol || 'no symbol')}</b>${d.shares != null ? ' · ' + num(d.shares, 0) + ' sh' : ''}${d.price != null ? ' @ ' + usd(d.price, 2) : ''}</div>`;
+  const kv = d.position_usd == null ? '' : `<div class="kv">${row('Position', usd(d.position_usd, 0) + (d.pct_of_account != null ? ' · ' + pct(d.pct_of_account, 2) + ' of account' : ' · account size unknown'))}${row('After tax, +10%', 'net ' + pct(at.net_pct, 2, { sign: true }) + ' of position · ' + (at.term === 'long' ? 'long-term ' + pct(at.rate * 100, 2) : 'short-term ' + pct(at.rate * 100, 2)) + (at.days_to_long_term != null && at.term === 'short' ? ' · ' + at.days_to_long_term + ' days to long-term' : ''))}${sz ? row('Max shares, 1% rule', num(sz.max_shares, 0) + ' sh at −' + num(sz.stop_pct, 1) + '% stop · budget ' + usd(sz.risk_budget_usd, 0)) : ''}${lev ? row('Gross exposure', num(lev.gross_pct / 100, 2) + '× (cap 1.5×)') : ''}</div>`;
+  const list = `<ul class="ck-list" aria-label="Checks">${d.checks.map((c) => `<li><span class="ck-s ${CK_CLS[c.status]}"><b aria-hidden="true">${sign[c.status]}</b> ${c.status}</span><span class="ck-l">${esc(c.label)}</span><span class="ck-d dim">${esc(c.detail)}</span></li>`).join('')}</ul>`;
+  const warns = (d.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join('');
+  return summary + kv + list + warns + `<div class="sub dim" style="margin-top:8px">Account: ${d.account_source || 'none'} · ${esc(d.tag || '')}. Each line is arithmetic on your inputs; you place any order by hand.</div>`;
+}
+
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, check: checkView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();
