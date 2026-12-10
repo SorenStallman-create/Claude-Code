@@ -98,3 +98,54 @@ def peers_for(industry, sym, n=5):
     if not lst:
         return []
     return [t for t in lst if t != sym.upper()][:n]
+
+
+# Coverage hubs: a place plus large companies headquartered there (membership only; each company's drawn position still comes from its own HQ lookup).
+HUBS = {
+    "silicon-valley": ("Silicon Valley", 37.4, -122.0, "AAPL GOOGL META NVDA AMD INTC AVGO CSCO ADBE PANW NFLX AMAT LRCX KLAC SNPS"),
+    "san-francisco": ("San Francisco", 37.78, -122.42, "CRM UBER ABNB DASH PINS RBLX"),
+    "seattle": ("Seattle", 47.6, -122.3, "AMZN MSFT COST SBUX EXPE ALK"),
+    "austin": ("Austin", 30.3, -97.7, "TSLA ORCL DELL"),
+    "dallas": ("Dallas and Fort Worth", 32.85, -96.9, "TXN T AAL LUV KMB"),
+    "houston": ("Houston", 29.76, -95.37, "XOM CVX COP SLB KMI EOG OXY PSX"),
+    "new-york": ("New York", 40.75, -74.0, "JPM GS MS C BLK PFE MET BX KKR NDAQ SPGI MCO IBM"),
+    "boston": ("Boston", 42.36, -71.06, "GE VRTX BIIB TMO ADI STT"),
+    "chicago": ("Chicago", 41.88, -87.63, "MCD ABBV CME UAL ADM ALL"),
+    "atlanta": ("Atlanta", 33.75, -84.39, "KO UPS DAL HD SO ICE"),
+    "washington-dc": ("Washington DC area", 38.9, -77.1, "LMT GD NOC BA MAR COF"),
+    "minneapolis": ("Minneapolis", 44.98, -93.27, "UNH TGT BBY MMM GIS USB"),
+    "charlotte": ("Charlotte", 35.23, -80.84, "BAC TFC LOW"),
+    "toronto": ("Toronto", 43.65, -79.38, "SHOP RY TD BNS ENB BMO"),
+    "sao-paulo": ("Sao Paulo and Rio", -23.55, -46.63, "VALE PBR ITUB"),
+    "london": ("London", 51.5, -0.12, "SHEL BP AZN GSK HSBC DEO BTI RIO"),
+    "paris": ("Paris", 48.86, 2.35, "TTE SNY LVMUY LRLCY"),
+    "netherlands": ("Netherlands", 52.0, 5.1, "ASML NXPI STLA PHG ING"),
+    "switzerland": ("Switzerland", 47.4, 8.5, "NVS UBS NSRGY ABBNY"),
+    "germany": ("Germany", 50.1, 8.7, "SAP DB SIEGY ALIZY"),
+    "ireland": ("Dublin", 53.35, -6.26, "ACN MDT ICLR"),
+    "israel": ("Israel", 32.09, 34.78, "CHKP TEVA NICE CYBR"),
+    "india": ("India", 12.97, 77.59, "INFY WIT HDB IBN"),
+    "china": ("China (Beijing, Shanghai, Shenzhen)", 31.2, 121.5, "BABA PDD BIDU JD NIO LI XPEV"),
+    "taiwan": ("Taiwan", 24.8, 121.0, "TSM UMC ASX CHT"),
+    "japan": ("Tokyo", 35.68, 139.7, "TM SONY HMC MUFG SMFG TOELY NTDOY"),
+    "korea": ("Seoul", 37.57, 126.98, "SKM KB PKX SSNLF"),
+    "australia": ("Australia", -33.9, 151.2, "BHP CMWAY NABZY"),
+}
+
+
+def industries():
+    """[{name, n}] for the industry picker, largest groups first."""
+    return sorted(({"name": k, "n": len(v.split())} for k, v in G.items()), key=lambda r: (-r["n"], r["name"]))
+
+
+def hubs():
+    return [{"id": k, "name": v[0], "lat": v[1], "lon": v[2], "n": len(v[3].split())} for k, v in HUBS.items()]
+
+
+def members(kind, key, limit=10):
+    """Tickers for an industry name or hub id (empty list when unknown)."""
+    if kind == "hub":
+        h = HUBS.get(key)
+        return h[3].split()[:limit] if h else []
+    lst = _IDX.get(norm(key))
+    return lst[:limit] if lst else []

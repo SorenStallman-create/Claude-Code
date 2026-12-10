@@ -420,12 +420,25 @@ def ep_company(q):
     return cached(("company", sym, q.get("peers", "1")), lambda: company.company(sym, q.get("peers", "1") != "0"), 6 * 3600)
 
 
+def ep_globe_groups(q):
+    from . import peers_table
+    return {"industries": peers_table.industries(), "hubs": peers_table.hubs(), "source": "curated lists", "as_of": None}
+
+
+def ep_globe_batch(q):
+    from . import company
+    kind, key = q.get("kind", ""), q.get("key", "")
+    if kind not in ("industry", "hub") or not key:
+        raise MTError("kind (industry|hub) and key required")
+    return cached(("gbatch", kind, key), lambda: company.batch(kind, key), 6 * 3600)
+
+
 def post_update(body):
     from . import updater
     return updater.start()
 
 
-GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
