@@ -35,3 +35,8 @@ def test_profile_places_foreign_listing_at_exchange_city(monkeypatch):
     monkeypatch.setattr(company, "_nasdaq_cap", lambda s: (_ for _ in ()).throw(company.MTError("no")))
     r = company.profile("ZZZ.AX")
     assert r["city"].startswith("Sydney") and r["geo"] == "approx" and r["cap"] is None and r["note"]
+
+
+def test_hub_search_text_has_aliases():
+    q = {h["id"]: h["q"] for h in pt.hubs()}
+    assert "australia" in q["australia"] and "sydney" in q["australia"] and "united kingdom" in q["london"]

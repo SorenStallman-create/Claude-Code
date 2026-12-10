@@ -138,8 +138,15 @@ def industries():
     return sorted(({"name": k, "n": len(v.split())} for k, v in G.items()), key=lambda r: (-r["n"], r["name"]))
 
 
+HUB_ALIAS = {"london": "uk united kingdom britain england", "japan": "tokyo", "china": "beijing shanghai shenzhen guangzhou hangzhou", "netherlands": "holland amsterdam eindhoven",
+             "australia": "sydney melbourne aussie", "taiwan": "taipei hsinchu", "korea": "south korea seoul", "silicon-valley": "california bay area san jose palo alto cupertino",
+             "san-francisco": "california bay area", "new-york": "nyc manhattan wall street", "switzerland": "zurich basel geneva", "germany": "frankfurt munich berlin",
+             "india": "bangalore mumbai", "israel": "tel aviv", "dallas": "texas fort worth", "houston": "texas", "austin": "texas", "toronto": "canada", "sao-paulo": "brazil rio",
+             "washington-dc": "virginia maryland", "paris": "france", "ireland": "dublin"}
+
+
 def hubs():
-    return [{"id": k, "name": v[0], "lat": v[1], "lon": v[2], "n": len(v[3].split())} for k, v in HUBS.items()]
+    return [{"id": k, "name": v[0], "lat": v[1], "lon": v[2], "n": len(v[3].split()), "q": (v[0] + " " + k.replace("-", " ") + " " + HUB_ALIAS.get(k, "")).lower()} for k, v in HUBS.items()]
 
 
 def members(kind, key, limit=10):
