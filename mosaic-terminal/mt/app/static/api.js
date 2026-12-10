@@ -37,7 +37,7 @@ async function mockApi(path, method, body) {
     return ok({ sym: q.get('sym') || 'QQQ', dates: b.dates.slice(-n), close: b.close.slice(-n).map((v) => +(v * f).toFixed(2)) }, { source: 'mock', as_of: b.dates[b.dates.length - 1] });
   }
   if (p === '/api/forecast') { const d = await mj('forecast'); return ok({ ...d, symbol: q.get('sym') || d.symbol, record: d.record ?? { cov90: d.track_record.coverage_90_pct, cov50: d.track_record.coverage_50_pct, n: d.track_record.n, label: 'miscalibrated', as_of: '2026-12-04' } }); }
-  if (p === '/api/scout' || p === '/api/drops') { const d = await mj('scout'); return ok(p === '/api/drops' ? { rows: d.drops, rule: d.drops_rule, tag: d.drops_tag, as_of: d.as_of, warnings: [], source: 'mock' } : { ...d, rows: d.scout, source: 'mock' }); }
+  if (p === '/api/scout' || p === '/api/drops') { const d = await mj('scout'); return ok(p === '/api/drops' ? { rows: d.drops.map((r, i) => ({ sym: r.symbol, drop_1d: (r.chg_1d_pct || -1) / 100, drop_5d: r.drop_pct / 200, off_20d_high: r.drop_pct / 100, above_200d: true, vol_60d: 0.3, rank: i + 1 })), state: 'STRESS', breadth_panic: 0.2, universe_n: 100, tag: 'UNPROVEN', evidence: 'UNPROVEN: no edge found (mock data)', rule: d.drops_rule, as_of: d.as_of, warnings: [], source: 'mock' } : { ...d, rows: d.scout, source: 'mock' }); }
   if (p === '/api/models' && method === 'GET') return ok([...(await mj('models')), ...extraModels]);
   if (p === '/api/models' && method === 'POST') {
     if (!body?.code?.includes('def signal')) throw new Error('validation failed: code must define signal(d)');

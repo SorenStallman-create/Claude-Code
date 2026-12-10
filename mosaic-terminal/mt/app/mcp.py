@@ -127,7 +127,7 @@ def t_scout(a):
 
 
 def t_drops(a):
-    return _server().ep_drops({})
+    return _server().ep_drops({"top": str(a.get("top", 20))})
 
 
 def t_project_map(a):
@@ -376,7 +376,6 @@ TOOLS = [
     ("mosaic_risk", "Risk report for a symbol: drawdown odds, volatility regime, sizing hint. No direction. " + HONESTY, _s({"sym": SYM}, ["sym"]), t_risk),
     ("mosaic_scout", "Scout: ranked screen of large caps to consider buying now (score, 1-line reason, drawdown from 52w high, trend vs 200d, 21d forecast band, after-tax note, 1%-loss position size). "
      "Evidence: ranked screen, UNPROVEN (screener out-of-sample result is NO-EDGE); use for sizing/risk checks only, not as a buy signal. " + HONESTY, _s({"n": {"type": "integer", "description": "rows, 1..20, default 20"}}), t_scout),
-    ("mosaic_drops", "Best drops: up to 8 large-cap / Nasdaq-100 names with the biggest drop from the 52-week high that are still above the 200-day average or have positive fundamentals z (rule returned). Tagged 'dip list, unproven'. " + HONESTY, _s({}), t_drops),
     ("mosaic_project_map", "Contents of $MOSAIC_HOME/graph/MAP.md (the Mosaic project map) if present. Read-only, size-capped.", _s({}), t_project_map),
     ("mosaic_findings", "List the *FINDINGS.md files under MOSAIC_HOME, or read one by name filter (topic must match exactly one file). Read-only, size-capped, no paths accepted.",
      _s({"topic": {"type": "string", "description": "name filter, e.g. 'insider'; omit to list"}}), t_findings),
@@ -398,6 +397,8 @@ TOOLS = [
      _s({"limit": INT, "p": NUM}), t_trials),
     ("mosaic_forward_ledger", "Forward forecast ledger: forecasts logged before outcomes and their scored record so far.", _s({"limit": INT}), t_forward),
     ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger file presence. Call first if numbers look odd.", _s({}), t_data_health),
+    ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
+     _s({"top": INT}), t_drops),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}

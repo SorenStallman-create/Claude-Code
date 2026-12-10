@@ -36,8 +36,9 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Ranked stock screen + its out-of-sample skill tag | `mt screen --top 20` / `mt screen-test` / `mt screen log` + `mt screen score` |
 | Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN = RANK (`o` cycles its score; always UNPROVEN, a sort order not a forecast); chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
+| Breadth panic state + ranked 1-day drops among above-200d names (t04 rule; always UNPROVEN, a sort order not a pick; MCP `mosaic_drops`) | `mt drops [--top 20] [--universe all\|sp100\|ndx] [--json]` |
 
-| Claude Code connection (MCP, stdio) | `mt mcp`; repo `.mcp.json` registers server `mosaic`; tools `mosaic_s1_state holdings scorecard quote models_list model_code model_add backtest robust forecast risk scout drops project_map findings plan` (slash command `/mosaic` = S1 + holdings + scout top 5 + drops). Never places orders; only a backtest PASS supports calling a model predictive |
+| Claude Code connection (MCP, stdio) | `mt mcp`; repo `.mcp.json` registers server `mosaic`; tools `mosaic_s1_state holdings scorecard quote models_list model_code model_add backtest robust forecast risk scout drops project_map findings plan` (`drops` = mt/drops.py, the single drops implementation, also behind `/api/drops` and the Overview Best drops panel; `/mosaic` = S1 + holdings + scout top 5 + drops). Never places orders; only a backtest PASS supports calling a model predictive |
 
 ## Accuracy rules
 - Every command's JSON has `source`, `as_of`, `retrieved_utc`, and `warnings`; text ends with a `Source: ... | as of ...` line. Always quote the as-of date, and surface any `warnings` (STALE, mismatch, partial parse) to the user instead of hiding them.

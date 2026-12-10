@@ -151,7 +151,7 @@ function overview() {
     <div class="grid two ov">
       <div class="stack">${panel('p-s1', 'S1 state')}
         <section class="panel" id="p-q" data-primary><div class="ph"><span class="lbl">Mosaic <span class="dim">· day return, tile area = weight</span></span><span class="meta tw" data-meta></span></div><div class="pb flush tessbox" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section>${panel('p-cal', 'Next 14 days · BLS and FOMC')}</div>
-      <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}${panel('p-drops', 'Best drops · dip list, unproven')}</div>
+      <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}${panel('p-drops', 'Best drops · UNPROVEN')}</div>
     </div>`);
   const loadAll = () => { loadQuotes(); loadTape(); loadS1(); loadPos(); loadCal(); loadDrops(); };
   $('#refresh').onclick = loadAll;
@@ -472,9 +472,11 @@ function scoutView() {
 }
 function loadDrops() {
   return mount('p-drops', (a) => (a || api)('/api/drops'), (env) => {
-    const d = env.data, rows = d.rows || [];
-    return { html: html`${rows.length ? html`<table class="tbl"><thead><tr><th>Symbol</th><th>Drop</th><th>1d</th><th class="l">Why kept</th><th>Tag</th></tr></thead><tbody>${rows.map((r) => html`<tr class="lnk" data-sym="${r.symbol}" tabindex="0" title="${r.name}"><td class="sym">${r.symbol}</td><td class="num ${cls(r.drop_pct)}">${pct(r.drop_pct, 1, { sign: true })}</td><td class="num ${cls(r.chg_1d_pct)}">${r.chg_1d_pct == null ? '—' : (r.chg_1d_pct >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(r.chg_1d_pct), 2)}</td><td class="l dim">${r.why}</td><td><span class="tag warn">${r.tag}</span></td></tr>`)}</tbody></table>` : html`<div class="pending">No names match the rule today</div>`}
-      <div class="sub dim" style="margin-top:8px">${d.rule}</div>${notes(d.warnings)}`, src: srcLine(env) };
+    const d = env.data, rows = d.rows || [], sg = { CALM: '\u2713', STRESS: '!', PANIC: '\u2212' }[d.state] || '?';
+    const f = (x) => (x == null ? '\u2014' : pct(x * 100, 1, { sign: true }));
+    return { html: html`<div class="sub" style="margin-bottom:6px"><b>Panic: ${d.state} ${sg}</b> <span class="dim">${d.breadth_panic == null ? '' : num(d.breadth_panic * 100, 1) + '% of ' + d.universe_n + ' names more than 10% under their 60d high'}</span></div>
+      ${rows.length ? html`<table class="tbl"><thead><tr><th>Symbol</th><th>1d</th><th>5d</th><th>Off 20d high</th><th>Tag</th></tr></thead><tbody>${rows.map((r) => html`<tr class="lnk" data-sym="${r.sym}" tabindex="0"><td class="sym">${r.sym}</td><td class="num ${cls(r.drop_1d)}">${f(r.drop_1d)}</td><td class="num ${cls(r.drop_5d)}">${f(r.drop_5d)}</td><td class="num ${cls(r.off_20d_high)}">${f(r.off_20d_high)}</td><td><span class="tag warn">${d.tag || 'UNPROVEN'}</span></td></tr>`)}</tbody></table>` : html`<div class="pending">No name above its 200d average fell on the last session</div>`}
+      <div class="sub dim" style="margin-top:8px">${d.rule} ${d.evidence || ''}</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
 }
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from mt import __version__
-from mt import predict as P
+from mt import drops, predict as P
 from mt.core import MTError
 
 from . import lab, tracker
@@ -315,8 +315,11 @@ def ep_scout(q):
 
 
 def ep_drops(q):
-    d = _scout_board()
-    return {"rows": d["drops"], "rule": d["drops_rule"], "tag": d["drops_tag"], "as_of": d["as_of"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
+    """Best drops = mt.drops (ONE implementation): breadth panic state + ranked 1-day drops above the 200d average."""
+    top = max(1, min(int(q.get("top", drops.K)), drops.K))
+    d = cached(("drops", top), lambda: drops.compute(top=top), 1800)
+    return {"rows": d["rows"], "state": d["state"], "breadth_panic": d["breadth_panic"], "universe_n": d["universe_n"], "tag": "UNPROVEN",
+            "evidence": d["evidence"], "rule": drops.RULE, "as_of": d["asof"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
 
 
 def ep_risk(q):
