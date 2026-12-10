@@ -28,7 +28,7 @@ _cache = {}
 _lock = threading.Lock()
 
 
-_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "risk_held", "cal", "fc", "risk", "score"}
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "cal", "fc", "risk", "score"}
 _tl = threading.local()
 
 
@@ -224,42 +224,6 @@ def ep_forward(q):
     return cached(("fwd",), go, 300)
 
 
-def ep_risk_held(q):
-    """Risk, not direction, for held symbols and the portfolio at today's weights."""
-    from mt import risk
-
-    def go():
-        raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
-        from mt import positions as pos
-        shares = pos._parse(raw)[0]
-        qm = pos._quote_map(quotes)
-        series, values, rows, warns = {}, {}, [], []
-        for s, sh in shares.items():
-            px = (qm.get(s) or {}).get("price")
-            try:
-                series[s] = P.load_series(s)
-                values[s] = sh * (px if px is not None else float(series[s]["close"][-1]))
-            except MTError as e:
-                rows.append({"label": s, "symbol": s, "error": str(e)})
-        order = sorted(series, key=lambda s: -values[s])
-        for s in order:
-            try:
-                rows.append(tracker.held_risk_row(s, P._py(risk.risk_report(s, d=series[s]))))
-            except MTError as e:
-                rows.append({"label": s, "symbol": s, "error": str(e)})
-        if order:
-            try:
-                ps = tracker.portfolio_series(series, values)
-                row = tracker.held_risk_row("Portfolio", P._py(risk.risk_report("PORTFOLIO", d=ps)))
-                row["note"] = ps["warnings"][0]
-                rows.insert(0, row)
-            except MTError as e:
-                rows.insert(0, {"label": "Portfolio", "symbol": "PORTFOLIO", "error": str(e)})
-        return {"rows": rows, "direction": risk.DIRECTION, "record": risk.record_string(), "warnings": warns,
-                "source": "mt.risk (tested labels shown) on Yahoo adjusted closes", "as_of": max((r.get("as_of") or "" for r in rows), default=None) or None}
-    return cached(("risk_held",), go, 300)
-
-
 def ep_calendar(q):
     import datetime as dt
     from mt import macro
@@ -323,6 +287,36 @@ def ep_forecast(q):
         out["record"] = track.lookup(sym)
         return out
     return cached(("fc", sym, h), go)
+
+
+def _account():
+    """Account value (positions + cash) from the holdings file; None when there is no file."""
+    try:
+        d = ep_positions({})
+        if (d.get("holdings") or {}).get("origin") in (None, "s1-default"):
+            return None
+        t = d.get("totals") or {}
+        return (t.get("value") or 0) + (t.get("cash") or 0) or None
+    except (MTError, OSError, KeyError, TypeError):
+        return None
+
+
+def _scout_board():
+    from . import scout
+    return cached(("scout",), lambda: P._py(scout.build(_account())), 1800)
+
+
+def ep_scout(q):
+    d = dict(_scout_board())
+    d["rows"] = d.pop("scout")[:max(1, min(int(q.get("n", 20)), 20))]
+    d.pop("drops", None)
+    d.pop("drops_rule", None)
+    return d
+
+
+def ep_drops(q):
+    d = _scout_board()
+    return {"rows": d["drops"], "rule": d["drops_rule"], "tag": d["drops_tag"], "as_of": d["as_of"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
 
 
 def ep_risk(q):
@@ -416,10 +410,10 @@ def post_update(body):
 
 
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
-              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/risk": ep_risk,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
-              "/api/risk_held": ep_risk_held, "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
+              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
 
 
 def envelope(data):

@@ -37,7 +37,7 @@ Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: re
 | Full-screen dashboard (purple/dark-gray, Claude Code spinner glyphs; tabs 1 POS 2 HOME 3 MKTS 4 CHART 5 MACRO 6 FLOWS 7 FCST 8 S1 9 CAL 0 ACC - SCRN = RANK (`o` cycles its score; always UNPROVEN, a sort order not a forecast); chart keys `[` `]` d/w/m/y/f c v s, arrows = crosshair; `?` help, `e` feed errors) | `mt ui` (`--once`, `--demo`, `--no-anim`) |
 | Accuracy self-check (11 cross-source checks) | `mt verify` (exit 1 on FAIL) |
 
-| Claude Code connection (MCP, stdio) | `mt mcp`; repo `.mcp.json` registers server `mosaic`; tools `mosaic_s1_state holdings scorecard quote models_list model_code model_add backtest robust forecast risk`. Never places orders; only a backtest PASS supports calling a model predictive |
+| Claude Code connection (MCP, stdio) | `mt mcp`; repo `.mcp.json` registers server `mosaic`; tools `mosaic_s1_state holdings scorecard quote models_list model_code model_add backtest robust forecast risk scout drops project_map findings plan` (slash command `/mosaic` = S1 + holdings + scout top 5 + drops). Never places orders; only a backtest PASS supports calling a model predictive |
 
 ## Accuracy rules
 - Every command's JSON has `source`, `as_of`, `retrieved_utc`, and `warnings`; text ends with a `Source: ... | as of ...` line. Always quote the as-of date, and surface any `warnings` (STALE, mismatch, partial parse) to the user instead of hiding them.

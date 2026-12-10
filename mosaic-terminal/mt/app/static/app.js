@@ -8,15 +8,15 @@ import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
-const VIEWS = ['overview', 'chart', 'forecast', 'risk', 'about', 'scorecard', 'globe', 'sees'];
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', risk: 'Risk', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees'];
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem('mosaic.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 const S = {
-  view: 'overview', sym: store('sym', 'QQQ'), range: store('range', '1y'), sma50: true, sma200: true, hz: 21, riskSym: null,
+  view: 'overview', sym: store('sym', 'QQQ'), range: store('range', '1y'), sma50: true, sma200: true, hz: 21,
   watch: store('watch', ['NVDA', 'MSFT', 'TLT']), market: null,
   sees: { open: {} },
 };
@@ -100,7 +100,7 @@ let routed = false;
 function route() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split('/');
   const view = VIEWS.includes(v) ? v : 'overview';
-  if (s && ['chart', 'forecast', 'risk'].includes(view)) { S.sym = s.toUpperCase(); save('sym', S.sym); }
+  if (s && ['chart', 'forecast'].includes(view)) { S.sym = s.toUpperCase(); save('sym', S.sym); }
   const prev = S.view, changed = routed && prev !== view;
   S.view = view; routed = true;
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
@@ -110,7 +110,7 @@ function route() {
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
-$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast', 'risk'].includes(a.dataset.view) ? S.sym : null); }));
+$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast'].includes(a.dataset.view) ? S.sym : null); }));
 $('#kbtn').onclick = () => openPalette();
 const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('aria-pressed', String(soundOn())); sbtn.querySelector('span').textContent = soundOn() ? 'Sound' : 'Muted'; }; sbtn.onclick = toggleSound; onSound(syncS); syncS(); }
 
@@ -151,10 +151,11 @@ function overview() {
     <div class="grid two ov">
       <div class="stack">${panel('p-s1', 'S1 state')}
         <section class="panel" id="p-q" data-primary><div class="ph"><span class="lbl">Mosaic <span class="dim">· day return, tile area = weight</span></span><span class="meta tw" data-meta></span></div><div class="pb flush tessbox" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section>${panel('p-cal', 'Next 14 days · BLS and FOMC')}</div>
-      <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}</div>
+      <div class="stack">${panel('p-pos', 'Holdings', { cls: 'slab' })}${panel('p-dd', 'Drawdown vs QQQ / SPY')}${panel('p-drops', 'Best drops · dip list, unproven')}</div>
     </div>`);
-  const loadAll = () => { loadQuotes(); loadTape(); loadS1(); loadPos(); loadCal(); };
+  const loadAll = () => { loadQuotes(); loadTape(); loadS1(); loadPos(); loadCal(); loadDrops(); };
   $('#refresh').onclick = loadAll;
+  $('#p-drops').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); });
   loadAll();
   const t = setInterval(() => { if (!document.hidden) loadQuotes(); }, 60000);
   disposers.push(() => clearInterval(t));
@@ -448,46 +449,32 @@ function forecastView() {
   });
 }
 
-/* ---------------- RISK ---------------- */
-function riskView() {
-  setHead('Risk', symIn(S.sym)); bindSym('risk');
-  newView(html`<div class="grid">${panel('p-held', 'Held now · risk, not direction', { cls: 'c12', primary: 1 })}${panel('p-mdd', 'Drawdown probability · ' + S.sym, { cls: 'c7' })}${panel('p-reg', 'Volatility regime · ' + S.sym, { cls: 'c5' })}</div>`);
-  const rpath = '/api/risk?' + qs({ sym: S.sym });
-  const load = (() => { let p; return (a) => (a ? a(rpath) : (p ||= api(rpath))); })();
-  mount('p-held', (a) => (a || api)('/api/risk_held'), (env) => {
-    const d = env.data, rows = (d.rows || []).filter((r) => !r.error), bad = (d.rows || []).filter((r) => r.error), lead = rows[0];
-    if (!lead) return { html: html`<div class="pending">No held-symbol risk available</div>${bad.map((r) => html`<div class="note warn">${r.label}: ${r.error}</div>`)}`, src: srcLine(env) };
-    const tg = (k) => [...new Set(rows.map((r) => k(r)).filter(Boolean))].join(' / ') || '—';
-    const sz = (r) => (r.sizing?.scale == null ? '—' : num(r.sizing.scale, 2) + '× gross' + (r.sizing.capped ? ' (cap)' : ''));
-    return { html: html`<div class="herorow" style="margin-bottom:12px"><div><span class="lbl">${lead.label} · chance of a 10% drawdown inside 21 days</span><div class="hero-num rkhero ${wipe('rk')}">${lead.p21_10 == null ? '—' : pct(lead.p21_10 * 100, 1)}</div></div>
-        <div class="sub" style="padding-bottom:6px;flex:1;min-width:240px">${lead.label === 'Portfolio' ? 'today’s weights, rebalanced daily' : ''} · vol ${pct(lead.vol_ann_pct, 1)} annualised · regime <b>${lead.regime || '—'}</b> · sizing hint ${sz(lead)}</div></div>
-      <table class="tbl"><thead><tr><th>Holding</th><th>≥10% drop, 21D</th><th>Unconditional</th><th>≥20% drop, 63D</th><th>Vol (ann.)</th><th>Vol regime</th><th>Sizing hint</th></tr></thead>
-      <tbody>${rows.map((r) => html`<tr class="${r.label === lead.label ? 'hl' : ''}"><td class="sym">${r.label}</td><td class="num">${pct((r.p21_10 ?? NaN) * 100, 1)}</td><td class="num dim">${pct((r.base21_10 ?? NaN) * 100, 1)}</td><td class="num">${pct((r.p63_20 ?? NaN) * 100, 1)}</td><td class="num">${pct(r.vol_ann_pct, 1)}</td><td class="num">${r.regime || '—'} <span class="dim">${r.regime_pct == null ? '' : num(r.regime_pct, 0) + 'th pct'}</span></td><td class="num">${sz(r)}</td></tr>`)}</tbody></table>
-      <div class="sub dim" style="margin-top:8px">Tested labels: drawdown odds <b>${tg((r) => r.prob_tag)}</b> · vol regime <b>${tg((r) => r.regime_tag)}</b> · sizing <b>${tg((r) => r.sizing?.tag)}</b> out of sample. Risk only: no direction call is made anywhere in Mosaic (direction: ${d.direction || 'UNPROVEN'}).</div>
-      ${bad.map((r) => html`<div class="note warn">${r.label}: ${r.error}</div>`)}${notes(rows.flatMap((r) => (r.note ? [r.note] : [])))}`, src: srcLine(env) };
+/* ---------------- SCOUT ---------------- */
+const TREND = (r) => (r.above_200d == null ? '—' : r.above_200d ? '▲ above 200d' : '▼ below 200d');
+function scoutView() {
+  setHead('Scout');
+  newView(html`<div class="grid">${panel('p-scout', 'Best stocks to consider · ranked screen', { cls: 'c12', primary: 1 })}</div>`);
+  mount('p-scout', (a) => (a || api)('/api/scout'), (env) => {
+    const d = env.data, rows = d.rows || [];
+    if (!rows.length) return { html: html`<div class="pending">No ranked names available</div>${notes(d.warnings)}`, src: srcLine(env) };
+    const acct = d.account_usd;
+    return { html: html`<div class="note warn" role="note"><b>UNPROVEN</b> · ${d.evidence}. Screener out-of-sample: ${d.screen_oos_tag}. A sort order by factors, not a forecast; direction is not claimed.</div>
+      <div class="tblwrap"><table class="tbl scout"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Score</th><th class="l">Reason</th><th title="From 52-week high">52w DD</th><th>Trend</th><th title="21-day 5th to 95th percentile return">21d band</th><th title="${d.sizing_rule}">Size ${acct ? '(acct ' + num(acct, 0) + ')' : '(1% rule)'}</th><th>Evidence</th></tr></thead>
+      <tbody>${rows.map((r) => html`<tr data-sym="${r.symbol}" tabindex="0"><td class="num dim">${r.rank}</td><td class="sym">${r.symbol}</td><td class="l dim nm">${r.name}</td><td class="num">${num(r.score, 2, { sign: true })}</td>
+        <td class="l rs">${r.reason}<div class="sub dim">after-tax: ${r.after_tax}</div></td><td class="num ${cls(r.dd_52w_pct)}">${pct(r.dd_52w_pct, 1, { sign: true })}</td><td class="num ${r.above_200d ? 'gain' : 'loss'}">${TREND(r)}</td>
+        <td class="num">${r.vol_band ? pct(r.vol_band.p05_pct, 0, { sign: true }) + ' to ' + pct(r.vol_band.p95_pct, 0, { sign: true }) : '—'}<div class="sub dim">vol ${pct(r.vol_ann_pct, 0)}</div></td>
+        <td class="num">${r.sizing.usd != null ? '$' + num(r.sizing.usd, 0) : pct(r.sizing.size_pct_of_account, 1) + ' of acct'}<div class="sub dim">stop −${num(r.sizing.stop_pct, 1)}%</div></td><td><span class="tag warn">UNPROVEN</span></td></tr>`)}</tbody></table></div>
+      <div class="sub dim" style="margin-top:8px">Size = ${d.sizing_rule}. ${acct ? '' : 'No holdings file: shown as a share of the account. '}Click a row to open its chart. Not advice; you place any order by hand.</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
-  mount('p-mdd', load, (env) => {
-    const d = env.data, c = d.cells || {};
-    const tags = new Set(['5', '10', '20'].flatMap((th) => [c[`21d_${th}pct`]?.tag, c[`63d_${th}pct`]?.tag]));
-    const one = tags.size === 1 ? [...tags][0] : null, tag = (t) => (one ? '' : html`<td><span class="tag ${t === 'NO-EDGE' ? 'warn' : ''}">${t || '—'}</span></td>`);
-    const row = (th) => { const a = c[`21d_${th}pct`], b = c[`63d_${th}pct`]; const p = (x) => (x ? pct(x.p * 100, 1) : '—'), bs = (x) => (x ? pct(x.base * 100, 1) : '—'); return html`<tr><td class="sym">≥ ${th}% drop</td><td class="num">${p(a)}</td><td class="num dim">${bs(a)}</td>${tag(a?.tag)}<td class="num">${p(b)}</td><td class="num dim">${bs(b)}</td>${tag(b?.tag)}</tr>`; };
-    return {
-      html: html`<div class="herorow" style="margin-bottom:16px"><div><span class="lbl">${d.symbol} · chance of a 10% drawdown inside 21 days</span><div class="hero-num rkhero ${wipe('rk2')}" style="font-size:32px;line-height:1">${c['21d_10pct'] ? pct(c['21d_10pct'].p * 100, 1) : '—'}</div></div><div class="sub" style="padding-bottom:6px;flex:1;min-width:220px">base rate ${c['21d_10pct'] ? pct(c['21d_10pct'].base * 100, 1) : '—'} · forecast vol ${pct(d.vol_ann_pct, 1)} ann. · spot ${num(d.price, 2)} · direction <span class="warn">${String(d.direction || 'unproven').toLowerCase()}</span>${one ? html` · <span class="warn">${one.toLowerCase()} out of sample</span>` : ''}</div></div>
-        <div><table class="tbl"><thead><tr><th>Max drawdown</th><th>21D P</th><th>Base</th>${one ? '' : raw('<th>Tag</th>')}<th>63D P</th><th>Base</th>${one ? '' : raw('<th>Tag</th>')}</tr></thead><tbody>${[5, 10, 20].map(row)}</tbody></table></div>
-        <div class="sub dim" style="margin-top:8px">P = model probability of a peak-to-trough fall of at least that size inside the window. Base = unconditional historical frequency. Tag is the out-of-sample verdict.</div>
-        <div style="margin-top:12px">${notes(d.warnings)}</div>`,
-      src: '' + (d.method || '') + ' · as of ' + d.as_of,
-    };
-  });
-  mount('p-reg', load, (env) => {
-    const d = env.data, r = d.regime || {}, h = r.history || {}, z = d.sizing || {};
-    return {
-      html: html`<div style="display:flex;gap:16px;align-items:center;margin-bottom:8px"><span class="badge lg warn">${String(r.label || '—').toUpperCase()}</span><span class="sub">percentile ${num(r.percentile, 1)} of history</span><span class="tag warn">${r.tag || ''}</span></div>
-        <div><table class="tbl"><thead><tr><th>Regime</th><th>n</th><th>Fwd vol</th><th>Fwd MDD 21D</th><th>P(MDD≥10)</th></tr></thead><tbody>${['low', 'normal', 'high', 'crisis'].filter((k) => h[k]).map((k) => html`<tr class="${k === r.label ? 'hl' : ''}"><td class="sym">${k.toUpperCase()}</td><td class="num">${int(h[k].n)}</td><td class="num">${pct(h[k].fwd_vol_ann_pct, 1)}</td><td class="num">${pct(h[k].fwd_mdd21_mean_pct, 1)}</td><td class="num">${pct(h[k].p_mdd21_ge10 * 100, 1)}</td></tr>`)}</tbody></table></div>
-        <div class="lbl" style="margin:12px 0 4px">Sizing hint <span class="tag warn" style="margin-left:8px">${z.tag || ''}</span></div><div class="help">${z.text || '—'}</div>
-        ${d.record ? html`<div class="lbl" style="margin:12px 0 4px">Record</div><div class="help">${d.record}</div>` : ''}`,
-      src: '' + (d.version || 'risk') + ' · as of ' + d.as_of,
-    };
+  const v = $('#view'); v.onclick = (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); };
+  v.onkeydown = (e) => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); } };
+  disposers.push(() => { v.onclick = null; v.onkeydown = null; });
+}
+function loadDrops() {
+  return mount('p-drops', (a) => (a || api)('/api/drops'), (env) => {
+    const d = env.data, rows = d.rows || [];
+    return { html: html`${rows.length ? html`<table class="tbl"><thead><tr><th>Symbol</th><th>Drop</th><th>1d</th><th class="l">Why kept</th><th>Tag</th></tr></thead><tbody>${rows.map((r) => html`<tr class="lnk" data-sym="${r.symbol}" tabindex="0" title="${r.name}"><td class="sym">${r.symbol}</td><td class="num ${cls(r.drop_pct)}">${pct(r.drop_pct, 1, { sign: true })}</td><td class="num ${cls(r.chg_1d_pct)}">${r.chg_1d_pct == null ? '—' : (r.chg_1d_pct >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(r.chg_1d_pct), 2)}</td><td class="l dim">${r.why}</td><td><span class="tag warn">${r.tag}</span></td></tr>`)}</tbody></table>` : html`<div class="pending">No names match the rule today</div>`}
+      <div class="sub dim" style="margin-top:8px">${d.rule}</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
 }
 
@@ -570,7 +557,7 @@ function globeView() {
   disposers.push(off);
 }
 
-/* ---------------- RISK done; ABOUT ---------------- */
+/* ---------------- ABOUT ---------------- */
 function aboutView() {
   setHead('About');
   const themeBtns = () => THEMES.map(([id, name]) => html`<button class="th" type="button" data-t="${id}" aria-pressed="${String(theme() === id)}"><i data-theme="${id}" style="background:var(--bg);outline:1px solid var(--strong)"><u style="background:var(--panel)"></u><u style="background:var(--text)"></u><u style="background:var(--model)"></u><u style="background:var(--fill)"></u><u style="background:var(--accent)"></u><u style="background:var(--gain)"></u><u style="background:var(--loss)"></u><u style="background:var(--warn)"></u></i>${name}</button>`);
@@ -591,7 +578,7 @@ function aboutView() {
       <div class="lbl">Tax</div><div class="v">VA + federal 29.75% short / 20.75% long, avg-cost</div></div></div><div class="src">fixed; shown so results can be read honestly</div></section>
     <section class="panel c6" id="p-upd"><div class="ph"><span class="lbl">Update</span><span class="meta" id="upd-st"></span></div><div class="pb"><button class="btn primary" id="upd-go" type="button">Update Mosaic</button><pre class="updlog" id="upd-log" hidden></pre></div><div class="foot">fetches the latest version, keeps your holdings and ledgers; quit and reopen when it says done</div></section>
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
-      <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Risk, About, Scorecard, Globe, Claude sees</div>
+      <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
       <div class="lbl">T</div><div class="v">Cycle colour theme</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
@@ -646,9 +633,9 @@ function openPalette() {
   const inp = $('#pin', n), list = $('#plist', n), bar = $('.hbar', n); let items = [], sel = 0, first = true;
   const items_for = (q) => {
     const t = q.trim(), up = t.toUpperCase(), low = t.toLowerCase(), out = [];
-    VIEWS.forEach((v, i) => out.push({ k: 'View ' + (i + 1), pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast', 'risk'].includes(v) ? S.sym : null) }));
+    VIEWS.forEach((v, i) => out.push({ k: 'View ' + (i + 1), pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast'].includes(v) ? S.sym : null) }));
     if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) {
-      out.push({ k: 'Symbol', pre: 'Chart', nm: up, fixed: 1, run: () => go('chart', up) }, { k: 'Symbol', pre: 'Forecast', nm: up, fixed: 1, run: () => go('forecast', up) }, { k: 'Symbol', pre: 'Risk', nm: up, fixed: 1, run: () => go('risk', up) });
+      out.push({ k: 'Symbol', pre: 'Chart', nm: up, fixed: 1, run: () => go('chart', up) }, { k: 'Symbol', pre: 'Forecast', nm: up, fixed: 1, run: () => go('forecast', up) });
       if (!S.watch.includes(up)) out.push({ k: 'Watchlist', pre: 'Add', nm: up + ' to watchlist', fixed: 1, run: () => { S.watch.push(up); save('watch', S.watch); if (S.view === 'overview') loadQuotes(); toast(up + ' added to the watchlist'); } });
     }
     SH.actions().forEach((a) => out.push({ k: a.keys, nm: a.l, kbd: true, run: a.run }));
@@ -693,7 +680,7 @@ onMeta(renderStatus);
 /* ---------------- shortcuts (self-contained; a restyle must keep this section and the SH.* calls in the palette) ---------------- */
 const SH = (() => {
   const MAC = navigator.platform.includes('Mac'), MOD = MAC ? '⌘' : 'Ctrl';
-  const SYMV = ['chart', 'forecast', 'risk'];
+  const SYMV = ['chart', 'forecast'];
   const goView = (v) => go(v, SYMV.includes(v) ? S.sym : null);
   const click = (sel) => { const el = document.querySelector(sel); if (el && !el.disabled) { el.click(); return true; } return false; };
   const recentKey = 'recent';
@@ -705,8 +692,8 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', r: 'risk', a: 'about', s: 'scorecard', g: 'globe', k: 'sees' };
-  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', risk: 'Risk', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', a: 'about', s: 'scorecard', g: 'globe', k: 'sees' };
+  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
   const actions = () => [
     ...VIEWS.map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
     { l: 'Refresh data', keys: 'R', run: () => click('#refresh') || route() },
@@ -723,7 +710,7 @@ const SH = (() => {
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 8', 'Switch view (7 Globe, 8 Claude sees)'], ['G then O C F R A S G K', 'Go to Overview, Chart, Forecast, Risk, About, Scorecard, Globe, Claude sees'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+    const rows = [['1 – 8', 'Switch view (7 Globe, 8 Claude sees)'], ['G then O C F U A S G K', 'Go to Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
       ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Globe: I / H', 'Add by industry / by place'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
@@ -791,7 +778,7 @@ const SH = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
 })();
 
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, risk: riskView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();

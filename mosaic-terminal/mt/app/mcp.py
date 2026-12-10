@@ -121,6 +121,30 @@ def t_risk(a):
     return _server().ep_risk(_q(a, "sym"))
 
 
+def t_scout(a):
+    n = a.get("n")
+    return _server().ep_scout({"n": str(n)} if n else {})
+
+
+def t_drops(a):
+    return _server().ep_drops({})
+
+
+def t_project_map(a):
+    from . import project
+    return project.project_map()
+
+
+def t_findings(a):
+    from . import project
+    return project.findings(a.get("topic", ""))
+
+
+def t_plan(a):
+    from . import project
+    return project.plan()
+
+
 # ---------------------------------------------------------------- agent-oriented tools
 Q_KEEP = ("price", "change_pct", "ret_1w_pct", "ret_1m_pct", "ret_3m_pct", "ret_ytd_pct", "pct_from_52w_high", "wk52_low", "wk52_high",
           "market_state", "age_min", "stale", "currency", "as_of")
@@ -350,6 +374,13 @@ TOOLS = [
     ("mosaic_forecast", "Calibrated return-distribution forecast for a symbol and horizon (trading days) with its tested track record and the forward-ledger record. Distribution, not a direction call. " + HONESTY,
      _s({"sym": SYM, "h": {"type": "integer", "description": "horizon in trading days, 1..252, default 21"}}, ["sym"]), t_forecast),
     ("mosaic_risk", "Risk report for a symbol: drawdown odds, volatility regime, sizing hint. No direction. " + HONESTY, _s({"sym": SYM}, ["sym"]), t_risk),
+    ("mosaic_scout", "Scout: ranked screen of large caps to consider buying now (score, 1-line reason, drawdown from 52w high, trend vs 200d, 21d forecast band, after-tax note, 1%-loss position size). "
+     "Evidence: ranked screen, UNPROVEN (screener out-of-sample result is NO-EDGE); use for sizing/risk checks only, not as a buy signal. " + HONESTY, _s({"n": {"type": "integer", "description": "rows, 1..20, default 20"}}), t_scout),
+    ("mosaic_drops", "Best drops: up to 8 large-cap / Nasdaq-100 names with the biggest drop from the 52-week high that are still above the 200-day average or have positive fundamentals z (rule returned). Tagged 'dip list, unproven'. " + HONESTY, _s({}), t_drops),
+    ("mosaic_project_map", "Contents of $MOSAIC_HOME/graph/MAP.md (the Mosaic project map) if present. Read-only, size-capped.", _s({}), t_project_map),
+    ("mosaic_findings", "List the *FINDINGS.md files under MOSAIC_HOME, or read one by name filter (topic must match exactly one file). Read-only, size-capped, no paths accepted.",
+     _s({"topic": {"type": "string", "description": "name filter, e.g. 'insider'; omit to list"}}), t_findings),
+    ("mosaic_plan", "Contents of make-money-2026-12-10/GUIDE.md under MOSAIC_HOME (the current plan). Read-only, size-capped.", _s({}), t_plan),
     ("mosaic_quotes", "Batch compact quotes for up to 40 symbols in ONE call (price, day/1w/1m/3m/YTD %, 52w range, market state, staleness). May be delayed ~15 min.",
      _s({"syms": {"description": "comma-separated string or list of tickers", "type": ["string", "array"]}}, ["syms"]), t_quotes),
     ("mosaic_history", "Price history as compact arrays {dates, close} plus summary (change, high, low). Adjusted-for-nothing Yahoo closes; downsampled to max_points.",

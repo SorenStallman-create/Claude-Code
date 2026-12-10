@@ -298,7 +298,7 @@ textarea.in { height: auto; padding: 8px; line-height: 1.5; resize: vertical; wi
 .hstats .v { font: 500 14px/20px var(--mono); font-variant-numeric: tabular-nums slashed-zero; }
 .chhero { font-size: clamp(48px, 5vw, 72px); margin-left: -2px; }
 
-/* ---------- forecast / risk ---------- */
+/* ---------- forecast ---------- */
 .statement { margin: 12px 0 0; padding: 8px 12px; background: var(--wash); font: 13px/18px var(--ui); color: var(--text); }
 .cov { position: relative; height: 18px; margin: 4px 0 2px; }
 .cov .t { position: absolute; top: 7px; left: 0; right: 0; height: 4px; background: var(--hair); }
@@ -313,7 +313,16 @@ textarea.in { height: auto; padding: 8px; line-height: 1.5; resize: vertical; wi
 .tag { font: 600 11px/1 var(--ui); padding: 3px 6px; background: var(--wash); color: var(--muted); }
 .tag.warn { color: var(--warn); }
 .fchero { font-size: clamp(48px, 5vw, 72px); margin-left: -2px; }
-.rkhero { font-size: clamp(48px, 5vw, 72px); margin-left: -2px; }
+
+/* ---------- scout / drops ---------- */
+.tblwrap { overflow-x: auto; }
+.tbl th.l, .tbl td.l { text-align: left; }
+.tbl td.nm { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; }
+.tbl td.rs { white-space: normal; min-width: 22ch; padding-top: 4px; padding-bottom: 4px; }
+.scout td { height: auto; min-height: var(--row); vertical-align: top; padding-top: 4px; padding-bottom: 4px; }
+.scout td .sub { font-size: 11px; line-height: 14px; }
+.scout tbody tr, .tbl tr.lnk { cursor: pointer; }
+.scout tbody tr:focus-visible, .tbl tr.lnk:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 
 .tbl th.hlcol, .tbl td.hlcol { background: var(--wash); }
 

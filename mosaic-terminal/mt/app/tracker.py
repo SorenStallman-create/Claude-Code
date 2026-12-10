@@ -1,4 +1,4 @@
-"""Live-record helpers for the Mosaic app: tax lots, monthly scorecard, forward ledger score, held-symbol risk, calendar.
+"""Live-record helpers for the Mosaic app: tax lots, monthly scorecard, forward ledger score, portfolio series, calendar.
 Pure functions (data injected) so every number is testable offline; server.py does the fetching and caching.
 Honesty rules: nothing here predicts direction; the forward record shows n and says "too early" under 30 matured entries."""
 import datetime as dt
@@ -268,7 +268,7 @@ def _fwd_extras(rows, entries, n, k90, k50):
             "by_week": [{"week": w, **agg(v)} for w, v in sorted(wk.items())]}
 
 
-# ---------------------------------------------------------------- B2 held-symbol risk
+# ---------------------------------------------------------------- B2 portfolio series
 def portfolio_series(series_by_sym, values):
     """Daily-rebalanced portfolio at today's weights, as a series dict (adj and close = index level). Common dates only."""
     syms = [s for s in values if values[s] and s in series_by_sym]
@@ -291,18 +291,6 @@ def portfolio_series(series_by_sym, values):
     out["warnings"] = ["portfolio = today's weights rebalanced daily, history from " + str(dates[0]) + ": "
                        + ", ".join(f"{s} {values[s] / tot * 100:.0f}%" for s in syms)]
     return out
-
-
-def held_risk_row(label, rep):
-    """Compact row from mt.risk.risk_report: drawdown odds, vol regime, sizing hint, tested tags. No direction."""
-    c, rg, sz = rep.get("cells") or {}, rep.get("regime") or {}, rep.get("sizing") or {}
-    p = lambda k: (c.get(k) or {}).get("p")  # noqa: E731
-    return {"label": label, "symbol": rep.get("symbol"), "as_of": rep.get("as_of"), "vol_ann_pct": rep.get("vol_ann_pct"),
-            "p21_5": p("21d_5pct"), "p21_10": p("21d_10pct"), "base21_10": (c.get("21d_10pct") or {}).get("base"),
-            "p63_10": p("63d_10pct"), "p63_20": p("63d_20pct"),
-            "regime": rg.get("label"), "regime_pct": rg.get("percentile"), "regime_tag": rg.get("tag"),
-            "sizing": {"scale": sz.get("scale"), "text": sz.get("text"), "tag": sz.get("tag"), "capped": sz.get("capped")},
-            "prob_tag": (rep.get("tags") or {}).get("probability"), "warnings": [w for w in rep.get("warnings", []) if not w.startswith("NO-EDGE")]}
 
 
 # ---------------------------------------------------------------- B4 calendar

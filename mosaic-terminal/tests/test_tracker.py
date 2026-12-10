@@ -85,12 +85,10 @@ def test_forward_record_small_n(isolated):
     assert empty["n_matured"] == 0 and empty["too_early"] and "hit90" not in empty
 
 
-def test_portfolio_series_and_held_row():
+def test_portfolio_series():
     a, b = _series(900, 1), _series(900, 2, mu=0.0008)
     ps = tracker.portfolio_series({"A": a, "B": b}, {"A": 80, "B": 20})
     assert len(ps["dates"]) == 900 and ps["close"][0] == 100.0
-    r = tracker.held_risk_row("X", {"symbol": "X", "cells": {"21d_10pct": {"p": 0.2, "base": 0.1}}, "regime": {"label": "high"}, "sizing": {"scale": 0.8}, "tags": {}})
-    assert r["p21_10"] == 0.2 and r["regime"] == "high" and "direction" not in r
 
 
 def test_calendar_merge():
