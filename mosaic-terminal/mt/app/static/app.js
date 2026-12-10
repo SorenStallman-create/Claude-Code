@@ -6,7 +6,8 @@ import { COMPANIES as SEED } from './globe-data.js';
 import { renderTessera } from './tessera.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
-import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
+import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
+import { calibrationView } from './calibration.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees', 'check'];
 const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees', check: 'Check' };
@@ -29,8 +30,6 @@ $('#kmod').textContent = MODS;
 
 /* ---------------- shared bits ---------------- */
 const panel = (id, label, o = {}) => html`<section class="panel ${o.cls || ''}" id="${id}" ${o.primary ? raw('data-primary') : ''}><div class="ph"><span class="lbl">${label}</span><span class="meta" data-meta>${o.meta || ''}</span></div><div class="pb ${o.flush ? 'flush' : ''}" data-body><div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i></div></div><div class="src" data-src>&nbsp;</div></section>`;
-const srcLine = (env, extra) => '' + (env.source || '—') + ' · as of ' + (env.as_of || '—') + (extra ? ' · ' + extra : '');
-const notes = (arr, c = 'warn') => (arr || []).map((w) => html`<div class="note ${c}">${w}</div>`);
 
 /** Load into a panel: loader() -> env; render(env, body, panel) -> {html, after, src, meta}. Errors render inline with retry. */
 async function mount(id, loader, render) {
@@ -431,21 +430,7 @@ function forecastView() {
       <div class="sub" style="margin-top:10px">P(up) Brier ${num(b.model, 3)} vs 0.5 baseline ${num(b.coin, 3)} (lower is better) · skill ${signed(b.skill_vs_coin_pct, 1, { suffix: '%' })} · ${d.too_early ? 'not meaningful yet' : 'read with the overlap caveat'}</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
-  mount('p-cal', (a) => (a || api)('/api/next'), (env) => {
-    const d = env.data || {}, tag = d.proven ? 'MEASURED' : 'UNPROVEN until ' + (d.target_days || 60) + ' scored days';
-    const n = d.n_scored_days || 0, tgt = d.target_days || 60, pctDone = clamp((n / tgt) * 100, 0, 100);
-    const icTxt = d.mean_ic == null ? '—' : signed(d.mean_ic, 3) + ' ' + (d.mean_ic > 0 ? '(positive)' : d.mean_ic < 0 ? '(negative)' : '(zero)');
-    const tTxt = d.ic_t == null ? '' : ' · t ' + num(d.ic_t, 2);
-    const hitTxt = d.hit_rate_pct == null ? '—' : num(d.hit_rate_pct, 1) + '%';
-    if (!d.has_data) return { html: html`<div class="pending">No scored days yet</div><div class="sub dim" style="margin-top:6px">${d.message || ''}</div>${notes(d.warnings)}`, src: srcLine(env) };
-    return { html: html`<div><span class="tag warn">${tag}</span></div>
-      <div class="kv" style="margin-top:8px"><div class="lbl">Live hit rate</div><div class="v">${hitTxt} <span class="dim">top quintile beat median, ${d.hit_n || 0} name-days (50% = no skill)</span></div>
-        <div class="lbl">Rank IC</div><div class="v">${icTxt}${tTxt}</div>
-        <div class="lbl">Days scored</div><div class="v">${n} of ${tgt} <span class="dim">· ${d.days_to_go} to go</span></div></div>
-      <div class="cov" style="margin-top:6px" role="img" aria-label="${n} of ${tgt} days scored"><div class="t"></div><div class="ok" style="left:0;width:${pctDone}%"></div></div>
-      <div class="sub" style="margin-top:8px">${d.verdict ? html`<b>${d.verdict}</b>` : html`Verdict withheld until ${tgt} scored days. Direction: no skill (base rate). Not tradeable after costs and tax.`}</div>
-      <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
-  });
+  mount('p-cal', (a) => (a || api)('/api/next'), calibrationView);
   mount('p-rec', load, (env) => {
     const d = env.data, r = d.record, tr = d.track_record;
     const rec = r || (tr ? { cov90: tr.coverage_90_pct, cov50: tr.coverage_50_pct, n: tr.n, label: d.useful?.tails?.calibrated === false ? 'miscalibrated' : 'calibrated', as_of: tr.last_origin, fallback: true } : null);

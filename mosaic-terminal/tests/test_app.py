@@ -546,3 +546,18 @@ def test_next_endpoint_reads_track_file(srv):
     st, j = jget(srv, "/api/next")
     d = j["data"]
     assert st == 200 and d["n_scored_days"] == 12 and d["days_to_go"] == 48 and d["tag"].startswith("UNPROVEN")
+
+
+def test_next_endpoint_error_is_not_cached(monkeypatch):
+    """An unreadable ledger raises (the panel shows the error with Retry) and is not cached as 'no data' for 30 minutes."""
+    from mt import next as NX
+    real = NX.status
+
+    def locked():
+        raise OSError("ledger locked")
+    monkeypatch.setattr(NX, "status", locked)
+    with pytest.raises(OSError):
+        server.ep_next({})
+    assert not any(k[0] == "next" for k in server._cache)
+    monkeypatch.setattr(NX, "status", real)
+    assert server.ep_next({})["has_data"] is False        # the retry reads the (empty) isolated ledger

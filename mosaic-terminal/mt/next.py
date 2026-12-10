@@ -9,7 +9,8 @@ here is the ~119 large caps of `mt drops`/`mt screen`, so peers are fewer than i
 
   mt next [--json]            today's scores, quintiles, expected side of the universe median
   mt next log                 append today's scores to $MT_DATA/next_ledger.jsonl (idempotent per as_of)
-  mt next score               score matured entries against the next close (rank IC, top-quintile beats median); writes next_track.json
+  mt next score               score matured entries against the next close (rank IC, top-quintile beats median); writes next_track.json.
+                              Entries logged at or after the target session opened (09:30 New York) are excluded as late.
   mt next status [--json]     the track record so far (what the app shows)
 
 `--json` keys (stable): asof, source, universe, universe_n, universe_total, rule, evidence, market_direction, tradeable, validation,
@@ -27,6 +28,7 @@ from . import predict as P
 from .core import MTError, PURPLE, color, emit, table
 from .drops import load_closes
 from .screen import resolve_universe
+from .tz import eastern
 
 EVIDENCE = "UNPROVEN forward until 60 scored days"
 MARKET_LINE = "no skill (base rate)"
@@ -142,6 +144,8 @@ def compute(universe="all", symbols=None, loader=None):
                 errs[s] = e
             else:
                 series[s] = v
+    if not series and errs:       # nothing loaded: name the cause (a network message lets the daily job retry)
+        raise MTError(f"no price data ({next(iter(errs.values()))})")
     out = analyze(series, label, len(syms))
     if errs:
         out["warnings"].append(f"{len(errs)} symbol(s) failed to load: {' '.join(list(errs)[:10])}")
@@ -154,6 +158,12 @@ def _now():
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def load_closes_live(sym):
+    """Prices for the forward ledger (log and score): a live fetch, never a saved copy. A cached copy can hold today's bar
+    from before the close, and a saved copy from days ago would log a prediction after its target session had closed."""
+    return load_closes(sym, ttl=0)
+
+
 # ------------------------------------------------------------------ forward ledger
 def ledger_path():
     paths.ensure_data_dir()
@@ -162,6 +172,17 @@ def ledger_path():
 
 def track_path():
     return paths.data_dir() / "next_track.json"
+
+
+def _read_track():
+    """The last `mt next score` record, or {} when it is missing, unreadable or not a JSON object."""
+    if not track_path().exists():
+        return {}
+    try:
+        tr = json.loads(paths.read_text(track_path()))
+    except (OSError, ValueError):
+        return {}
+    return tr if isinstance(tr, dict) else {}
 
 
 def read_ledger():
@@ -188,6 +209,22 @@ def log_entry(o):
     return entry, True
 
 
+def _opens_utc(day):
+    """09:30 New York time on the session date `day` (YYYY-MM-DD), as an aware UTC datetime: when that session opens."""
+    y, m, d = (int(x) for x in str(day).split("-"))
+    return dt.datetime(y, m, d, 9, 30, tzinfo=eastern()).astimezone(dt.timezone.utc)
+
+
+def _logged_before(logged_utc, target):
+    """True only for a logged_utc stamp strictly before the target session opened. A missing or unreadable stamp is not
+    provably before it, so that entry cannot count as a forward prediction."""
+    try:
+        t = dt.datetime.strptime(str(logged_utc), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return False
+    return t < _opens_utc(target)
+
+
 def _ranks(x):
     x = np.asarray(x, float)
     o = np.argsort(x, kind="stable")
@@ -208,7 +245,8 @@ def rank_ic(a, b):
 
 
 def score_entry(e, series):
-    """Score one ledger entry against the first session AFTER its as_of. series: {sym: (dates, close)}. -> dict | None (not matured).
+    """Score one ledger entry against the first session AFTER its as_of. series: {sym: (dates, close)}.
+    -> dict; {"late": True, ...} when it was logged at or after that session opened (not a forward prediction); None (not matured).
     The ledger's stored scores are used as logged; prices are read only at as_of and at the next close."""
     a = np.datetime64(e["as_of"])
     nxt = Counter()
@@ -221,6 +259,8 @@ def score_entry(e, series):
     if not nxt:
         return None
     nd = nxt.most_common(1)[0][0]
+    if not _logged_before(e.get("logged_utc"), nd):          # forward-test rule: logged before the target session opened
+        return {"as_of": e["as_of"], "scored_on": nd, "late": True}
     sy, sc, rt = [], [], []
     for s, v in e["scores"].items():
         if s not in series:
@@ -243,7 +283,7 @@ def score_entry(e, series):
 
 
 def cumulative(days):
-    ics = np.array([d["ic"] for d in days if np.isfinite(d["ic"])], float)
+    ics = np.array([d["ic"] for d in days if d.get("ic") is not None and np.isfinite(d["ic"])], float)
     hits, tot = sum(d["top_beat_median"] for d in days), sum(d["top_n"] for d in days)
     n = len(days)
     t = float(ics.mean() / (ics.std(ddof=1) / np.sqrt(len(ics)))) if len(ics) >= 3 and ics.std(ddof=1) > 0 else None
@@ -253,29 +293,41 @@ def cumulative(days):
 
 
 def score_all(entries=None, loader=None):
-    """Score every matured entry. -> dict (also the content of next_track.json)."""
+    """Score every matured entry. -> dict (also the content of next_track.json). Raises when no price loads at all, so an
+    outage can never turn into an empty record."""
     entries = read_ledger() if entries is None else entries
     if not entries:
         raise MTError(f"empty ledger {ledger_path()}: run `mt next log` first")
     loader = loader or load_closes
     syms = sorted({s for e in entries for s in e["scores"]})
-    series = {}
+    series, errs = {}, {}
 
     def one(s):
         try:
-            return s, loader(s)
-        except (MTError, KeyError, ValueError, IndexError):
-            return s, None
+            return s, loader(s), None
+        except (MTError, KeyError, ValueError, IndexError) as e:
+            return s, None, str(e)
     with ThreadPoolExecutor(8) as ex:
-        for s, v in ex.map(one, syms):
-            if v is not None:
+        for s, v, e in ex.map(one, syms):
+            if v is None:
+                errs[s] = e
+            else:
                 series[s] = v
-    days, pending = [], []
+    why = next(iter(errs.values()), None)
+    if not series:
+        raise MTError(f"no prices could be loaded for the ledger's names ({why or 'no data'}): the track record was not changed")
+    days, pending, late = [], [], []
     for e in sorted(entries, key=lambda x: x["as_of"]):
         r = score_entry(e, series)
-        (days.append(r) if r else pending.append(e["as_of"]))
+        if r is None:
+            pending.append(e["as_of"])
+        elif r.get("late"):
+            late.append(e["as_of"])
+        else:
+            days.append(r)
     last = max((str(v[0][-1]) for v in series.values() if len(v[0])), default=None)
-    return P._py({"n_logged": len(entries), "n_matured": len(days), "n_pending": len(pending), "pending": pending, "days": days,
+    return P._py({"n_logged": len(entries), "n_matured": len(days), "n_pending": len(pending), "n_late": len(late),
+                  "pending": pending, "late": late, "days": days, "load_errors": len(errs), "load_error": why,
                   "cumulative": cumulative(days), "evidence": EVIDENCE, "market_direction": MARKET_LINE, "tradeable": False,
                   "validation": VALIDATION, "as_of": last, "source": "next ledger + " + SOURCE, "retrieved_utc": _now()})
 
@@ -283,17 +335,17 @@ def score_all(entries=None, loader=None):
 def status():
     """Track record for the app: ledger counts + the last `mt next score` result (no network)."""
     led = read_ledger()
-    tr = {}
-    if track_path().exists():
-        try:
-            tr = json.loads(paths.read_text(track_path()))
-        except ValueError:
-            tr = {}
+    tr = _read_track()
     days = tr.get("days", [])
     cum = tr.get("cumulative") or cumulative(days)
+    late = [str(x) for x in (tr.get("late") or [])]
     warns = [] if tr else ["no scored days yet: run `mt next score` after at least one logged day has a later close"]
+    if late:
+        warns.append(f"{len(late)} entr{'y' if len(late) == 1 else 'ies'} logged on or after the target session opened, excluded "
+                     f"from the record (not a forward test): {' '.join(late[:10])}")
     return {"ledger": str(ledger_path()), "n_logged": len(led), "last_logged": max((e["as_of"] for e in led), default=None),
-            "n_scored_days": cum["n_days"], "n_pending": max(0, len(led) - cum["n_days"]), "cumulative": cum, "days": days[-30:],
+            "n_scored_days": cum["n_days"], "n_pending": max(0, len(led) - cum["n_days"] - len(late)), "n_late": len(late),
+            "cumulative": cum, "days": days[-30:],
             "scored_at": tr.get("retrieved_utc"), "evidence": EVIDENCE, "market_direction": MARKET_LINE, "tradeable": False,
             "validation": VALIDATION, "source": "next ledger + " + SOURCE, "as_of": tr.get("as_of"), "warnings": warns}
 
@@ -340,7 +392,7 @@ def render_track(o):
 def cmd_next(a):
     act = getattr(a, "action", None)
     if act == "log":
-        o = compute(a.universe, a.symbols)
+        o = compute(a.universe, a.symbols, loader=load_closes_live)
         entry, new = log_entry(o)
         o["ledger"] = {"path": str(ledger_path()), "logged": new, "as_of": entry["as_of"], "n": entry["n"]}
 
@@ -349,7 +401,13 @@ def cmd_next(a):
                   "Score later with `mt next score`.")
         emit(a, {k: v for k, v in o.items() if k != "rows"} | {"n_rows": len(o["rows"])}, r)
     elif act == "score":
-        out = score_all()
+        out = score_all(loader=load_closes_live)
+        prev = _read_track().get("cumulative")
+        prev = int(prev.get("n_days") or 0) if isinstance(prev, dict) else 0
+        if out["n_matured"] < prev:          # partial outage: fewer days than the last record. Keep the complete one.
+            cause = f": {out['load_error']}" if out.get("load_error") else ""
+            raise MTError(f"only {out['n_matured']} of the {prev} matured days could be scored (prices incomplete{cause}): "
+                          "kept the last record, try again when Yahoo is reachable")
         paths.atomic_write_text(track_path(), json.dumps(out, indent=1))
 
         def r(x):

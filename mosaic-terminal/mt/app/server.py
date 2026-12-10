@@ -260,14 +260,12 @@ def next_calibration(st, msg=None):
 
 
 def ep_next(q):
-    """Calibration panel: live hit rate and IC from mt.next's forward ledger (no network). Cached 30 min; graceful when no data yet."""
+    """Calibration panel: live hit rate and IC from mt.next's forward ledger (no network). Cached 30 min. An empty ledger is the
+    graceful 'no data yet' state; a ledger that cannot be read raises, so the panel shows the error with Retry and nothing is cached."""
     from mt import next as NX
 
     def go():
-        try:
-            st = NX.status()
-        except (MTError, OSError, ValueError) as e:
-            return next_calibration(None, f"mt next could not read its ledger: {e}")
+        st = NX.status()
         if not st["n_logged"] and not st["n_scored_days"]:
             return next_calibration(None, "no data yet: the daily job (`mosaic schedule on`) logs the scores; they are scored after the next close")
         return next_calibration(st)
