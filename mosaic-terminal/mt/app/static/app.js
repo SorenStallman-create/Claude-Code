@@ -775,7 +775,8 @@ function journalView() {
 function globeView() {
   setHead('Globe');
   newView(html`<div id="gl-root" class="gl-wrap"></div>`);
-  const initial = decodeURIComponent(location.hash.slice(1)).split('/')[1];
+  const initial = S.pendingSpawn ? { spawn: S.pendingSpawn } : decodeURIComponent(location.hash.slice(1)).split('/')[1];
+  S.pendingSpawn = null;
   const off = mountGlobe($('#gl-root'), {
     initial,
     onChart: (sym, v) => go(v, sym),
@@ -979,7 +980,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const rows = [['1 – 9', 'Switch view (7 Scorecard, 8 Journal, 9 Globe)'], ['G then O C F L R A S J', 'Go to Overview, Chart, Forecast, Lab, Risk, About, Scorecard, Journal, Globe (G G)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
-      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Globe: I / H', 'Add by industry / by place'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
+      [MOD + ' ↵', 'Lab: run test'], ['N', 'Lab: new model'], ['B', 'Lab: run robustness'], ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Search: bank, australia', 'Search an industry or place to add its companies to the Globe'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
   document.addEventListener('keydown', (e) => {
@@ -1014,26 +1015,37 @@ const SH = (() => {
 /* ---------------- global company search (every view): name or ticker ---------------- */
 (function gsearch() {
   const inp = $('#gsearch'), ul = $('#gres'); if (!inp) return;
-  let rows = [], sel = -1, seq = 0, t = 0;
+  let rows = [], sel = -1, seq = 0, t = 0, idx = null;
+  const loadIdx = () => (idx ||= api('/api/globe/groups').then((r) => r.data).catch(() => ({ industries: [], hubs: [] })));
+  inp.addEventListener('focus', loadIdx, { once: true });
   const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); sel = -1; };
   const paint = () => {
-    ul.innerHTML = rows.length ? rows.map((r, i) => `<li role="option" id="gr${i}" aria-selected="${i === sel}" data-i="${i}"><b>${esc(r.sym)}</b><span class="n">${esc(r.name)}</span><span class="t">${esc(r.tag)}</span></li>`).join('') + '<li class="hint" aria-hidden="true"><kbd>↵</kbd> chart (globe when on Globe) <kbd>⇧↵</kbd> show on globe <kbd>Esc</kbd> close</li>' : '<li class="hint">No match</li>';
+    ul.innerHTML = rows.length ? rows.map((r, i) => `<li role="option" id="gr${i}" aria-selected="${i === sel}" data-i="${i}"><b class="${r.kind ? 'k' : ''}">${esc(r.kind ? (r.kind === 'ind' ? 'Industry' : 'Place') : r.sym)}</b><span class="n">${esc(r.name)}</span><span class="t">${esc(r.tag)}</span></li>`).join('') + '<li class="hint" aria-hidden="true"><kbd>↵</kbd> open (industries and places add to the globe) <kbd>⇧↵</kbd> show on globe <kbd>Esc</kbd> close</li>' : '<li class="hint">No match</li>';
     ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
   };
+  let gdata = { industries: [], hubs: [] };
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const groups = (q) => { const k = norm(q); if (k.length < 3) return []; const kk = q.toLowerCase().trim();
+    const inds = gdata.industries.filter((x) => norm(x.name).includes(k)).slice(0, 3).map((x) => ({ kind: 'ind', key: x.name, name: x.name, tag: x.n + ' companies', sym: '' }));
+    const hubs = gdata.hubs.filter((x) => x.q.includes(kk)).slice(0, 3).map((x) => ({ kind: 'hub', key: x.id, name: x.name, tag: x.n + ' companies', sym: '' }));
+    return [...hubs, ...inds]; };
   const local = (q) => { const k = q.toLowerCase(); return SEED.filter((c) => c.sym.toLowerCase().startsWith(k) || c.name.toLowerCase().includes(k)).sort((a, b) => (b.sym.toLowerCase() === k) - (a.sym.toLowerCase() === k) || b.cap - a.cap).slice(0, 6).map((c) => ({ sym: c.sym, name: c.name, tag: 'seed' })); };
   const run = async () => {
     const q = inp.value.trim(); if (!q) { close(); return; }
-    rows = local(q); sel = rows.length ? 0 : -1; paint();
+    loadIdx().then((d) => { gdata = d; });
+    rows = [...groups(q), ...local(q)]; sel = rows.length ? 0 : -1; paint();
     const my = ++seq;
     try {
       const r = await api('/api/search?' + qs({ q })); if (my !== seq) return;
       const have = new Set(rows.map((x) => x.sym));
+      gdata = await loadIdx(); const gr = groups(q); if (gr.length && !rows.some((x) => x.kind)) { rows = [...gr, ...rows]; sel = 0; }
       rows = rows.concat((r.data.results || []).filter((x) => !have.has(x.sym)).map((x) => ({ sym: x.sym, name: x.name, tag: x.exch || x.type || '' })));
       if (sel < 0 && rows.length) sel = 0; paint();
     } catch (e) { /* offline: seed matches only */ }
   };
   const open = (r, globe) => {
     if (!r) return; close(); inp.value = ''; inp.blur();
+    if (r.kind) { const d = { kind: r.kind === 'ind' ? 'industry' : 'hub', key: r.key, label: r.name }; if (S.view === 'globe') window.dispatchEvent(new CustomEvent('mosaic:spawn', { detail: d })); else { S.pendingSpawn = d; go('globe'); } return; }
     if (S.view === 'globe' || globe) { if (S.view === 'globe') window.dispatchEvent(new CustomEvent('mosaic:globe', { detail: { sym: r.sym } })); else go('globe', r.sym); }
     else go('chart', r.sym);
   };

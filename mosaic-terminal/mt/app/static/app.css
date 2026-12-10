@@ -811,3 +811,5 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .gs-res li[aria-selected="true"] { background: var(--text); color: var(--bg); } .gs-res li[aria-selected="true"] .n, .gs-res li[aria-selected="true"] .t { color: inherit; }
 .gs-res li.hint { display: block; cursor: default; color: var(--dim); font-size: 11px; border-top: 1px solid var(--hair); margin-top: 4px; }
 @media (max-width: 900px) { .gs { width: 160px; } }
+
+.gs-res li b.k { font: 600 10px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--model); } .gs-res li[aria-selected="true"] b.k { color: inherit; }
