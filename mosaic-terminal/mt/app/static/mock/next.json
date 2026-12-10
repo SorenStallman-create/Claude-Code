@@ -1,0 +1,20 @@
+{
+  "has_data": true,
+  "n_scored_days": 18,
+  "n_logged": 19,
+  "target_days": 60,
+  "days_to_go": 42,
+  "hit_rate_pct": 52.8,
+  "hit_n": 171,
+  "mean_ic": 0.011,
+  "ic_t": 0.6,
+  "tag": "UNPROVEN until 60 scored days",
+  "proven": false,
+  "verdict": null,
+  "message": null,
+  "market_direction": "no skill (base rate)",
+  "tradeable": false,
+  "as_of": "2026-12-09",
+  "source": "next ledger (mock data)",
+  "warnings": ["mock data"]
+}

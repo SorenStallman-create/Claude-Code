@@ -23,6 +23,7 @@ async function mockApi(path, method, body) {
   if (p === '/api/health') return ok(await mj('health'));
   if (p === '/api/s1') return ok(await mj('s1'));
   if (p === '/api/forward') return ok(await mj('forward'));
+  if (p === '/api/next') return ok(await mj('next'));
   if (p === '/api/positions') return ok(await mj('positions'));
   if (p === '/api/quote') {
     const rows = await mj('quote'), want = (q.get('syms') || '').split(',').filter(Boolean), base = rows[0];

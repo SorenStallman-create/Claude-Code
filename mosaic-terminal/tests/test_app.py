@@ -507,3 +507,42 @@ def test_autolog_fills_ledger_and_survives_bad_symbol(tmp_path, monkeypatch):
     assert st["new"] == 2 and len(st["errors"]) == 1 and "BAD" in st["errors"][0]
     assert {e["symbol"] for e in P.read_ledger()} == {"QQQ", "SPY"}
     assert S.autolog_once(["QQQ", "SPY"])["new"] == 0   # idempotent per symbol/as_of/h
+
+
+# ---------------------------------------------------------------- mt next calibration panel (/api/next)
+def _next_status(n, ic=0.02, t=2.5, hr=0.55):
+    return {"n_logged": n + 1, "n_scored_days": n, "market_direction": "no skill (base rate)", "as_of": "2026-12-09", "source": "x", "warnings": [],
+            "cumulative": {"n_days": n, "mean_ic": ic, "ic_t": t, "hit_rate": hr, "hit_n": 10 * n, "days_to_60": max(0, 60 - n)}}
+
+
+def test_next_calibration_unproven_below_60_days():
+    d = server.next_calibration(_next_status(18))
+    assert d["tag"] == "UNPROVEN until 60 scored days" and d["proven"] is False and d["verdict"] is None
+    assert d["days_to_go"] == 42 and d["hit_rate_pct"] == 55.0 and d["tradeable"] is False
+
+
+def test_next_calibration_measured_only_at_60_days():
+    assert server.next_calibration(_next_status(59))["tag"].startswith("UNPROVEN")
+    d = server.next_calibration(_next_status(60, ic=0.02, t=2.5))
+    assert d["tag"] == "MEASURED" and d["proven"] and "positive rank IC" in d["verdict"] and "NOT tradeable" in d["verdict"]
+    assert "no edge" in server.next_calibration(_next_status(60, ic=-0.01, t=-0.4))["verdict"]
+    assert "below 2" in server.next_calibration(_next_status(61, ic=0.01, t=1.1))["verdict"]
+
+
+def test_next_endpoint_graceful_without_data(srv):
+    st, j = jget(srv, "/api/next")
+    d = j["data"]
+    assert st == 200 and j["ok"] and d["has_data"] is False and d["n_scored_days"] == 0 and d["tag"].startswith("UNPROVEN")
+
+
+def test_next_endpoint_reads_track_file(srv):
+    P.ledger_path()                      # creates the data dir
+    from mt import next as NX
+    NX.track_path().write_text(json.dumps({"retrieved_utc": "t", "as_of": "2026-12-09", "days": [],
+                                           "cumulative": {"n_days": 12, "mean_ic": 0.01, "ic_t": 0.9, "hit_rate": 0.5, "hit_n": 60,
+                                                          "days_to_60": 48, "verdict": "x"}}))
+    NX.ledger_path().write_text(json.dumps({"as_of": "2026-12-08", "scores": {"AAA": 0.1}}) + "\n")
+    server._cache.clear()
+    st, j = jget(srv, "/api/next")
+    d = j["data"]
+    assert st == 200 and d["n_scored_days"] == 12 and d["days_to_go"] == 48 and d["tag"].startswith("UNPROVEN")

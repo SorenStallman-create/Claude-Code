@@ -224,6 +224,56 @@ def ep_forward(q):
     return cached(("fwd",), go, 300)
 
 
+NEXT_TARGET = 60          # scored days before the measured verdict replaces the UNPROVEN tag
+NEXT_TAG = f"UNPROVEN until {NEXT_TARGET} scored days"
+
+
+def next_calibration(st, msg=None):
+    """Forecast view's Calibration panel from mt.next.status() (pure). The tag stays UNPROVEN until n >= 60 scored days; only then
+    does a measured verdict replace it. Words and signs carry the meaning, never colour alone."""
+    if st is None:
+        return {"has_data": False, "n_scored_days": 0, "n_logged": 0, "target_days": NEXT_TARGET, "days_to_go": NEXT_TARGET,
+                "hit_rate_pct": None, "hit_n": 0, "mean_ic": None, "ic_t": None, "tag": NEXT_TAG, "proven": False, "verdict": None,
+                "message": msg, "market_direction": "no skill (base rate)", "tradeable": False, "as_of": None,
+                "source": "mt next ledger", "warnings": [msg] if msg else []}
+    c = st.get("cumulative") or {}
+    n = int(st.get("n_scored_days") or 0)
+    ic, t = c.get("mean_ic"), c.get("ic_t")
+    hr = c.get("hit_rate")
+    proven = n >= NEXT_TARGET
+    verdict = None
+    if proven:
+        if ic is None or t is None:
+            verdict = "measured: too few scored days to read the IC t-stat"
+        elif ic > 0 and t >= 2:
+            verdict = f"measured: positive rank IC, t {t:.2f} (weak; NOT tradeable after costs and tax)"
+        elif ic > 0:
+            verdict = f"measured: rank IC positive but t {t:.2f} is below 2: no proven edge"
+        else:
+            verdict = f"measured: rank IC is not positive ({ic:+.3f}): no edge"
+    return {"has_data": n > 0 or int(st.get("n_logged") or 0) > 0, "n_scored_days": n, "n_logged": int(st.get("n_logged") or 0),
+            "target_days": NEXT_TARGET, "days_to_go": max(0, NEXT_TARGET - n), "hit_rate_pct": None if hr is None else round(hr * 100, 1),
+            "hit_n": int(c.get("hit_n") or 0), "mean_ic": ic, "ic_t": t, "tag": "MEASURED" if proven else NEXT_TAG, "proven": proven,
+            "verdict": verdict, "message": None if n else "no scored days yet: the daily job logs scores, then `mt next score` scores them after the next close",
+            "market_direction": st.get("market_direction"), "tradeable": False, "as_of": st.get("as_of"),
+            "source": st.get("source"), "warnings": list(st.get("warnings") or [])}
+
+
+def ep_next(q):
+    """Calibration panel: live hit rate and IC from mt.next's forward ledger (no network). Cached 30 min; graceful when no data yet."""
+    from mt import next as NX
+
+    def go():
+        try:
+            st = NX.status()
+        except (MTError, OSError, ValueError) as e:
+            return next_calibration(None, f"mt next could not read its ledger: {e}")
+        if not st["n_logged"] and not st["n_scored_days"]:
+            return next_calibration(None, "no data yet: the daily job (`mosaic schedule on`) logs the scores; they are scored after the next close")
+        return next_calibration(st)
+    return cached(("next",), go, 1800)
+
+
 def ep_calendar(q):
     import datetime as dt
     from mt import macro
@@ -467,7 +517,7 @@ def post_update(body):
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
-              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
+              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,
               "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
 
 

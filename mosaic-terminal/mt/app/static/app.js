@@ -347,7 +347,7 @@ function forecastView() {
   $('#hz').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.hz = +b.dataset.v; forecastView(); } };
   newView(html`<div class="grid">
     <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record (live, leak-proof)')}</div>
-    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}</div></div>`);
+    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}${panel('p-cal', 'Calibration · next-day scores')}</div></div>`);
   let env0;
   const fpath = '/api/forecast?' + qs({ sym: S.sym, h: S.hz });
   // a = cache-only api during the instant-paint peek; never memoise that promise
@@ -429,6 +429,21 @@ function forecastView() {
       <div class="cell"><div class="row"><span class="lbl">90% band hit-rate</span><span class="val ${d.too_early ? 'dim' : ''}">${pct(h9.pct, 0)}</span></div>${g(90, 87, 93, h9.pct)}<div class="sub dim">${h9.k} of ${h9.n} · nominal 90 · 95% range ${num(h9.ci95[0], 0)}–${num(h9.ci95[1], 0)}</div></div>
       <div class="cell"><div class="row"><span class="lbl">50% band hit-rate</span><span class="val ${d.too_early ? 'dim' : ''}">${pct(h5.pct, 0)}</span></div>${g(50, 45, 55, h5.pct)}<div class="sub dim">${h5.k} of ${h5.n} · nominal 50 · 95% range ${num(h5.ci95[0], 0)}–${num(h5.ci95[1], 0)}</div></div></div>
       <div class="sub" style="margin-top:10px">P(up) Brier ${num(b.model, 3)} vs 0.5 baseline ${num(b.coin, 3)} (lower is better) · skill ${signed(b.skill_vs_coin_pct, 1, { suffix: '%' })} · ${d.too_early ? 'not meaningful yet' : 'read with the overlap caveat'}</div>
+      <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
+  });
+  mount('p-cal', (a) => (a || api)('/api/next'), (env) => {
+    const d = env.data || {}, tag = d.proven ? 'MEASURED' : 'UNPROVEN until ' + (d.target_days || 60) + ' scored days';
+    const n = d.n_scored_days || 0, tgt = d.target_days || 60, pctDone = clamp((n / tgt) * 100, 0, 100);
+    const icTxt = d.mean_ic == null ? '—' : signed(d.mean_ic, 3) + ' ' + (d.mean_ic > 0 ? '(positive)' : d.mean_ic < 0 ? '(negative)' : '(zero)');
+    const tTxt = d.ic_t == null ? '' : ' · t ' + num(d.ic_t, 2);
+    const hitTxt = d.hit_rate_pct == null ? '—' : num(d.hit_rate_pct, 1) + '%';
+    if (!d.has_data) return { html: html`<div class="pending">No scored days yet</div><div class="sub dim" style="margin-top:6px">${d.message || ''}</div>${notes(d.warnings)}`, src: srcLine(env) };
+    return { html: html`<div><span class="tag warn">${tag}</span></div>
+      <div class="kv" style="margin-top:8px"><div class="lbl">Live hit rate</div><div class="v">${hitTxt} <span class="dim">top quintile beat median, ${d.hit_n || 0} name-days (50% = no skill)</span></div>
+        <div class="lbl">Rank IC</div><div class="v">${icTxt}${tTxt}</div>
+        <div class="lbl">Days scored</div><div class="v">${n} of ${tgt} <span class="dim">· ${d.days_to_go} to go</span></div></div>
+      <div class="cov" style="margin-top:6px" role="img" aria-label="${n} of ${tgt} days scored"><div class="t"></div><div class="ok" style="left:0;width:${pctDone}%"></div></div>
+      <div class="sub" style="margin-top:8px">${d.verdict ? html`<b>${d.verdict}</b>` : html`Verdict withheld until ${tgt} scored days. Direction: no skill (base rate). Not tradeable after costs and tax.`}</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
   mount('p-rec', load, (env) => {
