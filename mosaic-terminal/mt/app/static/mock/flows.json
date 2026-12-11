@@ -1,0 +1,55 @@
+{
+ "cftc": [
+  {
+   "market": "S&P 500 E-mini",
+   "net": -228878,
+   "net_pct_oi": -10.6,
+   "pctile": 95.5
+  },
+  {
+   "market": "Nasdaq-100 E-mini",
+   "net": -830,
+   "net_pct_oi": -0.3,
+   "pctile": 91.0
+  },
+  {
+   "market": "UST 10Y",
+   "net": -2617385,
+   "net_pct_oi": -41.5,
+   "pctile": 0.6
+  },
+  {
+   "market": "UST 2Y",
+   "net": -1123673,
+   "net_pct_oi": -28.3,
+   "pctile": 100.0
+  },
+  {
+   "market": "USD Index",
+   "net": -3780,
+   "net_pct_oi": -7.1,
+   "pctile": 45.5
+  },
+  {
+   "market": "Gold",
+   "net": 155230,
+   "net_pct_oi": 31.2,
+   "pctile": 68.0
+  },
+  {
+   "market": "WTI crude",
+   "net": 181400,
+   "net_pct_oi": 11.9,
+   "pctile": 34.5
+  },
+  {
+   "market": "Copper",
+   "net": 44120,
+   "net_pct_oi": 15.3,
+   "pctile": 77.2
+  }
+ ],
+ "warnings": [],
+ "source": "mock (CFTC COT)",
+ "as_of": "2026-12-08"
+}

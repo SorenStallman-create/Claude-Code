@@ -28,7 +28,8 @@ _cache = {}
 _lock = threading.Lock()
 
 
-_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "picks", "cal", "fc", "risk", "score"}
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "picks", "cal", "fc", "risk", "score",
+            "macro", "sectors", "news", "flows", "movers"}
 _tl = threading.local()
 
 
@@ -268,6 +269,34 @@ def ep_calendar(q):
     return cached(("cal", frm, to, imp, sym), go, 1800)
 
 
+def ep_macro(q):
+    from . import panels
+    return cached(("macro",), panels.fetch_macro, 300)
+
+
+def ep_sectors(q):
+    from . import panels
+    w = q.get("w", "1d")
+    if w not in panels.WINDOWS:
+        raise MTError("w must be 1d, 5d or 1m")
+    return cached(("sectors", w), lambda: panels.fetch_sectors(w), 120)
+
+
+def ep_news(q):
+    from . import panels
+    return cached(("news",), panels.fetch_news, 240)
+
+
+def ep_flows(q):
+    from . import panels
+    return cached(("flows",), panels.fetch_flows, 300)
+
+
+def ep_movers(q):
+    from . import panels
+    return cached(("movers",), panels.fetch_movers, 120)
+
+
 def ep_forecast(q):
     from mt import track
     sym = (q.get("sym") or "QQQ").upper()
@@ -421,7 +450,8 @@ GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/gr
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
-              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
+              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees,
+              "/api/macro": ep_macro, "/api/sectors": ep_sectors, "/api/news": ep_news, "/api/flows": ep_flows, "/api/movers": ep_movers}
 
 
 def envelope(data):

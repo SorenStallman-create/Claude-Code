@@ -35,6 +35,8 @@ function makeSplit(rnd) {
 }
 const d = (p) => 'M' + p.map((a) => a[0].toFixed(1) + ',' + a[1].toFixed(1)).join('L') + 'Z';
 
+const add0 = (parent, tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+
 /** items: [{sym, w, c (day %), p (price), held, wt (weight %), lo52, hi52, name}] ; opts: {open(sym), spark(sym) -> Promise<number[]>} */
 export function renderTessera(host, items, opts = {}) {
   const W = Math.max(40, Math.round(host.clientWidth)), H = Math.max(40, Math.round(host.clientHeight));
@@ -45,7 +47,10 @@ export function renderTessera(host, items, opts = {}) {
   while (srt.length) { order.push(srt.shift()); if (srt.length) order.push(srt.pop()); }
   const tiles = order.length ? split([[0, 0], [W, 0], [W, H], [0, H]], order) : [];
   const ground = css('bg'), panel = css('panel'), NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight, watchlist tiles equal');
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  // loss tiles get a quiet diagonal hatch on top of the fill: direction is never colour alone
+  const defs = add0(svg, 'defs'), pat = add0(defs, 'pattern', { id: 'tess-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  add0(pat, 'rect', { width: 6, height: 6, fill: 'none' }); add0(pat, 'line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('bg'), 'stroke-width': 1.6, 'stroke-opacity': 0.28 }); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight, watchlist tiles equal');
   const add = (parent, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
   const bbox = new Map(), gs = new Map();
@@ -56,14 +61,15 @@ export function renderTessera(host, items, opts = {}) {
     const [lo, hi] = it.c == null ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
     const n = Math.max(3, Math.min(14, Math.round(area(poly) / 9000)));
     split(poly, Array.from({ length: n }, () => ({ w: 0.35 + rnd() * 1.3 }))).forEach(({ poly: p }) => {
-      const j = (rnd() - 0.5) * 0.34;
-      add(g, 'path', { d: d(p), fill: mix(lo, hi, Math.max(0, Math.min(1, 0.15 + 0.85 * t + j))), stroke: ground, 'stroke-width': 1.6, 'stroke-linejoin': 'miter' });
+      const j = (rnd() - 0.5) * 0.22;
+      add(g, 'path', { d: d(p), fill: mix(mix(lo, hi, Math.max(0, Math.min(1, 0.15 + 0.85 * t + j))), panel, 0.5), stroke: panel, 'stroke-width': 0.6, 'stroke-linejoin': 'miter' });
     });
-    add(g, 'path', { class: 'edge', d: d(poly), fill: 'none', stroke: ground, 'stroke-width': 5 });
+    if (it.c != null && it.c < 0) add(g, 'path', { class: 'hatch', d: d(poly), fill: 'url(#tess-hatch)', stroke: 'none', 'pointer-events': 'none' });
+    add(g, 'path', { class: 'edge', d: d(poly), fill: 'none', stroke: ground, 'stroke-width': 2 });
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
     const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-    const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.max(8, Math.min(big ? 24 : 14, (ew * 0.8) / (it.sym.length * 0.95), bh * 0.6));
-    if (ew > 18 && bh > 14) {
+    const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.max(9, Math.min(big ? 22 : 13, (ew * 0.8) / (it.sym.length * 0.95), bh * 0.6));
+    if (ew > 34 && bh > 22 && a > 1400) {
       const lines = [[it.sym, fs, 'tsym'], ...(bh > 44 && ew > 62 ? [[it.c == null ? '—' : (it.c >= 0 ? '▲ +' : '▼ −') + Math.abs(it.c).toFixed(2) + '%', big ? 13 : 11, '']] : []), ...(bh > 70 && big ? [[num(it.p, 2), 11, '']] : [])];
       const tot = lines.reduce((s, l) => s + l[1] * 1.25, 0); let y = cy - tot / 2;
       lines.forEach(([tx, size, c]) => { y += size * 1.1; add(g, 'text', { x: cx, y, 'text-anchor': 'middle', 'font-size': size, class: c, 'font-family': c ? '' : 'Geist Mono, monospace' }, tx); y += size * 0.15; });

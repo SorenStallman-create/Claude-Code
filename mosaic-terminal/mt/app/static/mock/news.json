@@ -1,0 +1,86 @@
+{
+ "items": [
+  {
+   "t": "2026-12-11T23:13:00Z",
+   "title": "Perimeter Group Set to Join S&P SmallCap 600",
+   "src": "finance.yahoo.com",
+   "url": "https://example.com/mock/0",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T22:50:02Z",
+   "title": "Broadcom Jumps on Better-Than-Expected Fiscal Q4 Results and Raised AI Guidance",
+   "src": "fool.com",
+   "url": "https://example.com/mock/1",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T21:40:00Z",
+   "title": "Treasury yields slip as traders weigh Fed path into year-end",
+   "src": "MarketWatch",
+   "url": "https://example.com/mock/2",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T20:15:00Z",
+   "title": "Nvidia (NVDA) shares fall as AI funding risks weigh on chip stocks",
+   "src": "Reuters",
+   "url": "https://example.com/mock/3",
+   "syms": [
+    "NVDA"
+   ]
+  },
+  {
+   "t": "2026-12-11T19:08:16Z",
+   "title": "Oil slides to two-month low on demand worries",
+   "src": "Bloomberg",
+   "url": "https://example.com/mock/4",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T18:30:00Z",
+   "title": "Apple (AAPL) and Microsoft (MSFT) lead mega-cap retreat",
+   "src": "CNBC",
+   "url": "https://example.com/mock/5",
+   "syms": [
+    "AAPL",
+    "MSFT"
+   ]
+  },
+  {
+   "t": "2026-12-11T17:02:00Z",
+   "title": "Micron stock jumps after record data-center demand",
+   "src": "fool.com",
+   "url": "https://example.com/mock/6",
+   "syms": [
+    "MU"
+   ]
+  },
+  {
+   "t": "2026-12-11T15:45:00Z",
+   "title": "Gold edges higher as dollar softens",
+   "src": "MarketWatch",
+   "url": "https://example.com/mock/7",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T14:20:00Z",
+   "title": "Bitcoin drops below key support as sentiment sinks to extreme fear",
+   "src": "CoinDesk",
+   "url": "https://example.com/mock/8",
+   "syms": []
+  },
+  {
+   "t": "2026-12-11T13:05:00Z",
+   "title": "Tesla (TSLA) recalls vehicles over software fault",
+   "src": "Reuters",
+   "url": "https://example.com/mock/9",
+   "syms": [
+    "TSLA"
+   ]
+  }
+ ],
+ "warnings": [],
+ "source": "mock (RSS headlines)",
+ "as_of": "2026-12-11T23:13:00Z"
+}
