@@ -99,8 +99,26 @@ def _build():
         return "unknown"
 
 
+_UNKNOWN_BUILDS = ("zip", "unknown", "", None)
+_STARTED_BUILD = None   # the build this process was started from (the code it has loaded)
+
+
+def started_build():
+    global _STARTED_BUILD
+    if _STARTED_BUILD is None:
+        _STARTED_BUILD = _build()
+    return _STARTED_BUILD
+
+
+def builds_differ(a, b):
+    """True only when both builds are known and different (a plain ZIP install reports 'zip': unknown)."""
+    return a not in _UNKNOWN_BUILDS and b not in _UNKNOWN_BUILDS and a != b
+
+
 def ep_health(q):
-    return {"version": __version__, "build": _build(), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
+    disk = _build()
+    return {"version": __version__, "build": started_build(), "build_on_disk": disk, "restart_required": builds_differ(started_build(), disk),
+            "static_dir": str(STATIC), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
 
 
 def ep_quote(q):
@@ -558,6 +576,10 @@ def _msg(e):
 
 def make_server(port=8765, host="127.0.0.1"):
     ThreadingHTTPServer.daemon_threads = True
+    if os.name == "nt":   # on Windows SO_REUSEADDR lets a second server share a live port, so an old Mosaic would keep answering
+        class _Srv(ThreadingHTTPServer):
+            allow_reuse_address = False
+        return _Srv((host, port), Handler)
     return ThreadingHTTPServer((host, port), Handler)
 
 
@@ -592,15 +614,21 @@ def launch_window(url):
     return webbrowser.open(url)
 
 
-def _already_running(port):
-    """True when a Mosaic app server already answers /api/health on this port."""
+def _running_health(port):
+    """The /api/health payload of a Mosaic app server already on this port, else None."""
     import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as r:
             d = json.loads(r.read().decode("utf-8", "replace"))
-        return isinstance(d, dict) and "version" in (d.get("data") if isinstance(d.get("data"), dict) else d)
+        d = d.get("data") if isinstance(d, dict) and isinstance(d.get("data"), dict) else d
+        return d if isinstance(d, dict) and "version" in d else None
     except Exception:  # noqa: BLE001
-        return False
+        return None
+
+
+def _already_running(port):
+    """True when a Mosaic app server already answers /api/health on this port."""
+    return _running_health(port) is not None
 
 
 AUTOLOG_EVERY = 6 * 3600
@@ -649,7 +677,13 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
     try:
         srv = make_server(port)
     except OSError as e:
-        if port and _already_running(port):
+        other = _running_health(port) if port else None
+        if other is not None and builds_differ(other.get("build"), started_build()):
+            print(f"An old Mosaic is still running on port {port} (build {other.get('build')}; this is build {started_build()}).\n"
+                  "Quit it (tray icon, or Task Manager / Activity Monitor: end the python/pythonw process) and start Mosaic again.",
+                  file=sys.stderr, flush=True)
+            raise SystemExit(3)
+        if other is not None:
             url = f"http://127.0.0.1:{port}/"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
             if open_window:

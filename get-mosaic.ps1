@@ -14,7 +14,7 @@ catch { throw 'Download failed. If the repository is private this link cannot wo
 Expand-Archive -Path "$Tmp\m.zip" -DestinationPath "$Tmp\x" -Force
 $src = (Get-ChildItem "$Tmp\x" -Directory | Select-Object -First 1).FullName
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-& robocopy $src $Dest /E /XD .venv .git node_modules data /XF holdings.json update-branch /NFL /NDL /NJH /NJS /NP | Out-Null
+& robocopy $src $Dest /E /XD .venv .git node_modules (Join-Path $src 'data') (Join-Path $Dest 'data') /XF holdings.json update-branch /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "copy failed ($LASTEXITCODE)" }
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest 'install.ps1') -Yes
 Write-Host "`n== mosaic doctor =="

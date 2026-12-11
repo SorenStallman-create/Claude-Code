@@ -32,6 +32,7 @@ def split_why(text):
 
 def parse(text):
     """CSV text -> [{pick_date, ticker, why, risk}] in file order; bad rows skipped."""
+    text = (text or "").lstrip("\ufeff")   # Excel / Notepad write a BOM
     out = []
     for r in csv.DictReader(io.StringIO(text)):
         d, s = (r.get("pick_date") or "").strip(), (r.get("ticker") or "").strip().upper()
@@ -58,7 +59,11 @@ def load():
             return parse(text), "mosaic-home", warns
     except OSError as e:
         warns.append(f"MOSAIC_HOME picks unreadable ({e}); using bundled copy")
-    return parse(BUNDLED.read_text(encoding="utf-8")), "bundled", warns
+    try:
+        return parse(BUNDLED.read_text(encoding="utf-8-sig")), "bundled", warns
+    except (OSError, UnicodeError) as e:   # a partial update can drop the bundled file: warn, do not crash the app
+        warns.append(f"bundled picks file missing or unreadable ({BUNDLED}): {e}")
+        return [], "none", warns
 
 
 def group(rows):
