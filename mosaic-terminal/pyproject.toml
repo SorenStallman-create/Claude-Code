@@ -31,4 +31,4 @@ build-backend = "setuptools.build_meta"
 packages = ["mt", "mt.app"]
 
 [tool.setuptools.package-data]
-mt = ["app/static/**/*"]
+mt = ["app/static/**/*", "app/data/*.csv"]
