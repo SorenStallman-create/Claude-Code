@@ -13,7 +13,7 @@ $Root = $PSScriptRoot
 $Branch = $env:MOSAIC_BRANCH
 if (-not $Branch -and (Test-Path (Join-Path $Root 'update-branch'))) { $Branch = (Get-Content (Join-Path $Root 'update-branch') -TotalCount 1).Trim() }
 if (-not $Branch) { $Branch = 'HEAD' }   # HEAD = the repository's main (default) branch
-if ($Branch -in @('claude/project-thread-fspb99','claude/project-thread-sxwm4v','claude/project-thread-64nxh0','claude/project-thread-6hooj0')) { $Branch = 'HEAD' }   # merged work branches -> main
+if ($Branch -like 'claude/project-thread-*' -and -not $env:MOSAIC_BRANCH) { $Branch = 'HEAD' }   # a leftover update-branch pointing at an old work branch -> the default branch (merged work lives there)
 $Ref = if ($Branch -eq 'HEAD') { 'HEAD' } else { "refs/heads/$Branch" }
 $Repo = if ($env:MOSAIC_REPO) { $env:MOSAIC_REPO } else { 'sorenstallman-create/claude-code' }
 $Url = if ($env:MOSAIC_ZIP_URL) { $env:MOSAIC_ZIP_URL } else { "https://github.com/$Repo/archive/$Ref.zip" }
