@@ -28,7 +28,7 @@ _cache = {}
 _lock = threading.Lock()
 
 
-_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "cal", "fc", "risk", "score"}
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "picks", "cal", "fc", "risk", "score"}
 _tl = threading.local()
 
 
@@ -422,6 +422,11 @@ def ep_tradecheck(q):
     return out
 
 
+def ep_picks(q):
+    from . import picks
+    return cached(("picks",), lambda: P._py(picks.build()), 1800)
+
+
 def ep_risk(q):
     from mt import risk
     sym = (q.get("sym") or "QQQ").upper()
@@ -513,7 +518,7 @@ def post_update(body):
 
 
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
-              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,
               "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}

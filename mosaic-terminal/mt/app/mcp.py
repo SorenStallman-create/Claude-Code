@@ -135,6 +135,10 @@ def t_trade_check(a):
     return _server().ep_tradecheck({k: a.get(k) for k in keys if a.get(k) is not None})
 
 
+def t_picks(a):
+    return _server().ep_picks({})
+
+
 def t_project_map(a):
     from . import project
     return project.project_map()
@@ -427,6 +431,9 @@ TOOLS = [
                                                                    "loss": {"type": "boolean"}}}}}, ["symbol", "shares"]), t_trade_check),
     ("mosaic_next", "Automated 1-day relative-move scores for the large-cap universe (tournament rule p11, peer-relative vol-normalised reversal): score, quintile and expected side of the universe median for the NEXT session. UNPROVEN forward until 60 scored days; weak (sealed-test rank IC 0.015), NOT tradeable after costs and tax; market direction: no skill (base rate). track=true returns the forward track record (rank IC, top-quintile beat-median rate, n days) instead. Read-only.",
      _s({"track": {"type": "boolean"}}), t_next),
+    ("mosaic_picks", "Weekly pick ledger (picker-2026-12-11): each batch's picks with why, risk, current price and return since entry vs QQQ, plus the per-batch scorecard at +5 and +10 trading days (entry = close of pick date, equal weight; PENDING with maturity date until matured), matured-batch count and mean excess vs QQQ with t. "
+     "Evidence is always UNPROVEN: paper only until >=12 weekly batches with mean excess vs QQQ > 0 and t > 2. A ledger, never a recommendation. Read-only.",
+     _s({}), t_picks),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}
