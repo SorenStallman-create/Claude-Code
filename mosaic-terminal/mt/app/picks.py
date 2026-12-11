@@ -152,7 +152,7 @@ def build(prices=None):
             ret = since_entry(prices.get(r["ticker"]), date, last.get(r["ticker"]))
             picks.append({**r, "price": None if last.get(r["ticker"]) is None else round(last[r["ticker"]], 2), "ret_pct": ret,
                           "vs_qqq_pts": None if ret is None or qq is None else round(ret - qq, 2),
-                          "status": "NO DATA" if ret is None else ("AHEAD" if ret > qq else "BEHIND") if qq is not None else "NO DATA"})
+                          "status": "NO DATA" if ret is None else ("AHEAD" if ret > qq else "BEHIND" if ret < qq else "LEVEL") if qq is not None else "NO DATA"})
         rets = [p["ret_pct"] for p in picks if p["ret_pct"] is not None]
         out_b.append({"pick_date": date, "latest": date == batches[0][0], "picks": picks, "qqq_pct": qq, "spy_pct": sp,
                       "avg_pct": round(st.mean(rets), 2) if rets else None,

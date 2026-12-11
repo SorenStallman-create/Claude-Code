@@ -482,7 +482,7 @@ function loadDrops() {
 
 /* ---------------- PICKS ---------------- */
 const PSIGN = (x, d = 2) => (x == null ? '\u2014' : pct(x, d, { sign: true }));
-const PWORD = { AHEAD: 'AHEAD \u25B2', BEHIND: 'BEHIND \u25BC', 'NO DATA': 'NO DATA' };
+const PWORD = { AHEAD: 'AHEAD \u25B2', BEHIND: 'BEHIND \u25BC', LEVEL: 'LEVEL =', 'NO DATA': 'NO DATA' };
 function picksScore(sc, h) {
   const r = (sc || {})[h];
   if (!r) return html`<span class="dim">\u2014</span>`;
