@@ -155,6 +155,30 @@ def test_example_plugin_runs():
 def test_health_and_envelope(srv):
     st, j = jget(srv, "/api/health")
     assert st == 200 and j["ok"] and "models_dir" in j["data"] and set(j) >= {"data", "warnings", "source", "as_of"}
+    assert {"build", "build_on_disk", "static_dir", "restart_required"} <= set(j["data"]) and j["data"]["static_dir"].endswith("static")
+
+
+def test_builds_differ_only_when_both_known():
+    assert server.builds_differ("abc1234", "def5678")
+    assert not server.builds_differ("abc1234", "abc1234")
+    assert not server.builds_differ("zip", "def5678") and not server.builds_differ("abc1234", "unknown")
+
+
+def test_old_server_on_port_is_refused(monkeypatch, capsys):
+    monkeypatch.setattr(server, "make_server", lambda port: (_ for _ in ()).throw(OSError("in use")))
+    monkeypatch.setattr(server, "_running_health", lambda port: {"version": "1", "build": "aaaaaaa"})
+    monkeypatch.setattr(server, "_STARTED_BUILD", "bbbbbbb")
+    with pytest.raises(SystemExit) as e:
+        server.serve(port=8765, open_window=False)
+    assert e.value.code == 3 and "old Mosaic is still running" in capsys.readouterr().err
+
+
+def test_updater_reports_restart_required(monkeypatch):
+    from mt.app import updater
+    monkeypatch.setitem(updater._state, "rc", 0)
+    assert updater.status()["restart_required"] is True
+    monkeypatch.setitem(updater._state, "rc", 1)
+    assert updater.status()["restart_required"] is False
 
 
 def test_backtest_endpoint(srv):

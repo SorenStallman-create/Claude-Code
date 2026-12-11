@@ -616,7 +616,7 @@ function aboutView() {
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
       <div class="lbl">T</div><div class="v">Cycle colour theme</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
-  const updPaint = (d) => { const st = $('#upd-st'), lg = $('#upd-log'), b = $('#upd-go'); if (!st) return; st.textContent = d.running ? 'running…' : d.rc == null ? '' : d.rc === 0 ? '✓ done, quit and reopen Mosaic' : '✗ failed (see log)'; lg.hidden = !(d.log || []).length; lg.textContent = (d.log || []).join('\n'); lg.scrollTop = lg.scrollHeight; b.disabled = !!d.running || d.available === false; };
+  const updPaint = (d) => { const st = $('#upd-st'), lg = $('#upd-log'), b = $('#upd-go'); if (!st) return; st.textContent = d.running ? 'running…' : d.rc == null ? '' : d.rc === 0 ? '✓ done, quit and reopen Mosaic' : '✗ failed (see log)'; restartBanner(d.rc === 0 || d.restart_required); lg.hidden = !(d.log || []).length; lg.textContent = (d.log || []).join('\n'); lg.scrollTop = lg.scrollHeight; b.disabled = !!d.running || d.available === false; };
   let updT = 0; const updPoll = async () => { try { const r = await api('/api/update'); updPaint(r.data); if (r.data.running) updT = setTimeout(updPoll, 1500); } catch (e) { const st = $('#upd-st'); if (st) st.textContent = e.message; } };
   disposers.push(() => clearTimeout(updT));
   $('#upd-go').onclick = async () => { try { await api('/api/update', { method: 'POST', body: {} }); } catch (e) { toast(e.message, 'err'); } updPoll(); };
@@ -829,5 +829,6 @@ window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.in
 renderStatus();
 initSliders();
 loadTape();
-api('/api/health').then((r) => { meta.health = r.data; renderStatus(); }).catch(() => {});
+function restartBanner(on) { const el = document.getElementById('restart'); if (el) el.hidden = !on; }
+api('/api/health').then((r) => { meta.health = r.data; renderStatus(); restartBanner(r.data.restart_required); }).catch(() => {});
 route();
