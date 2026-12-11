@@ -8,8 +8,8 @@ import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
 
-const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees'];
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'about', 'scorecard', 'globe', 'sees', 'picks'];
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees', picks: 'Picks' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -480,6 +480,37 @@ function loadDrops() {
   });
 }
 
+/* ---------------- PICKS ---------------- */
+const PSIGN = (x, d = 2) => (x == null ? '\u2014' : pct(x, d, { sign: true }));
+const PWORD = { AHEAD: 'AHEAD \u25B2', BEHIND: 'BEHIND \u25BC', LEVEL: 'LEVEL =', 'NO DATA': 'NO DATA' };
+function picksScore(sc, h) {
+  const r = (sc || {})[h];
+  if (!r) return html`<span class="dim">\u2014</span>`;
+  if (r.status !== 'matured') return html`<b>PENDING</b> <span class="dim">matures ${fmtDate(r.matures)}</span>`;
+  const w = r.excess_qqq_pts > 0 ? 'AHEAD \u25B2' : r.excess_qqq_pts < 0 ? 'BEHIND \u25BC' : 'LEVEL';
+  return html`<b>${w}</b> picks ${PSIGN(r.picks_pct)} \u00B7 QQQ ${PSIGN(r.qqq_pct)} \u00B7 SPY ${PSIGN(r.spy_pct)} \u00B7 <span class="${cls(r.excess_qqq_pts)}">excess ${PSIGN(r.excess_qqq_pts)} pts vs QQQ</span>`;
+}
+function picksView() {
+  setHead('Picks');
+  newView(html`<div class="grid">${panel('p-picks', 'Weekly picks \u00B7 paper ledger', { cls: 'c12', primary: 1 })}</div>`);
+  mount('p-picks', (a) => (a || api)('/api/picks'), (env) => {
+    const d = env.data, bs = d.batches || [], ev = d.evidence || { horizons: {} };
+    if (!bs.length) return { html: html`<div class="pending">No picks recorded</div>${notes(d.warnings)}`, src: srcLine(env) };
+    const evh = (h) => { const x = ev.horizons[h] || {}; return html`<span class="strip-c"><b>+${h}d</b> ${x.matured || 0} of ${ev.min_batches} batches matured \u00B7 mean excess vs QQQ ${x.mean_excess_qqq_pts == null ? 'n/a' : PSIGN(x.mean_excess_qqq_pts) + ' pts'} \u00B7 t ${x.t == null ? 'n/a' : num(x.t, 2)}</span>`; };
+    return { html: html`<div class="note warn" role="note"><b>UNPROVEN</b> \u00B7 ${d.caveat}. Not advice; you place any order by hand.</div>
+      <div class="strip" role="group" aria-label="Scorecard summary">${evh('5')}${evh('10')}</div>
+      ${bs.map((b) => html`<h2 class="picks-h">${b.latest ? 'This week' : 'Earlier batch'} \u00B7 entry ${fmtDate(b.pick_date)} <span class="dim">\u00B7 avg ${PSIGN(b.avg_pct)} \u00B7 QQQ ${PSIGN(b.qqq_pct)} \u00B7 SPY ${PSIGN(b.spy_pct)}</span></h2>
+      <div class="strip" role="group" aria-label="Batch scorecard"><span class="strip-c"><b>+5d</b> ${picksScore(b.score, '5')}</span><span class="strip-c"><b>+10d</b> ${picksScore(b.score, '10')}</span></div>
+      <div class="tblwrap"><table class="tbl picks"><caption class="sr">Picks entered ${b.pick_date}</caption><thead><tr><th>Ticker</th><th>Entry</th><th class="l">Why</th><th class="l">Risk</th><th>Price</th><th title="Since close of entry date">Since entry</th><th>vs QQQ</th></tr></thead>
+      <tbody>${b.picks.map((r) => html`<tr data-sym="${r.ticker}" tabindex="0"><td class="sym">${r.ticker}</td><td class="num dim">${fmtDate(r.pick_date)}</td><td class="l rs">${r.why}</td><td class="l rs">${r.risk || '\u2014'}</td>
+        <td class="num">${r.price == null ? '\u2014' : num(r.price, 2)}</td><td class="num ${cls(r.ret_pct)}">${PSIGN(r.ret_pct)}</td><td class="num ${cls(r.vs_qqq_pts)}">${PSIGN(r.vs_qqq_pts)} pts <b>${PWORD[r.status] || ''}</b></td></tr>`)}</tbody></table></div>`)}
+      <div class="sub dim" style="margin-top:8px">${d.rule} Source: ${d.origin === 'bundled' ? 'bundled copy of picks.csv' : 'Mosaic folder picks.csv'}. Click a row to open its chart.</div>${notes(d.warnings)}`, src: srcLine(env) };
+  });
+  const v = $('#view'); v.onclick = (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); };
+  v.onkeydown = (e) => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); } };
+  disposers.push(() => { v.onclick = null; v.onkeydown = null; });
+}
+
 /* ---------------- SCORECARD ---------------- */
 function scorecardView() {
   setHead('Scorecard');
@@ -695,8 +726,8 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', a: 'about', s: 'scorecard', g: 'globe', k: 'sees' };
-  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', a: 'about', s: 'scorecard', g: 'globe', k: 'sees', p: 'picks' };
+  const VNAME = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', about: 'About', scorecard: 'Scorecard', globe: 'Globe', sees: 'Claude sees', picks: 'Picks' };
   const actions = () => [
     ...VIEWS.map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
     { l: 'Refresh data', keys: 'R', run: () => click('#refresh') || route() },
@@ -713,7 +744,7 @@ const SH = (() => {
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 8', 'Switch view (7 Globe, 8 Claude sees)'], ['G then O C F U A S G K', 'Go to Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+    const rows = [['1 – 9', 'Switch view (7 Globe, 8 Claude sees, 9 Picks)'], ['G then O C F U A S G K P', 'Go to Overview, Chart, Forecast, Scout, About, Scorecard, Globe, Claude sees, Picks'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
       ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Search: bank, australia', 'Search an industry or place to add its companies to the Globe'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
@@ -723,7 +754,7 @@ const SH = (() => {
     if (k === 'Escape') { if (layerOpen) closeLayer(); else if (typing) t.blur(); return; }
     if (layerOpen || mod || e.altKey || typing) return;
     if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
-    if (k.length === 1 && '12345678'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['12345678'.indexOf(k)]); return; }
+    if (k.length === 1 && '123456789'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['123456789'.indexOf(k)]); return; }
     const l = k.toLowerCase();
     if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
     if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
@@ -792,7 +823,7 @@ const SH = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
 })();
 
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();

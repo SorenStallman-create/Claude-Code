@@ -130,6 +130,10 @@ def t_drops(a):
     return _server().ep_drops({"top": str(a.get("top", 20))})
 
 
+def t_picks(a):
+    return _server().ep_picks({})
+
+
 def t_project_map(a):
     from . import project
     return project.project_map()
@@ -399,6 +403,9 @@ TOOLS = [
     ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger file presence. Call first if numbers look odd.", _s({}), t_data_health),
     ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
      _s({"top": INT}), t_drops),
+    ("mosaic_picks", "Weekly pick ledger (picker-2026-12-11): each batch's picks with why, risk, current price and return since entry vs QQQ, plus the per-batch scorecard at +5 and +10 trading days (entry = close of pick date, equal weight; PENDING with maturity date until matured), matured-batch count and mean excess vs QQQ with t. "
+     "Evidence is always UNPROVEN: paper only until >=12 weekly batches with mean excess vs QQQ > 0 and t > 2. A ledger, never a recommendation. Read-only.",
+     _s({}), t_picks),
 ]
 RAW = {"mosaic_history"}                     # tools whose result is deliberately a long array
 HANDLERS = {n: h for n, _, _, h in TOOLS}

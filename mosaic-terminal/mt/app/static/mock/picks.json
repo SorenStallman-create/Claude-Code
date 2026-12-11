@@ -1,0 +1,65 @@
+{
+ "batches": [
+  {
+   "pick_date": "2026-12-11",
+   "latest": true,
+   "qqq_pct": 0.4,
+   "spy_pct": 0.3,
+   "avg_pct": 1.1,
+   "picks": [
+    {
+     "ticker": "MU",
+     "pick_date": "2026-12-11",
+     "why": "Earnings Dec 17 inside the window (mock).",
+     "risk": "Binary on earnings.",
+     "price": 101.2,
+     "ret_pct": 1.8,
+     "vs_qqq_pts": 1.4,
+     "status": "AHEAD"
+    },
+    {
+     "ticker": "AAPL",
+     "pick_date": "2026-12-11",
+     "why": "Ballast (mock).",
+     "risk": "No catalyst.",
+     "price": 250.1,
+     "ret_pct": -0.2,
+     "vs_qqq_pts": -0.6,
+     "status": "BEHIND"
+    }
+   ],
+   "score": {
+    "5": {
+     "status": "pending",
+     "matures": "2026-12-18"
+    },
+    "10": {
+     "status": "pending",
+     "matures": "2026-12-25"
+    }
+   }
+  }
+ ],
+ "evidence": {
+  "horizons": {
+   "5": {
+    "matured": 0,
+    "mean_excess_qqq_pts": null,
+    "t": null
+   },
+   "10": {
+    "matured": 0,
+    "mean_excess_qqq_pts": null,
+    "t": null
+   }
+  },
+  "min_batches": 12,
+  "line": "UNPROVEN: paper only until >=12 weekly batches with mean excess vs QQQ > 0 and t > 2"
+ },
+ "caveat": "UNPROVEN: paper only until >=12 weekly batches with mean excess vs QQQ > 0 and t > 2",
+ "origin": "mock",
+ "as_of": "2026-12-11",
+ "warnings": [],
+ "source": "mock",
+ "rule": "Entry = close of pick_date, equal weight, scored at +5 and +10 trading days vs QQQ and SPY. Paper only, never advice."
+}
