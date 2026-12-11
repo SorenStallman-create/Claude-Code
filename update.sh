@@ -29,7 +29,7 @@ main() {
   BRANCH="${MOSAIC_BRANCH:-}"
   if [ -z "$BRANCH" ] && [ -f "$ROOT/update-branch" ]; then BRANCH="$(head -n1 "$ROOT/update-branch" | tr -d '[:space:]')"; fi
   BRANCH="${BRANCH:-$DEFAULT_BRANCH}"
-  case "$BRANCH" in claude/project-thread-fspb99|claude/project-thread-sxwm4v|claude/project-thread-64nxh0|claude/project-thread-6hooj0) BRANCH=HEAD ;; esac   # merged work branches -> main
+  if [ -z "${MOSAIC_BRANCH:-}" ]; then case "$BRANCH" in claude/project-thread-*) BRANCH=HEAD ;; esac; fi   # leftover update-branch on an old work branch -> default branch (merged work lives there)
   if [ "$BRANCH" = HEAD ]; then REF=HEAD; else REF="refs/heads/$BRANCH"; fi
   REPO="${MOSAIC_REPO:-$DEFAULT_REPO}"
   URL="${MOSAIC_ZIP_URL:-https://github.com/$REPO/archive/$REF.zip}"
