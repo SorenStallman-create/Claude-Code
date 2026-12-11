@@ -1,0 +1,101 @@
+{
+ "gainers": [
+  {
+   "sym": "AVGO",
+   "name": "Broadcom Inc.",
+   "p": 412.3,
+   "c": 9.8
+  },
+  {
+   "sym": "MU",
+   "name": "Micron Technology",
+   "p": 151.2,
+   "c": 6.4
+  },
+  {
+   "sym": "ALK",
+   "name": "Alaska Air Group",
+   "p": 39.09,
+   "c": 11.49
+  },
+  {
+   "sym": "ULCC",
+   "name": "Frontier Group",
+   "p": 9.17,
+   "c": 13.91
+  },
+  {
+   "sym": "MMYT",
+   "name": "MakeMyTrip",
+   "p": 60.2,
+   "c": 13.18
+  }
+ ],
+ "losers": [
+  {
+   "sym": "GME",
+   "name": "GameStop Corp.",
+   "p": 20.8,
+   "c": -17.56
+  },
+  {
+   "sym": "IREN",
+   "name": "IREN Limited",
+   "p": 12.06,
+   "c": -12.23
+  },
+  {
+   "sym": "FIZZ",
+   "name": "National Beverage",
+   "p": 35.4,
+   "c": -9.1
+  },
+  {
+   "sym": "NVDA",
+   "name": "NVIDIA Corp.",
+   "p": 127.53,
+   "c": -3.2
+  },
+  {
+   "sym": "COIN",
+   "name": "Coinbase Global",
+   "p": 231.0,
+   "c": -6.7
+  }
+ ],
+ "active": [
+  {
+   "sym": "NVDA",
+   "name": "NVIDIA Corp.",
+   "p": 127.53,
+   "c": -3.2
+  },
+  {
+   "sym": "TSLA",
+   "name": "Tesla, Inc.",
+   "p": 341.2,
+   "c": -1.9
+  },
+  {
+   "sym": "AAPL",
+   "name": "Apple Inc.",
+   "p": 236.1,
+   "c": -0.8
+  },
+  {
+   "sym": "IREN",
+   "name": "IREN Limited",
+   "p": 12.06,
+   "c": -12.23
+  },
+  {
+   "sym": "PLTR",
+   "name": "Palantir Technologies",
+   "p": 78.4,
+   "c": -2.5
+  }
+ ],
+ "warnings": [],
+ "source": "mock (Yahoo screeners)",
+ "as_of": "2026-12-11"
+}

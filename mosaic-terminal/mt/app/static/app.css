@@ -121,7 +121,7 @@ main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-w
 .tess .tile { cursor: pointer; }
 .tess .tile:focus-visible { outline: none; }
 .tess .tile:hover .edge, .tess .tile:focus-visible .edge { stroke: var(--text); stroke-width: 1.5; }
-.tess .tile text { pointer-events: none; fill: var(--tile-ink); paint-order: stroke; stroke: rgba(255,255,255,.6); stroke-width: 3px; stroke-linejoin: round; }
+.tess .tile text { pointer-events: none; fill: var(--text); paint-order: stroke; stroke: rgba(var(--bg-rgb), .8); stroke-width: 2.4px; stroke-linejoin: round; }
 .tess .tile .tsym { font-family: var(--display); font-weight: 800; font-stretch: var(--d-stretch); letter-spacing: -.02em; }
 .tw { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .tw .wchip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 4px 0 7px; border: 1px solid var(--hair); background: none; color: var(--muted); font: 600 11px/1 var(--mono); cursor: pointer; }
@@ -547,7 +547,7 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 [data-theme="daylight"] .panel { background: #fff; border: 1px solid rgba(23,19,31,.1); box-shadow: 0 1px 2px rgba(40,20,90,.06); padding: 0 16px; }
 [data-theme="daylight"] .panel.slab { background: var(--slab); border-color: transparent; box-shadow: 0 2px 8px rgba(40,20,90,.25); padding: 0 24px; }
 [data-theme="daylight"] .grid, [data-theme="daylight"] .stack { gap: 16px; }
-[data-theme="daylight"] .tess .tile text { stroke: rgba(255,255,255,.55); }
+
 
 /* INSTRUMENT: high-contrast mono. All monospace, hard 1px black/white, zero radius, dense, no shadow. */
 [data-theme="instrument"] {

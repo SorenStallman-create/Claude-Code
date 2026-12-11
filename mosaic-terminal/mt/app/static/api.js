@@ -38,6 +38,15 @@ async function mockApi(path, method, body) {
   }
   if (p === '/api/forecast') { const d = await mj('forecast'); return ok({ ...d, symbol: q.get('sym') || d.symbol, record: d.record ?? { cov90: d.track_record.coverage_90_pct, cov50: d.track_record.coverage_50_pct, n: d.track_record.n, label: 'miscalibrated', as_of: '2026-12-04' } }); }
   if (p === '/api/scout' || p === '/api/drops') { const d = await mj('scout'); return ok(p === '/api/drops' ? { rows: d.drops.map((r, i) => ({ sym: r.symbol, drop_1d: (r.chg_1d_pct || -1) / 100, drop_5d: r.drop_pct / 200, off_20d_high: r.drop_pct / 100, above_200d: true, vol_60d: 0.3, rank: i + 1 })), state: 'STRESS', breadth_panic: 0.2, universe_n: 100, tag: 'UNPROVEN', evidence: 'UNPROVEN: no edge found (mock data)', rule: d.drops_rule, as_of: d.as_of, warnings: [], source: 'mock' } : { ...d, rows: d.scout, source: 'mock' }); }
+  if (p === '/api/calendar') {
+    const day = (k) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10);
+    return ok({ events: [[1, 'Initial jobless claims', 'medium', '08:30'], [2, 'CPI (Consumer Price Index)', 'high', '08:30'], [3, 'Producer price index', 'medium', '08:30'], [5, 'Retail sales', 'medium', '08:30'], [6, 'FOMC rate decision', 'high', '14:00'], [8, 'Housing starts', 'medium', '08:30'], [9, 'PCE price index', 'high', '08:30'], [11, 'Consumer sentiment', 'medium', '10:00'], [13, 'GDP (advance)', 'high', '08:30']].map(([k, title, importance, time_et]) => ({ date: day(k), title, importance, time_et, source: 'mock' })), warnings: [], source: 'mock calendar', as_of: day(0) });
+  }
+  if (p === '/api/macro') return ok(await mj('macro'));
+  if (p === '/api/sectors') { const d = await mj('sectors'), w = q.get('w') || '1d'; return ok({ ...(d[w] || d['1d']), warnings: d.warnings, source: d.source, as_of: d.as_of }); }
+  if (p === '/api/news') return ok(await mj('news'));
+  if (p === '/api/flows') return ok(await mj('flows'));
+  if (p === '/api/movers') return ok(await mj('movers'));
   if (p === '/api/picks') return ok(await mj('picks'));
   if (p === '/api/models' && method === 'GET') return ok([...(await mj('models')), ...extraModels]);
   if (p === '/api/models' && method === 'POST') {
