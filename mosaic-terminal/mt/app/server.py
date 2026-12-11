@@ -683,7 +683,7 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
             print(f"An old Mosaic is still running on port {port} (build {other.get('build')}; this is build {started_build()}).\n"
                   "Quit it (tray icon, or Task Manager / Activity Monitor: end the python/pythonw process) and start Mosaic again.",
                   file=sys.stderr, flush=True)
-            if sys.stderr is None or os.name == "nt":   # pythonw has no console: print is invisible, so fall through and open the old app, whose banner says Restart
+            if sys.stderr is None:   # pythonw has no console: print is invisible, so fall through and open the old app, whose banner says Restart
                 pass
             else:
                 raise SystemExit(3)
