@@ -665,6 +665,7 @@ def _autolog_loop(delay=20):
 
 
 def serve(port=8765, open_window=True, browser=False, dry_run=False):
+    started_build()   # pin the build this process loaded before any update can rewrite BUILD on disk
     """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
     from . import native
     if dry_run:
@@ -682,7 +683,10 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
             print(f"An old Mosaic is still running on port {port} (build {other.get('build')}; this is build {started_build()}).\n"
                   "Quit it (tray icon, or Task Manager / Activity Monitor: end the python/pythonw process) and start Mosaic again.",
                   file=sys.stderr, flush=True)
-            raise SystemExit(3)
+            if sys.stderr is None or os.name == "nt":   # pythonw has no console: print is invisible, so fall through and open the old app, whose banner says Restart
+                pass
+            else:
+                raise SystemExit(3)
         if other is not None:
             url = f"http://127.0.0.1:{port}/"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
