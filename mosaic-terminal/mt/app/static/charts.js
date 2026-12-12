@@ -43,10 +43,11 @@ function timeTicks(x0, x1, maxN) {
   let y = s.getUTCFullYear(), m = s.getUTCMonth();
   if (stepM >= 12) { y = Math.ceil(y / (stepM / 12)) * (stepM / 12); m = 0; } else m = Math.ceil(m / stepM) * stepM;
   for (let k = 0; k < 400; k++) {
+    while (m >= 12) { m -= 12; y++; } // The first rounded month can already be next January.
     const t = Date.UTC(y, m, 1);
     if (t > x1) break;
     if (t >= x0) out.push({ x: t, label: stepM >= 12 || m === 0 ? String(y) : MON[m] + " '" + String(y).slice(2) });
-    m += stepM; while (m >= 12) { m -= 12; y++; }
+    m += stepM;
   }
   return out;
 }
@@ -54,7 +55,7 @@ function timeTicks(x0, x1, maxN) {
 export class Chart {
   /**
    * opts: {logY, yDomain, yFmt, xKind:'time'|'num', xFmt(x), height, padR, showX, group, tooltip(i, chart), regions, markers, ref}
-   * data: {x:[], series:[{key,label,y,color,width,dash,fill:{color,to},step,tag}], bands:[{lo,hi,color}]}
+   * data: {x:[], series:[{key,label,y,color,width,dash,fill:{color,to},step,tag}], bands:[{lo,hi,color,label}]}
    */
   constructor(host, opts = {}) {
     this.host = host; this.o = { yFmt: (v) => String(v), xKind: 'time', padR: 60, showX: true, ...opts };
@@ -91,7 +92,7 @@ export class Chart {
   set(data, opts) {
     const had = this.key;
     if (opts?.key !== undefined && opts.key !== this.key && this.view) { this.view = null; this.zb.hidden = true; }
-    this.data = data; if (opts) Object.assign(this.o, opts); this.hover = null; this.layout();
+    this.data = data; if (opts) Object.assign(this.o, opts); this.hover = null; this.tip.hidden = this.rd.hidden = true; this.layout();
     const nk = opts?.key;
     if (nk !== undefined && nk !== had && data.x.length > 2 && !reduced()) {
       if (had == null) { if (this.w) this.drawIn(); else this.wantIn = true; } else { this.ghost(); this.draw(); }
@@ -152,7 +153,12 @@ export class Chart {
     for (const r of o.regions || []) { const xa = this.X(Math.max(r.x0, this.x0)), xb = this.X(Math.min(r.x1, this.x1)); c.fillStyle = col(r.color); c.fillRect(xa, this.pt, xb - xa, this.ph); }
     // grid + y labels
     c.lineWidth = 1; c.strokeStyle = COL.grid; c.fillStyle = COL.text; c.textAlign = 'left';
-    for (const v of yt) { const y = Math.round(this.Y(v)) + 0.5; c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.fillText(o.yFmt(v), this.pl + this.pw + 8, y); }
+    const edges = [];
+    for (const band of d.bands || []) if (band.label) {
+      edges.push({ y: this.Y(band.hi.at(-1)), text: band.label + ' high' }, { y: this.Y(band.lo.at(-1)), text: band.label + ' low' });
+    }
+    const right = this.pl + this.pw;
+    for (const v of yt) { const y = Math.round(this.Y(v)) + 0.5; c.beginPath(); c.moveTo(this.pl, y); c.lineTo(this.pl + this.pw, y); c.stroke(); c.fillText(o.yFmt(v), edges.length ? this.w - 44 : right + 8, y); }
     // x ticks
     const xt = o.xKind === 'time' ? timeTicks(this.x0, this.x1, Math.max(3, Math.floor(this.pw / 90))) : niceTicks(this.x0, this.x1, Math.max(3, Math.floor(this.pw / 80))).map((x) => ({ x, label: o.xFmt ? o.xFmt(x) : String(x) }));
     c.strokeStyle = rgba('text', 0.04); c.textAlign = 'center'; c.fillStyle = COL.text;
@@ -162,9 +168,11 @@ export class Chart {
     c.save(); c.beginPath(); c.rect(this.pl, this.pt - 2, this.pw * (this.reveal ?? 1) + (this.reveal < 1 ? 0 : 0), this.ph + 4); c.clip();
     // bands
     for (const b of d.bands || []) {
-      c.beginPath(); let started = false;
-      d.x.forEach((x, i) => { const px = this.X(x), py = this.Y(b.hi[i]); started ? c.lineTo(px, py) : c.moveTo(px, py); started = true; });
-      for (let i = d.x.length - 1; i >= 0; i--) c.lineTo(this.X(d.x[i]), this.Y(b.lo[i]));
+      const start = b.hi.findIndex(Number.isFinite);
+      if (start < 0) continue;
+      c.beginPath(); c.moveTo(this.X(d.x[start]), this.Y(b.hi[start]));
+      for (let i = start + 1; i < d.x.length; i++) c.lineTo(this.X(d.x[i]), this.Y(b.hi[i]));
+      for (let i = d.x.length - 1; i >= start; i--) c.lineTo(this.X(d.x[i]), this.Y(b.lo[i]));
       c.closePath(); c.fillStyle = col(b.color); c.fill();
     }
     // series
@@ -184,6 +192,18 @@ export class Chart {
       else { c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.lineTo(x, y - 7); c.closePath(); c.fillStyle = rgba('text', 0.75); c.fill(); }
     }
     c.restore();
+    // Keep narrow bands readable with non-overlapping labels and leaders to their actual edges.
+    if (edges.length) {
+      c.textAlign = 'left'; c.strokeStyle = c.fillStyle = COL.ink;
+      let next = this.pt;
+      edges.sort((a, b) => a.y - b.y).forEach((edge, i) => {
+        const bottom = this.pt + this.ph - 15 * (edges.length - 1 - i);
+        const y = Math.min(bottom, Math.max(next, edge.y));
+        c.beginPath(); c.moveTo(right, edge.y); c.lineTo(right + 12, y); c.stroke();
+        c.fillText(edge.text, right + 16, y);
+        next = y + 15;
+      });
+    }
     // last tags
     if (this.reveal >= 1) for (const s of d.series) if (s.tag) {
       let i = s.y.length - 1; while (i > 0 && (s.y[i] == null || !isFinite(s.y[i]))) i--;

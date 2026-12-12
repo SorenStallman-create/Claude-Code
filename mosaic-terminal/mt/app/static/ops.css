@@ -1,6 +1,6 @@
 /* Operations-board layer: dense chrome for every view + the Overview board. Tokens come from app.css only (no new colours).
    Rules: 1px hairlines, 4/8px spacing, tabular mono numerals, small titles; direction = arrow + sign (never colour alone);
-   losses in bar charts are hatched; motion = panel fade-in stagger, bar grow, curve draw, number tick; all off under prefers-reduced-motion. */
+   losses in bar charts are hatched; motion = panel fade-in stagger, bar grow, curve draw; all off under prefers-reduced-motion. */
 
 /* ---------- shared chrome (rail, header, status), dense ---------- */
 #app { grid-template-columns: 60px minmax(0,1fr); grid-template-rows: minmax(0,1fr) 24px; }
@@ -35,7 +35,7 @@
 .view:has(.ob) { gap: 0; height: 100%; min-height: 0; }
 .ob { flex: 1; min-height: 0; height: 100%; display: grid; gap: 6px; align-content: stretch;
   grid-template-columns: minmax(0, 1.18fr) repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto minmax(84px, .9fr) minmax(84px, .9fr) minmax(96px, 1fr) minmax(96px, 1fr) minmax(104px, 1.1fr);
+  grid-template-rows: auto repeat(2, minmax(72px, .8fr)) minmax(96px, 1fr) minmax(96px, 1fr) minmax(104px, 1.1fr);
   grid-template-areas:
     "s1    s1   s1   s1  s1"
     "pos   geo  geo  mac news"
@@ -44,7 +44,7 @@
     "watch heat heat sec mov"
     "watch heat heat cal mov"; }
 @media (max-width: 1499px) {
-  .ob { grid-template-columns: minmax(0, 1.12fr) repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(2, minmax(84px, 1fr)) repeat(3, minmax(92px, 1fr));
+  .ob { grid-template-columns: minmax(0, 1.12fr) repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(2, minmax(72px, .85fr)) repeat(3, minmax(92px, 1fr));
     grid-template-areas:
       "s1    s1   s1   s1"
       "pos   geo  geo  mac"
@@ -123,8 +123,11 @@
 .sect .rw .dbar { margin: 0 2px; }
 
 /* ---------- S1 strip ---------- */
-#p-s1 .pb { overflow: hidden; }
-.s1s { display: grid; grid-template-columns: auto auto auto minmax(180px, 1fr) auto auto auto auto; align-items: stretch; }
+#p-s1 .pb { flex: auto; }
+.s1-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; border-top: 1px solid var(--hair); padding: 4px 12px; font: 11px/15px var(--ui); }
+.s1-checks b { font-family: var(--mono); }
+.s1-checks .wn { flex: 1 1 240px; padding: 0; }
+.s1s { display: grid; grid-template-columns: auto auto auto minmax(170px, 1fr) auto auto; align-items: stretch; }
 .s1s > .sc { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 5px 12px; border-left: 1px solid var(--hair); }
 .s1s > .sc:first-child { border-left: 0; }
 .sc .sl, .kp .sl, .mc .sl, .vsl .sl { font: 500 9.5px/1 var(--ui); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
@@ -141,11 +144,8 @@
 .rtrk .tk.re { background: var(--warn); width: 2px; } .rtrk .tk.re u { color: var(--warn); }
 .rtrk .tk.hi u { top: auto; bottom: -12px; }
 .rtrk .tk.nw { background: var(--text); width: 2px; top: -7px; bottom: -7px; } .rtrk .tk.nw u { top: auto; bottom: -15px; color: var(--text); font-weight: 600; }
-@media (max-width: 1499px) {
-  .s1s { grid-template-columns: auto auto auto minmax(170px, 1fr) auto auto; }
-  .s1s > .sc:nth-child(n+7) { display: none; }
-}
 @media (max-width: 1099px) { .s1s { grid-template-columns: repeat(3, auto); } .s1s .rl { display: none; } }
+@media (max-width: 640px) { .s1s { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- holdings ---------- */
 .kps { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: 4px 12px; justify-content: space-between; padding: 2px 0 6px; border-bottom: 1px solid var(--hair); }
@@ -227,6 +227,8 @@
 #p-q .pb .tess { position: absolute; inset: 0; min-height: 0; }
 #p-q .skel i { flex: 1; height: auto; }
 #p-q .ph .meta { overflow: hidden; }
+#p-q.op .ph { flex-wrap: wrap; height: auto; min-height: 26px; padding-block: 2px; }
+#p-q.op .ot { letter-spacing: .04em; white-space: normal; max-width: 100%; }
 
 /* tessera tile labels read as ink on tinted tiles; the card (.mini) keeps its own style */
 
@@ -371,7 +373,7 @@
 .mv > li { flex: 1 1 22px; max-height: var(--rmax, 34px); display: flex; flex-direction: column; justify-content: center; }
 .mv > li.rh { flex: none; display: grid; }
 .mv .rw { height: 100%; min-height: 22px; }
-#p-s1 { min-height: 72px; }
+#p-s1 { min-height: max-content; }
 .cstrip { height: 36px; margin-top: 4px; }
 .cal li { flex-basis: 21px; min-height: 21px; }
 
@@ -410,11 +412,12 @@
 .wl-r .hd { margin-left: 4px; font-style: normal; font-size: 7px; color: var(--model); vertical-align: 2px; }
 .wl-px, .wl-dy { text-align: right; white-space: nowrap; border-radius: 1px; }
 .wl-dy { overflow: hidden; }
-.wl-r .sp { height: 14px; opacity: 0; }
+.wl-r .sp { height: 14px; opacity: 0; text-align: center; line-height: 14px; }
 .wl-r .sp.go { opacity: 1; animation: wlfade 240ms var(--ease-out) both; }
 .wl-r .sp svg { display: block; width: 100%; height: 14px; overflow: visible; }
 .wl-r .sp polyline { fill: none; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
 .wl-r .sp .up polyline, .wl-r .sp svg.up polyline { stroke: var(--gain); } .wl-r .sp svg.up circle { fill: var(--gain); }
+.wl-r .sp svg.flat polyline { stroke: currentColor; } .wl-r .sp svg.flat circle { fill: currentColor; }
 .wl-r .sp svg.dn polyline { stroke: var(--loss); stroke-dasharray: 3 1.6; } .wl-r .sp svg.dn circle { fill: var(--loss); }
 .wl-r .rg { position: relative; height: 5px; margin: 0 2px; background: var(--wash); border: 1px solid var(--hair); }
 .wl-r .rg:empty { opacity: .4; }
@@ -423,9 +426,7 @@
 .wl-r:hover .rm, .wl-r.cur .rm { opacity: 1; transform: none; }
 .wl-r .rm:hover { color: var(--loss); box-shadow: inset 0 0 0 1px var(--loss); }
 .wl-r { grid-template-columns: var(--wc); }
-.wl-px.fl-up { animation: pxup 900ms var(--ease-out); } .wl-px.fl-dn { animation: pxdn 900ms var(--ease-out); }
-@keyframes pxup { from { background: color-mix(in srgb, var(--gain) 42%, transparent); } to { background: transparent; } }
-@keyframes pxdn { from { background: color-mix(in srgb, var(--loss) 42%, transparent); } to { background: transparent; } }
+.wl-stale { font: 700 9.5px/1 var(--mono); text-align: center; }
 @keyframes wlfade { from { opacity: 0; } }
 .wl-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 12px; font: 11.5px/16px var(--ui); color: var(--muted); }
 .wl-empty[hidden] { display: none; }
@@ -452,7 +453,7 @@
 
 /* ---------- reduced motion: everything above off ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .wl-r, .wl-r .sp, .wl-px, .ob.has-max::after { animation: none !important; }
+  .wl-r, .wl-r .sp, .ob.has-max::after { animation: none !important; }
   .wl-r .sp { opacity: 1; }
   .wl-r .rm, .op .pmax, .wl-r { transition: none; }
   ::view-transition-group(opmax), ::view-transition-old(opmax), ::view-transition-new(opmax) { animation: none; }

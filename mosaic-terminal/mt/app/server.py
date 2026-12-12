@@ -141,9 +141,10 @@ def ep_bars(q):
         raise MTError(f"range must be one of {', '.join(BAR_RANGES)}")
 
     def go():
-        _, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
+        meta, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
         return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d %H:%M" if rng in ("1d", "5d") else "%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
-                "source": "Yahoo Finance chart API (unofficial; can be delayed ~15 min)", "as_of": b[-1]["t"].strftime("%Y-%m-%d") if b else None}
+                "stale": bool(meta.get("mt_stale_as_of")), "source": meta.get("mt_source") or "Yahoo Finance chart API (unofficial; can be delayed ~15 min)",
+                "as_of": b[-1]["t"].strftime("%Y-%m-%d") if b else None}
     return cached(("bars", sym, rng), go)
 
 
@@ -185,6 +186,9 @@ def ep_positions(q):
         raw, origin, lots, s1, quotes, bars_map = _pos_inputs()
         out = pos.positions_view(raw, quotes, bars_map, s1, origin=origin)
         qm = pos._quote_map(quotes)
+        if any((qm.get(r["symbol"]) or {}).get("stale") for r in out["positions"] or []):
+            out["stale"] = True
+            out["warnings"].insert(0, "STALE: holdings include cached quotes")
         px = {k: v.get("price") for k, v in qm.items()}
         out["lots"] = tracker.lots_view(lots, px)
         return out
@@ -192,7 +196,7 @@ def ep_positions(q):
 
 
 def ep_scorecard(q):
-    """Live record since entry, month by month: position vs SPY (ES) vs QQQ (NQ)."""
+    """Monthly position replay since entry vs SPY and QQQ."""
     import datetime as dt
     from mt import positions as pos
 
@@ -202,7 +206,8 @@ def ep_scorecard(q):
         entry = dt.date.fromisoformat(entry or pos.DEFAULT_ENTRY)
         tc = sum(cost.values()) if cost and all(s in cost for s in shares) else None
         out = tracker.live_scorecard(shares, tc, bars_map, entry)
-        out["source"] = "Yahoo Finance adjusted daily closes; position = current lots replayed from the entry open (cost basis)"
+        out["s1_default"] = origin == "s1-default"
+        out["source"] = "Yahoo Finance adjusted daily closes; current lots replayed since entry"
         out["as_of"] = (out.get("summary") or {}).get("through")
         return out
     return cached(("score",), go)
@@ -384,14 +389,15 @@ def ep_forecast(q):
     return cached(("fc", sym, h), go)
 
 
-def _account():
+def _account(d=None):
     """Account value (positions + cash) from the holdings file; None when there is no file."""
     try:
-        d = ep_positions({})
+        if d is None:
+            d = ep_positions({})
         if (d.get("holdings") or {}).get("origin") in (None, "s1-default"):
             return None
         t = d.get("totals") or {}
-        return (t.get("value") or 0) + (t.get("cash") or 0) or None
+        return t.get("value") or None  # positions_view already includes cash
     except (MTError, OSError, KeyError, TypeError):
         return None
 
@@ -431,7 +437,10 @@ def ep_tradecheck(q):
         try:
             row = (ep_quote({"syms": sym}) or [{}])[0]
             px = TC._num(row.get("price"))
-            if px is None:
+            if row.get("stale") or any(w.startswith(("STALE:", "last trade ")) for w in row.get("warnings") or []):
+                warns.append(f"Stale quote for {sym}: enter a current price")
+                px = None
+            elif px is None:
                 warns.append(f"no live price for {sym}: enter one")
         except (MTError, OSError, KeyError, TypeError, IndexError) as e:
             warns.append(f"price lookup failed: {e}")
@@ -442,7 +451,7 @@ def ep_tradecheck(q):
         s1_usd = sum(TC._num(r.get("value")) or 0.0 for r in rows if r.get("symbol") in TC.S1_SYMS)
         if (pv.get("holdings") or {}).get("origin") not in (None, "s1-default"):   # a real holdings file
             holdings = [{"symbol": r.get("symbol"), "value": r.get("value"), "shares": r.get("shares"), "cost": r.get("cost")} for r in rows]
-        hold_acct = _account()
+        hold_acct = _account(pv)
     except (MTError, OSError, KeyError, TypeError) as e:
         warns.append(f"holdings unavailable: {e}")
     recent = q.get("recent_sales")
@@ -460,6 +469,10 @@ def ep_tradecheck(q):
                    acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None,
                    side=q.get("side") or "buy", entry_date=q.get("entry_date"), trade_date=q.get("trade_date"),
                    cost_basis=q.get("cost_basis"), recent_sales=recent, s1_held_usd=s1_usd)
+    if pv.get("stale") or any(w.lower().startswith("stale:") for w in pv.get("warnings") or []):
+        warns.append("Stale holdings data: verify the account and positions before relying on this check")
+        if out["overall"] == "PASS":
+            out["overall"] = "WARN"
     out["price_source"] = ("param" if typed_px else "quote") if px is not None and px > 0 else None
     out["account_source"] = src
     out["warnings"] = warns + out["warnings"]
@@ -574,7 +587,7 @@ GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/gr
 
 def envelope(data):
     env = {"ok": True, "data": data, "warnings": [], "source": None, "as_of": None}
-    if getattr(_tl, "stale", False):
+    if getattr(_tl, "stale", False) or (isinstance(data, dict) and data.get("stale")):
         _tl.stale = False
         env["stale"] = True
     if isinstance(data, dict):

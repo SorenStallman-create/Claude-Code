@@ -50,32 +50,39 @@ export function renderTessera(host, items, opts = {}) {
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   // loss tiles get a quiet diagonal hatch on top of the fill: direction is never colour alone
   const defs = add0(svg, 'defs'), pat = add0(defs, 'pattern', { id: 'tess-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
-  add0(pat, 'rect', { width: 6, height: 6, fill: 'none' }); add0(pat, 'line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('bg'), 'stroke-width': 1.6, 'stroke-opacity': 0.28 }); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight for holdings; watchlist tiles are equal');
+  add0(pat, 'rect', { width: 6, height: 6, fill: 'none' }); add0(pat, 'line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('bg'), 'stroke-width': 1.6, 'stroke-opacity': 0.28 }); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', host.getAttribute('aria-label') || 'Day return');
   const add = (parent, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
   const bbox = new Map(), gs = new Map();
   let lift, liftUse;
   tiles.forEach(({ poly, it }, idx) => {
-    const g = add(svg, 'g', { id: 'tl' + idx, class: 'tile', style: `--ti:${Math.min(idx, 40)}`, tabindex: 0, 'aria-haspopup': 'dialog', role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Enter for details` });
+    const stale = it.stale ? ' STALE' : '';
+    const g = add(svg, 'g', { id: 'tl' + idx, class: 'tile', style: `--ti:${Math.min(idx, 40)}`, tabindex: 0, 'aria-haspopup': 'dialog', role: 'listitem', 'aria-label': `${it.sym}${stale} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Enter for details` });
     gs.set(it.sym, g);
-    const [lo, hi] = it.c == null ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
+    const flat = it.c == null || Math.abs(it.c) < 0.005;
+    const [lo, hi] = flat ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
     const n = Math.max(3, Math.min(14, Math.round(area(poly) / 9000)));
     split(poly, Array.from({ length: n }, () => ({ w: 0.35 + rnd() * 1.3 }))).forEach(({ poly: p }) => {
       const j = (rnd() - 0.5) * 0.22;
       add(g, 'path', { d: d(p), fill: mix(mix(lo, hi, Math.max(0, Math.min(1, 0.15 + 0.85 * t + j))), panel, 0.5), stroke: panel, 'stroke-width': 0.6, 'stroke-linejoin': 'miter' });
     });
-    if (it.c != null && it.c < 0) add(g, 'path', { class: 'hatch', d: d(poly), fill: 'url(#tess-hatch)', stroke: 'none', 'pointer-events': 'none' });
+    if (!flat && it.c < 0) add(g, 'path', { class: 'hatch', d: d(poly), fill: 'url(#tess-hatch)', stroke: 'none', 'pointer-events': 'none' });
     add(g, 'path', { class: 'edge', d: d(poly), fill: 'none', stroke: ground, 'stroke-width': 2 });
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
     const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
     const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.min(big ? 22 : 13, (ew * 0.8) / (it.sym.length * 0.95), bh * 0.6);
     if (fs >= 9.5 && ew > 34 && bh > 22 && a > 1400) { // a label that would need < 9.5px is left off; the tile still has its tooltip
-      const lines = [[it.sym, fs, 'tsym'], ...(bh > 44 && ew > 62 ? [[it.c == null ? '—' : (it.c >= 0 ? '▲ +' : '▼ −') + Math.abs(it.c).toFixed(2) + '%', big ? 13 : 11, '']] : []), ...(bh > 70 && big ? [[num(it.p, 2), 11, '']] : [])];
+      const dir = it.c == null ? '?' : flat ? '=' : it.c > 0 ? '▲' : '▼';
+      const full = bh > (it.stale ? 54 : 44) && ew > 62;
+      const lines = [[full ? it.sym : dir + it.sym, fs, 'tsym']];
+      if (it.stale) lines.push(['STALE', 10, '']);
+      if (full) lines.push([it.c == null ? 'N/A' : flat ? '0.00%' : dir + ' ' + pct(it.c, 2, { sign: true }), big ? 13 : 11, '']);
+      if (bh > 70 && big && !it.stale) lines.push([num(it.p, 2), 11, '']);
       const tot = lines.reduce((s, l) => s + l[1] * 1.25, 0); let y = cy - tot / 2;
       lines.forEach(([tx, size, c]) => { y += size * 1.1; add(g, 'text', { x: cx, y, 'text-anchor': 'middle', 'font-size': size, class: c, 'font-family': c ? '' : 'Geist Mono, monospace' }, tx); y += size * 0.15; });
     }
     const show = (e) => {
-      tip.innerHTML = `<div class="d">${esc(it.sym)}${it.held ? ' · held ' + num(it.wt, 1) + '%' : ' · watchlist'}</div><div class="r"><span>Last</span><span>${num(it.p, 2)}</span></div><div class="r"><span>Day</span><span>${it.c == null ? '—' : pct(it.c, 2, { sign: true })}</span></div>${it.name ? `<div class="d">${esc(it.name)}</div>` : ''}`;
+      tip.innerHTML = `<div class="d">${esc(it.sym)}${stale}${it.held ? ' · held ' + pct(it.wt, 1) : ' · watchlist'}</div><div class="r"><span>Last</span><span>${num(it.p, 2)}</span></div><div class="r"><span>Day</span><span>${deltaPct(it.c)}</span></div>${it.name ? `<div class="d">${esc(it.name)}</div>` : ''}`;
       tip.hidden = false;
       const r = host.getBoundingClientRect(), x = (e.clientX ?? r.left + cx) - r.left, y = (e.clientY ?? r.top + cy) - r.top;
       let left = x + 14; if (left + tip.offsetWidth > W - 4) left = x - tip.offsetWidth - 14;
@@ -99,15 +106,16 @@ export function renderTessera(host, items, opts = {}) {
   const toggle = (it) => { if (openSym === it.sym) close(true); else show1(it, true); };
   function show1(it, animate) {
     card?.remove(); openSym = it.sym;
+    const stale = it.stale ? ' STALE' : '';
     const b = bbox.get(it.sym), cw = 264, ch = 168;
     const range = it.lo52 != null && it.hi52 != null && it.hi52 > it.lo52 ? Math.max(0, Math.min(1, (it.p - it.lo52) / (it.hi52 - it.lo52))) : null;
     const fromHigh = it.hi52 ? (it.p / it.hi52 - 1) * 100 : null;
     card = document.createElement('div'); card.className = 'mini glass' + (animate && !reduced() ? ' pop-in' : ''); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', it.sym + ' summary');
-    card.innerHTML = `<div class="mh"><b>${esc(it.sym)}</b><span class="mn">${esc(it.name || (it.held ? 'held' : 'watchlist'))}</span><button type="button" class="x" aria-label="Close">\u00d7</button></div>
+    card.innerHTML = `<div class="mh"><b>${esc(it.sym)}${stale}</b><span class="mn">${esc(it.name || (it.held ? 'held' : 'watchlist'))}</span><button type="button" class="x" aria-label="Close">\u00d7</button></div>
       <div class="mr"><span class="mp">${num(it.p, 2)}</span><span class="md">${it.c == null ? '<span class="flat">no quote</span>' : deltaPct(it.c, 2) + ' <span class="dim">day</span>'}</span></div>
       <svg class="spark" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1"/></svg>
       <div class="m52"><div class="trk"><i style="left:${range == null ? 0 : (range * 100).toFixed(1)}%" ${range == null ? 'hidden' : ''}></i></div><div class="mt"><span>52w ${num(it.lo52, 2)}</span><span>${fromHigh == null ? '' : deltaPct(fromHigh, 1) + ' from high'}</span><span>${num(it.hi52, 2)}</span></div></div>
-      <div class="mf"><span>${it.held ? 'Held <b>' + num(it.wt, 1) + '%</b> of portfolio' : 'Watchlist only'}</span><button type="button" class="btn sm primary" data-open>Open chart</button></div>`;
+      <div class="mf"><span>${it.held ? 'Held <b>' + pct(it.wt, 1) + '</b> of portfolio' : 'On watchlist'}</span><button type="button" class="btn sm primary" data-open>Open chart</button></div>`;
     host.appendChild(card);
     let left = b.x1 + 8; if (left + cw > W) left = b.x0 - 8 - cw; if (left < 0) left = Math.max(0, Math.min(W - cw, b.cx - cw / 2));
     const top = Math.max(0, Math.min(H - ch, b.cy - ch / 2));
