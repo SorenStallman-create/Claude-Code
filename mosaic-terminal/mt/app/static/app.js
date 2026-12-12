@@ -1,6 +1,7 @@
 import { api, MOCK, meta, onMeta, peek, savedLabel, cacheStats } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
+import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
 import { mountGlobe } from './globe.js';
 import { COMPANIES as SEED } from './globe-data.js';
 import { renderTessera } from './tessera.js';
@@ -9,6 +10,7 @@ import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
 import { calibrationView } from './calibration.js';
+import { getQuotes } from './quotes.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
 const HIDDEN = ['about', 'sees']; // routable and in the Ctrl-K palette, not in the rail
@@ -18,11 +20,21 @@ const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y'
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem('mosaic.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 
+// watchlist: persisted in localStorage (mock mode keeps its own list so sample data never lands in the real one)
+const WKEY = MOCK ? 'watch.mock' : 'watch';
+const MOCK_WATCH = 'NVDA MSFT TLT AAPL AMZN GOOGL META TSLA AMD AVGO NFLX CRM ORCL ADBE INTC QCOM MU PLTR SNOW SHOP UBER ABNB COST WMT HD NKE DIS JPM BAC GS V MA XOM CVX LLY UNH PFE GLD SLV IWM XLE'.split(' ');
 const S = {
   view: 'overview', sym: store('sym', 'QQQ'), range: store('range', '1y'), sma50: true, sma200: true, hz: 21,
-  watch: store('watch', ['NVDA', 'MSFT', 'TLT']), market: null,
+  watch: store(WKEY, MOCK ? MOCK_WATCH : ['NVDA', 'MSFT', 'TLT']), market: null,
+  density: store('density', 'comfortable'),
   sees: { open: {} },
 };
+const symOk = (x) => /^[A-Z0-9.^=\-]{1,12}$/.test(x);
+S.setWatch = (list) => { S.watch = list; save(WKEY, list); S.onWatch?.(); loadTape(); };
+S.addWatch = (sym) => { sym = String(sym).trim().toUpperCase(); if (!symOk(sym) || S.watch.includes(sym)) return false; S.setWatch([...S.watch, sym]); return true; };
+S.removeWatch = (sym) => S.setWatch(S.watch.filter((x) => x !== sym));
+document.documentElement.dataset.density = S.density; // 'comfortable' | 'compact' (row heights and paddings in ops.css)
+S.setDensity = (d) => { S.density = d; save('density', d); document.documentElement.dataset.density = d; window.dispatchEvent(new CustomEvent('mosaic:density', { detail: d })); };
 let disposers = [];
 const wiped = new Set(); // hero numerals wipe in once per view entry, never on data refresh
 const wipe = (id) => (wiped.has(id) ? '' : (wiped.add(id), 'wipe'));
@@ -120,7 +132,8 @@ const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('ar
 
 /* ---------------- ticker tape (global, under the view header) ---------------- */
 const tapeEl = $('#tape');
-const tapeSyms = () => [...new Set(['QQQ', 'SPY', ...S.watch])];
+const TAPE_MAX = 14; // a long watchlist never floods the tape: QQQ, SPY and the first dozen
+const tapeSyms = () => [...new Set(['QQQ', 'SPY', ...S.watch.slice(0, TAPE_MAX - 2)])];
 const tapeItem = (r, dup) => { const c = r.change_pct, up = c >= 0; return `<button type="button" class="tq" data-sym="${esc(r.symbol)}" ${dup ? 'tabindex="-1" aria-hidden="true"' : ''} aria-label="Open chart ${esc(r.symbol)}"><b>${esc(r.symbol)}</b><span class="px">${num(r.price, 2)}</span><small class="${cls(c)}">${c == null ? '' : (up ? '▲ ' : '▼ ') + pct(Math.abs(c), 2)}</small></button>`; };
 let tapeKey = '';
 function paintTape(rows) {
@@ -147,13 +160,23 @@ function paintTape(rows) {
 }
 tapeEl.addEventListener('click', (e) => { const b = e.target.closest('.tq'); if (b) go('chart', b.dataset.sym); });
 async function loadTape() {
-  try { const env = await api('/api/quote?syms=' + tapeSyms().join(',')); const rows = (env.data || []).filter((r) => r.price != null); tapeEl.hidden = !rows.length; if (rows.length) paintTape(rows); } catch { tapeEl.hidden = true; }
+  try { const syms = tapeSyms(), m = await getQuotes(api, syms, { maxAge: 20000 }); const rows = syms.map((s) => m.get(s)).filter((r) => r && r.price != null); tapeEl.hidden = !rows.length; if (rows.length) paintTape(rows); } catch { tapeEl.hidden = true; }
 }
 setInterval(() => { if (!document.hidden) loadTape(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view !== 'overview') loadTape(); });
 
 /* ---------------- OVERVIEW: operations board (ops.js) ---------------- */
+// the board's panels ask for the same endpoints (positions, bars): share a GET that is already in flight or answered in the last 4 s
+const memo = new Map();
+const apiOnce = (path, o) => {
+  if (o && o.method && o.method !== 'GET') return api(path, o);
+  const hit = memo.get(path); if (hit && Date.now() - hit.t < 4000) return hit.p;
+  const p = api(path, o); memo.set(path, { t: Date.now(), p }); p.catch(() => memo.delete(path));
+  if (memo.size > 60) memo.delete(memo.keys().next().value);
+  return p;
+};
 const OPS = {
-  api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs, wipe,
+  api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs, wipe,
   onDispose: (f) => disposers.push(f), setMarket: (m) => { S.market = m; renderStatus(); },
 };
 function overview() { const o = opsBoard(OPS); S.ovReload = o.reload; disposers.push(o.dispose, () => { S.ovReload = null; }); }
@@ -465,8 +488,7 @@ function globeView() {
 /* ---------------- ABOUT ---------------- */
 function aboutView() {
   setHead('About');
-  const themeBtns = () => THEMES.map(([id, name]) => html`<button class="th" type="button" data-t="${id}" aria-pressed="${String(theme() === id)}"><i data-theme="${id}" style="background:var(--bg);outline:1px solid var(--strong)"><u style="background:var(--panel)"></u><u style="background:var(--text)"></u><u style="background:var(--model)"></u><u style="background:var(--fill)"></u><u style="background:var(--accent)"></u><u style="background:var(--gain)"></u><u style="background:var(--loss)"></u><u style="background:var(--warn)"></u></i>${name}</button>`);
-  newView(html`<div class="grid"><section class="panel c12"><div class="ph"><span class="lbl">Theme</span><span class="meta">press <kbd>T</kbd> to cycle · saved in this browser</span></div><div class="pb"><div class="themes" id="themes">${themeBtns()}</div></div></section>${panel('p-ab', 'Installation', { cls: 'c6' })}
+  newView(html`<div class="grid"><section class="panel c12"><div class="ph"><span class="lbl">Theme</span><span class="meta">press <kbd>T</kbd> to open the picker anywhere · saved in this browser</span></div><div class="pb"><div class="inline" id="themes"></div></div></section>${panel('p-ab', 'Installation', { cls: 'c6' })}
     <section class="panel c6"><div class="ph"><span class="lbl">Sources</span></div><div class="pb"><div class="kv">
       <div class="lbl">Quotes, bars</div><div class="v">Yahoo Finance chart API (unofficial, ~15 min delay)</div>
       <div class="lbl">Price cross-check</div><div class="v">Nasdaq.com historical, local QQQ files</div>
@@ -485,17 +507,16 @@ function aboutView() {
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
       <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
-      <div class="lbl">T</div><div class="v">Cycle colour theme</div>
+      <div class="lbl">T</div><div class="v">Choose colour theme</div>
+      <div class="lbl">F</div><div class="v">Overview: expand a panel to full screen</div>
+      <div class="lbl">⇧ D</div><div class="v">Row density: comfortable or compact</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
   const updPaint = (d) => { const st = $('#upd-st'), lg = $('#upd-log'), b = $('#upd-go'); if (!st) return; st.textContent = d.running ? 'running…' : d.rc == null ? '' : d.rc === 0 ? '✓ done, quit and reopen Mosaic' : '✗ failed (see log)'; restartBanner(d.rc === 0 || d.restart_required); lg.hidden = !(d.log || []).length; lg.textContent = (d.log || []).join('\n'); lg.scrollTop = lg.scrollHeight; b.disabled = !!d.running || d.available === false; };
   let updT = 0; const updPoll = async () => { try { const r = await api('/api/update'); updPaint(r.data); if (r.data.running) updT = setTimeout(updPoll, 1500); } catch (e) { const st = $('#upd-st'); if (st) st.textContent = e.message; } };
   disposers.push(() => clearTimeout(updT));
   $('#upd-go').onclick = async () => { try { await api('/api/update', { method: 'POST', body: {} }); } catch (e) { toast(e.message, 'err'); } updPoll(); };
   updPoll();
-  const th = $('#themes');
-  th.onclick = (e) => { const b = e.target.closest('.th'); if (b) setTheme(b.dataset.t); };
-  const sync = () => $$('.th', th).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === theme())));
-  const off = onTheme(sync); disposers.push(off);
+  const tg = mountThemeGrid($('#themes')); $('#themes').classList.add('inline'); disposers.push(tg.dispose);
   mount('p-ab', async () => ({ data: meta.health || (await api('/api/health')).data, as_of: null }), (env) => {
     const h = env.data; meta.health = h;
     return { html: html`<div class="hero-num ${wipe('ab')}" style="font-size:clamp(44px,5vw,64px);margin:4px 0 16px -2px;text-transform:none">v${h.version}</div><div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
@@ -541,7 +562,7 @@ function openPalette() {
     [...VIEWS, ...HIDDEN].forEach((v, i) => out.push({ k: i < VIEWS.length ? 'View ' + (i + 1) : 'View', pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast'].includes(v) ? S.sym : null) }));
     if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) {
       out.push({ k: 'Symbol', pre: 'Chart', nm: up, fixed: 1, run: () => go('chart', up) }, { k: 'Symbol', pre: 'Forecast', nm: up, fixed: 1, run: () => go('forecast', up) });
-      if (!S.watch.includes(up)) out.push({ k: 'Watchlist', pre: 'Add', nm: up + ' to watchlist', fixed: 1, run: () => { S.watch.push(up); save('watch', S.watch); S.ovReload?.('heat'); toast(up + ' added to the watchlist'); } });
+      if (!S.watch.includes(up)) out.push({ k: 'Watchlist', pre: 'Add', nm: up + ' to watchlist', fixed: 1, run: () => { S.addWatch(up); toast(up + ' added to the watchlist'); } });
     }
     SH.actions().forEach((a) => out.push({ k: a.keys, nm: a.l, kbd: true, run: a.run }));
     if (!low) SH.recent().forEach((r) => out.push({ k: 'Recent', pre: 'Chart', nm: r, run: () => go('chart', r) }));
@@ -596,7 +617,7 @@ const SH = (() => {
     const i = RANGES.findIndex((r) => r[1] === S.range), n = RANGES[clamp(i + d, 0, RANGES.length - 1)];
     click(`#rng button[data-v="${n[1]}"]`);
   };
-  const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
+  const focusSym = () => { const el = $('#gsearch') || $('#symin'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
   const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check' };
   const VNAME = TITLES;
   const actions = () => [
@@ -608,16 +629,24 @@ const SH = (() => {
     { l: 'Chart: toggle SMA', keys: 'S', run: () => { click('#s50'); click('#s200'); } },
     { l: 'Sound: ' + (soundOn() ? 'turn off' : 'turn on'), keys: '⇧ M', run: toggleSound },
     { l: 'Update Mosaic', keys: '', run: () => { go('about'); setTimeout(() => click('#upd-go'), 400); } },
-    { l: 'Theme: next', keys: 'T', run: cycleTheme },
+    { l: 'Density: ' + (S.density === 'compact' ? 'comfortable rows' : 'compact rows'), keys: '⇧ D', run: toggleDensity },
+    { l: 'Theme: choose…', keys: 'T', run: toggleThemePicker },
+    { l: 'Theme: next', keys: '', run: () => cycleTheme(1) },
+    { l: 'Theme: previous', keys: '', run: () => cycleTheme(-1) },
     ...THEMES.map(([id, name]) => ({ l: 'Theme: ' + name, keys: theme() === id ? 'active' : '', run: () => setTheme(id) })),
     { l: 'Keyboard shortcuts', keys: '?', run: () => help() },
   ];
+  const toggleDensity = () => { S.setDensity(S.density === 'compact' ? 'comfortable' : 'compact'); toast('Density: ' + S.density); };
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
-      ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Search: bank, australia', 'Search an industry or place to add its companies to the Globe'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
-    sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
+    const G = (t) => ['#', t];
+    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
+      G('Overview board'), ['F', 'Expand the panel under the pointer to full screen (again or Esc to restore)'], ['A', 'Watchlist: add a ticker (focus the filter box)'], ['J K', 'Watchlist: move down / up'], ['↵', 'Watchlist: open the chart of the selected row'], ['X', 'Watchlist: remove the selected row'], ['⇧ ↵', 'Filter box: add the typed ticker (↵ alone opens the top match)'],
+      G('Chart'), ['[  ]', 'Change range'], ['S', 'Toggle SMA'], ['D W M Q H X Y F', 'Range: 1D 5D 1M 3M 6M YTD 1Y MAX'],
+      G('Globe'), ['← ↑ → ↓', 'Rotate'], ['+ / -', 'Zoom in / out'], ['0', 'Reset view'], ['Space', 'Spin on / off'], ['F', 'Cycle sector filter'], ['N / P', 'Next / previous company in the web'], ['Shift+click', 'Add companies near the clicked spot'], ['Esc', 'Clear focus']];
+    const body = rows.map(([k, v]) => (k === '#' ? `<div class="hg">${esc(v)}</div>` : `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`)).join('');
+    sheet('Keyboard shortcuts', '<div class="kv hk">' + body + '</div>', '<span class="help">Letter keys are ignored while typing in a field. Search: type “bank” or “australia” to add an industry or place to the Globe.</span>');
   }
   document.addEventListener('keydown', (e) => {
     const mod = e.metaKey || e.ctrlKey, k = e.key, t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
@@ -629,6 +658,7 @@ const SH = (() => {
     const l = k.toLowerCase();
     if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
     if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
+    if (e.shiftKey && l === 'd') { e.preventDefault(); toggleDensity(); return; }
     if (k.length === 1 || k === '[' ) e.preventDefault();
     if (k === '/') { e.preventDefault(); focusSym(); }
     else if (k === '?') { e.preventDefault(); help(); }
@@ -636,7 +666,7 @@ const SH = (() => {
     else if (l === 'r') click('#refresh') || route();
     else if (k === '[') rangeStep(-1);
     else if (k === ']') rangeStep(1);
-    else if (l === 't') cycleTheme();
+    else if (l === 't') toggleThemePicker();
     else if (l === 's' && S.view === 'chart') { click('#s50'); click('#s200'); }
   });
   window.addEventListener('hashchange', () => { if (SYMV.includes(S.view)) noteRecent(S.sym); });

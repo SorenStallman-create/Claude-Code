@@ -50,13 +50,13 @@ export function renderTessera(host, items, opts = {}) {
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   // loss tiles get a quiet diagonal hatch on top of the fill: direction is never colour alone
   const defs = add0(svg, 'defs'), pat = add0(defs, 'pattern', { id: 'tess-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
-  add0(pat, 'rect', { width: 6, height: 6, fill: 'none' }); add0(pat, 'line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('bg'), 'stroke-width': 1.6, 'stroke-opacity': 0.28 }); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight, watchlist tiles equal');
+  add0(pat, 'rect', { width: 6, height: 6, fill: 'none' }); add0(pat, 'line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('bg'), 'stroke-width': 1.6, 'stroke-opacity': 0.28 }); svg.setAttribute('role', 'list'); svg.setAttribute('aria-label', 'Day return by holding and watchlist symbol; tile area is portfolio weight for holdings; watchlist tiles are equal');
   const add = (parent, tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; parent.appendChild(e); return e; };
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
   const bbox = new Map(), gs = new Map();
   let lift, liftUse;
   tiles.forEach(({ poly, it }, idx) => {
-    const g = add(svg, 'g', { id: 'tl' + idx, class: 'tile', tabindex: 0, 'aria-haspopup': 'dialog', role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Enter for details` });
+    const g = add(svg, 'g', { id: 'tl' + idx, class: 'tile', style: `--ti:${Math.min(idx, 40)}`, tabindex: 0, 'aria-haspopup': 'dialog', role: 'listitem', 'aria-label': `${it.sym} ${it.c == null ? 'no quote' : pct(it.c, 2, { sign: true })}. Enter for details` });
     gs.set(it.sym, g);
     const [lo, hi] = it.c == null ? [css('tile-none'), css('tile-none')] : it.c >= 0 ? [css('tile-up-lo'), css('tile-up-hi')] : [css('tile-dn-lo'), css('tile-dn-hi')], t = it.c == null ? 0 : Math.min(1, Math.abs(it.c) / 5) ** 0.6;
     const n = Math.max(3, Math.min(14, Math.round(area(poly) / 9000)));
@@ -68,8 +68,8 @@ export function renderTessera(host, items, opts = {}) {
     add(g, 'path', { class: 'edge', d: d(poly), fill: 'none', stroke: ground, 'stroke-width': 2 });
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
     const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-    const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.max(9, Math.min(big ? 22 : 13, (ew * 0.8) / (it.sym.length * 0.95), bh * 0.6));
-    if (ew > 34 && bh > 22 && a > 1400) {
+    const a = area(poly), big = a > 14000, ew = Math.min(bw, (a / bh) * 1.15), fs = Math.min(big ? 22 : 13, (ew * 0.8) / (it.sym.length * 0.95), bh * 0.6);
+    if (fs >= 9.5 && ew > 34 && bh > 22 && a > 1400) { // a label that would need < 9.5px is left off; the tile still has its tooltip
       const lines = [[it.sym, fs, 'tsym'], ...(bh > 44 && ew > 62 ? [[it.c == null ? '—' : (it.c >= 0 ? '▲ +' : '▼ −') + Math.abs(it.c).toFixed(2) + '%', big ? 13 : 11, '']] : []), ...(bh > 70 && big ? [[num(it.p, 2), 11, '']] : [])];
       const tot = lines.reduce((s, l) => s + l[1] * 1.25, 0); let y = cy - tot / 2;
       lines.forEach(([tx, size, c]) => { y += size * 1.1; add(g, 'text', { x: cx, y, 'text-anchor': 'middle', 'font-size': size, class: c, 'font-family': c ? '' : 'Geist Mono, monospace' }, tx); y += size * 0.15; });
@@ -89,6 +89,8 @@ export function renderTessera(host, items, opts = {}) {
     g.addEventListener('click', () => toggle(it)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(it); } else if (e.key === 'Escape' && card) { e.stopPropagation(); close(true); } });
   });
   lift = add(svg, 'g', { class: 'lift', 'pointer-events': 'none', 'aria-hidden': 'true' }); liftUse = add(lift, 'use', {});
+  if (!host.dataset.drawn && !reduced()) svg.classList.add('first');
+  host.dataset.drawn = '1';
   host.replaceChildren(svg, tip);
 
   /* ---- inline mini card: click or Enter on a tile; Esc / outside click closes; "Open chart" goes on ---- */

@@ -12,6 +12,9 @@ use the matching reference .md by hand instead.
 | oil-ui | github.com/oil-oil/oil-ui | MIT |
 | brand-identity | github.com/fatihaydost/brand-identity-skill | MIT |
 | dimensional-drawing | github.com/enesozturk/dimensional-drawing | MIT |
+| frontend-design | github.com/anthropics/skills (skills/frontend-design) | Apache-2.0 (LICENSE.txt) |
 
 Skipped: Stageshow (landing-page demos, not this app), Awwwards MCP (runs third-party code; references only, optional).
 Mosaic app work: read impeccable + taste-skill before UI changes, emil-* before motion.
+
+2026-12-12: added frontend-design (read in full, guidance only, no scripts). Vetted and NOT vendored: bilalgursen/liquid-glass (MIT) is a React 19 + Tailwind v4 + WebGL component-kit installer, not general design guidance; Mosaic is vanilla JS, so the glass look is built as the `liquid` theme in themes.css instead.
