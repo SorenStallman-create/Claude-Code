@@ -86,3 +86,15 @@ def test_mcp_tool_registered():
     assert "mosaic_picks" in names
     desc = dict((t[0], t[1]) for t in mcp.TOOLS)["mosaic_picks"]
     assert "UNPROVEN" in desc
+
+
+def test_load_survives_missing_bundled_and_reads_bom(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOSAIC_HOME", str(tmp_path))
+    monkeypatch.setattr(picks, "BUNDLED", tmp_path / "nope.csv")
+    rows, origin, warns = picks.load()          # partial update dropped the bundled file: warn, never raise
+    assert rows == [] and origin == "none" and any("missing or unreadable" in w for w in warns)
+    d = tmp_path / "picker-2026-12-11"
+    d.mkdir()
+    (d / "picks.csv").write_bytes(b"\xef\xbb\xbf" + CSV.encode("utf-8"))   # Excel/Notepad BOM must not eat the first header
+    rows, origin, _ = picks.load()
+    assert origin == "mosaic-home" and len(rows) == 3

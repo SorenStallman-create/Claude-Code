@@ -28,7 +28,8 @@ _cache = {}
 _lock = threading.Lock()
 
 
-_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "picks", "cal", "fc", "risk", "score"}
+_PERSIST = {"quote", "bars", "s1", "pos", "fwd", "scout", "picks", "cal", "fc", "risk", "score",
+            "macro", "sectors", "news", "flows", "movers"}
 _tl = threading.local()
 
 
@@ -99,8 +100,26 @@ def _build():
         return "unknown"
 
 
+_UNKNOWN_BUILDS = ("zip", "unknown", "", None)
+_STARTED_BUILD = None   # the build this process was started from (the code it has loaded)
+
+
+def started_build():
+    global _STARTED_BUILD
+    if _STARTED_BUILD is None:
+        _STARTED_BUILD = _build()
+    return _STARTED_BUILD
+
+
+def builds_differ(a, b):
+    """True only when both builds are known and different (a plain ZIP install reports 'zip': unknown)."""
+    return a not in _UNKNOWN_BUILDS and b not in _UNKNOWN_BUILDS and a != b
+
+
 def ep_health(q):
-    return {"version": __version__, "build": _build(), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
+    disk = _build()
+    return {"version": __version__, "build": started_build(), "build_on_disk": disk, "restart_required": builds_differ(started_build(), disk),
+            "static_dir": str(STATIC), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
 
 
 def ep_quote(q):
@@ -316,6 +335,34 @@ def ep_calendar(q):
     return cached(("cal", frm, to, imp, sym), go, 1800)
 
 
+def ep_macro(q):
+    from . import panels
+    return cached(("macro",), panels.fetch_macro, 300)
+
+
+def ep_sectors(q):
+    from . import panels
+    w = q.get("w", "1d")
+    if w not in panels.WINDOWS:
+        raise MTError("w must be 1d, 5d or 1m")
+    return cached(("sectors", w), lambda: panels.fetch_sectors(w), 120)
+
+
+def ep_news(q):
+    from . import panels
+    return cached(("news",), panels.fetch_news, 240)
+
+
+def ep_flows(q):
+    from . import panels
+    return cached(("flows",), panels.fetch_flows, 300)
+
+
+def ep_movers(q):
+    from . import panels
+    return cached(("movers",), panels.fetch_movers, 120)
+
+
 def ep_forecast(q):
     from mt import track
     sym = (q.get("sym") or "QQQ").upper()
@@ -521,7 +568,8 @@ GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/gr
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,
-              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees}
+              "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees,
+              "/api/macro": ep_macro, "/api/sectors": ep_sectors, "/api/news": ep_news, "/api/flows": ep_flows, "/api/movers": ep_movers}
 
 
 def envelope(data):
@@ -658,6 +706,10 @@ def _msg(e):
 
 def make_server(port=8765, host="127.0.0.1"):
     ThreadingHTTPServer.daemon_threads = True
+    if os.name == "nt":   # on Windows SO_REUSEADDR lets a second server share a live port, so an old Mosaic would keep answering
+        class _Srv(ThreadingHTTPServer):
+            allow_reuse_address = False
+        return _Srv((host, port), Handler)
     return ThreadingHTTPServer((host, port), Handler)
 
 
@@ -692,15 +744,21 @@ def launch_window(url):
     return webbrowser.open(url)
 
 
-def _already_running(port):
-    """True when a Mosaic app server already answers /api/health on this port."""
+def _running_health(port):
+    """The /api/health payload of a Mosaic app server already on this port, else None."""
     import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=3) as r:
             d = json.loads(r.read().decode("utf-8", "replace"))
-        return isinstance(d, dict) and "version" in (d.get("data") if isinstance(d.get("data"), dict) else d)
+        d = d.get("data") if isinstance(d, dict) and isinstance(d.get("data"), dict) else d
+        return d if isinstance(d, dict) and "version" in d else None
     except Exception:  # noqa: BLE001
-        return False
+        return None
+
+
+def _already_running(port):
+    """True when a Mosaic app server already answers /api/health on this port."""
+    return _running_health(port) is not None
 
 
 AUTOLOG_EVERY = 6 * 3600
@@ -737,6 +795,7 @@ def _autolog_loop(delay=20):
 
 
 def serve(port=8765, open_window=True, browser=False, dry_run=False):
+    started_build()   # pin the build this process loaded before any update can rewrite BUILD on disk
     """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
     from . import native
     if dry_run:
@@ -749,7 +808,16 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
     try:
         srv = make_server(port)
     except OSError as e:
-        if port and _already_running(port):
+        other = _running_health(port) if port else None
+        if other is not None and builds_differ(other.get("build"), started_build()):
+            print(f"An old Mosaic is still running on port {port} (build {other.get('build')}; this is build {started_build()}).\n"
+                  "Quit it (tray icon, or Task Manager / Activity Monitor: end the python/pythonw process) and start Mosaic again.",
+                  file=sys.stderr, flush=True)
+            if sys.stderr is None:   # pythonw has no console: print is invisible, so fall through and open the old app, whose banner says Restart
+                pass
+            else:
+                raise SystemExit(3)
+        if other is not None:
             url = f"http://127.0.0.1:{port}/"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
             if open_window:

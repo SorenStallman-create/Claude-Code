@@ -10,6 +10,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/geist-mono-latin-wght-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-wdth-normal.woff2">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ops.css">
 </head>
 <body>
 <div id="app">
@@ -20,18 +21,17 @@
       <li><a href="#chart" data-view="chart"><kbd>2</kbd>Chart</a></li>
       <li><a href="#forecast" data-view="forecast"><kbd>3</kbd>Forecast</a></li>
       <li><a href="#scout" data-view="scout"><kbd>4</kbd>Scout</a></li>
-      <li><a href="#about" data-view="about"><kbd>5</kbd>About</a></li>
-      <li><a href="#scorecard" data-view="scorecard"><kbd>6</kbd>Scorecard</a></li>
-      <li><a href="#globe" data-view="globe"><kbd>7</kbd>Globe</a></li>
-      <li><a href="#sees" data-view="sees"><kbd>8</kbd>Claude sees</a></li>
-      <li><a href="#picks" data-view="picks"><kbd>9</kbd>Picks</a></li>
-      <li><a href="#check" data-view="check"><kbd>0</kbd>Check</a></li>
+      <li><a href="#globe" data-view="globe"><kbd>5</kbd>Globe</a></li>
+      <li><a href="#picks" data-view="picks"><kbd>6</kbd>Picks</a></li>
+      <li><a href="#scorecard" data-view="scorecard"><kbd>7</kbd>Scorecard</a></li>
+      <li><a href="#check" data-view="check"><kbd>8</kbd>Trade check</a></li>
     </ul>
     <button id="sbtn" class="kbtn sbtn" type="button" aria-pressed="true" aria-label="Sound"><span>Sound</span></button>
     <button id="kbtn" class="kbtn" type="button" aria-label="Jump to"><span>Jump</span><kbd id="kmod">Ctrl K</kbd></button>
   </nav>
   <main>
     <header class="vhead"><h1 id="vtitle"></h1><div class="gs" id="gs"><input id="gsearch" class="in" type="search" placeholder="Search company or ticker" aria-label="Search company by name or ticker" aria-controls="gres" aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="40"><kbd class="gs-k" aria-hidden="true">/</kbd><ul id="gres" class="gs-res" role="listbox" hidden></ul></div><div id="vtools" class="tools"></div></header>
+    <div id="restart" class="note warn" role="status" hidden>Restart Mosaic to finish updating: quit it (tray icon or Task Manager) and open it again.</div>
     <div id="tape" class="tape" aria-label="Watchlist quotes" hidden></div>
     <div id="view" tabindex="-1"></div>
   </main>

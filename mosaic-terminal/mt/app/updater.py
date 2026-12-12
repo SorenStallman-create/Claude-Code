@@ -39,7 +39,8 @@ def status():
         tail = []
     with _lock:
         st = dict(_state)
-    return {**st, "available": s.is_file(), "script": str(s), "log": tail, "log_path": str(log_path()),
+    # a finished update replaced files on disk but this process keeps the code it loaded: always restart after success
+    return {**st, "restart_required": st["rc"] == 0, "available": s.is_file(), "script": str(s), "log": tail, "log_path": str(log_path()),
             "how": "Quit Mosaic and open it again after the update finishes; your holdings and ledgers are kept."}
 
 

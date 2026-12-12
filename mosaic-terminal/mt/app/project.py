@@ -33,7 +33,7 @@ def safe_file(rel, root=None):
 def read_capped(p):
     with open(p, "rb") as fh:
         raw = fh.read(MAX_BYTES + 1)
-    text = raw[:MAX_BYTES].decode("utf-8", "replace")
+    text = raw[:MAX_BYTES].decode("utf-8-sig", "replace")
     return text, len(raw) > MAX_BYTES
 
 

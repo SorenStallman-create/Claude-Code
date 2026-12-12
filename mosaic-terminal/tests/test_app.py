@@ -155,6 +155,30 @@ def test_example_plugin_runs():
 def test_health_and_envelope(srv):
     st, j = jget(srv, "/api/health")
     assert st == 200 and j["ok"] and "models_dir" in j["data"] and set(j) >= {"data", "warnings", "source", "as_of"}
+    assert {"build", "build_on_disk", "static_dir", "restart_required"} <= set(j["data"]) and j["data"]["static_dir"].endswith("static")
+
+
+def test_builds_differ_only_when_both_known():
+    assert server.builds_differ("abc1234", "def5678")
+    assert not server.builds_differ("abc1234", "abc1234")
+    assert not server.builds_differ("zip", "def5678") and not server.builds_differ("abc1234", "unknown")
+
+
+def test_old_server_on_port_is_refused(monkeypatch, capsys):
+    monkeypatch.setattr(server, "make_server", lambda port: (_ for _ in ()).throw(OSError("in use")))
+    monkeypatch.setattr(server, "_running_health", lambda port: {"version": "1", "build": "aaaaaaa"})
+    monkeypatch.setattr(server, "_STARTED_BUILD", "bbbbbbb")
+    with pytest.raises(SystemExit) as e:
+        server.serve(port=8765, open_window=False)
+    assert e.value.code == 3 and "old Mosaic is still running" in capsys.readouterr().err
+
+
+def test_updater_reports_restart_required(monkeypatch):
+    from mt.app import updater
+    monkeypatch.setitem(updater._state, "rc", 0)
+    assert updater.status()["restart_required"] is True
+    monkeypatch.setitem(updater._state, "rc", 1)
+    assert updater.status()["restart_required"] is False
 
 
 def test_backtest_endpoint(srv):
@@ -561,3 +585,26 @@ def test_next_endpoint_error_is_not_cached(monkeypatch):
     assert not any(k[0] == "next" for k in server._cache)
     monkeypatch.setattr(NX, "status", real)
     assert server.ep_next({})["has_data"] is False        # the retry reads the (empty) isolated ledger
+
+
+# ---------------------------------------------------------------- web nav: rail, digit keys, G chords, palette and help agree (static, offline)
+def test_web_nav_rail_keys_chords_and_help_agree():
+    import re
+    from pathlib import Path
+    static = Path(server.STATIC)
+    page = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    rail = re.findall(r'data-view="(\w+)"><kbd>(\d)</kbd>', page)                       # the rail, in order, with its digit
+    views = re.findall(r"'(\w+)'", re.search(r"const VIEWS = \[(.*?)\];", js).group(1))
+    hidden = re.findall(r"'(\w+)'", re.search(r"const HIDDEN = \[(.*?)\];", js).group(1))
+    go = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const GO = \{(.*?)\};", js).group(1)))  # chord letter -> view
+    fn = re.search(r"const VIEW_FN = \{(.*?)\};", js).group(1)
+    n = len(views)
+    assert [v for v, _ in rail] == views and [int(k) for _, k in rail] == list(range(1, n + 1))   # rail = VIEWS, keys 1..N, no gaps
+    digits = "".join(str(i) for i in range(1, n + 1))
+    assert f"'{digits}'.includes(k)" in js and f"VIEWS['{digits}'.indexOf(k)]" in js             # digit keys switch views
+    assert "1234567890" not in js                                                              # 0 stays free: the Globe resets its view on 0
+    assert set(go.values()) >= set(views + hidden) and len(set(go.values())) == len(go)        # every view has one chord, no chord twice
+    assert go["e"] == "check" and "check: checkView" in fn and f"'1 – {n}'" in js and f">1 – {n}</div>" in js   # Trade check: G E, key n; help sheet and Keys panel say so
+    assert set(views + hidden) <= set(re.findall(r"(\w+)(?=:|,|\s*$)", fn))                    # every routable view has a renderer
+    assert "panel('p-cal'" in js and "mount('p-cal', (a) => (a || api)('/api/next'), calibrationView)" in js   # Calibration stays in Forecast

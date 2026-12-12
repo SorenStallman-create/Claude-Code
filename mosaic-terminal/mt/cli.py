@@ -11,7 +11,7 @@ from . import term
 from .core import MTError
 
 # module name -> must define register(sub). A module that fails to load is reported loudly, never silently.
-MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict", "ui", "read", "screen", "positions", "rank", "insiderdata", "track", "ledger", "risk", "pead", "drops", "next", "app"]
+MODULES = ["market", "sec", "macro", "flows", "mosaic", "verify", "predict", "ui", "read", "screen", "positions", "rank", "insiderdata", "track", "ledger", "risk", "pead", "drops", "next", "picks", "app"]
 # third-party packages every install needs (name as imported)
 DEPENDENCIES = ["requests", "numpy", "textual", "rich", "pypdf"]
 
@@ -42,7 +42,7 @@ def build_id():
                     return head[:7]
         except (OSError, IndexError, ValueError):
             pass
-    for f in (here / "BUILD", here.parent / "BUILD"):
+    for f in (here / "BUILD", here.parent / "BUILD", here.parents[1] / "BUILD"):   # last = the install root, where update.ps1/update.sh write it
         try:
             v = f.read_text(encoding="utf-8").strip().splitlines()[0].strip()
             if v:

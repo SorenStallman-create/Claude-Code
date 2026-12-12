@@ -12,7 +12,7 @@ Standalone desktop app on top of the `mt` package. No build step, no CDN, one GU
 - Installers: Mac `~/Applications/Mosaic.app` (+ Desktop link); Windows Desktop and Start Menu `Mosaic.lnk` running `pythonw -m mt app` (no console).
 
 ## Keyboard shortcuts (app.js, `shortcuts` section, object `SH`)
-Cmd/Ctrl-K palette (views, actions with key hints, models, symbols, recent); 1-6 views; `/` focus symbol; `g` then o/c/f/l/r/a; `r` refresh; Cmd/Ctrl-Enter run Lab test; `n` new model; `b` robustness; `[` `]` chart range; `s` toggle SMA; `?` sheet; Esc closes. Plain keys are ignored while typing (except Esc, Cmd-K, Cmd-Enter). Actions click existing ids (#refresh #f-run #f-rob #addm #s50 #s200 #rng); a restyle must keep those ids and the `SH` calls in the palette.
+Cmd/Ctrl-K palette (views, actions with key hints, symbols, recent); 1-8 views (the rail: Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check; About and Claude sees are palette and G-chord only); `/` focus symbol; `g` then o/c/f/u/g/p/s/e/a/k (e = Trade check); `r` refresh; `[` `]` chart range; `s` toggle SMA; `?` sheet; Esc closes. Plain keys are ignored while typing (except Esc, Cmd-K). Actions click existing ids (#refresh #s50 #s200 #rng); a restyle must keep those ids and the `SH` calls in the palette. The nav, the digit keys, the G chords and the help sheet are checked together by `test_web_nav_rail_keys_chords_and_help_agree`.
 
 ## Files
 - `mt/app/__init__.py`  `register(sub)` adds `app` and `model` subcommands (add "app" to MODULES in mt/cli.py)
@@ -114,7 +114,7 @@ Built-ins exposed: buyhold, s1, trend200, mom12_1, rsi2 (from mt.predict.SIGNALS
 - Risk/PEAD outputs show their NO-EDGE / risk-control-only verdict labels as returned.
 - Lab verdict badge, unseen-period stats first, leak check, trials count. Never call a model "predictive" without PASS.
 
-## Globe view (key 9, `G G`, `#globe/SYM`)
+## Globe view (key 5, `G G`, `#globe/SYM`)
 Dependency-free canvas orthographic globe (`static/globe.js`, data in `static/globe-data.js`). Companies at HQ, size = market cap on a log scale clamped to $20B..$4T. Arcs: competitor = dashed with the ⇄ glyph, supplier -> customer = solid with direction chevrons (←/→ in the side list); never colour alone. Click or `/` search focuses a company's web and flies to it; side card shows facts, live price (`/api/quote`, US listings), open chart/forecast, and typical 13F holders (no percentages yet). Keys: arrows rotate, `+`/`-` zoom, `0` reset, Esc clears. Data is a curated seed (36 semis and big-tech names), not live; extend by editing `globe-data.js`.
 
 ## Update (About page, palette, menu bar, Dock)

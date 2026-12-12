@@ -30,7 +30,9 @@ function spread(list) {
   }
 }
 
-export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroups, fetchBatch, initial }) {
+// mini: compact variant for the Overview board. Supply links only (competitor arcs appear for the selected company), details float over the globe,
+// no history writes, keys only act while the canvas has focus, mark = Set of symbols to ring (watchlist / holdings).
+export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroups, fetchBatch, initial, mini = false, mark = null }) {
   const ALL = COMPANIES.map((c) => ({ ...c })); // seed copy; companies found by search are appended for this session
   const BY = new Map(ALL.map((c) => [c.sym, c]));
   const nbr = new Map(ALL.map((c) => [c.sym, { c: [], sup: [], cus: [] }]));
@@ -40,19 +42,27 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   spread(ALL);
   const land = landCells();
   const st = { lon: -100, lat: 22, k: 1, sel: null, hov: null, grp: 'all', q: '', auto: !reduced(), vx: 0, vy: 0, dirty: true, drag: null, anim: null };
-  root.innerHTML = `<div class="gl"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of companies. Arrow keys rotate, plus and minus zoom, Enter opens the first match, Escape clears."></canvas>
+  const grpBar = `<div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>`;
+  const keyFull = `<div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor or similar stock</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap, log scale, capped ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span></div>`;
+  const keyMini = `<div class="gl-key" aria-label="Legend"><span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M17 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="26" height="14" aria-hidden="true"><circle cx="4" cy="9" r="3" fill="currentColor"/><circle cx="17" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> HQ, size = market cap</span>${mark ? '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="currentColor"/><rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.3" transform="rotate(45 7 7)"/></svg> Watchlist or held</span>' : ''}</div>`;
+  root.innerHTML = mini
+    ? `<div class="gl gl-mini"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of company headquarters and supply links. Arrow keys rotate, plus and minus zoom, Escape clears."></canvas>
     <div class="gl-tip" id="gl-tip" hidden></div>
-    <div class="gl-bar"><div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>
+    <div class="gl-bar">${grpBar}<button class="btn sm" id="gl-auto" type="button" aria-pressed="${st.auto}">Spin</button></div>${keyMini}
+    <aside class="gl-side" id="gl-side" aria-live="polite" hidden></aside></div></div>`
+    : `<div class="gl"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of companies. Arrow keys rotate, plus and minus zoom, Enter opens the first match, Escape clears."></canvas>
+    <div class="gl-tip" id="gl-tip" hidden></div>
+    <div class="gl-bar">${grpBar}
       <button class="btn" id="gl-auto" type="button" aria-pressed="${st.auto}">Spin</button><button class="btn" id="gl-reset" type="button">Reset <kbd>0</kbd></button></div>
-    <div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor or similar stock</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap, log scale, capped ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span></div></div>
+    ${keyFull}</div>
     <aside class="gl-side" id="gl-side" aria-live="polite"></aside></div>`;
   const cv = $('#gl-cv', root), ctx = cv.getContext('2d'), stage = $('#gl-stage', root), tip = $('#gl-tip', root), side = $('#gl-side', root);
   let W = 0, H = 0, dpr = 1, col = {};
   const readCol = () => { const s = getComputedStyle(root); const g = (n) => s.getPropertyValue(n).trim(); col = { text: g('--text'), rgb: g('--text-rgb') || '239,231,214', muted: g('--muted'), dim: g('--dim'), model: g('--model'), mrgb: g('--model-rgb') || '160,112,255', fill: g('--fill'), bg: g('--bg'), panel: g('--panel'), raised: g('--raised') }; st.dirty = true; };
-  const resize = () => { const r = stage.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); W = Math.max(300, r.width); H = Math.max(300, r.height); cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; st.dirty = true; };
+  const resize = () => { const r = stage.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2); W = Math.max(mini ? 120 : 300, r.width); H = Math.max(mini ? 120 : 300, r.height); cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; st.dirty = true; };
 
   // ---- projection
-  const R = () => Math.min(W, H) * 0.42 * st.k;
+  const R = () => Math.min(W, H) * (mini ? 0.44 : 0.42) * st.k;
   const vec = (lat, lon) => {
     const p = lat * D2R, l = (lon - st.lon) * D2R, p0 = st.lat * D2R, cp = Math.cos(p);
     return [cp * Math.sin(l), Math.cos(p0) * Math.sin(p) - Math.sin(p0) * cp * Math.cos(l), Math.sin(p0) * Math.sin(p) + Math.cos(p0) * cp * Math.cos(l)];
@@ -81,6 +91,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     for (const e of edges) {
       const A = BY.get(e.a), B = BY.get(e.b); if (A.lat == null || B.lat == null) continue; const hot = web && (e.a === st.sel || e.b === st.sel), dimEdge = web && !hot;
       if (!inGroup(A) && !inGroup(B)) continue;
+      if (mini && e.t === 'c' && !hot) continue;
       const va = vec(A.dl, A.dn), vb = vec(B.dl, B.dn), dot = clamp(va[0] * vb[0] + va[1] * vb[1] + va[2] * vb[2], -1, 1), om = Math.acos(dot);
       if (om < 1e-3) continue;
       const lift = 0.04 + 0.22 * (om / Math.PI), pts = [], N = 36;
@@ -103,15 +114,17 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
       ctx.globalAlpha = f ? 1 : .16;
       ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = isSel ? col.model : `rgba(${col.rgb},.88)`; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = col.bg; ctx.stroke();
+      if (mark && mark.has(c.sym) && f) { const m = rad + 4; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.lineWidth = 1.4; ctx.strokeStyle = col.model; ctx.strokeRect(-m * .75, -m * .75, m * 1.5, m * 1.5); ctx.restore(); }
       if (isSel || isHov) { ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = isSel ? col.model : col.text; ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
     // labels (priority: selected, hovered, web, then by size; skip collisions)
-    ctx.font = '600 11px "Geist Mono", ui-monospace, monospace'; ctx.textBaseline = 'middle';
+    ctx.font = `600 ${mini ? 10 : 11}px "Geist Mono", ui-monospace, monospace`; ctx.textBaseline = 'middle';
+    const top5 = mini ? new Set([...ALL].sort((a, b) => b.cap - a.cap).slice(0, 5).map((c) => c.sym)) : null; // mini globe: only the five largest caps carry a label
     const boxes = [], prio = [...nodes].sort((a, b) => (b.c.sym === st.sel) - (a.c.sym === st.sel) || (b.c.sym === st.hov) - (a.c.sym === st.hov) || (web && web.has(b.c.sym)) - (web && web.has(a.c.sym)) || b.c.cap - a.c.cap);
     for (const n of prio) {
       if (!n.f) continue; const must = n.c.sym === st.sel || n.c.sym === st.hov || (web && web.has(n.c.sym));
-      if (!must && st.k < 1.25 && n.c.cap < 200) continue;
+      if (mini ? !must && !top5.has(n.c.sym) : !must && st.k < 1.25 && n.c.cap < 200) continue;
       const w = ctx.measureText(n.c.sym).width + 6, bx = { x: n.x + n.r + 5, y: n.y - 8, w, h: 16 };
       if (!must && boxes.some((q) => bx.x < q.x + q.w && bx.x + bx.w > q.x && bx.y < q.y + q.h && bx.y + bx.h > q.y)) continue;
       boxes.push(bx); ctx.fillStyle = `rgba(${col.rgb},.9)`; ctx.fillText(n.c.sym, bx.x + 2, n.y + .5);
@@ -224,7 +237,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   window.addEventListener('mosaic:spawn', onSpawnEvt);
   function select(sym, fly = true) {
     st.sel = sym; st.hov = null; paintSide(); st.dirty = true; side.scrollTop = 0;
-    history.replaceState(null, '', '#globe' + (sym ? '/' + sym : ''));
+    if (mini) side.hidden = !sym; else history.replaceState(null, '', '#globe' + (sym ? '/' + sym : ''));
     if (sym && fly && BY.get(sym).lat != null) { const c = BY.get(sym); flyTo(c.dl, c.dn, Math.max(st.k, 1.3)); } else if (!sym && fly) flyTo(st.lat, st.lon, 1);
   }
 
@@ -243,6 +256,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   cv.addEventListener('pointerleave', () => { if (st.hov) { st.hov = null; st.dirty = true; } tip.hidden = true; });
   cv.addEventListener('wheel', (e) => { e.preventDefault(); st.k = clamp(st.k * Math.exp(-e.deltaY * .0015), .7, 6); st.dirty = true; }, { passive: false });
   const key = (e) => {
+    if (mini && e.target !== cv) return;
     if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = e.key, s = 6 / st.k;
     if (k === 'ArrowLeft') st.lon -= s; else if (k === 'ArrowRight') st.lon += s; else if (k === 'ArrowUp') st.lat = clamp(st.lat + s, -80, 80); else if (k === 'ArrowDown') st.lat = clamp(st.lat - s, -80, 80);
@@ -254,16 +268,16 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     else return;
     e.preventDefault(); st.anim = null; st.dirty = true;
   };
-  document.addEventListener('keydown', key);
+  (mini ? cv : document).addEventListener('keydown', key);
   side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (b) ensure(b.dataset.s); });
   $('#gl-grp', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.grp = b.dataset.g; $('#gl-grp', root).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (!st.sel) paintSide(); st.dirty = true; });
   $('#gl-auto', root).onclick = (e) => { st.auto = !st.auto; e.currentTarget.setAttribute('aria-pressed', String(st.auto)); };
-  $('#gl-reset', root).onclick = () => { select(null, false); flyTo(22, -100, 1); };
+  const rs = $('#gl-reset', root); if (rs) rs.onclick = () => { select(null, false); flyTo(22, -100, 1); };
 
   const ro = new ResizeObserver(resize); ro.observe(stage);
   const offTheme = onTheme(readCol);
   readCol(); resize(); paintSide();
   if (initial && initial.spawn) spawn(initial.spawn.kind, initial.spawn.key, initial.spawn.label); else if (initial) ensure(initial);
   raf = requestAnimationFrame(frame);
-  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); offTheme && offTheme(); document.removeEventListener('keydown', key); window.removeEventListener('mosaic:globe', onFocusEvt); window.removeEventListener('mosaic:spawn', onSpawnEvt); };
+  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); offTheme && offTheme(); (mini ? cv : document).removeEventListener('keydown', key); window.removeEventListener('mosaic:globe', onFocusEvt); window.removeEventListener('mosaic:spawn', onSpawnEvt); };
 }

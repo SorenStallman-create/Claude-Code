@@ -1,0 +1,398 @@
+{
+ "1d": {
+  "rows": [
+   {
+    "sym": "XLK",
+    "name": "Technology",
+    "c": -0.9,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLF",
+    "name": "Financials",
+    "c": -1.3,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLE",
+    "name": "Energy",
+    "c": -2.1,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLV",
+    "name": "Health Care",
+    "c": 0.4,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLY",
+    "name": "Cons. Discretionary",
+    "c": -1.6,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLP",
+    "name": "Cons. Staples",
+    "c": 0.2,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLI",
+    "name": "Industrials",
+    "c": -1.1,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLB",
+    "name": "Materials",
+    "c": -1.8,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLU",
+    "name": "Utilities",
+    "c": 0.7,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLRE",
+    "name": "Real Estate",
+    "c": -0.5,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLC",
+    "name": "Comm. Services",
+    "c": -1.2,
+    "grp": "sector"
+   },
+   {
+    "sym": "SPY",
+    "name": "S&P 500",
+    "c": -1.0,
+    "grp": "idx"
+   },
+   {
+    "sym": "QQQ",
+    "name": "Nasdaq 100",
+    "c": -1.2,
+    "grp": "idx"
+   },
+   {
+    "sym": "IWM",
+    "name": "Russell 2000",
+    "c": -1.7,
+    "grp": "idx"
+   },
+   {
+    "sym": "DIA",
+    "name": "Dow 30",
+    "c": -0.8,
+    "grp": "idx"
+   },
+   {
+    "sym": "EFA",
+    "name": "Developed ex-US",
+    "c": -0.6,
+    "grp": "idx"
+   },
+   {
+    "sym": "EEM",
+    "name": "Emerging Mkts",
+    "c": -0.9,
+    "grp": "idx"
+   },
+   {
+    "sym": "TLT",
+    "name": "20y+ Treasuries",
+    "c": 0.5,
+    "grp": "idx"
+   },
+   {
+    "sym": "GLD",
+    "name": "Gold",
+    "c": 0.8,
+    "grp": "idx"
+   },
+   {
+    "sym": "USO",
+    "name": "US Oil",
+    "c": -2.4,
+    "grp": "idx"
+   },
+   {
+    "sym": "BTC-USD",
+    "name": "Bitcoin",
+    "c": -3.1,
+    "grp": "idx"
+   }
+  ],
+  "w": "1d"
+ },
+ "5d": {
+  "rows": [
+   {
+    "sym": "XLK",
+    "name": "Technology",
+    "c": -2.34,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLF",
+    "name": "Financials",
+    "c": -3.38,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLE",
+    "name": "Energy",
+    "c": -5.46,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLV",
+    "name": "Health Care",
+    "c": 1.04,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLY",
+    "name": "Cons. Discretionary",
+    "c": -4.16,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLP",
+    "name": "Cons. Staples",
+    "c": 0.52,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLI",
+    "name": "Industrials",
+    "c": -2.86,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLB",
+    "name": "Materials",
+    "c": -4.68,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLU",
+    "name": "Utilities",
+    "c": 1.82,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLRE",
+    "name": "Real Estate",
+    "c": -1.3,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLC",
+    "name": "Comm. Services",
+    "c": -3.12,
+    "grp": "sector"
+   },
+   {
+    "sym": "SPY",
+    "name": "S&P 500",
+    "c": -2.6,
+    "grp": "idx"
+   },
+   {
+    "sym": "QQQ",
+    "name": "Nasdaq 100",
+    "c": -3.12,
+    "grp": "idx"
+   },
+   {
+    "sym": "IWM",
+    "name": "Russell 2000",
+    "c": -4.42,
+    "grp": "idx"
+   },
+   {
+    "sym": "DIA",
+    "name": "Dow 30",
+    "c": -2.08,
+    "grp": "idx"
+   },
+   {
+    "sym": "EFA",
+    "name": "Developed ex-US",
+    "c": -1.56,
+    "grp": "idx"
+   },
+   {
+    "sym": "EEM",
+    "name": "Emerging Mkts",
+    "c": -2.34,
+    "grp": "idx"
+   },
+   {
+    "sym": "TLT",
+    "name": "20y+ Treasuries",
+    "c": 1.3,
+    "grp": "idx"
+   },
+   {
+    "sym": "GLD",
+    "name": "Gold",
+    "c": 2.08,
+    "grp": "idx"
+   },
+   {
+    "sym": "USO",
+    "name": "US Oil",
+    "c": -6.24,
+    "grp": "idx"
+   },
+   {
+    "sym": "BTC-USD",
+    "name": "Bitcoin",
+    "c": -8.06,
+    "grp": "idx"
+   }
+  ],
+  "w": "5d"
+ },
+ "1m": {
+  "rows": [
+   {
+    "sym": "XLK",
+    "name": "Technology",
+    "c": -3.78,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLF",
+    "name": "Financials",
+    "c": -5.46,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLE",
+    "name": "Energy",
+    "c": -8.82,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLV",
+    "name": "Health Care",
+    "c": 1.68,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLY",
+    "name": "Cons. Discretionary",
+    "c": -6.72,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLP",
+    "name": "Cons. Staples",
+    "c": 0.84,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLI",
+    "name": "Industrials",
+    "c": -4.62,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLB",
+    "name": "Materials",
+    "c": -7.56,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLU",
+    "name": "Utilities",
+    "c": 2.94,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLRE",
+    "name": "Real Estate",
+    "c": -2.1,
+    "grp": "sector"
+   },
+   {
+    "sym": "XLC",
+    "name": "Comm. Services",
+    "c": -5.04,
+    "grp": "sector"
+   },
+   {
+    "sym": "SPY",
+    "name": "S&P 500",
+    "c": -4.2,
+    "grp": "idx"
+   },
+   {
+    "sym": "QQQ",
+    "name": "Nasdaq 100",
+    "c": -5.04,
+    "grp": "idx"
+   },
+   {
+    "sym": "IWM",
+    "name": "Russell 2000",
+    "c": -7.14,
+    "grp": "idx"
+   },
+   {
+    "sym": "DIA",
+    "name": "Dow 30",
+    "c": -3.36,
+    "grp": "idx"
+   },
+   {
+    "sym": "EFA",
+    "name": "Developed ex-US",
+    "c": -2.52,
+    "grp": "idx"
+   },
+   {
+    "sym": "EEM",
+    "name": "Emerging Mkts",
+    "c": -3.78,
+    "grp": "idx"
+   },
+   {
+    "sym": "TLT",
+    "name": "20y+ Treasuries",
+    "c": 2.1,
+    "grp": "idx"
+   },
+   {
+    "sym": "GLD",
+    "name": "Gold",
+    "c": 3.36,
+    "grp": "idx"
+   },
+   {
+    "sym": "USO",
+    "name": "US Oil",
+    "c": -10.08,
+    "grp": "idx"
+   },
+   {
+    "sym": "BTC-USD",
+    "name": "Bitcoin",
+    "c": -13.02,
+    "grp": "idx"
+   }
+  ],
+  "w": "1m"
+ },
+ "warnings": [],
+ "source": "mock (Yahoo chart)",
+ "as_of": "2026-12-11"
+}

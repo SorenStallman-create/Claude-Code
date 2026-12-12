@@ -15,9 +15,9 @@ unzip -tq "$TMP/m.zip" >/dev/null || { echo "ERROR: bad download" >&2; exit 1; }
 mkdir -p "$TMP/x" "$DEST"; unzip -q "$TMP/m.zip" -d "$TMP/x"
 SRC="$(find "$TMP/x" -maxdepth 1 -mindepth 1 -type d | head -n1)"
 if command -v rsync >/dev/null 2>&1; then
-  rsync -a --exclude=.venv --exclude=.git --exclude=holdings.json --exclude=update-branch --exclude=data --exclude='*.local' "$SRC"/ "$DEST"/
+  rsync -a --exclude=.venv --exclude=.git --exclude=holdings.json --exclude=update-branch --exclude=/data --exclude='*.local' "$SRC"/ "$DEST"/
 else
-  ( cd "$SRC" && tar -cf - --exclude=.venv --exclude=.git --exclude=holdings.json --exclude=update-branch . ) | ( cd "$DEST" && tar -xf - )
+  ( cd "$SRC" && tar -cf - --exclude=.venv --exclude=.git --exclude=holdings.json --exclude=update-branch --exclude=./data --exclude='*.local' . ) | ( cd "$DEST" && tar -xf - )
 fi
 chmod +x "$DEST"/*.sh "$DEST"/*.command 2>/dev/null || true
 command -v xattr >/dev/null 2>&1 && xattr -dr com.apple.quarantine "$DEST" 2>/dev/null || true
