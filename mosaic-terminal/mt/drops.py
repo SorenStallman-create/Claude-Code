@@ -32,9 +32,10 @@ MIN_NAMES = 20
 PX_TTL = 3600
 
 
-def load_closes(sym):
-    """-> (dates ndarray[datetime64[D]], close ndarray) for one symbol, newest bar settled. Cached by core.get."""
-    j = get_json(YF.format(_norm(sym)), {"range": "2y", "interval": "1d"}, ttl=PX_TTL)
+def load_closes(sym, ttl=PX_TTL):
+    """-> (dates ndarray[datetime64[D]], close ndarray) for one symbol, newest bar settled. Cached by core.get.
+    ttl=0 is a live fetch: no cached copy, and no saved copy when Yahoo is unreachable (the forward ledger needs that)."""
+    j = get_json(YF.format(_norm(sym)), {"range": "2y", "interval": "1d"}, ttl=ttl)
     d = P.parse_chart(j)
     return d["dates"], d["close"]
 

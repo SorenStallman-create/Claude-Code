@@ -243,6 +243,54 @@ def ep_forward(q):
     return cached(("fwd",), go, 300)
 
 
+NEXT_TARGET = 60          # scored days before the measured verdict replaces the UNPROVEN tag
+NEXT_TAG = f"UNPROVEN until {NEXT_TARGET} scored days"
+
+
+def next_calibration(st, msg=None):
+    """Forecast view's Calibration panel from mt.next.status() (pure). The tag stays UNPROVEN until n >= 60 scored days; only then
+    does a measured verdict replace it. Words and signs carry the meaning, never colour alone."""
+    if st is None:
+        return {"has_data": False, "n_scored_days": 0, "n_logged": 0, "target_days": NEXT_TARGET, "days_to_go": NEXT_TARGET,
+                "hit_rate_pct": None, "hit_n": 0, "mean_ic": None, "ic_t": None, "tag": NEXT_TAG, "proven": False, "verdict": None,
+                "message": msg, "market_direction": "no skill (base rate)", "tradeable": False, "as_of": None,
+                "source": "mt next ledger", "warnings": [msg] if msg else []}
+    c = st.get("cumulative") or {}
+    n = int(st.get("n_scored_days") or 0)
+    ic, t = c.get("mean_ic"), c.get("ic_t")
+    hr = c.get("hit_rate")
+    proven = n >= NEXT_TARGET
+    verdict = None
+    if proven:
+        if ic is None or t is None:
+            verdict = "measured: too few scored days to read the IC t-stat"
+        elif ic > 0 and t >= 2:
+            verdict = f"measured: positive rank IC, t {t:.2f} (weak; NOT tradeable after costs and tax)"
+        elif ic > 0:
+            verdict = f"measured: rank IC positive but t {t:.2f} is below 2: no proven edge"
+        else:
+            verdict = f"measured: rank IC is not positive ({ic:+.3f}): no edge"
+    return {"has_data": n > 0 or int(st.get("n_logged") or 0) > 0, "n_scored_days": n, "n_logged": int(st.get("n_logged") or 0),
+            "target_days": NEXT_TARGET, "days_to_go": max(0, NEXT_TARGET - n), "hit_rate_pct": None if hr is None else round(hr * 100, 1),
+            "hit_n": int(c.get("hit_n") or 0), "mean_ic": ic, "ic_t": t, "tag": "MEASURED" if proven else NEXT_TAG, "proven": proven,
+            "verdict": verdict, "message": None if n else "no scored days yet: the daily job logs scores, then `mt next score` scores them after the next close",
+            "market_direction": st.get("market_direction"), "tradeable": False, "as_of": st.get("as_of"),
+            "source": st.get("source"), "warnings": list(st.get("warnings") or [])}
+
+
+def ep_next(q):
+    """Calibration panel: live hit rate and IC from mt.next's forward ledger (no network). Cached 30 min. An empty ledger is the
+    graceful 'no data yet' state; a ledger that cannot be read raises, so the panel shows the error with Retry and nothing is cached."""
+    from mt import next as NX
+
+    def go():
+        st = NX.status()
+        if not st["n_logged"] and not st["n_scored_days"]:
+            return next_calibration(None, "no data yet: the daily job (`mosaic schedule on`) logs the scores; they are scored after the next close")
+        return next_calibration(st)
+    return cached(("next",), go, 1800)
+
+
 def ep_calendar(q):
     import datetime as dt
     from mt import macro
@@ -369,6 +417,58 @@ def ep_drops(q):
             "evidence": d["evidence"], "rule": drops.RULE, "as_of": d["asof"], "universe": d["universe"], "warnings": d["warnings"], "source": d["source"]}
 
 
+def ep_tradecheck(q):
+    """Pre-trade checklist for a hand-placed order (mt.app.tradecheck). A typed price is used as typed (invalid means FAIL); a blank one falls
+    back to the last quote. Account and positions come from the holdings file; with no file, positions are unknown (the S1 placeholder is not counted
+    as conviction holdings, but its QQQ/QLD value is the S1 sleeve line). side=buy|sell (default buy); recent_sales is a JSON list of
+    {symbol, date, loss} (or a list) for the wash-sale check."""
+    from . import tradecheck as TC
+    sym = (q.get("symbol") or "").strip().upper()
+    typed_px = q.get("price") not in (None, "")
+    px = TC._num(q.get("price"))
+    warns = []
+    if not typed_px and TC._symbol(sym):
+        try:
+            row = (ep_quote({"syms": sym}) or [{}])[0]
+            px = TC._num(row.get("price"))
+            if px is None:
+                warns.append(f"no live price for {sym}: enter one")
+        except (MTError, OSError, KeyError, TypeError, IndexError) as e:
+            warns.append(f"price lookup failed: {e}")
+    holdings, hold_acct, pv, s1_usd = None, None, {}, None
+    try:
+        pv = ep_positions({})
+        rows = pv.get("positions") or []
+        s1_usd = sum(TC._num(r.get("value")) or 0.0 for r in rows if r.get("symbol") in TC.S1_SYMS)
+        if (pv.get("holdings") or {}).get("origin") not in (None, "s1-default"):   # a real holdings file
+            holdings = [{"symbol": r.get("symbol"), "value": r.get("value"), "shares": r.get("shares"), "cost": r.get("cost")} for r in rows]
+        hold_acct = _account()
+    except (MTError, OSError, KeyError, TypeError) as e:
+        warns.append(f"holdings unavailable: {e}")
+    recent = q.get("recent_sales")
+    if isinstance(recent, str) and recent.strip():
+        try:
+            recent = json.loads(recent)
+        except ValueError:
+            warns.append("recent_sales is not valid JSON: ignored")
+            recent = None
+    typed_acct = TC._num(q.get("account_usd") or q.get("account"))
+    acct, src = TC.resolve_account(typed_acct, hold_acct)
+    if typed_acct and hold_acct and typed_acct != hold_acct:
+        warns.append(f"account_usd {typed_acct:,.0f} not used: the holdings file sets the account size ({hold_acct:,.0f})")
+    out = TC.check(sym, q.get("shares"), px, q.get("hold_days") if q.get("hold_days") not in (None, "") else None,
+                   acct, holdings, q.get("stop_pct") if q.get("stop_pct") not in (None, "") else None,
+                   side=q.get("side") or "buy", entry_date=q.get("entry_date"), trade_date=q.get("trade_date"),
+                   cost_basis=q.get("cost_basis"), recent_sales=recent, s1_held_usd=s1_usd)
+    out["price_source"] = ("param" if typed_px else "quote") if px is not None and px > 0 else None
+    out["account_source"] = src
+    out["warnings"] = warns + out["warnings"]
+    out["source"] = "Trade check: arithmetic on your inputs, holdings file for account size and positions, Yahoo last price when no price is given"
+    out["as_of"] = pv.get("as_of")
+    out["tag"] = "CHECKLIST"
+    return out
+
+
 def ep_picks(q):
     from . import picks
     return cached(("picks",), lambda: P._py(picks.build()), 1800)
@@ -465,9 +565,9 @@ def post_update(body):
 
 
 GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
-              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/picks": ep_picks,
+              "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
-              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward,
+              "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,
               "/api/calendar": ep_calendar, "/api/claude_sees": ep_claude_sees,
               "/api/macro": ep_macro, "/api/sectors": ep_sectors, "/api/news": ep_news, "/api/flows": ep_flows, "/api/movers": ep_movers}
 

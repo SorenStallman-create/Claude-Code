@@ -23,6 +23,7 @@ async function mockApi(path, method, body) {
   if (p === '/api/health') return ok(await mj('health'));
   if (p === '/api/s1') return ok(await mj('s1'));
   if (p === '/api/forward') return ok(await mj('forward'));
+  if (p === '/api/next') return ok(await mj('next'));
   if (p === '/api/positions') return ok(await mj('positions'));
   if (p === '/api/quote') {
     const rows = await mj('quote'), want = (q.get('syms') || '').split(',').filter(Boolean), base = rows[0];
@@ -108,7 +109,8 @@ export async function peek(fn) {
 
 export async function api(path, { method = 'GET', body } = {}) {
   const t0 = performance.now();
-  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health');
+  // never cache or replay a trade check: a stale price or position would look current
+  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health') && !path.startsWith('/api/tradecheck');
   let env;
   try {
     if (MOCK) env = await mockApi(path, method, body);

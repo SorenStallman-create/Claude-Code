@@ -755,6 +755,20 @@ code, .code-i { font: 12px var(--mono); background: var(--wash); padding: 1px 5p
 .sees-tools td { font-size: 12px; vertical-align: top; padding-top: 4px; padding-bottom: 4px; }
 .gs-res li b.k { font: 600 10px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--model); } .gs-res li[aria-selected="true"] b.k { color: inherit; }
 
+/* Check view (pre-trade checklist) */
+.ck-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.ck-f { display: grid; gap: 4px; min-width: 0; }
+.ck-f .sub { font-size: 11px; }
+.ck-go { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.ck-sum { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font: 13px var(--mono); }
+.ck-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.ck-list li { display: grid; grid-template-columns: 96px minmax(0, 170px) minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--hair); font: 12px/1.4 var(--ui); }
+.ck-s { font: 600 11px/1 var(--mono); letter-spacing: .04em; white-space: nowrap; }
+.ck-s b { font-weight: 700; margin-right: 2px; }
+.ck-l { color: var(--text); }
+.ck-d { font: 11px/1.4 var(--mono); }
+@media (max-width: 900px) { .ck-list li { grid-template-columns: 96px minmax(0, 1fr); } .ck-d { grid-column: 2; } }
+
 /* picks */
 .picks-h { font: 600 13px/1.3 var(--ui); margin: 16px 0 6px; }
 .strip { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 6px 0; border-top: 1px solid var(--strong); border-bottom: 1px solid var(--hair); font: 12px/18px var(--mono); }

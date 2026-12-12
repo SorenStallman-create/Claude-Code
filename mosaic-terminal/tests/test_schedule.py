@@ -179,6 +179,8 @@ def ok_handler(args):
         return 0, json.dumps({"entries": [{"symbol": args[2], "as_of": "2026-12-04", "new": True}]}), ""
     if args[:2] == ["screen", "log"]:
         return 0, json.dumps({"ledger": {"logged": True}}), ""
+    if args[:2] == ["next", "log"]:
+        return 0, json.dumps({"ledger": {"logged": True}}), ""
     if args[1:2] == ["score"]:
         return 0, json.dumps({"n_matured": 3, "n_pending": 9}), ""
     raise AssertionError(args)
@@ -201,7 +203,7 @@ def test_run_happy_path_writes_summary_line(monkeypatch, capsys):
     calls = fake_mt(monkeypatch, ok_handler)
     assert L.main(["schedule", "run"]) == 0
     kinds = [c[:2] for c in calls]
-    assert kinds == [["forecast", "log"]] * 3 + [["screen", "log"], ["forecast", "score"], ["screen", "score"]]
+    assert kinds == [["forecast", "log"]] * 3 + [["screen", "log"], ["next", "log"], ["forecast", "score"], ["screen", "score"], ["next", "score"]]
     assert [c[2] for c in calls[:3]] == ["SPY", "QQQ", "IWM"]
     line = L.last_run_line()[1]
     assert "status=ok" in line and "forecast_logged=3new/0have" in line and "forecast_matured=3" in line and "screen_pending=9" in line

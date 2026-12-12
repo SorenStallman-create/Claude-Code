@@ -531,3 +531,80 @@ def test_autolog_fills_ledger_and_survives_bad_symbol(tmp_path, monkeypatch):
     assert st["new"] == 2 and len(st["errors"]) == 1 and "BAD" in st["errors"][0]
     assert {e["symbol"] for e in P.read_ledger()} == {"QQQ", "SPY"}
     assert S.autolog_once(["QQQ", "SPY"])["new"] == 0   # idempotent per symbol/as_of/h
+
+
+# ---------------------------------------------------------------- mt next calibration panel (/api/next)
+def _next_status(n, ic=0.02, t=2.5, hr=0.55):
+    return {"n_logged": n + 1, "n_scored_days": n, "market_direction": "no skill (base rate)", "as_of": "2026-12-09", "source": "x", "warnings": [],
+            "cumulative": {"n_days": n, "mean_ic": ic, "ic_t": t, "hit_rate": hr, "hit_n": 10 * n, "days_to_60": max(0, 60 - n)}}
+
+
+def test_next_calibration_unproven_below_60_days():
+    d = server.next_calibration(_next_status(18))
+    assert d["tag"] == "UNPROVEN until 60 scored days" and d["proven"] is False and d["verdict"] is None
+    assert d["days_to_go"] == 42 and d["hit_rate_pct"] == 55.0 and d["tradeable"] is False
+
+
+def test_next_calibration_measured_only_at_60_days():
+    assert server.next_calibration(_next_status(59))["tag"].startswith("UNPROVEN")
+    d = server.next_calibration(_next_status(60, ic=0.02, t=2.5))
+    assert d["tag"] == "MEASURED" and d["proven"] and "positive rank IC" in d["verdict"] and "NOT tradeable" in d["verdict"]
+    assert "no edge" in server.next_calibration(_next_status(60, ic=-0.01, t=-0.4))["verdict"]
+    assert "below 2" in server.next_calibration(_next_status(61, ic=0.01, t=1.1))["verdict"]
+
+
+def test_next_endpoint_graceful_without_data(srv):
+    st, j = jget(srv, "/api/next")
+    d = j["data"]
+    assert st == 200 and j["ok"] and d["has_data"] is False and d["n_scored_days"] == 0 and d["tag"].startswith("UNPROVEN")
+
+
+def test_next_endpoint_reads_track_file(srv):
+    P.ledger_path()                      # creates the data dir
+    from mt import next as NX
+    NX.track_path().write_text(json.dumps({"retrieved_utc": "t", "as_of": "2026-12-09", "days": [],
+                                           "cumulative": {"n_days": 12, "mean_ic": 0.01, "ic_t": 0.9, "hit_rate": 0.5, "hit_n": 60,
+                                                          "days_to_60": 48, "verdict": "x"}}))
+    NX.ledger_path().write_text(json.dumps({"as_of": "2026-12-08", "scores": {"AAA": 0.1}}) + "\n")
+    server._cache.clear()
+    st, j = jget(srv, "/api/next")
+    d = j["data"]
+    assert st == 200 and d["n_scored_days"] == 12 and d["days_to_go"] == 48 and d["tag"].startswith("UNPROVEN")
+
+
+def test_next_endpoint_error_is_not_cached(monkeypatch):
+    """An unreadable ledger raises (the panel shows the error with Retry) and is not cached as 'no data' for 30 minutes."""
+    from mt import next as NX
+    real = NX.status
+
+    def locked():
+        raise OSError("ledger locked")
+    monkeypatch.setattr(NX, "status", locked)
+    with pytest.raises(OSError):
+        server.ep_next({})
+    assert not any(k[0] == "next" for k in server._cache)
+    monkeypatch.setattr(NX, "status", real)
+    assert server.ep_next({})["has_data"] is False        # the retry reads the (empty) isolated ledger
+
+
+# ---------------------------------------------------------------- web nav: rail, digit keys, G chords, palette and help agree (static, offline)
+def test_web_nav_rail_keys_chords_and_help_agree():
+    import re
+    from pathlib import Path
+    static = Path(server.STATIC)
+    page = (static / "index.html").read_text(encoding="utf-8")
+    js = (static / "app.js").read_text(encoding="utf-8")
+    rail = re.findall(r'data-view="(\w+)"><kbd>(\d)</kbd>', page)                       # the rail, in order, with its digit
+    views = re.findall(r"'(\w+)'", re.search(r"const VIEWS = \[(.*?)\];", js).group(1))
+    hidden = re.findall(r"'(\w+)'", re.search(r"const HIDDEN = \[(.*?)\];", js).group(1))
+    go = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const GO = \{(.*?)\};", js).group(1)))  # chord letter -> view
+    fn = re.search(r"const VIEW_FN = \{(.*?)\};", js).group(1)
+    n = len(views)
+    assert [v for v, _ in rail] == views and [int(k) for _, k in rail] == list(range(1, n + 1))   # rail = VIEWS, keys 1..N, no gaps
+    digits = "".join(str(i) for i in range(1, n + 1))
+    assert f"'{digits}'.includes(k)" in js and f"VIEWS['{digits}'.indexOf(k)]" in js             # digit keys switch views
+    assert "1234567890" not in js                                                              # 0 stays free: the Globe resets its view on 0
+    assert set(go.values()) >= set(views + hidden) and len(set(go.values())) == len(go)        # every view has one chord, no chord twice
+    assert go["e"] == "check" and "check: checkView" in fn and f"'1 – {n}'" in js and f">1 – {n}</div>" in js   # Trade check: G E, key n; help sheet and Keys panel say so
+    assert set(views + hidden) <= set(re.findall(r"(\w+)(?=:|,|\s*$)", fn))                    # every routable view has a renderer
+    assert "panel('p-cal'" in js and "mount('p-cal', (a) => (a || api)('/api/next'), calibrationView)" in js   # Calibration stays in Forecast

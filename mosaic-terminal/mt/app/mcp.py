@@ -130,6 +130,11 @@ def t_drops(a):
     return _server().ep_drops({"top": str(a.get("top", 20))})
 
 
+def t_trade_check(a):
+    keys = ("symbol", "shares", "price", "hold_days", "account_usd", "stop_pct", "side", "entry_date", "trade_date", "cost_basis", "recent_sales")
+    return _server().ep_tradecheck({k: a.get(k) for k in keys if a.get(k) is not None})
+
+
 def t_picks(a):
     return _server().ep_picks({})
 
@@ -275,6 +280,17 @@ def t_forward(a):
     return d
 
 
+def t_next(a):
+    from mt import next as nx
+    if a.get("track"):
+        return nx.status()
+    d = nx.compute()
+    rows = d["rows"]
+    d["rows"] = rows[:15] + rows[-15:] if len(rows) > 30 else rows
+    d["rows_note"] = f"top 15 and bottom 15 of {len(rows)} names (run `mt next --json` for all)"
+    return d
+
+
 def t_data_health(a):
     from mt import predict as P
     srv, out, warns = _server(), {}, []
@@ -403,6 +419,18 @@ TOOLS = [
     ("mosaic_data_health", "Data freshness check: live Yahoo probe (SPY price, as_of, market state), S1 data cross-check status, local ledger file presence. Call first if numbers look odd.", _s({}), t_data_health),
     ("mosaic_drops", "Market-breadth panic state (share of the large-cap universe >10% under its 60d high: CALM <15%, STRESS 15-30%, PANIC >30%) plus ranked 1-day drops among names above their 200d average (tournament rule t04). Evidence is always UNPROVEN: no edge found. A sort order, never a recommendation. Read-only.",
      _s({"top": INT}), t_drops),
+    ("mosaic_trade_check", "Pre-trade checklist for an order the user places by hand (never trades): position value, % of account, after-tax estimate for +10% (VA: 29.75% short-term, 20.75% long-term; long-term once held more than one year, from entry_date when given), 1%-loss max shares at a stop (default 8%), 10% single and conviction-bet caps (QQQ QLD = S1 sleeve, SPY VOO QQQM core: outside the conviction cap; S1 sleeve % line), leverage flag and 1.5x gross cap, wash-sale check (side=sell at a loss, or buy after a loss sale within 30 days from recent_sales). Each check is PASS, WARN or FAIL. Account from the holdings file when present, else account_usd; price defaults to the last quote. Read-only.",
+     _s({"symbol": SYM, "shares": NUM, "price": {"type": "number", "description": "optional; default last quote"}, "hold_days": {"type": "integer", "description": "days already held, 0 for a new buy"},
+         "account_usd": NUM, "stop_pct": {"type": "number", "description": "planned stop as percent, default 8"},
+         "side": {"type": "string", "enum": ["buy", "sell"], "description": "default buy; sell runs the wash-sale check on a loss"},
+         "entry_date": {"type": "string", "description": "YYYY-MM-DD acquisition date; long-term when held more than one year (overrides hold_days)"},
+         "trade_date": {"type": "string", "description": "YYYY-MM-DD of the order, default today"},
+         "cost_basis": {"type": "number", "description": "sell: cost per share, to tell whether the sale is at a loss (holdings cost used when omitted)"},
+         "recent_sales": {"type": "array", "description": "buy: earlier sales; a loss sale of the same symbol within 30 days WARNs",
+                          "items": {"type": "object", "properties": {"symbol": {"type": "string"}, "date": {"type": "string", "description": "YYYY-MM-DD"},
+                                                                   "loss": {"type": "boolean"}}}}}, ["symbol", "shares"]), t_trade_check),
+    ("mosaic_next", "Automated 1-day relative-move scores for the large-cap universe (tournament rule p11, peer-relative vol-normalised reversal): score, quintile and expected side of the universe median for the NEXT session. UNPROVEN forward until 60 scored days; weak (sealed-test rank IC 0.015), NOT tradeable after costs and tax; market direction: no skill (base rate). track=true returns the forward track record (rank IC, top-quintile beat-median rate, n days) instead. Read-only.",
+     _s({"track": {"type": "boolean"}}), t_next),
     ("mosaic_picks", "Weekly pick ledger (picker-2026-12-11): each batch's picks with why, risk, current price and return since entry vs QQQ, plus the per-batch scorecard at +5 and +10 trading days (entry = close of pick date, equal weight; PENDING with maturity date until matured), matured-batch count and mean excess vs QQQ with t. "
      "Evidence is always UNPROVEN: paper only until >=12 weekly batches with mean excess vs QQQ > 0 and t > 2. A ledger, never a recommendation. Read-only.",
      _s({}), t_picks),

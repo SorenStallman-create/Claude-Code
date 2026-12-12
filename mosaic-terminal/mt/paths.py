@@ -66,7 +66,7 @@ def cache_dir():
     return Path(str(_dirs()["cache"]))
 
 
-LEDGER_FILES = ("forecast_ledger.jsonl", "screen_ledger.jsonl", "trials.jsonl")
+LEDGER_FILES = ("forecast_ledger.jsonl", "screen_ledger.jsonl", "next_ledger.jsonl", "trials.jsonl")
 
 
 def legacy_data_dirs():

@@ -7,7 +7,7 @@
   mosaic doctor [--verify] [--json]  checklist of everything that can go wrong, each line OK / WARN / FAIL with a one-line fix
   mosaic update           git pull --ff-only in a checkout, else the exact ZIP steps; then refresh the dependencies
   mosaic config [contact EMAIL | contact --clear]   SEC asks for a contact in the User-Agent (sent only to sec.gov)
-  mosaic schedule on|off|status|run   log + score the forward ledgers (mt forecast / mt screen) every weekday at 16:40 New York time
+  mosaic schedule on|off|status|run   log + score the forward ledgers (mt forecast / mt screen / mt next) every weekday at 16:40 New York time
                           on: macOS launchd agent (Windows: Task Scheduler; Linux: prints a crontab line); off: remove it;
                           status: installed?, next run, last run, ledger counts; run: do the job once now (never crashes, exit 0)
   mosaic version          versions and paths
@@ -347,7 +347,7 @@ SCHED_TASK = "MosaicTerminalLog"
 SCHED_ET = (16, 40)                     # 16:40 America/New_York: 40 minutes after the close, Yahoo has the settled bar
 SCHED_BASE = ["SPY", "QQQ", "IWM"]
 SCHED_RETRY_DELAYS = (30, 120)          # seconds between attempts at a step that failed for a network reason
-SCHED_TIMEOUT = {"forecast": 300, "screen": 1500}
+SCHED_TIMEOUT = {"forecast": 300, "screen": 1500, "next": 900}
 ISO_DAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 _NET_RE = re.compile(r"connection|timed? ?out|timeout|resolve|dns|network|unreachable|temporar|offline|no route|ssl|proxy|"
                      r"http (429|5\d\d)|rate limit|name or service|max retries|remote end closed", re.I)
@@ -551,11 +551,21 @@ def schedule_run(sleep=time.sleep, now=None):
             res["screen"] = "failed"
             res["errors"].append(f"screen log: {r['error']}")
             offline = r["network"]
-    for key, args in (("forecast", ["forecast", "score", "--json"]), ("screen", ["screen", "score", "--json"])):
+    res["next"] = "skipped"
+    if not offline:
+        r = _step(["next", "log", "--json"], SCHED_TIMEOUT["next"], sleep)
+        if r["ok"]:
+            led = (_json_of(r["out"]) or {}).get("ledger") or {}
+            res["next"] = "new" if led.get("logged") else "have"
+        else:
+            res["next"] = "failed"
+            res["errors"].append(f"next log: {r['error']}")
+            offline = r["network"]
+    for key, args in (("forecast", ["forecast", "score", "--json"]), ("screen", ["screen", "score", "--json"]), ("next", ["next", "score", "--json"])):
         res[key + "_matured"] = res[key + "_pending"] = None
         if offline:
             continue
-        r = _step(args, SCHED_TIMEOUT["screen" if key == "screen" else "forecast"], sleep)
+        r = _step(args, SCHED_TIMEOUT["screen" if key == "screen" else key if key == "next" else "forecast"], sleep)
         j = _json_of(r["out"]) if r["ok"] else None
         if j is not None:
             res[key + "_matured"], res[key + "_pending"] = j.get("n_matured"), j.get("n_pending")
@@ -564,13 +574,15 @@ def schedule_run(sleep=time.sleep, now=None):
             offline = offline or r["network"]
     res["forecast_entries"] = _ledger_lines("forecast_ledger.jsonl")
     res["screen_entries"] = _ledger_lines("screen_ledger.jsonl")
+    res["next_entries"] = _ledger_lines("next_ledger.jsonl")
     res["status"] = "offline" if offline else ("partial" if res["errors"] else "ok")
     stamp = (now or dt.datetime.now().astimezone()).isoformat(timespec="seconds")
     q = lambda v: "?" if v is None else v  # noqa: E731
     res["line"] = (f"{stamp} status={res['status']} as_of={res['as_of'] or '?'} forecast_logged={res['forecast_new']}new/{res['forecast_have']}have "
                    f"screen_log={res['screen']} forecast_matured={q(res['forecast_matured'])} forecast_pending={q(res['forecast_pending'])} "
                    f"screen_matured={q(res['screen_matured'])} screen_pending={q(res['screen_pending'])} "
-                   f"entries={res['forecast_entries']}f/{res['screen_entries']}s errors={len(res['errors'])}")
+                   f"next_log={res['next']} next_matured={q(res['next_matured'])} next_pending={q(res['next_pending'])} "
+                   f"entries={res['forecast_entries']}f/{res['screen_entries']}s/{res['next_entries']}n errors={len(res['errors'])}")
     try:
         from mt import paths
         paths.append_text(sched_log_path(), res["line"] + "\n")
@@ -686,7 +698,7 @@ def schedule_on():
         say("Linux: mosaic does not edit your crontab. Add this line with  crontab -e :")
         say("  " + cron_lines(sched, argv, sched_log_path().with_name("schedule.out.log")))
         say(f"({sched['et_label']} = {when}, {days})")
-    say(f"Job: log forecasts (SPY QQQ IWM + your holdings + watchlist) and the screen, then score matured entries. Summary: {sched_log_path()}")
+    say(f"Job: log forecasts (SPY QQQ IWM + your holdings + watchlist), the screen and `mt next`, then score matured entries. Summary: {sched_log_path()}")
     say("Limitation: " + SCHED_LIMIT)
     say("Run it once now to check:  mosaic schedule run     Turn off:  mosaic schedule off")
     return 0
@@ -727,7 +739,7 @@ def schedule_status():
     say(f"Last run:   {line}" if line else "Last run:   never (try  mosaic schedule run )")
     if then:
         say(f"            {age_text(then)}")
-    say(f"Ledgers:    {_ledger_lines('forecast_ledger.jsonl')} forecast entries, {_ledger_lines('screen_ledger.jsonl')} screen entries "
+    say(f"Ledgers:    {_ledger_lines('forecast_ledger.jsonl')} forecast entries, {_ledger_lines('screen_ledger.jsonl')} screen entries, {_ledger_lines('next_ledger.jsonl')} next entries "
         "(matured/pending counts are in the last-run line)")
     say(f"Log file:   {sched_log_path()}")
     return 0

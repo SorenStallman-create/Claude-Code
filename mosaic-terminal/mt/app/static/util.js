@@ -47,3 +47,7 @@ export function qs(params) {
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+/** Panel source line from the envelope's own fields: "source · as of date" (plain text, set with textContent). */
+export const srcLine = (env, extra) => '' + (env.source || '—') + ' · as of ' + (env.as_of || '—') + (extra ? ' · ' + extra : '');
+/** Warning notes: one escaped line per string. */
+export const notes = (arr, c = 'warn') => (arr || []).map((w) => html`<div class="note ${c}">${w}</div>`);

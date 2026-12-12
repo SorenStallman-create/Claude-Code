@@ -7,11 +7,12 @@ import { renderTessera } from './tessera.js';
 import { opsBoard } from './ops.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
-import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp } from './util.js';
+import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
+import { calibrationView } from './calibration.js';
 
-const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard']; // rail + keys 1-7
+const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
 const HIDDEN = ['about', 'sees']; // routable and in the Ctrl-K palette, not in the rail
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', about: 'About', sees: 'Claude sees' };
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', about: 'About', sees: 'Claude sees' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -34,8 +35,6 @@ const panel = (id, label, o = {}) => html`<section class="panel ${o.cls || ''}" 
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** '2026-12-04 21:00 UTC' -> 'Dec 4' (full text stays in the tooltip) */
 const shortDate = (t) => { const m = /(\d{4})-(\d\d)-(\d\d)/.exec(t); return m ? MONS[+m[2] - 1] + ' ' + +m[3] : t; };
-const srcLine = (env, extra) => '' + (env.source || '—') + ' · as of ' + (env.as_of || '—') + (extra ? ' · ' + extra : '');
-const notes = (arr, c = 'warn') => (arr || []).map((w) => html`<div class="note ${c}">${w}</div>`);
 
 /** Load into a panel: loader() -> env; render(env, body, panel) -> {html, after, src, meta}. Errors render inline with retry. */
 async function mount(id, loader, render) {
@@ -112,7 +111,7 @@ function route() {
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
   const swap = () => { disposers.forEach((d) => d()); disposers = []; wiped.clear(); srcText = ''; VIEW_FN[view](); };
-  // pointer navigation slides 16 px with the nav order; keyboard navigation (1-7, G x) only fades, 100 ms (repeated actions stay fast)
+  // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
 $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast'].includes(a.dataset.view) ? S.sym : null); }));
@@ -228,7 +227,7 @@ function forecastView() {
   $('#hz').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.hz = +b.dataset.v; forecastView(); } };
   newView(html`<div class="grid">
     <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record (live, leak-proof)')}</div>
-    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}</div></div>`);
+    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}${panel('p-cal', 'Calibration · next-day scores')}</div></div>`);
   let env0;
   const fpath = '/api/forecast?' + qs({ sym: S.sym, h: S.hz });
   // a = cache-only api during the instant-paint peek; never memoise that promise
@@ -312,6 +311,7 @@ function forecastView() {
       <div class="sub" style="margin-top:10px">P(up) Brier ${num(b.model, 3)} vs 0.5 baseline ${num(b.coin, 3)} (lower is better) · skill ${signed(b.skill_vs_coin_pct, 1, { suffix: '%' })} · ${d.too_early ? 'not meaningful yet' : 'read with the overlap caveat'}</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
+  mount('p-cal', (a) => (a || api)('/api/next'), calibrationView);
   mount('p-rec', load, (env) => {
     const d = env.data, r = d.record, tr = d.track_record;
     const rec = r || (tr ? { cov90: tr.coverage_90_pct, cov50: tr.coverage_50_pct, n: tr.n, label: d.useful?.tails?.calibrated === false ? 'miscalibrated' : 'calibrated', as_of: tr.last_origin, fallback: true } : null);
@@ -483,7 +483,7 @@ function aboutView() {
       <div class="lbl">Tax</div><div class="v">VA + federal 29.75% short / 20.75% long, avg-cost</div></div></div><div class="src">fixed; shown so results can be read honestly</div></section>
     <section class="panel c6" id="p-upd"><div class="ph"><span class="lbl">Update</span><span class="meta" id="upd-st"></span></div><div class="pb"><button class="btn primary" id="upd-go" type="button">Update Mosaic</button><pre class="updlog" id="upd-log" hidden></pre></div><div class="foot">fetches the latest version, keeps your holdings and ledgers; quit and reopen when it says done</div></section>
     <section class="panel c6"><div class="ph"><span class="lbl">Keys</span></div><div class="pb"><div class="kv">
-      <div class="lbl">1 – 7</div><div class="v">Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard</div>
+      <div class="lbl">1 – 8</div><div class="v">Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check</div>
       <div class="lbl">${MODS}</div><div class="v">Jump to symbol or view</div>
       <div class="lbl">T</div><div class="v">Cycle colour theme</div>
       <div class="lbl">Esc</div><div class="v">Close palette or sheet</div><div class="lbl">?</div><div class="v">All keyboard shortcuts</div></div></div><div class="src">Mosaic reads and computes; it never places orders</div></section></div>`);
@@ -597,7 +597,7 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin') || $('#qadd'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check' };
   const VNAME = TITLES;
   const actions = () => [
     ...[...VIEWS, ...HIDDEN].map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
@@ -615,7 +615,7 @@ const SH = (() => {
   const recent = () => store(recentKey, []);
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
-    const rows = [['1 – 7', 'Switch view (5 Globe, 6 Picks, 7 Scorecard)'], ['G then O C F U G P S', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard (A About, K Claude sees)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
+    const rows = [['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'],
       ['[  ]', 'Chart: change range'], ['S', 'Chart: toggle SMA'], ['D W M Q H X Y F', 'Chart range: 1D 5D 1M 3M 6M YTD 1Y MAX'], ['T', 'Cycle colour theme'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Globe: ← ↑ → ↓', 'Rotate'], ['Globe: + / -', 'Zoom in / out'], ['Globe: 0', 'Reset view'], ['Globe: Space', 'Spin on / off'], ['Globe: F', 'Cycle sector filter'], ['Globe: N / P', 'Next / previous company in the web'], ['Search: bank, australia', 'Search an industry or place to add its companies to the Globe'], ['Globe: Shift+click', 'Add companies near the clicked spot'], ['Globe: Esc', 'Clear focus'], ['Esc', 'Close sheet or palette']];
     sheet('Keyboard shortcuts', '<div class="kv">' + rows.map(([k, v]) => `<div class="lbl">${kbds(k.replace(/ then | /g, ' ').replace(/\s+/g, ' '))}</div><div class="v">${esc(v)}</div>`).join('') + '</div>', '<span class="help">Letter keys are ignored while typing in a field.</span>');
   }
@@ -625,7 +625,7 @@ const SH = (() => {
     if (k === 'Escape') { if (layerOpen) closeLayer(); else if (typing) t.blur(); return; }
     if (layerOpen || mod || e.altKey || typing) return;
     if (pending) { const p = pending; pending = null; if (p === 'g' && Date.now() - pendingT < 1500 && GO[k.toLowerCase()]) { e.preventDefault(); goView(GO[k.toLowerCase()]); return; } }
-    if (k.length === 1 && '1234567'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['1234567'.indexOf(k)]); return; }
+    if (k.length === 1 && '12345678'.includes(k)) { e.preventDefault(); play('tab'); goView(VIEWS['12345678'.indexOf(k)]); return; }
     const l = k.toLowerCase();
     if (S.view === 'chart' && RKEY[l] && !e.shiftKey) { e.preventDefault(); click(`#rng button[data-v="${RKEY[l]}"]`); play('key'); return; }
     if (e.shiftKey && l === 'm') { e.preventDefault(); toggleSound(); return; }
@@ -694,7 +694,64 @@ const SH = (() => {
   inp.addEventListener('blur', () => setTimeout(close, 120));
 })();
 
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView };
+/* ---------------- TRADE CHECK: pre-trade checklist (you place any order by hand; nothing is sent) ---------------- */
+function checkView() {
+  setHead('Trade check');
+  const d = { symbol: 'QQQ', side: 'buy', shares: '', price: '', hold_days: '0', stop_pct: '8', account_usd: '', ...store('check', {}) };
+  const field = (id, label, v, o = {}) => html`<label class="ck-f"><span class="lbl">${label}</span><input class="in" id="ck-${id}" name="${id}" value="${v}" inputmode="${o.mode || 'decimal'}" maxlength="${o.max || 12}" autocomplete="off" spellcheck="false" aria-describedby="ck-help-${id}"${o.ph ? raw(` placeholder="${esc(o.ph)}"`) : ''}><span class="sub dim" id="ck-help-${id}">${o.help || ''}</span></label>`;
+  newView(html`<div class="grid">
+    <section class="panel c5" id="p-ck-form"><div class="ph"><span class="lbl">Order to check</span><span class="meta">you place it by hand · nothing is sent</span></div>
+      <div class="pb"><form id="ck-form" class="ck-form">
+        ${field('symbol', 'Symbol', d.symbol, { mode: 'text', max: 10, help: 'ticker, e.g. NVDA' })}
+        <label class="ck-f"><span class="lbl">Side</span><select class="in" id="ck-side" name="side" aria-describedby="ck-help-side"><option value="buy"${raw(d.side !== 'sell' ? ' selected' : '')}>buy</option><option value="sell"${raw(d.side === 'sell' ? ' selected' : '')}>sell</option></select><span class="sub dim" id="ck-help-side">sell checks the wash-sale rule</span></label>
+        ${field('shares', 'Shares', d.shares, { help: 'shares to buy' })}
+        ${field('price', 'Price', d.price, { ph: 'last quote', help: 'blank = last quote' })}
+        ${field('hold_days', 'Days held', d.hold_days, { mode: 'numeric', help: '0 for a new buy' })}
+        ${field('stop_pct', 'Stop %', d.stop_pct, { help: 'planned stop, 8 = −8%' })}
+        ${field('account_usd', 'Account $', d.account_usd, { ph: 'from holdings file', help: 'used only when there is no holdings file' })}
+        <div class="ck-go"><button class="btn primary" type="submit" id="ck-run">Run check</button><span class="sub dim">Enter runs it · Esc leaves a field</span></div>
+      </form></div><div class="src">CHECKLIST, not advice · the 1% rule and the 10% caps are your rules as written in the terminal docs</div></section>
+    <section class="panel c7" id="p-ck-out"><div class="ph"><span class="lbl">Result</span><span class="meta" id="ck-meta"></span></div>
+      <div class="pb" id="ck-out" aria-live="polite"><div class="pending">Fill the form and run the check</div></div><div class="src" id="ck-src">&nbsp;</div></section></div>`);
+  const form = $('#ck-form');
+  form.onsubmit = (e) => { e.preventDefault(); runCheck(); };
+  if (d.symbol && d.shares) runCheck();
+}
+let checkRun = 0;   // a newer run supersedes one still in flight, so a slow answer never overwrites a newer result
+async function runCheck() {
+  const run = ++checkRun;
+  const get = (id) => $('#ck-' + id).value.trim();
+  const v = { symbol: get('symbol').toUpperCase(), side: get('side') || 'buy', shares: get('shares'), price: get('price'), hold_days: get('hold_days'), stop_pct: get('stop_pct'), account_usd: get('account_usd') };
+  save('check', v);
+  const out = $('#ck-out'), src = $('#ck-src'), meta = $('#ck-meta');
+  out.innerHTML = '<div class="skel" role="status" aria-label="Checking"><i></i><i></i><i></i></div>';
+  try {
+    const q = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
+    const r = await api('/api/tradecheck?' + qs(q));
+    if (run !== checkRun) return;
+    out.innerHTML = renderCheck(r.data);
+    meta.textContent = r.data.overall + ' · ' + (r.data.symbol || 'no symbol');
+    src.textContent = srcLine(r) + (r.data.price_source === 'quote' ? ' · price: last quote' : '');
+  } catch (e) {
+    if (run !== checkRun) return;
+    out.innerHTML = html`<div class="err"><span>${e.message}</span></div>`;
+    src.textContent = '';
+  }
+}
+const CK_CLS = { PASS: 'gain', WARN: 'warn', FAIL: 'loss' };
+function renderCheck(d) {
+  const sign = { PASS: '\u2713', WARN: '!', FAIL: '\u2717' };
+  const at = d.after_tax, sz = d.size, lev = d.leverage;
+  const row = (l, v) => html`<div class="lbl">${l}</div><div class="v">${v}</div>`;
+  const summary = `<div class="ck-sum"><span class="tag ${CK_CLS[d.overall] || ''}">${sign[d.overall] || '?'} ${d.overall}</span> <b>${esc(d.symbol || 'no symbol')}</b>${d.shares != null ? ' · ' + num(d.shares, Number.isInteger(d.shares) ? 0 : 2) + ' sh' : ''}${d.price != null ? ' @ ' + usd(d.price, 2) : ''}</div>`;
+  const kv = d.position_usd == null ? '' : `<div class="kv">${row('Position', usd(d.position_usd, 0) + (d.pct_of_account != null ? ' · ' + pct(d.pct_of_account, 2) + ' of account' : ' · account size unknown'))}${row('After tax, +10%', 'net ' + pct(at.net_pct, 2, { sign: true }) + ' of position · ' + (at.term === 'long' ? 'long-term ' + pct(at.rate * 100, 2) : 'short-term ' + pct(at.rate * 100, 2)) + (at.days_to_long_term != null && at.term === 'short' ? ' · ' + at.days_to_long_term + ' days to long-term' : ''))}${sz ? row('Max shares, 1% rule', num(sz.max_shares, 0) + ' sh at −' + num(sz.stop_pct, 1) + '% stop · budget ' + usd(sz.risk_budget_usd, 0)) : ''}${lev ? row('Gross exposure', num(lev.gross_pct / 100, 2) + '× (cap 1.5×)') : ''}</div>`;
+  const list = `<ul class="ck-list" aria-label="Checks">${d.checks.map((c) => `<li><span class="ck-s ${CK_CLS[c.status]}"><b aria-hidden="true">${sign[c.status]}</b> ${c.status}</span><span class="ck-l">${esc(c.label)}</span><span class="ck-d dim">${esc(c.detail)}</span></li>`).join('')}</ul>`;
+  const warns = (d.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join('');
+  const s1 = d.s1_sleeve && d.s1_sleeve.line ? `<div class="sub">${esc(d.s1_sleeve.line)}</div>` : '';
+  return summary + s1 + kv + list + warns + `<div class="sub dim" style="margin-top:8px">Account: ${esc(d.account_source || 'none')} · ${esc(d.tag || '')}. Each line is arithmetic on your inputs; you place any order by hand.</div>`;
+}
+
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
 renderStatus();

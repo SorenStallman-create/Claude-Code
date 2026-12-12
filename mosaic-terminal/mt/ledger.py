@@ -6,7 +6,7 @@ import os
 from . import paths
 from .core import emit
 
-NAMES = ("forecast_ledger.jsonl", "screen_ledger.jsonl", "trials.jsonl")
+NAMES = ("forecast_ledger.jsonl", "screen_ledger.jsonl", "next_ledger.jsonl", "trials.jsonl")
 
 
 def status():
