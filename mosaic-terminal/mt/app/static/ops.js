@@ -2,7 +2,9 @@
 // app.js hands in the helpers it owns (api, mount, go, state) so this file has no import cycle.
 // Encoding rule (colour-blind user): every direction is an arrow plus an explicit sign, every bar has a value, losses are hatched.
 import { html, raw, esc, num, pct, usd, int, delta, signed, cls, $, $$, clamp, fmtDate } from './util.js';
-import { reduced, tween, easeOut } from './motion.js';
+import { reduced, tween, easeOut, toast } from './motion.js';
+import { getQuotes, peekQuote, dropQuote, qmeta } from './quotes.js';
+import { MOCK } from './api.js';
 import { AS_OF } from './globe-data.js';
 
 const SKEL = '<div class="skel" role="status" aria-label="Loading"><i></i><i></i><i></i><i></i></div>';
@@ -24,6 +26,12 @@ function ago(t) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+const debounce = (f, ms = 120) => { let t = 0; const d = (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; d.cancel = () => clearTimeout(t); return d; };
+const symOk = (x) => /^[A-Z0-9.^=\-]{1,12}$/.test(x);
+const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** "▲ +1.23%" / "▼ −1.23%" / "— 0.00%": arrow and sign always printed, colour is extra */
+const dpct = (x, d = 2) => (x == null || !isFinite(x) ? '<span class="flat">—</span>' : Math.abs(x) < 0.5 * 10 ** -d ? `<span class="flat">• ${num(0, d)}%</span>` : `<span class="${x > 0 ? 'gain' : 'loss'}">${x > 0 ? '▲' : '▼'} ${num(x, d, { sign: true })}%</span>`);
+
 /** Count a number up from 0 once (first paint of a panel). Final text is always the server-rendered one. */
 function tickIn(body, key) {
   if (ticked.has(key) || reduced()) { ticked.add(key); return; }
@@ -42,28 +50,35 @@ export function opsBoard(X) {
   const timers = [], offs = [];
   let stopGlobe = null;
 
-  setHead('Overview', '<button class="btn primary sm" id="refresh" type="button">Refresh</button>');
+  const densLabel = () => (S.density === 'compact' ? 'Compact' : 'Comfortable');
+  setHead('Overview', `<button class="btn sm ghost" id="dens" type="button" title="Row density (Shift D)">Density · ${densLabel()}</button><button class="btn primary sm" id="refresh" type="button">Refresh</button>`);
 
   // panel shell: thin header bar (title left, controls + source/as-of right), body scrolls inside
   let n = 0;
-  const op = (id, area, title, o = {}) => html`<section class="op" id="${id}" style="grid-area:${area};--i:${n++}" ${o.primary ? raw('data-primary') : ''} aria-label="${title}"><header class="ph"><h2 class="ot">${title}${o.tag ? raw(` <span class="otag">${o.tag}</span>`) : ''}</h2><span class="oc">${o.ctl ? raw(o.ctl) : ''}</span><span class="meta" data-meta></span><span class="osrc" data-src>&nbsp;</span></header><div class="pb ${o.cls || ''}" data-body>${raw(SKEL)}</div></section>`;
+  const op = (id, area, title, o = {}) => html`<section class="op" id="${id}" style="grid-area:${area};--i:${n++}" ${o.primary ? raw('data-primary') : ''} aria-label="${title}"><header class="ph"><h2 class="ot">${title}${o.tag ? raw(` <span class="otag">${o.tag}</span>`) : ''}</h2><span class="oc">${o.ctl ? raw(o.ctl) : ''}</span><span class="meta" data-meta></span><span class="osrc" data-src>&nbsp;</span><button type="button" class="pmax" aria-label="Expand ${title} (F)" title="Expand (F)">⤢</button></header><div class="pb ${o.cls || ''}" data-body>${raw(SKEL)}</div></section>`;
   const secSeg = (id, items, cur) => `<div class="seg sm" id="${id}" role="group">${items.map(([l, v]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
 
-  const secW = store('ov.secw', '1d'), movT = store('ov.mov', 'gainers');
+  const secW = store('ov.secw', '1d'), movT = store('ov.mov', 'gainers'), calT = store('ov.calt', 'events'), heatS = store('ov.heats', 'all');
   newView(html`<div class="ob" id="ob">
     ${op('p-s1', 's1', 'S1 state', { cls: 'flush' })}
     ${op('p-pos', 'pos', 'Holdings')}
-    ${op('p-geo', 'geo', 'Supply web · company HQs', { cls: 'flush geo', ctl: '<button class="btn sm ghost" type="button" data-go="globe" title="Open the full Globe (5)">Expand ⤢</button>' })}
+    ${op('p-geo', 'geo', 'Supply web · company HQs', { cls: 'flush geo', ctl: '<button class="btn sm ghost" type="button" data-go="globe" title="Open the full Globe (5)">Globe ↗</button>' })}
     ${op('p-mac', 'mac', 'Macro · rates')}
     ${op('p-news', 'news', 'News and events', { cls: 'flush' })}
+    ${op('p-watch', 'watch', 'Watchlist', { cls: 'flush wlbox', ctl: '<span class="wl-bar"><input class="in" id="wl-in" type="text" placeholder="Filter or add…" aria-label="Filter watchlist or add a ticker" autocomplete="off" spellcheck="false" maxlength="40"><span class="wl-hint" id="wl-hint" aria-live="polite"></span></span>' })}
+    ${op('p-q', 'heat', 'Heatmap · day return · size = weight', { primary: true, cls: 'flush tessbox', ctl: secSeg('heats', [['All', 'all'], ['Held', 'held'], ['Watch', 'watch']], heatS) })}
     ${op('p-sec', 'sec', 'Sectors', { ctl: secSeg('secw', [['1D', '1d'], ['5D', '5d'], ['1M', '1m']], secW) })}
-    ${op('p-q', 'heat', 'Heatmap · day return · size = weight', { primary: true, cls: 'flush tessbox' })}
-    ${op('p-mov', 'mov', 'Movers', { cls: 'flush', ctl: secSeg('movt', [['Gainers', 'gainers'], ['Losers', 'losers'], ['Active', 'active']], movT) })}
-    ${op('p-cal', 'cal', 'Next 14 days', { cls: 'flush' })}
-    ${op('p-cftc', 'cftc', 'CFTC positioning', { cls: 'flush' })}
-    ${op('p-drops', 'drops', 'Best drops', { tag: 'UNPROVEN', cls: 'flush' })}
+    ${op('p-mov', 'mov', 'Movers', { cls: 'flush', ctl: secSeg('movt', [['Gain', 'gainers'], ['Lose', 'losers'], ['Vol', 'active'], ['Drops', 'drops']], movT) })}
+    ${op('p-cal', 'cal', 'Calendar', { cls: 'flush', ctl: secSeg('calt', [['Events', 'events'], ['CFTC', 'cftc']], calT) })}
   </div>`);
   const board = $('#ob');
+
+  // scroll affordance: panel bodies scroll inside the panel; `.more` (fade at the foot) shows while rows are hidden below
+  let fadeRaf = 0;
+  const fadeSync = () => { fadeRaf = 0; $$('.op:not(#p-q):not(#p-geo):not(#p-s1) .pb, .wl-scroll', board).forEach((el) => el.classList.toggle('more', el.scrollHeight - el.clientHeight - el.scrollTop > 4)); };
+  const fadeSoon = () => { if (!fadeRaf) fadeRaf = requestAnimationFrame(fadeSync); };
+  board.addEventListener('scroll', fadeSoon, { capture: true, passive: true });
+  { const mo = new MutationObserver(fadeSoon), ro = new ResizeObserver(fadeSoon); mo.observe(board, { childList: true, subtree: true }); ro.observe(board); offs.push(() => { mo.disconnect(); ro.disconnect(); cancelAnimationFrame(fadeRaf); }); }
 
   /* ---------- S1 strip ---------- */
   function loadS1() {
@@ -128,7 +143,7 @@ export function opsBoard(X) {
         <path d="M0,${eqB + gap}${ddl}L${W},${eqB + gap}Z" fill="url(#eqh)"/><path d="M0,${eqB + gap}${ddl}" class="dl"/>
         <text x="2" y="${T + 8}" class="ax">${usd(hi, 0)}</text><text x="2" y="${eqB - 2}" class="ax">${usd(lo, 0)}</text></svg>`;
     };
-    draw(); const ro = new ResizeObserver(draw); ro.observe(host); offs.push(() => ro.disconnect());
+    draw(); const rd = debounce(draw, 120), ro = new ResizeObserver(rd); ro.observe(host); offs.push(() => { ro.disconnect(); rd.cancel(); });
   }
   function loadPos() {
     return mount('p-pos', (a) => (a || api)('/api/positions'), (env) => {
@@ -155,35 +170,250 @@ export function opsBoard(X) {
   }
 
   /* ---------- Heatmap (tessera) ---------- */
+  // Shows holdings and/or watchlist. Tiles are capped to what the panel can label (about one per 3600 px²); held names always win,
+  // the rest are ranked by size of today's move, and the panel says how many are left out.
+  let heatScope = heatS, heatLast = null;
+  const heatCap = (host) => clamp(Math.floor((host.clientWidth * host.clientHeight) / 5200), 8, 60);
+  function heatItems(env, cap) {
+    const rows = env.rows, held = new Set(env.hold.map((h) => h.symbol));
+    const q = (s) => rows.get(s) || {};
+    const H = env.hold.map((h) => ({ sym: h.symbol, w: Math.max(2, h.weight_pct || 0), wt: h.weight_pct, held: true, r: q(h.symbol) }));
+    const W = [...new Set([...(heatScope === 'held' ? [] : S.watch), ...(heatScope === 'all' ? ['SPY'] : [])])].filter((s) => !held.has(s)).map((s) => ({ sym: s, held: false, r: q(s) }));
+    const hs = heatScope === 'watch' ? [] : H;
+    W.sort((a, b) => Math.abs(b.r.change_pct ?? -1) - Math.abs(a.r.change_pct ?? -1));
+    const room = Math.max(0, cap - hs.length), shown = W.slice(0, room), nW = Math.max(1, shown.length), wW = hs.length ? Math.max(1.5, Math.min(12, 70 / nW)) : 10;
+    const items = [...hs, ...shown.map((x) => ({ ...x, w: wW }))].map((it) => ({ sym: it.sym, w: it.w, wt: it.wt, held: it.held, c: it.r.change_pct ?? null, p: it.r.price ?? null, name: it.r.name, lo52: it.r.wk52_low ?? null, hi52: it.r.wk52_high ?? null }));
+    return { items, total: hs.length + W.length, shown: items.length };
+  }
   function loadHeat() {
     return mount('p-q', async (a) => {
       a = a || api;
       const hold = (await a('/api/positions').catch(() => null))?.data?.positions || [];
       const syms = [...new Set([...hold.map((r) => r.symbol), 'SPY', ...S.watch])];
-      const env = await a('/api/quote?syms=' + syms.join(','));
-      return { ...env, hold, syms };
+      const rows = await getQuotes(a, syms, { maxAge: 20000 });
+      return { ok: true, data: [], source: qmeta.source, as_of: qmeta.as_of, rows, hold };
     }, (env) => {
-      const rows = env.data || [], by = new Map(rows.flatMap((r) => [[r.symbol, r], [r.query || r.symbol, r]])), q0 = by.get('QQQ') || rows[0];
-      if (q0) X.setMarket(q0.market_state);
-      const held = new Set(env.hold.map((h) => h.symbol));
-      const items = [...env.hold.map((h) => ({ sym: h.symbol, w: Math.max(2, h.weight_pct || 0), wt: h.weight_pct, held: true })), ...env.syms.filter((s) => !held.has(s) && !held.has(by.get(s)?.symbol)).map((s) => ({ sym: s, w: 12, held: false }))]
-        .map((it) => { const r = by.get(it.sym) || {}; return { ...it, c: r.change_pct ?? null, p: r.price ?? null, name: r.name, lo52: r.wk52_low ?? null, hi52: r.wk52_high ?? null }; });
-      const mine = S.watch.filter((s) => !held.has(s) && !held.has(by.get(s)?.symbol));
+      heatLast = env;
+      if (qmeta.market_state) X.setMarket(qmeta.market_state);
       return {
-        html: '<div class="tess" role="group" aria-label="Market heatmap"></div>',
-        meta: html`${mine.map((s) => html`<button class="wchip" data-rm="${s}" type="button" title="Remove ${s} from the watchlist" aria-label="Remove ${s}">${s} ×</button>`)}<input class="in" id="qadd" placeholder="+ SYMBOL" maxlength="10" aria-label="Add symbol to watchlist">`.toString(),
-        src: srcLine({ source: String((q0 && q0.source) || env.source || '—').split('(')[0].trim(), as_of: (q0 && q0.as_of) || env.as_of }),
+        html: $('.tess', $('#p-q')) ? null : '<div class="tess" role="group" aria-label="Market heatmap"></div>',
+        src: srcLine({ source: qmeta.source || '—', as_of: qmeta.as_of }),
         after: (b) => {
-          const host = $('.tess', b), draw = () => X.renderTessera(host, items, { open: (s) => go('chart', s), spark: (s) => api('/api/bars?' + X.qs({ sym: s, range: '3mo' })).then((e) => e.data.close) });
-          draw(); let last = host.clientWidth + 'x' + host.clientHeight;
-          const ro = new ResizeObserver(() => { const k = host.clientWidth + 'x' + host.clientHeight; if (k !== last) { last = k; draw(); } }); ro.observe(host);
-          const off = X.onTheme(draw); offs.push(() => { ro.disconnect(); off(); });
-          const p = $('#p-q');
-          $$('[data-rm]', p).forEach((c) => (c.onclick = () => { S.watch = S.watch.filter((x) => x !== c.dataset.rm); save('watch', S.watch); loadHeat(); X.loadTape(); }));
-          const a = $('#qadd', p); a.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { const s = a.value.trim().toUpperCase(); if (/^[A-Z0-9.^=\-]{1,10}$/.test(s) && !S.watch.includes(s)) { S.watch.push(s); save('watch', S.watch); loadHeat(); X.loadTape(); } } };
+          const host = $('.tess', b);
+          if (!host._w) {
+            host._w = 1;
+            const redraw = debounce(() => { if (host.isConnected && heatLast) drawHeat(host); }, 140);
+            let last = host.clientWidth + 'x' + host.clientHeight;
+            const ro = new ResizeObserver(() => { const k = host.clientWidth + 'x' + host.clientHeight; if (k !== last) { last = k; redraw(); } }); ro.observe(host);
+            const off = X.onTheme(() => drawHeat(host)); offs.push(() => { ro.disconnect(); off(); redraw.cancel(); });
+          }
+          drawHeat(host);
         },
       };
     });
+  }
+  function drawHeat(host) {
+    if (!heatLast || host.clientWidth < 40) return;
+    const { items, total, shown } = heatItems(heatLast, heatCap(host));
+    const meta = $('#p-q [data-meta]');
+    meta.innerHTML = total > shown ? html`<span class="nw" title="${total - shown} more not drawn: the panel is sized for ${shown} labelled tiles, held names first, then the biggest movers. The whole list is in the Watchlist, or expand this panel (F).">${shown} of ${total}</span>`.toString() : total ? total + ' tiles' : '';
+    if (!items.length) { host.innerHTML = `<div class="empty">${heatScope === 'held' ? 'No holdings to show. Switch to All or Watch.' : 'Nothing to show yet. Add tickers in the Watchlist.'}</div>`; return; }
+    X.renderTessera(host, items, { open: (s) => go('chart', s), spark: (s) => api('/api/bars?' + X.qs({ sym: s, range: '3mo' })).then((e) => e.data.close) });
+  }
+
+  /* ---------- Watchlist: sortable, filterable, virtualised table ---------- */
+  const WL = { sort: store('ov.wsort', 'order'), dir: store('ov.wdir', 1), q: '', cur: null, view: [], rh: 23, hover: null };
+  const sparks = new Map(), sparkBusy = new Set(); // sym -> { t, v:number[] }
+  const SPARK_TTL = 6e5, SPARK_N = 26;
+  const wlRow = (sym) => ({ sym, r: peekQuote(sym) });
+  const rangePos = (r) => (r && r.wk52_low != null && r.wk52_high > r.wk52_low && r.price != null ? clamp((r.price - r.wk52_low) / (r.wk52_high - r.wk52_low), 0, 1) : null);
+  const SORTS = {
+    order: null,
+    sym: (a, b) => (a.sym < b.sym ? -1 : a.sym > b.sym ? 1 : 0),
+    last: (a, b) => (a.r?.price ?? -1) - (b.r?.price ?? -1),
+    day: (a, b) => (a.r?.change_pct ?? -1e9) - (b.r?.change_pct ?? -1e9),
+    rng: (a, b) => (rangePos(a.r) ?? -1) - (rangePos(b.r) ?? -1),
+  };
+  function wlBuild() {
+    const q = WL.q.trim().toLowerCase();
+    let rows = S.watch.map(wlRow);
+    if (q) rows = rows.filter((x) => x.sym.toLowerCase().includes(q) || (x.r?.name || '').toLowerCase().includes(q));
+    const f = SORTS[WL.sort];
+    if (f) rows = rows.slice().sort((a, b) => f(a, b) * WL.dir);
+    WL.view = rows;
+  }
+  /** mock mode has no 5-day series per symbol: a deterministic walk that ends where the 1-week return says */
+  function mockSpark(sym) {
+    let seed = hash(sym) || 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const r = peekQuote(sym), end = (r?.ret_1w_pct ?? 0) / 100, v = [100];
+    for (let i = 1; i < SPARK_N; i++) v.push(v[i - 1] * (1 + (rnd() - 0.5) * 0.02 + end / SPARK_N));
+    return v;
+  }
+  async function sparkLoad(sym) {
+    if (sparkBusy.has(sym)) return; sparkBusy.add(sym);
+    try {
+      let v;
+      if (MOCK) v = mockSpark(sym);
+      else {
+        const c = (await api('/api/bars?' + X.qs({ sym, range: '5d' }))).data.close, n = c.length, step = Math.max(1, Math.floor(n / SPARK_N));
+        v = c.filter((_, i) => (n - 1 - i) % step === 0);
+      }
+      if (v.length > 2) { sparks.set(sym, { t: Date.now(), v }); const el = $(`.wl-r[data-sym="${CSS.escape(sym)}"] .sp`); if (el) { el.innerHTML = sparkSvg(v); el.classList.add('go'); } }
+    } catch { sparks.set(sym, { t: Date.now() - SPARK_TTL + 3e4, v: null }); } // a failed series is retried in 30 s
+    finally { sparkBusy.delete(sym); wlPump(); }
+  }
+  let wlWin = [];
+  function wlPump() {
+    for (const sym of wlWin) {
+      if (sparkBusy.size >= 4) return;
+      const c = sparks.get(sym);
+      if (!c || Date.now() - c.t > SPARK_TTL) sparkLoad(sym);
+    }
+  }
+  function sparkSvg(v) {
+    const lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1, up = v[v.length - 1] >= v[0], W = 52, H = 14;
+    const pts = v.map((y, i) => [(i / (v.length - 1)) * (W - 3) + 1, H - 2 - ((y - lo) / sp) * (H - 4)]);
+    const ch = (v[v.length - 1] / v[0] - 1) * 100;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="${up ? 'up' : 'dn'}" role="img" aria-label="5 day ${up ? 'up' : 'down'} ${num(Math.abs(ch), 1)} percent"><polyline points="${pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" vector-effect="non-scaling-stroke"/><circle cx="${pts[pts.length - 1][0].toFixed(1)}" cy="${pts[pts.length - 1][1].toFixed(1)}" r="1.6"/></svg>`;
+  }
+  const wlRowHtml = (x, k, fl) => {
+    const r = x.r, c = r?.change_pct, pos = rangePos(r), sp = sparks.get(x.sym)?.v, held = WL.held?.has(x.sym);
+    const ch5 = sp ? (sp[sp.length - 1] / sp[0] - 1) * 100 : null;
+    const tip = `${x.sym}${r?.name ? ' · ' + r.name : ''}${r ? ' · 52w ' + num(r.wk52_low, 2) + ' to ' + num(r.wk52_high, 2) : ' · no quote'}`;
+    return `<div class="wl-r${WL.cur === x.sym ? ' cur' : ''}" role="option" id="wr-${esc(x.sym)}" data-sym="${esc(x.sym)}" aria-selected="${WL.cur === x.sym}" title="${esc(tip)}" style="--k:${k}"><b class="sy">${esc(x.sym)}${held ? '<i class="hd" title="Held" aria-label="held">●</i>' : ''}</b><span class="wl-px${fl ? ' fl-' + fl : ''}">${r ? num(r.price, 2) : '—'}</span><span class="wl-dy">${dpct(c)}</span><span class="sp${sp ? ' go' : ''}" ${ch5 == null ? '' : `title="5D ${num(ch5, 2, { sign: true })}%"`}>${sp ? sparkSvg(sp) : ''}</span><span class="rg" role="img" aria-label="${pos == null ? 'no 52 week range' : 'at ' + Math.round(pos * 100) + ' percent of its 52 week range'}">${pos == null ? '' : `<i style="left:${(pos * 100).toFixed(1)}%"></i>`}</span><button type="button" class="rm" tabindex="-1" aria-label="Remove ${esc(x.sym)}" title="Remove (x)">×</button></div>`;
+  };
+  let wlFlash = new Map();
+  function wlPaint(root) {
+    const sc = $('.wl-scroll', root), box = $('.wl-rows', root), rh = WL.rh, n = WL.view.length;
+    const top = sc.scrollTop, H = sc.clientHeight || 200, a = Math.max(0, Math.floor(top / rh) - 6), z = Math.min(n, Math.ceil((top + H) / rh) + 6);
+    wlWin = WL.view.slice(Math.max(0, Math.floor(top / rh) - 1), Math.min(n, Math.ceil((top + H) / rh) + 1)).map((x) => x.sym);
+    box.style.paddingTop = a * rh + 'px'; box.style.paddingBottom = (n - z) * rh + 'px';
+    box.innerHTML = WL.view.slice(a, z).map((x, i) => wlRowHtml(x, wlFirst ? Math.min(i, 16) : 0, wlFlash.get(x.sym))).join('');
+    wlFirst = false; wlFlash = new Map();
+    wlPump();
+    const empty = $('.wl-empty', root);
+    if (empty) {
+      empty.hidden = n > 0;
+      if (!n) empty.innerHTML = S.watch.length ? html`<b>No match for “${WL.q}”.</b><span>${symOk(WL.q.trim().toUpperCase()) ? 'Press Enter to add ' + WL.q.trim().toUpperCase() + '.' : 'Clear the filter to see all ' + S.watch.length + '.'}</span>`.toString() : '<b>Your watchlist is empty.</b><span>Type a ticker above and press Enter, or</span><button type="button" class="btn sm" data-seed>Add a starter set</button>';
+    }
+    const m = $('#p-watch [data-meta]'); if (m) m.textContent = WL.q.trim() ? n + ' of ' + S.watch.length : S.watch.length ? S.watch.length + (S.watch.length === 1 ? ' symbol' : ' symbols') : '';
+    wlDetail(root);
+    wlHead(root);
+  }
+  let wlFirst = true;
+  const wlHead = (root) => $$('.wl-head button', root).forEach((b) => { const on = b.dataset.k === WL.sort; b.setAttribute('aria-sort', on ? (WL.dir > 0 ? 'ascending' : 'descending') : 'none'); b.dataset.on = on && WL.sort !== 'order' ? '1' : ''; b.dataset.d = on && WL.sort !== 'order' ? (WL.dir > 0 ? '↑' : '↓') : ''; });
+  function wlDetail(root) {
+    const el = $('.wl-detail', root), sym = WL.hover || WL.cur;
+    if (!sym) { el.innerHTML = '<span class="dim">j k move · ↵ chart · x remove · a add or filter</span>'; return; }
+    const r = peekQuote(sym);
+    if (!r) { el.innerHTML = `<b>${esc(sym)}</b> <span class="dim">no quote yet</span>`; return; }
+    const fh = r.pct_from_52w_high;
+    el.innerHTML = `<div class="d1"><b>${esc(sym)}</b><span class="wn-n">${esc(r.name || '')}</span></div><div class="d2"><span>52w ${num(r.wk52_low, 2)}–${num(r.wk52_high, 2)}</span>${fh == null ? '' : `<span>${dpct(fh, 1)} off high</span>`}${r.ret_1m_pct == null ? '' : `<span>1M ${dpct(r.ret_1m_pct, 1)}</span>`}${r.ret_ytd_pct == null ? '' : `<span>YTD ${dpct(r.ret_ytd_pct, 1)}</span>`}</div>`;
+  }
+  function loadWatch() {
+    return mount('p-watch', async () => {
+      const rows = await getQuotes(api, S.watch, { maxAge: 20000 });
+      if (!WL.held) { try { WL.held = new Set(((await api('/api/positions')).data.positions || []).map((r) => r.symbol)); } catch { WL.held = new Set(); } }
+      return { ok: true, data: [], source: qmeta.source, as_of: qmeta.as_of, rows };
+    }, (env) => {
+      const root0 = $('.wl', $('#p-watch'));
+      // changed prices flash (decorative: the sign and arrow in the Day column carry the direction)
+      if (root0) S.watch.forEach((s) => { const r = peekQuote(s), old = WL.px?.get(s); if (r && old != null && old !== r.price && !reduced()) wlFlash.set(s, r.price > old ? 'up' : 'dn'); });
+      WL.px = new Map(S.watch.map((s) => [s, peekQuote(s)?.price]));
+      return {
+        html: root0 ? null : `<div class="wl">
+          <div class="wl-head" role="group" aria-label="Sort"><button type="button" data-k="sym">Sym</button><button type="button" data-k="last">Last</button><button type="button" data-k="day">Day</button><button type="button" data-k="order" title="Original order">5D</button><button type="button" data-k="rng" title="Position inside the 52 week range">52W</button><span></span></div>
+          <div class="wl-scroll" tabindex="0" role="listbox" aria-label="Watchlist" aria-describedby="wl-hint"><div class="wl-rows"></div><div class="wl-empty" hidden></div></div>
+          <div class="wl-detail" aria-live="off"></div></div>`,
+        src: srcLine({ source: qmeta.source || '—', as_of: qmeta.as_of }),
+        after: (b) => { const root = $('.wl', b); if (!root._w) { root._w = 1; wlWire(root); } wlSync(root); },
+      };
+    });
+  }
+  function wlSync(root) {
+    const sc = $('.wl-scroll', root), px = parseFloat(getComputedStyle(sc).getPropertyValue('--rh')); if (px) WL.rh = px;
+    wlBuild(); wlPaint(root);
+  }
+  function wlMove(root, d, abs) {
+    const v = WL.view; if (!v.length) return;
+    let i = WL.cur ? v.findIndex((x) => x.sym === WL.cur) : -1;
+    i = abs != null ? (abs < 0 ? v.length - 1 : abs) : clamp(i < 0 ? (d > 0 ? 0 : v.length - 1) : i + d, 0, v.length - 1);
+    WL.cur = v[i].sym;
+    const sc = $('.wl-scroll', root), y = i * WL.rh;
+    if (y < sc.scrollTop) sc.scrollTop = y; else if (y + WL.rh > sc.scrollTop + sc.clientHeight) sc.scrollTop = y + WL.rh - sc.clientHeight;
+    wlPaint(root); sc.setAttribute('aria-activedescendant', 'wr-' + WL.cur);
+  }
+  function wlRemove(root, sym) {
+    const i = WL.view.findIndex((x) => x.sym === sym); S.removeWatch(sym); dropQuote(sym);
+    WL.cur = WL.view[i + 1]?.sym || WL.view[i - 1]?.sym || null; if (WL.cur === sym) WL.cur = null;
+    toast(sym + ' removed from the watchlist');
+  }
+  async function wlAdd(sym) {
+    if (!symOk(sym)) { toast('“' + sym + '” is not a valid ticker', 'warn'); return; }
+    if (S.watch.includes(sym)) { WL.cur = sym; WL.q = ''; const i = $('#wl-in'); if (i) i.value = ''; wlSync($('#p-watch .wl')); wlMove($('#p-watch .wl'), 0, WL.view.findIndex((x) => x.sym === sym)); toast(sym + ' is already on the list'); return; }
+    S.addWatch(sym);
+    try { const m = await getQuotes(api, [sym], { force: true }); if (!m.get(sym)) { S.removeWatch(sym); toast('No quote for ' + sym + ', not added', 'warn'); return; } } catch { /* offline: keep it, it will price later */ }
+    const root = $('#p-watch .wl'); if (!root) return;
+    WL.q = ''; const i = $('#wl-in'); if (i) i.value = ''; const hn = $('#wl-hint'); if (hn) hn.textContent = '';
+    WL.sort = 'order'; WL.dir = 1; wlSync(root); wlMove(root, 0, WL.view.findIndex((x) => x.sym === sym));
+    toast(sym + ' added to the watchlist');
+  }
+  const STARTER = ['NVDA', 'MSFT', 'AAPL', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'TLT', 'GLD'];
+  function wlWire(root) {
+    const sc = $('.wl-scroll', root), inp = $('#wl-in'), hint = $('#wl-hint');
+    let raf = 0; sc.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; wlPaint(root); }); }, { passive: true });
+    const ro = new ResizeObserver(debounce(() => { if (root.isConnected) wlSync(root); }, 100)); ro.observe(sc); offs.push(() => ro.disconnect());
+    const setHint = () => {
+      const t = inp.value.trim().toUpperCase();
+      hint.textContent = !t ? '' : !WL.view.length ? (symOk(t) ? '↵ add ' + t : '') : '↵ open · ⇧↵ add';
+      hint.classList.toggle('add', !!t && !WL.view.length && symOk(t));
+    };
+    inp.addEventListener('input', () => { WL.q = inp.value; sc.scrollTop = 0; wlBuild(); wlPaint(root); setHint(); });
+    inp.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      const t = inp.value.trim().toUpperCase();
+      if (e.key === 'Enter') {
+        e.preventDefault(); if (!t) return;
+        if (e.shiftKey || !WL.view.length) { if (symOk(t)) wlAdd(t); else toast('“' + t + '” is not a valid ticker', 'warn'); }
+        else go('chart', (WL.view.find((x) => x.sym === t) || WL.view[0]).sym);
+      } else if (e.key === 'ArrowDown') { e.preventDefault(); sc.focus(); wlMove(root, 1); }
+      else if (e.key === 'Escape') { if (inp.value) { inp.value = ''; WL.q = ''; wlBuild(); wlPaint(root); setHint(); } else inp.blur(); }
+    });
+    root.addEventListener('click', (e) => {
+      const seed = e.target.closest('[data-seed]'); if (seed) { S.setWatch([...new Set([...S.watch, ...STARTER])]); return; }
+      const hb = e.target.closest('.wl-head button');
+      if (hb) { const k = hb.dataset.k; if (k === 'order') { WL.sort = 'order'; WL.dir = 1; } else if (WL.sort !== k) { WL.sort = k; WL.dir = k === 'sym' ? 1 : -1; } else if (WL.dir === (k === 'sym' ? 1 : -1)) WL.dir = -WL.dir; else { WL.sort = 'order'; WL.dir = 1; } save('ov.wsort', WL.sort); save('ov.wdir', WL.dir); sc.scrollTop = 0; wlBuild(); wlPaint(root); return; }
+      const row = e.target.closest('.wl-r'); if (!row) return;
+      e.stopPropagation(); // the board's own [data-sym] handler is not involved; rows are handled here
+      if (e.target.closest('.rm')) { wlRemove(root, row.dataset.sym); return; }
+      WL.cur = row.dataset.sym; go('chart', row.dataset.sym);
+    });
+    root.addEventListener('pointerover', (e) => { const r = e.target.closest('.wl-r'); if (r && WL.hover !== r.dataset.sym) { WL.hover = r.dataset.sym; wlDetail(root); } });
+    root.addEventListener('pointerleave', () => { WL.hover = null; wlDetail(root); });
+    sc.addEventListener('focus', () => { if (!WL.cur && WL.view.length) wlMove(root, 1, 0); });
+    // keys that work while the list has focus, or while nothing is focused on the Overview
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+      if (typing || $('#layer').children.length || !root.isConnected) return;
+      const k = e.key;
+      if (t !== sc && t !== document.body && t !== $('#view')) return;
+      let used = true;
+      if (k === 'j' || (k === 'ArrowDown' && t === sc)) wlMove(root, 1);
+      else if (k === 'k' || (k === 'ArrowUp' && t === sc)) wlMove(root, -1);
+      else if (k === 'PageDown' && t === sc) wlMove(root, Math.floor(sc.clientHeight / WL.rh));
+      else if (k === 'PageUp' && t === sc) wlMove(root, -Math.floor(sc.clientHeight / WL.rh));
+      else if (k === 'Home' && t === sc) wlMove(root, 0, 0);
+      else if (k === 'End' && t === sc) wlMove(root, 0, -1);
+      else if (k === 'Enter' && WL.cur && (t === sc || t === document.body)) go('chart', WL.cur);
+      else if (k === 'x' && WL.cur) wlRemove(root, WL.cur);
+      else if (k === 'a') { inp.focus(); inp.select(); }
+      else used = false;
+      if (used) { e.preventDefault(); e.stopPropagation(); }
+    };
+    document.addEventListener('keydown', onKey); offs.push(() => document.removeEventListener('keydown', onKey));
+    const onDens = () => { wlSync(root); };
+    window.addEventListener('mosaic:density', onDens); offs.push(() => window.removeEventListener('mosaic:density', onDens));
   }
 
   /* ---------- Sectors and indexes ---------- */
@@ -232,7 +462,7 @@ export function opsBoard(X) {
         src: 'Treasury · FRED · Yahoo · as of ' + (env.as_of || d.as_of || '—'),
         after: (b) => {
           const host = $('.mcurve', b); drawCurve(host, d.curve || []);
-          const ro = new ResizeObserver(() => drawCurve(host, d.curve || [])); ro.observe(host); offs.push(() => ro.disconnect());
+          const dd = debounce(() => drawCurve(host, d.curve || []), 120), ro = new ResizeObserver(dd); ro.observe(host); offs.push(() => { ro.disconnect(); dd.cancel(); });
           tickIn(b, 'mac');
         },
       };
@@ -252,12 +482,14 @@ export function opsBoard(X) {
   }
 
   /* ---------- Movers ---------- */
-  let movEnv = null, movTab = movT;
+  let movEnv = null, movTab = movT, calTab = calT;
   const paintMov = (body) => {
     const rows = (movEnv.data?.[movTab] || []);
     body.innerHTML = rows.length ? html`<ul class="rows mv" style="--cols:54px minmax(0,1fr) 58px 74px"><li class="rh"><span>Sym</span><span class="l">Name</span><span>Last</span><span>${movTab === 'active' ? 'Day / Vol' : 'Day'}</span></li>${rows.map((r) => html`<li><button type="button" class="rw" data-sym="${r.sym}" title="${r.name}"><b class="sy">${r.sym}</b><span class="nm">${r.name}</span><span class="num">${num(r.p, 2)}</span><span class="num v">${chg(r.c, 2)}${movTab === 'active' && r.v ? html`<small>${compact(r.v)}</small>` : ''}</span></button></li>`)}</ul>${warnLine(movEnv.data.warnings)}`.toString() : none('Nothing in this list');
   };
+  const resetBody = (id) => { const b = $('[data-body]', $('#' + id)); b.innerHTML = SKEL; delete b.dataset.ready; };
   function loadMov() {
+    if (movTab === 'drops') return loadDrops();
     return mount('p-mov', (a) => (a || api)('/api/movers'), (env) => {
       movEnv = env;
       return { html: '<div class="mvh"></div>', src: String(env.source || '').split('(')[0].trim() + ' · as of ' + (env.as_of || '—'), after: (b) => paintMov($('.mvh', b)) };
@@ -265,7 +497,8 @@ export function opsBoard(X) {
   }
 
   /* ---------- Calendar (next 14 days) ---------- */
-  function loadCal() {
+  const loadCal = () => (calTab === 'cftc' ? loadCftc() : loadEvents());
+  function loadEvents() {
     return mount('p-cal', (a) => (a || api)('/api/calendar'), (env) => {
       const ev = (env.data.events || []).slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)), today = new Date().toISOString().slice(0, 10);
       const dn = (d) => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5);
@@ -285,7 +518,7 @@ export function opsBoard(X) {
 
   /* ---------- CFTC ---------- */
   function loadCftc() {
-    return mount('p-cftc', (a) => (a || api)('/api/flows'), (env) => {
+    return mount('p-cal', (a) => (a || api)('/api/flows'), (env) => {
       const rows = env.data.cftc || [], mx = Math.max(10, ...rows.map((r) => Math.abs(r.net_pct_oi ?? 0)));
       return {
         html: rows.length ? html`<ul class="rows cf" style="--cols:minmax(0,1fr) minmax(54px,1.1fr) 62px 34px"><li class="rh"><span>Market</span><span class="l">Net % OI</span><span></span><span>Pctl</span></li>${rows.map((r) => html`<li><div class="rw" title="${r.market}: net ${int(r.net)} contracts (${r.group || 'speculators'}) · ${r.pctile == null ? 'n/a' : 'at the ' + num(r.pctile, 0) + 'th percentile of 3 years'} · ${r.date || ''}"><span class="nm">${r.market}</span><span class="dbar" aria-hidden="true"><i class="ax"></i><b class="${(r.net_pct_oi ?? 0) >= 0 ? 'up' : 'dn'}" style="--w:${(Math.abs(r.net_pct_oi ?? 0) / mx * 100).toFixed(1)}%"></b></span><span class="num v">${r.net_pct_oi == null ? '—' : chg(r.net_pct_oi, 1)}</span><span class="num dim">${r.pctile == null ? '—' : 'P' + num(r.pctile, 0)}</span></div></li>`)}</ul>${noteLine('▲ net long · ▼ net short · ' + (env.data.note ? env.data.note.split(';')[0] : ''), env.data.note || '')}${warnLine(env.data.warnings)}` : none('No positioning data'),
@@ -296,14 +529,14 @@ export function opsBoard(X) {
 
   /* ---------- Best drops ---------- */
   function loadDrops() {
-    return mount('p-drops', (a) => (a || api)('/api/drops'), (env) => {
+    return mount('p-mov', (a) => (a || api)('/api/drops'), (env) => {
       const d = env.data, rows = d.rows || [], sg = { CALM: '✓', STRESS: '!', PANIC: '×' }[d.state] || '?';
       const f = (x) => (x == null ? html`<span class="flat">—</span>` : chg(x * 100, 1));
       const mx = Math.max(0.05, ...rows.map((r) => Math.abs(r.off_20d_high ?? 0))), br = d.breadth_panic == null ? null : clamp(d.breadth_panic * 100, 0, 100);
       return {
-        html: html`<div class="dstate"><b>${d.state} ${sg}</b><span class="brd" ${br == null ? raw('hidden') : ''} title="Share of the universe more than 10% under its 60-day high"><i style="width:${br ?? 0}%"></i></span><span>${br == null ? '' : num(br, 1) + '% of ' + d.universe_n + ' names >10% under 60d high'}</span></div>
+        html: html`<div class="mvh drp"><div class="dstate"><b>${d.state} ${sg}</b><span class="brd" ${br == null ? raw('hidden') : ''} title="Share of the universe more than 10% under its 60-day high"><i style="width:${br ?? 0}%"></i></span><span>${br == null ? '' : num(br, 1) + '% of ' + d.universe_n + ' names >10% under 60d high'}</span></div>
           ${rows.length ? html`<ul class="rows dr" style="--cols:32px 46px 46px minmax(40px,1fr) 52px"><li class="rh"><span>Sym</span><span>1d</span><span>5d</span><span class="l">Off 20d high</span><span></span></li>${rows.map((r) => html`<li><button type="button" class="rw" data-sym="${r.sym}" title="Rank ${r.rank} · ${r.above_200d ? 'above' : 'below'} 200d"><b class="sy">${r.sym}</b><span class="num">${f(r.drop_1d)}</span><span class="num">${f(r.drop_5d)}</span><span class="hbar" aria-hidden="true"><b style="width:${(Math.abs(r.off_20d_high ?? 0) / mx * 100).toFixed(1)}%"></b></span><span class="num">${f(r.off_20d_high)}</span></button></li>`)}</ul>` : none('No names pass the rule')}
-          ${noteLine(d.evidence || 'UNPROVEN: a sort order, not a pick', (d.rule || '') + ' ' + (d.evidence || ''))}${warnLine(d.warnings)}`,
+          ${noteLine(d.evidence || 'UNPROVEN: a sort order, not a pick', (d.rule || '') + ' ' + (d.evidence || ''))}${warnLine(d.warnings)}</div>`,
         src: srcLine(env).replace(/^mock · /, ''),
       };
     });
@@ -331,9 +564,10 @@ export function opsBoard(X) {
   }
 
   /* ---------- wiring ---------- */
-  const loaders = { s1: loadS1, pos: loadPos, heat: loadHeat, sec: loadSec, mac: loadMac, news: loadNews, mov: loadMov, cal: loadCal, cftc: loadCftc, drops: loadDrops };
+  const loaders = { s1: loadS1, pos: loadPos, watch: loadWatch, heat: loadHeat, sec: loadSec, mac: loadMac, news: loadNews, mov: loadMov, cal: loadCal };
   const loadAll = () => { Object.values(loaders).forEach((f) => f()); X.loadTape(); };
   const reload = (k) => (k && loaders[k] ? loaders[k]() : loadAll());
+  S.onWatch = () => { loadWatch(); loadHeat(); };
   $('#refresh').onclick = loadAll;
   loadGeo(); loadAll();
 
@@ -343,11 +577,58 @@ export function opsBoard(X) {
     const s = e.target.closest('[data-sym]'); if (s) go('chart', s.dataset.sym);
   });
   $('#secw').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === secWin) return; secWin = b.dataset.v; save('ov.secw', secWin); $$('#secw button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); loadSec(); });
-  $('#movt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.dataset.v === movTab) return; movTab = b.dataset.v; save('ov.mov', movTab); $$('#movt button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); const h = $('#p-mov .mvh'); if (movEnv && h) paintMov(h); });
+  const segClick = (id, cur, apply) => $('#' + id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.dataset.v === cur()) return;
+    $$('#' + id + ' button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); apply(b.dataset.v);
+  });
+  segClick('movt', () => movTab, (v) => {
+    const cross = (v === 'drops') !== (movTab === 'drops'); movTab = v; save('ov.mov', v);
+    if (cross) { resetBody('p-mov'); loadMov(); } else { const h = $('#p-mov .mvh'); if (movEnv && h) paintMov(h); }
+  });
+  segClick('calt', () => calTab, (v) => { calTab = v; save('ov.calt', v); resetBody('p-cal'); loadCal(); });
+  segClick('heats', () => heatScope, (v) => { heatScope = v; save('ov.heats', v); const h = $('#p-q .tess'); if (h) drawHeat(h); });
+  $('#dens').onclick = () => cycleDensity();
+  function cycleDensity() { S.setDensity(S.density === 'compact' ? 'comfortable' : 'compact'); const d = $('#dens'); if (d) d.textContent = 'Density · ' + densLabel(); toast('Density: ' + densLabel().toLowerCase()); }
+  const onDensKey = () => { const d = $('#dens'); if (d) d.textContent = 'Density · ' + densLabel(); };
+  window.addEventListener('mosaic:density', onDensKey); offs.push(() => window.removeEventListener('mosaic:density', onDensKey));
 
-  timers.push(setInterval(() => { if (!document.hidden) loadHeat(); }, 60000));
-  timers.push(setInterval(() => { if (!document.hidden) { loadSec(); loadMov(); } }, 120000));
-  timers.push(setInterval(() => { if (!document.hidden) { loadNews(); loadMac(); } }, 300000));
+  /* ---------- panel expand (button or F; Esc closes) ---------- */
+  let hot = null, maxed = null;
+  board.addEventListener('pointerover', (e) => { const p = e.target.closest('.op'); if (p) hot = p; });
+  board.addEventListener('focusin', (e) => { const p = e.target.closest('.op'); if (p) hot = p; });
+  function toggleMax(p) {
+    p = p || maxed || hot || $('#p-q'); if (!p) return;
+    const apply = () => {
+      if (maxed === p) { p.classList.remove('is-max'); maxed = null; board.classList.remove('has-max'); }
+      else { maxed?.classList.remove('is-max'); p.classList.add('is-max'); maxed = p; board.classList.add('has-max'); }
+      $('.pmax', p).textContent = p.classList.contains('is-max') ? '⤡' : '⤢';
+      $('.pmax', p).setAttribute('title', p.classList.contains('is-max') ? 'Restore (F or Esc)' : 'Expand (F)');
+    };
+    if (reduced() || typeof document.startViewTransition !== 'function') apply();
+    else {
+      p.style.viewTransitionName = 'opmax';
+      const vt = document.startViewTransition(apply); // the browser morphs the panel between its two boxes
+      vt.finished.finally(() => { p.style.viewTransitionName = ''; });
+    }
+  }
+  board.addEventListener('click', (e) => { const m = e.target.closest('.pmax'); if (m) { e.stopPropagation(); toggleMax(m.closest('.op')); } }, true);
+  const onKeyMax = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
+    if ($('#layer').children.length) return;
+    if (e.key === 'Escape' && maxed && !typing) { e.preventDefault(); toggleMax(maxed); }
+    else if ((e.key === 'f' || e.key === 'F') && !typing && !e.shiftKey) { e.preventDefault(); toggleMax(); }
+  };
+  document.addEventListener('keydown', onKeyMax); offs.push(() => document.removeEventListener('keydown', onKeyMax));
 
-  return { reload, dispose() { timers.forEach(clearInterval); offs.forEach((f) => f()); stopGlobe?.(); } };
+  /* ---------- refresh: only while the tab is visible; one catch-up when it returns ---------- */
+  let stamp = Date.now();
+  const tick = (ms, fn) => timers.push(setInterval(() => { if (!document.hidden) { fn(); stamp = Date.now(); } }, ms));
+  tick(30000, () => { loadWatch(); loadHeat(); });
+  tick(120000, () => { loadSec(); loadMov(); });
+  tick(300000, () => { loadNews(); loadMac(); });
+  const onVis = () => { if (!document.hidden && Date.now() - stamp > 45000) { stamp = Date.now(); loadWatch(); loadHeat(); loadMov(); X.loadTape(); } };
+  document.addEventListener('visibilitychange', onVis); offs.push(() => document.removeEventListener('visibilitychange', onVis));
+
+  return { reload, dispose() { S.onWatch = null; timers.forEach(clearInterval); offs.forEach((f) => f()); stopGlobe?.(); } };
 }
