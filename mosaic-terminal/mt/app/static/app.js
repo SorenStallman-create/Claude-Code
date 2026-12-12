@@ -375,7 +375,7 @@ function picksView() {
       <div class="tblwrap"><table class="tbl picks"><caption class="sr">Picks entered ${b.pick_date}</caption><thead><tr><th>Ticker</th><th>Entry</th><th class="l">Why</th><th class="l">Risk</th><th>Price</th><th title="Since close of entry date">Since entry</th><th>vs QQQ</th></tr></thead>
       <tbody>${b.picks.map((r) => html`<tr data-sym="${r.ticker}" tabindex="0"><td class="sym">${r.ticker}</td><td class="num dim">${fmtDate(r.pick_date)}</td><td class="l rs">${r.why}</td><td class="l rs">${r.risk || '\u2014'}</td>
         <td class="num">${r.price == null ? '\u2014' : num(r.price, 2)}</td><td class="num ${cls(r.ret_pct)}">${PSIGN(r.ret_pct)}</td><td class="num ${cls(r.vs_qqq_pts)}">${PSIGN(r.vs_qqq_pts)} pts <b>${PWORD[r.status] || ''}</b></td></tr>`)}</tbody></table></div>`)}
-      <div class="sub dim" style="margin-top:8px">${d.rule} Source: ${d.origin === 'bundled' ? 'bundled copy of picks.csv' : 'Mosaic folder picks.csv'}. Click a row to open its chart.</div>${notes(d.warnings)}`, src: srcLine(env) };
+      <div class="sub dim" style="margin-top:8px">${d.rule} Source: ${({project: 'Mosaic folder picks.csv', live: 'live feed', cached: 'live feed (cached copy)', bundled: 'bundled copy of picks.csv', seed: 'built-in seed copy'})[d.origin] || d.origin}. Click a row to open its chart.</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
   const v = $('#view'); v.onclick = (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); };
   v.onkeydown = (e) => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); } };
