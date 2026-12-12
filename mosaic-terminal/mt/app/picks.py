@@ -1,20 +1,26 @@
 """Picks: the weekly pick ledger (picker-2026-12-11/picks.csv: pick_date,ticker,why) scored like ledger.py.
 Entry = close of pick_date, equal weight, scored at +5 and +10 trading days vs QQQ and SPY. Paper only, never advice.
-Source: $MOSAIC_HOME/picker-2026-12-11/picks.csv when present, else the bundled copy in mt/app/data/."""
+Source order: $MOSAIC_HOME/picker-2026-12-11/picks.csv, the live feed (cached 6h in the data dir), the bundled copy, an embedded seed."""
 import csv
 import datetime as dt
 import io
 import math
 import statistics as st
+import time
 from pathlib import Path
 
-from mt import market
+from mt import core, market, paths
 from mt.core import MTError
 
-from . import project
+from . import picks_seed, project
 
 REL = "picker-2026-12-11/picks.csv"
 BUNDLED = Path(__file__).parent / "data" / "picks.csv"
+FEED_URL = "https://raw.githubusercontent.com/sorenstallman-create/claude-code/claude/picks-data/picks-data/picks.csv"
+FEED_TIMEOUT = 6
+CACHE_NAME = "picks_feed.csv"
+CACHE_TTL = 6 * 3600
+HEADER = ["pick_date", "ticker", "why"]
 HORIZONS = (5, 10)
 BENCH = ("QQQ", "SPY")
 MIN_BATCHES = 12
@@ -47,8 +53,56 @@ def parse(text):
     return out
 
 
+def _fetch_feed():
+    """Raw text of the live picks feed (shared mt.core HTTP helper: browser UA, no new dependency)."""
+    return core.get(FEED_URL, timeout=FEED_TIMEOUT, retries=0)
+
+
+def feed_valid(text):
+    """parse() must yield >=1 row and the text must carry the picks.csv header."""
+    t = (text or "").lstrip("\ufeff")
+    head = [h.strip() for h in t.split("\n", 1)[0].split(",")]
+    return head[:3] == HEADER and bool(parse(t))
+
+
+def _cache_path():
+    return paths.data_dir() / CACHE_NAME
+
+
+def _read_cache():
+    """-> (text, age_seconds) of a valid cache file, else (None, None)."""
+    try:
+        p = _cache_path()
+        text = p.read_text(encoding="utf-8-sig")
+        return (text, time.time() - p.stat().st_mtime) if feed_valid(text) else (None, None)
+    except (OSError, UnicodeError):
+        return None, None
+
+
+def _from_feed(warns):
+    """-> (rows, origin) from the live feed / its cache, or (None, None) when unreachable."""
+    text, age = _read_cache()
+    if text is not None and age < CACHE_TTL:
+        return parse(text), "cached"
+    try:
+        live = _fetch_feed()
+        if not isinstance(live, str):
+            live = live.decode("utf-8-sig")
+        if not feed_valid(live):
+            raise ValueError("feed did not validate")
+    except (MTError, OSError, ValueError, UnicodeError):
+        if text is not None:
+            return parse(text), "cached"
+        return None, None
+    try:
+        paths.atomic_write_text(_cache_path(), live.lstrip("\ufeff"))
+    except OSError:
+        pass
+    return parse(live), "live"
+
+
 def load():
-    """-> (rows, origin, warnings). Prefers the MOSAIC_HOME copy; falls back to the bundled one."""
+    """-> (rows, origin, warnings). origin: project | live | cached | bundled | seed. Never raises, never empty."""
     warns = []
     try:
         p = project.safe_file(REL)
@@ -56,14 +110,20 @@ def load():
             text, trunc = project.read_capped(p)
             if trunc:
                 warns.append("picks.csv truncated at size cap")
-            return parse(text), "mosaic-home", warns
+            return parse(text), "project", warns
     except OSError as e:
-        warns.append(f"MOSAIC_HOME picks unreadable ({e}); using bundled copy")
+        warns.append(f"MOSAIC_HOME picks unreadable ({e}); trying live feed")
+    rows, origin = _from_feed(warns)
+    if rows:
+        return rows, origin, warns
+    note = "live picks feed unreachable; showing "
     try:
-        return parse(BUNDLED.read_text(encoding="utf-8-sig")), "bundled", warns
-    except (OSError, UnicodeError) as e:   # a partial update can drop the bundled file: warn, do not crash the app
-        warns.append(f"bundled picks file missing or unreadable ({BUNDLED}): {e}")
-        return [], "none", warns
+        rows = parse(BUNDLED.read_text(encoding="utf-8-sig"))
+        if rows:
+            return rows, "bundled", warns + [note + "the bundled copy"]
+    except (OSError, UnicodeError):
+        pass
+    return parse(picks_seed.SEED_CSV), "seed", warns + [note + "the built-in seed copy"]
 
 
 def group(rows):

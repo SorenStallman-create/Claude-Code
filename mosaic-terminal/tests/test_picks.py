@@ -1,4 +1,7 @@
 """Picks ledger: pure functions on fake price dicts, offline."""
+import os
+import time
+
 import pytest
 
 from mt.app import mcp, picks, project
@@ -57,13 +60,14 @@ def test_evidence_t_and_caveat():
 
 def test_build_with_fake_prices_and_bundled_fallback(tmp_path, monkeypatch):
     monkeypatch.setenv("MOSAIC_HOME", str(tmp_path))
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
     rows, origin, _ = picks.load()
     assert origin == "bundled" and {r["ticker"] for r in rows} >= {"MU", "AMAT", "KLAC", "MSFT", "AAPL"} and all(r["risk"] for r in rows)
     d = tmp_path / "picker-2026-12-11"
     d.mkdir()
     (d / "picks.csv").write_text(CSV)
     rows, origin, _ = picks.load()
-    assert origin == "mosaic-home" and len(rows) == 3
+    assert origin == "project" and len(rows) == 3
     px = {s: _px([100, 100, 100, 100, 103]) for s in ("AA", "BB", "CC", "QQQ", "SPY")}
     px["AA"] = _px([100, 100, 100, 100, 110])
     out = picks.build(prices=px)
@@ -91,10 +95,78 @@ def test_mcp_tool_registered():
 def test_load_survives_missing_bundled_and_reads_bom(tmp_path, monkeypatch):
     monkeypatch.setenv("MOSAIC_HOME", str(tmp_path))
     monkeypatch.setattr(picks, "BUNDLED", tmp_path / "nope.csv")
-    rows, origin, warns = picks.load()          # partial update dropped the bundled file: warn, never raise
-    assert rows == [] and origin == "none" and any("missing or unreadable" in w for w in warns)
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
+    rows, origin, warns = picks.load()          # partial update dropped the bundled file: seed, never empty
+    assert rows and origin == "seed" and any("unreachable" in w for w in warns)
     d = tmp_path / "picker-2026-12-11"
     d.mkdir()
     (d / "picks.csv").write_bytes(b"\xef\xbb\xbf" + CSV.encode("utf-8"))   # Excel/Notepad BOM must not eat the first header
     rows, origin, _ = picks.load()
-    assert origin == "mosaic-home" and len(rows) == 3
+    assert origin == "project" and len(rows) == 3
+
+
+def _down():
+    raise picks.MTError("offline")
+
+
+FEED = "pick_date,ticker,why\n2026-12-12,ZZ,\"Because. Risk: x\"\n"
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOSAIC_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MT_DATA", str(tmp_path / "data"))
+    return tmp_path
+
+
+def test_feed_success_writes_cache_then_uses_fresh_cache(home, monkeypatch):
+    calls = []
+    monkeypatch.setattr(picks, "_fetch_feed", lambda: calls.append(1) or FEED)
+    rows, origin, warns = picks.load()
+    assert origin == "live" and rows[0]["ticker"] == "ZZ" and warns == [] and (home / "data" / "picks_feed.csv").exists()
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
+    rows, origin, _ = picks.load()
+    assert origin == "cached" and len(calls) == 1 and rows[0]["ticker"] == "ZZ"
+
+
+def test_feed_fail_uses_stale_cache(home, monkeypatch):
+    monkeypatch.setattr(picks, "_fetch_feed", lambda: FEED)
+    picks.load()
+    old = time.time() - 7 * 3600
+    os.utime(home / "data" / "picks_feed.csv", (old, old))
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
+    rows, origin, warns = picks.load()
+    assert origin == "cached" and rows[0]["ticker"] == "ZZ" and warns == []
+
+
+def test_no_cache_falls_to_bundled_with_note(home, monkeypatch):
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
+    rows, origin, warns = picks.load()
+    assert origin == "bundled" and len(rows) >= 5 and any("unreachable" in w for w in warns)
+
+
+def test_bundled_missing_falls_to_seed(home, monkeypatch):
+    monkeypatch.setattr(picks, "_fetch_feed", _down)
+    monkeypatch.setattr(picks, "BUNDLED", home / "nope.csv")
+    rows, origin, warns = picks.load()
+    assert origin == "seed" and {r["ticker"] for r in rows} >= {"MU", "AAPL"} and warns
+
+
+def test_project_folder_wins_over_feed(home, monkeypatch):
+    d = home / "home" / "picker-2026-12-11"
+    d.mkdir(parents=True)
+    (d / "picks.csv").write_text(CSV)
+    monkeypatch.setattr(picks, "_fetch_feed", lambda: pytest.fail("feed must not be fetched"))
+    assert picks.load()[1] == "project"
+
+
+@pytest.mark.parametrize("bad", ["", "<html>404</html>", "a,b,c\n1,2,3\n", "pick_date,ticker,why\n", "pick_date,ticker,why\nnot-a-date,X,y\n"])
+def test_malformed_feed_ignored(home, monkeypatch, bad):
+    monkeypatch.setattr(picks, "_fetch_feed", lambda: bad)
+    rows, origin, _ = picks.load()
+    assert origin == "bundled" and not (home / "data" / "picks_feed.csv").exists()
+
+
+def test_seed_matches_bundled():
+    from mt.app import picks_seed
+    assert picks.parse(picks_seed.SEED_CSV) == picks.parse(picks.BUNDLED.read_text("utf-8-sig"))
