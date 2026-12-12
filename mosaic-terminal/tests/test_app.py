@@ -1,5 +1,7 @@
 """App backend tests: offline (synthetic series, no network)."""
 import json
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -608,3 +610,110 @@ def test_web_nav_rail_keys_chords_and_help_agree():
     assert go["e"] == "check" and "check: checkView" in fn and f"'1 – {n}'" in js and f">1 – {n}</div>" in js   # Trade check: G E, key n; help sheet and Keys panel say so
     assert set(views + hidden) <= set(re.findall(r"(\w+)(?=:|,|\s*$)", fn))                    # every routable view has a renderer
     assert "panel('p-cal'" in js and "mount('p-cal', (a) => (a || api)('/api/next'), calibrationView)" in js   # Calibration stays in Forecast
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+@pytest.mark.parametrize("mock", [False, True])
+def test_web_quote_cache_isolated_and_stale_per_symbol(mock):
+    script = """
+import assert from 'node:assert/strict';
+const mock = process.argv[1] === 'mock';
+globalThis.location = {search: mock ? '?mock=1' : ''};
+const key = mock ? 'mosaic.qc.mock' : 'mosaic.qc.live';
+let savedKey;
+globalThis.setTimeout = fn => queueMicrotask(fn);
+globalThis.localStorage = {
+  getItem: k => JSON.stringify({rows: {A: {price: k === key ? 10 : 999}}}),
+  setItem: k => { savedKey = k; },
+};
+const {getQuotes, peekQuote} = await import('./quotes.js');
+assert.equal(peekQuote('A').price, 10);
+assert.equal(peekQuote('A').stale, true);
+const fresh = async () => ({data: [{symbol:'A', price:11}, {symbol:'B', price:12}]});
+await getQuotes(fresh, ['A','B']);
+assert.equal(savedKey, key);
+assert.equal(peekQuote('A').stale, false);
+await getQuotes(async () => {throw Error('offline')}, ['A'], {force:true});
+assert.equal(peekQuote('A').stale, true);
+assert.equal(peekQuote('B').stale, false);
+await getQuotes(async () => ({data:[{symbol:'B', price:13, warnings:['STALE: delayed']}]}), ['A','B'], {force:true});
+assert.equal(peekQuote('A').price, 11);
+assert.equal(peekQuote('A').stale, true);
+assert.equal(peekQuote('B').stale, true);
+for (const flag of [{offline:123}, {stale:true}]) {
+  await getQuotes(async () => ({...await fresh(), ...flag}), ['A']);
+  assert.equal(peekQuote('A').stale, true);
+}
+await getQuotes(fresh, ['A']);
+assert.equal(peekQuote('A').stale, false);
+"""
+    mode = "mock" if mock else "live"
+    subprocess.run(["node", "--input-type=module", "-e", script, mode], cwd=server.STATIC, check=True, timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_web_forecast_preserves_dated_closes_and_handles_missing_history():
+    script = """
+import assert from 'node:assert/strict';
+import {fanSeries} from './fan.js';
+const d = {as_of:'2026-12-04', price:100, horizon_days:2, fan:{days:[1,2], p50:[101,102]}};
+const mixed = fanSeries(d, {dates:['2026-12-04','2026-12-07','2026-12-03'], close:[98,110,97]});
+assert.deepEqual(mixed.actual, [97,98,null,null]);
+assert.deepEqual(mixed.arr('p50'), [null,100,101,102]);
+assert.match(mixed.warning, /98.00.*100.00/);
+const prior = fanSeries(d, {dates:['2026-12-03'], close:[97]});
+assert.deepEqual(prior.actual, [97,null,null,null]);
+assert.match(prior.warning, /2026-12-03/);
+for (const bars of [undefined, {dates:[],close:[]}]) {
+  const empty = fanSeries(d, bars);
+  assert.deepEqual(empty.xs, [0,1,2]);
+  assert.deepEqual(empty.arr('p50'), [100,101,102]);
+  assert.ok(!empty.hasHistory && empty.warning);
+}
+"""
+    subprocess.run(["node", "--input-type=module", "-e", script], cwd=server.STATIC, check=True, timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_web_chart_ticks_roll_december_into_next_year():
+    script = """
+import assert from 'node:assert/strict';
+globalThis.document = {documentElement: {dataset: {}, style: {}}};
+globalThis.window = {};
+globalThis.getComputedStyle = () => ({getPropertyValue: () => ''});
+const {Chart} = await import('./charts.js');
+const labels = [];
+const ctx = new Proxy({fillText: (s, x, y) => { if (y === 311) labels.push(s); }},
+                      {get: (obj, k) => obj[k] ?? (() => {})});
+const chart = Object.assign(Object.create(Chart.prototype), {
+  ctx, w: 700, h: 320, o: {xKind:'time', showX:true, padR:56, yFmt:String},
+  data: {x:[Date.UTC(2025,11,16), Date.UTC(2026,11,4)], series:[]}
+});
+chart.layout();
+chart.draw();
+assert.deepEqual(labels, ['2026', "Mar '26", "May '26", "Jul '26", "Sep '26", "Nov '26"]);
+"""
+    subprocess.run(["node", "--input-type=module", "-e", script], cwd=server.STATIC, check=True, timeout=15)
+
+
+def test_tradecheck_uses_cash_once_and_flags_stale_quotes(monkeypatch):
+    positions = {"holdings": {"origin": "holdings.json"}, "positions": [],
+                 "totals": {"value": 10000, "cash": 10000}}
+    monkeypatch.setattr(server, "ep_positions", lambda q: positions)
+    monkeypatch.setattr(server, "ep_quote", lambda q: [{"price": 100, "stale": True}])
+    order = {"symbol": "NVDA", "shares": "5", "hold_days": "400"}
+    result = server.ep_tradecheck(order)
+    assert result["price"] is None and result["pct_of_account"] is None
+    assert result["overall"] != "PASS" and any("stale" in w.lower() for w in result["warnings"])
+    typed = server.ep_tradecheck({**order, "price": "100"})
+    assert typed["overall"] == "PASS" and typed["account_usd"] == 10000 and typed["pct_of_account"] == 5
+    positions["warnings"] = ["stale: Yahoo unreachable, data saved yesterday"]
+    assert server.ep_tradecheck({**order, "price": "100"})["overall"] == "WARN"
+
+
+def test_chart_preserves_feed_staleness_and_source(monkeypatch):
+    from mt import market
+    meta = {"mt_stale_as_of": "yesterday", "mt_source": "test feed"}
+    monkeypatch.setattr(market, "bars", lambda *a, **kw: (meta, []))
+    env = server.envelope(server.ep_bars({"sym": "TEST"}))
+    assert env["stale"] and env["source"] == "test feed"

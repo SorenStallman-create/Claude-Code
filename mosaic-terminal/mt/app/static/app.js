@@ -1,4 +1,4 @@
-import { api, MOCK, meta, onMeta, peek, savedLabel, cacheStats } from './api.js';
+import { api, MOCK, meta, onMeta, peek, savedLabel } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
@@ -8,7 +8,8 @@ import { renderTessera } from './tessera.js';
 import { opsBoard } from './ops.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
-import { esc, html, raw, num, pct, usd, int, delta, deltaPct, signed, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
+import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
+import { fanSeries } from './fan.js';
 import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
 
@@ -36,8 +37,6 @@ S.removeWatch = (sym) => S.setWatch(S.watch.filter((x) => x !== sym));
 document.documentElement.dataset.density = S.density; // 'comfortable' | 'compact' (row heights and paddings in ops.css)
 S.setDensity = (d) => { S.density = d; save('density', d); document.documentElement.dataset.density = d; window.dispatchEvent(new CustomEvent('mosaic:density', { detail: d })); };
 let disposers = [];
-const wiped = new Set(); // hero numerals wipe in once per view entry, never on data refresh
-const wipe = (id) => (wiped.has(id) ? '' : (wiped.add(id), 'wipe'));
 const V = $('#view');
 const MODS = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
 $('#kmod').textContent = MODS;
@@ -68,7 +67,9 @@ async function mount(id, loader, render) {
   };
   const setPanelSrc = (b, note) => {
     const st = b + (note ? ' · ' + note : '');
-    $('[data-src]', p).textContent = p.classList.contains('op') ? (/as of ([^·;(]+)/.exec(st) ? 'as of ' + shortDate(/as of ([^·;(]+)/.exec(st)[1].trim()) : st) : st; $('[data-src]', p).title = st; const ph = $('.ph', p); if (ph && st) ph.title = st;
+    const src = $('[data-src]', p), date = /as of ([^·;(]+)/.exec(st);
+    src.textContent = p.classList.contains('op') && date ? (note ? 'STALE · ' : '') + 'as of ' + shortDate(date[1].trim()) : st;
+    src.title = st; const ph = $('.ph', p); if (ph && st) ph.title = st;
     if (p.dataset.primary != null) setSrc(st);
   };
   try {
@@ -77,10 +78,9 @@ async function mount(id, loader, render) {
       const pk = await peek(loader);
       if (pk && p.isConnected) { try { paint(pk.value, 'saved ' + savedLabel(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
     }
-    const hits0 = cacheStats.offlineHits;
     const env = await loader();
     if (!p.isConnected) return;
-    const off = cacheStats.offlineHits > hits0, note = off ? 'offline · showing data saved ' + savedLabel(meta.offlineSaved) : meta.stale ? 'offline · server is showing saved data' : null;
+    const note = env.offline ? 'offline · showing data saved ' + savedLabel(env.offline) : env.stale ? 'offline · server is showing saved data' : null;
     if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|offline .*)$/, ''), note); return env; }
     return paint(env, note);
   } catch (e) {
@@ -122,7 +122,7 @@ function route() {
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
-  const swap = () => { disposers.forEach((d) => d()); disposers = []; wiped.clear(); srcText = ''; VIEW_FN[view](); };
+  const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; VIEW_FN[view](); };
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
@@ -134,7 +134,7 @@ const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('ar
 const tapeEl = $('#tape');
 const TAPE_MAX = 14; // a long watchlist never floods the tape: QQQ, SPY and the first dozen
 const tapeSyms = () => [...new Set(['QQQ', 'SPY', ...S.watch.slice(0, TAPE_MAX - 2)])];
-const tapeItem = (r, dup) => { const c = r.change_pct, up = c >= 0; return `<button type="button" class="tq" data-sym="${esc(r.symbol)}" ${dup ? 'tabindex="-1" aria-hidden="true"' : ''} aria-label="Open chart ${esc(r.symbol)}"><b>${esc(r.symbol)}</b><span class="px">${num(r.price, 2)}</span><small class="${cls(c)}">${c == null ? '' : (up ? '▲ ' : '▼ ') + pct(Math.abs(c), 2)}</small></button>`; };
+const tapeItem = (r, dup) => `<button type="button" class="tq" data-sym="${esc(r.symbol)}" ${dup ? 'tabindex="-1" aria-hidden="true"' : ''} aria-label="Open chart ${esc(r.symbol)}${r.stale ? ' STALE' : ''}"><b>${esc(r.symbol)}</b>${r.stale ? '<small class="warn">STALE</small>' : ''}<span class="px">${num(r.price, 2)}</span><small>${deltaPct(r.change_pct)}</small></button>`;
 let tapeKey = '';
 function paintTape(rows) {
   const seenT = new Set(); rows = rows.filter((r) => !seenT.has(r.symbol) && seenT.add(r.symbol)); // one chip per symbol
@@ -176,7 +176,7 @@ const apiOnce = (path, o) => {
   return p;
 };
 const OPS = {
-  api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs, wipe,
+  api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs,
   onDispose: (f) => disposers.push(f), setMarket: (m) => { S.market = m; renderStatus(); },
 };
 function overview() { const o = opsBoard(OPS); S.ovReload = o.reload; disposers.push(o.dispose, () => { S.ovReload = null; }); }
@@ -202,30 +202,36 @@ function chartView() {
   $('#s50').onclick = () => { S.sma50 = !S.sma50; upd(); load(); };
   $('#s200').onclick = () => { S.sma200 = !S.sma200; upd(); load(); };
   let seq = 0;
+  disposers.push(() => { ++seq; }); // Late bars must never update another symbol's header.
   async function load() {
     const my = ++seq, src = $('[data-src]', $('#p-ch'));
     try {
       const env = await api('/api/bars?' + qs({ sym: S.sym, range: S.range }));
       const b = env.data; let base = b;
+      if (!b.close.length) throw new Error('No price history');
       if ((S.sma50 || S.sma200) && ['1mo', '3mo', '6mo', '1y'].includes(S.range)) { try { base = (await api('/api/bars?' + qs({ sym: S.sym, range: '5y' }))).data; } catch { base = b; } }
       if (my !== seq || !$('#chart-host')) return;
       const x = toMs(b.dates), c = b.close, m = new Map(base.dates.map((d, i) => [d, i]));
       const s50 = sma(base.close, 50), s200 = sma(base.close, 200), pick = (arr) => b.dates.map((d) => (m.has(d) ? arr[m.get(d)] : null));
       const series = [{ key: 'close', label: 'CLOSE', y: c, color: '@text', width: 1, tag: true, tick: true, fill: { color: '@fill/.05' } }];
-      if (S.sma50) series.push({ key: 's50', label: 'SMA 50', y: pick(s50), color: '@sma50', width: 1, noDot: false });
+      if (S.sma50) series.push({ key: 's50', label: 'SMA 50', y: pick(s50), color: '@sma50', width: 1.5, dash: [1, 3] });
       if (S.sma200) series.push({ key: 's200', label: 'SMA 200', y: pick(s200), color: '@sma200', width: 1, dash: [5, 4] });
       cur.dates = b.dates; cur.c = c; cur.bench = null; cur.bsym = S.sym === 'SPY' ? 'QQQ' : 'SPY';
-      api('/api/bars?' + qs({ sym: cur.bsym, range: S.range })).then((be) => { if (my !== seq) return; const bm = new Map(be.data.dates.map((d, k) => [d, be.data.close[k]])), arr = b.dates.map((d) => bm.get(d) ?? null); const f = arr.find((v) => v != null); if (f) { cur.bench = arr; cur.bench0 = f; } }).catch(() => {});
-      chart.set({ x, series }, { key: S.sym + '|' + S.range, axisMarks: [], tooltip: (i) => tipRows(b.dates[i], [...series.map((s) => ({ c: s.color, l: s.label, v: s.y[i] == null ? '—' : num(s.y[i], 2) })), { l: 'FROM START', v: pct((c[i] / c[0] - 1) * 100, 2, { sign: true }) }]) });
+      api('/api/bars?' + qs({ sym: cur.bsym, range: S.range })).then((be) => { if (my !== seq) return; const bm = new Map(be.data.dates.map((d, k) => [d, be.data.close[k]])), arr = b.dates.map((d) => bm.get(d) ?? null); const f = arr[0]; if (f) { cur.bench = arr; cur.bench0 = f; } }).catch(() => {});
+      $('#chart-host .err')?.remove();
+      chart.set({ x, series }, { key: S.sym + '|' + S.range, axisMarks: [], readout, tooltip: (i) => tipRows(b.dates[i], [...series.map((s) => ({ c: s.color, l: s.label, v: s.y[i] == null ? '—' : num(s.y[i], 2) })), { l: 'FROM START', v: deltaPct((c[i] / c[0] - 1) * 100) }]) });
       loadMarks(chart, b, my);
       const last = c[c.length - 1], first = c[0], hi = Math.max(...c), lo = Math.min(...c);
-      $('#ch-sym').textContent = S.sym; const pxEl = $('#ch-px'); pxEl.textContent = num(last, 2); pxEl.style.color = ''; if (!wiped.has('ch')) pxEl.classList.add(wipe('ch'));
+      $('#ch-sym').textContent = S.sym + (env.stale || env.offline ? ' · STALE' : ''); const pxEl = $('#ch-px'); pxEl.textContent = num(last, 2); pxEl.style.color = '';
       $('#ch-d').innerHTML = delta((last / first - 1) * 100, 2, { suffix: '%' }) + ' <span class="dim">' + S.range.toUpperCase() + '</span>';
-      $('#ch-stats').innerHTML = [['High', hi], ['Low', lo], ['From high', (last / hi - 1) * 100]].map(([l, v], k) => `<div><span class="lbl">${l}</span><span class="v">${k === 2 ? pct(v, 2) : num(v, 2)}</span></div>`).join('') + `<div><span class="lbl">Bars</span><span class="v">${int(c.length)}</span></div>`;
-      setSrc(srcLine(env, 'close prices'));
+      $('#ch-stats').innerHTML = [['High', hi], ['Low', lo], ['From high', (last / hi - 1) * 100]].map(([l, v], k) => `<div><span class="lbl">${l}</span><span class="v">${k === 2 ? deltaPct(v, 2) : num(v, 2)}</span></div>`).join('') + `<div><span class="lbl">Bars</span><span class="v">${int(c.length)}</span></div>`;
+      src.textContent = srcLine(env, 'close prices'); setSrc(src.textContent);
     } catch (e) {
       if (my !== seq) return;
-      chart.set({ x: [0, 1], series: [] }); $('#ch-px').textContent = '—';
+      $('#chart-host .err')?.remove();
+      $('#ch-d').textContent = $('#ch-stats').textContent = $('#ch-cal').textContent = '';
+      setSrc('');
+      chart.set({ x: [0, 1], series: [] }, { key: null, axisMarks: [], readout: null, tooltip: null }); $('#ch-px').textContent = '—';
       src.innerHTML = '';
       $('#chart-host').insertAdjacentHTML('beforeend', html`<div class="err" style="position:absolute;left:0;right:0;top:40%;justify-content:center"><span>${S.sym}: ${e.message}</span></div>`);
     }
@@ -249,7 +255,7 @@ function forecastView() {
   bindSym('forecast');
   $('#hz').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.hz = +b.dataset.v; forecastView(); } };
   newView(html`<div class="grid">
-    <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record (live, leak-proof)')}</div>
+    <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record · all logged forecasts')}</div>
     <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}${panel('p-cal', 'Calibration · next-day scores')}</div></div>`);
   let env0;
   const fpath = '/api/forecast?' + qs({ sym: S.sym, h: S.hz });
@@ -258,53 +264,58 @@ function forecastView() {
   mount('p-fan', async (a) => {
     const env = await load(a), g = a || api;
     const [bars, pos] = await Promise.all([g('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), g('/api/positions').catch(() => null)]);
-    return { ...env, bars: bars?.data, pos: pos?.data };
+    return { ...env, bars: bars?.data, pos: pos?.data,
+      offline: env.offline || bars?.offline || pos?.offline, stale: env.stale || bars?.stale || pos?.stale };
   }, (env) => {
-    const d = env.data, f = d.fan, tr = d.track_record || {}, H = d.horizon_days;
-    // holdings: QQQ forecast maps to the S1 book as QQQ weight x1 + QLD weight x2 (approximation: ignores leverage path decay); other symbols only if held
-    const P = env.pos, rows = P?.positions || [], tot = P?.totals?.value ?? rows.reduce((a, r) => a + (r.value || 0), 0);
+    const d = env.data, tr = d.track_record || {}, H = d.horizon_days;
+    // Reprice the shares at the scenario price. The holdings quote may differ from the forecast close.
+    const P = env.pos, rows = P?.positions || [], tot = P?.totals?.value;
+    const direct = rows.find((r) => r.symbol === d.symbol);
+    const qld = d.symbol === 'QQQ' && rows.find((r) => r.symbol === 'QLD');
     let held = null;
-    if (tot > 0) {
-      if (d.symbol === 'QQQ') { const w = (k) => (rows.find((r) => r.symbol === k)?.value || 0) / tot; held = { beta: w('QQQ') + 2 * w('QLD'), base: tot, note: 'QLD counted as 2x QQQ (approximation)' }; }
-      else { const r = rows.find((x) => x.symbol === d.symbol); if (r) held = { beta: 1, base: r.value, note: d.symbol + ' position only' }; }
+    if (tot > 0 && (direct || qld) && rows.every((r) => Number.isFinite(r.value))) {
+      held = d.symbol === 'QQQ' ? { base: tot, note: 'QLD at 2× QQQ, other assets flat (estimate)' }
+        : { base: direct.value, note: d.symbol + ' position only' };
     }
-    const hv = (p) => (held ? held.base * (1 + (held.beta * (p / d.price - 1))) : null);
-    const oneIn = (p) => (p > 0 ? '1 in ' + Math.max(1, Math.round(100 / p)) : '');
+    const hv = (p) => held.base - (direct?.value ?? 0) + (direct?.shares ?? 0) * p
+      + (qld?.value ?? 0) * Math.max(-1, 2 * (p / (direct?.last || d.price) - 1));
     const bd = (n) => { let dt = new Date(d.as_of + 'T00:00:00Z'), k = 0; while (k < n) { dt = new Date(dt.getTime() + 864e5); const w = dt.getUTCDay(); if (w && w < 6) k++; } return dt.toISOString().slice(5, 10); };
-    const PN = Math.max(15, Math.round(H * 1.2)) + 1, past = (env.bars?.close || []).slice(-PN), pd = (env.bars?.dates || []).slice(-PN);
-    const np = past.length, scale = past.length ? d.price / past[np - 1] : 1;
-    const xs = [...Array.from({ length: np - 1 }, (_, i) => i - (np - 1)), 0, ...f.days];
-    const nul = (n) => Array(n).fill(null);
-    const arr = (k) => [...nul(np - 1), d.price, ...f[k]];
-    const band = (lo, hi, a) => ({ lo: arr(lo), hi: arr(hi), color: `@model/${a}` });
-    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '@model', width: 1.5 };
-    const real = { key: 'real', label: 'REALIZED', y: [...past.map((v) => v * scale), ...nul(f.days.length)], color: '@text', width: 1.25 };
+    const { xs, dates, actual, arr, warning, hasHistory } = fanSeries(d, env.bars);
+    const band = (lo, hi, a, label) => ({ lo: arr(lo), hi: arr(hi), color: `@model/${a}`, label });
+    const med = { key: 'p50', label: 'MEDIAN', y: arr('p50'), color: '@model', width: 1.5, dash: [5, 3] };
+    const real = { key: 'real', label: 'REALIZED', y: actual, color: '@text', width: 1.25 };
     const q = d.quantiles, qp = d.quantiles_pct, cov = tr.coverage_90_pct;
-    const card = (lbl, big, sub) => html`<div class="fcard"><div class="lbl">${lbl}</div><div class="fbig">${raw(big)}</div><div class="sub">${sub}</div></div>`;
-    const hrow = held ? html`<div class="fhold"><div class="lbl">Your holdings, ${usd(held.base, 0)} today · ${held.note}</div><table class="tbl"><thead><tr><th>If ${d.symbol} ends in ${H} days at</th><th>Bad (5%)</th><th>Low (25%)</th><th>Median</th><th>High (75%)</th><th>Great (95%)</th></tr></thead><tbody>
+    const decimals = d.price < 100 ? 2 : 0;
+    const coverage = tr.n && Number.isFinite(cov) ? `${pct(cov, 0)} historical coverage · ${int(tr.n)} tests` : 'Historical coverage unavailable';
+    const card = (lbl, big, sub, evidence) => html`<div class="fcard"><div class="lbl">${lbl}</div>${evidence ? html`<div class="sub">${evidence}</div>` : ''}<div class="fbig">${raw(big)}</div><div class="sub">${sub}</div></div>`;
+    const hrow = held ? html`<div class="fhold tblwrap"><div class="lbl">${P.holdings?.origin === 's1-default' ? 'S1 default' : 'Holdings'} · ${usd(held.base, 0)} as of ${fmtDate(P.as_of)} · ${held.note}</div><table class="tbl"><thead><tr><th>If ${d.symbol} ends after ${H} trading days at</th><th>P05</th><th>P25</th><th>Median</th><th>P75</th><th>P95</th></tr></thead><tbody>
         <tr><td class="sym">${d.symbol} price</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num">${num(q[k], 2)}</td>`)}</tr>
         <tr><td class="sym">Holdings value</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num"><b>${usd(hv(q[k]), 0)}</b></td>`)}</tr>
-        <tr><td class="sym">Change</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num">${signed(hv(q[k]) - held.base, 0, { prefix: '$' })}</td>`)}</tr></tbody></table></div>` : '';
+        <tr><td class="sym">Change</td>${['p05', 'p25', 'p50', 'p75', 'p95'].map((k) => html`<td class="num">${delta(hv(q[k]) - held.base, 0, { prefix: '$' })}</td>`)}</tr></tbody></table></div>` : '';
     return {
       html: html`<div class="fcards">
-          ${card(`90% of the time, ${H} days out`, `${num(q.p05, 0)}<span class="fto"> – </span>${num(q.p95, 0)}`, html`${d.symbol} ends between these (${signed(qp.p05, 1, { suffix: '%' })} to ${signed(qp.p95, 1, { suffix: '%' })}) · by ${bd(H)}`)}
-          ${card('Half the time', `${num(q.p25, 0)}<span class="fto"> – </span>${num(q.p75, 0)}`, html`middle 50% range (${signed(qp.p25, 1, { suffix: '%' })} to ${signed(qp.p75, 1, { suffix: '%' })}) · median ${num(q.p50, 0)}`)}
-          ${card('Ends down 10% or more', pct(d.p_drop10_pct, 1), html`about ${oneIn(d.p_drop10_pct)} · touches −10% at some point ${pct(d.p_touch10_pct, 1)} (${oneIn(d.p_touch10_pct)})`)}
+          ${card(`${H}-day estimated range`, `${num(q.p05, decimals)}<span class="fto"> – </span>${num(q.p95, decimals)}`, html`${d.symbol} · P05 to P95 (${deltaPct(qp.p05, 1)} to ${deltaPct(qp.p95, 1)}) · ${H} trading days`, coverage)}
+          ${card('Middle 50% estimate', `${num(q.p25, decimals)}<span class="fto"> – </span>${num(q.p75, decimals)}`, html`P25 to P75 (${deltaPct(qp.p25, 1)} to ${deltaPct(qp.p75, 1)}) · median ${num(q.p50, decimals)}`)}
+          ${card('Ends down 10% or more', pct(d.p_drop10_pct, 1), html`Touches −10% at some point ${pct(d.p_touch10_pct, 1)}`)}
           ${card('Ends up', pct(d.p_up_pct, 1), html`history base rate ${pct(d.base_rate_up_pct, 1)} · direction is <b>unproven</b>`)}
         </div>
+        ${warning ? notes([warning]) : ''}
         <div id="fan-host" style="height:340px;margin-top:14px"></div>
-        <div class="legend" style="margin-top:8px"><span><i style="border-color:var(--text)"></i>Realized, last ${np ? np - 1 : 0} days</span><span style="color:var(--model)"><i style="border-color:var(--model)"></i>Median</span><span><i style="border-color:rgba(var(--model-rgb),.6)"></i>50% band</span><span><i style="border-color:rgba(var(--model-rgb),.35)"></i>80% band</span><span><i style="border-color:rgba(var(--model-rgb),.18)"></i>90% band</span><span class="dim">hover any date to read the bands</span></div>
+        <div class="legend" style="margin-top:8px">${hasHistory ? html`<span><i style="border-color:var(--text)"></i>Actual closes</span>` : ''}<span><i class="dash" style="border-color:var(--model)"></i>Median</span><span class="dim">Estimated bands · hover to read percentiles</span></div>
         ${hrow}
-        <div class="statement"><b>Tested: </b>${tr.n ? html`the 90% range held ${pct(cov, 1)} of the time over ${tr.n} monthly starts since ${tr.first_origin}${cov < 87 ? html` (it should be 90%, so treat the 90% range as <b>about ${num(cov, 0)}%</b>). ` : '. '}The 50% range held ${pct(tr.coverage_50_pct, 1)}. Volatility skill ${tr.vol_skill ? 'is real' : 'is not proven'} (${signed(tr.vol_skill_pct, 0, { suffix: '%' })} vs naive).` : 'no tested record yet.'} <b>Direction: no proven edge. These are ranges, not a call.</b></div>`,
+        <div class="statement"><b>Tested record · </b>${tr.n && Number.isFinite(cov) ? html`the 90% range held ${pct(cov, 1)} of the time over ${tr.n} monthly starts since ${tr.first_origin}. The 50% range held ${pct(tr.coverage_50_pct, 1)}. Volatility skill ${tr.vol_skill ? 'beat the baseline in these tests' : 'is unproven'} (${delta(tr.vol_skill_pct, 0, { suffix: '%' })} vs naive).` : 'no tested record yet.'} <b>Direction remains UNPROVEN.</b></div>`,
       after: () => {
-        const ch = track(new Chart($('#fan-host'), { xKind: 'num', xFmt: (x) => (x === 0 ? 'now' : x < 0 ? x + 'd' : '+' + x + 'd'), yFmt: (v) => v.toFixed(0), ref: d.price, padR: 52 }));
+        const ch = track(new Chart($('#fan-host'), { xKind: 'num', xFmt: (x) => (x === 0 ? d.as_of.slice(5) : x < 0 ? x + 'd' : '+' + x + 'd'), yFmt: (v) => v.toFixed(decimals), ref: d.price, padR: 124, noHLine: true }));
         const tip = (i) => {
           const x = xs[i];
-          if (x < 0) return tipRows(pd[pd.length - 1 + x] || x + 'd', [{ l: 'REALIZED', v: num(real.y[i], 2) }]);
-          const R = [['p95', 'P95'], ['p75', 'P75'], ['p50', 'P50'], ['p25', 'P25'], ['p05', 'P05']];
-          return tipRows(x === 0 ? 'NOW · ' + d.as_of : '+' + x + ' TRADING DAYS · ~' + bd(x), R.map(([k, l]) => ({ l, v: num(arr(k)[i], 2) + ' <span class="dim">' + pct((arr(k)[i] / d.price - 1) * 100, 1, { sign: true }) + '</span>' + (held ? ' <span class="dim">· ' + usd(hv(arr(k)[i]), 0) + '</span>' : '') })));
+          if (x < 0) return tipRows(dates[i], [{ l: 'REALIZED', v: num(real.y[i], 2) }]);
+          if (x === 0) return tipRows(d.as_of, [
+            { l: 'FORECAST START', v: num(d.price, 2) }, { l: 'ACTUAL CLOSE', v: num(actual[i], 2) },
+          ]);
+          const R = [['p95', 'P95'], ['p90', 'P90'], ['p75', 'P75'], ['p50', 'P50'], ['p25', 'P25'], ['p10', 'P10'], ['p05', 'P05']];
+          return tipRows('+' + x + ' TRADING DAYS · ~' + bd(x), R.map(([k, l]) => ({ l, v: num(arr(k)[i], 2) + ' <span class="dim">' + deltaPct((arr(k)[i] / d.price - 1) * 100, 1) + '</span>' + (held ? ' <span class="dim">· ' + usd(hv(arr(k)[i]), 0) + '</span>' : '') })));
         };
-        ch.set({ x: xs, series: [real, med], bands: [band('p05', 'p95', 0.08), band('p10', 'p90', 0.12), band('p25', 'p75', 0.2)] }, { tooltip: tip });
+        ch.set({ x: xs, series: hasHistory ? [real, med] : [med], bands: [band('p05', 'p95', 0.08, '90%'), band('p10', 'p90', 0.12, '80%'), band('p25', 'p75', 0.2, '50%')] }, { tooltip: tip });
       },
       src: '' + (d.method || '').slice(0, 130) + ' · as of ' + d.as_of,
     };
@@ -312,11 +323,11 @@ function forecastView() {
   const sec = (id, fn) => mount(id, load, fn);
   sec('p-q', (env) => {
     const d = env.data;
-    return { html: html`<div><table class="tbl"><thead><tr><th>Pctl</th><th>Price</th><th>Return</th></tr></thead><tbody>${['p95', 'p75', 'p50', 'p25', 'p05'].map((k) => html`<tr><td class="sym">${k.toUpperCase()}</td><td class="num">${num(d.quantiles[k], 2)}</td><td class="num">${signed(d.quantiles_pct[k], 2, { suffix: '%' })}</td></tr>`)}</tbody></table></div>`, src: 'horizon ' + d.horizon_days + 'D · as of ' + d.as_of };
+    return { html: html`<div><table class="tbl"><thead><tr><th>Pctl</th><th>Price</th><th>Return</th></tr></thead><tbody>${['p95', 'p75', 'p50', 'p25', 'p05'].map((k) => html`<tr><td class="sym">${k.toUpperCase()}</td><td class="num">${num(d.quantiles[k], 2)}</td><td class="num">${deltaPct(d.quantiles_pct[k])}</td></tr>`)}</tbody></table></div>`, src: 'horizon ' + d.horizon_days + 'D · as of ' + d.as_of };
   });
   sec('p-pr', (env) => {
     const d = env.data, r = (l, v) => html`<tr><td>${l}</td><td class="num">${pct(v, 1)}</td><td style="width:90px;text-align:left"><span class="pbar" style="width:${clamp(v, 0, 100) * 0.8}px"></span></td></tr>`;
-    return { html: html`<div><table class="tbl"><tbody>${r('Up at horizon', d.p_up_pct)}${r('Drop ≥ 10% at end', d.p_drop10_pct)}${r('Drop ≥ 20% at end', d.p_drop20_pct)}${r('Touch −10% any day', d.p_touch10_pct)}${r('Touch −20% any day', d.p_touch20_pct)}</tbody></table></div>`, src: d.n_history_windows ? int(d.n_history_windows) + ' overlapping windows (~319 independent)' : '' };
+    return { html: html`<div><table class="tbl"><tbody>${r('Up at horizon', d.p_up_pct)}${r('Drop ≥ 10% at end', d.p_drop10_pct)}${r('Drop ≥ 20% at end', d.p_drop20_pct)}${r('Touch −10% any day', d.p_touch10_pct)}${r('Touch −20% any day', d.p_touch20_pct)}</tbody></table></div>`, src: d.n_history_windows ? int(d.n_history_windows) + ' overlapping windows' : '' };
   });
   sec('p-vol', (env) => {
     const d = env.data, m = d.max_drawdown_pct || {}, vc = d.vol_components || {};
@@ -331,24 +342,26 @@ function forecastView() {
     return { html: html`${head}<div class="rec">
       <div class="cell"><div class="row"><span class="lbl">90% band hit-rate</span><span class="val ${d.too_early ? 'dim' : ''}">${pct(h9.pct, 0)}</span></div>${g(90, 87, 93, h9.pct)}<div class="sub dim">${h9.k} of ${h9.n} · nominal 90 · 95% range ${num(h9.ci95[0], 0)}–${num(h9.ci95[1], 0)}</div></div>
       <div class="cell"><div class="row"><span class="lbl">50% band hit-rate</span><span class="val ${d.too_early ? 'dim' : ''}">${pct(h5.pct, 0)}</span></div>${g(50, 45, 55, h5.pct)}<div class="sub dim">${h5.k} of ${h5.n} · nominal 50 · 95% range ${num(h5.ci95[0], 0)}–${num(h5.ci95[1], 0)}</div></div></div>
-      <div class="sub" style="margin-top:10px">P(up) Brier ${num(b.model, 3)} vs 0.5 baseline ${num(b.coin, 3)} (lower is better) · skill ${signed(b.skill_vs_coin_pct, 1, { suffix: '%' })} · ${d.too_early ? 'not meaningful yet' : 'read with the overlap caveat'}</div>
+      <div class="sub" style="margin-top:10px">P(up) Brier ${num(b.model, 3)} vs 0.5 baseline ${num(b.coin, 3)} (lower is better) · skill ${delta(b.skill_vs_coin_pct, 1, { suffix: '%' })} · ${d.too_early ? 'not meaningful yet' : 'read with the overlap caveat'}</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
   mount('p-cal', (a) => (a || api)('/api/next'), calibrationView);
   mount('p-rec', load, (env) => {
-    const d = env.data, r = d.record, tr = d.track_record;
-    const rec = r || (tr ? { cov90: tr.coverage_90_pct, cov50: tr.coverage_50_pct, n: tr.n, label: d.useful?.tails?.calibrated === false ? 'miscalibrated' : 'calibrated', as_of: tr.last_origin, fallback: true } : null);
+    const d = env.data, tr = d.track_record;
+    // track.lookup is a separate 21-day cache. Prefer the test run for this forecast.
+    const r = !tr && d.horizon_days === 21 ? d.record : null;
+    const rec = r || (tr?.n && Number.isFinite(tr.coverage_90_pct) && Number.isFinite(tr.coverage_50_pct) ? { cov90: tr.coverage_90_pct, cov50: tr.coverage_50_pct, n: tr.n, label: d.useful?.tails?.calibrated ? 'calibrated' : 'miscalibrated', as_of: tr.last_origin } : null);
     const gauge = (nom, lo, hi, obs) => { const bad = obs < lo || obs > hi; return html`<div class="cov"><div class="t"></div><div class="ok" style="left:${lo}%;width:${hi - lo}%"></div><div class="nom" style="left:${nom}%"></div><div class="obs ${bad ? 'bad' : ''}" style="left:calc(${clamp(obs, 0, 100)}% - 1px)"></div></div>`; };
-    if (!rec) return { html: html`<div class="pending">No tested record for ${d.symbol}</div>${notes(d.warnings)}`, src: 'track.lookup returned none' };
+    if (!rec) return { html: html`<div class="pending">No tested record for ${d.symbol}</div>${notes(d.warnings)}`, src: d.horizon_days + 'D · no tested record' };
     const good = String(rec.label).toLowerCase() === 'calibrated';
     return {
       html: html`<div class="rec">
         <div class="cell"><div class="row"><span class="lbl">90% band coverage</span><span class="val ${rec.cov90 >= 87 && rec.cov90 <= 93 ? '' : 'warn'}">${pct(rec.cov90, 1)}</span></div>${gauge(90, 87, 93, rec.cov90)}<div class="sub dim">nominal 90 · accepted 87–93</div></div>
         <div class="cell"><div class="row"><span class="lbl">50% band coverage</span><span class="val ${rec.cov50 >= 45 && rec.cov50 <= 55 ? '' : 'warn'}">${pct(rec.cov50, 1)}</span></div>${gauge(50, 45, 55, rec.cov50)}<div class="sub dim">nominal 50 · accepted 45–55</div></div></div>
         <div style="display:flex;gap:24px;align-items:center;margin-top:12px;flex-wrap:wrap"><span class="badge ${good ? 'ok' : 'warn'}">${String(rec.label).toUpperCase()}</span><span class="sub">n = ${int(rec.n)} monthly origins${tr ? ' · ' + fmtDate(tr.first_origin) + ' to ' + fmtDate(tr.last_origin) : ''}</span>
-        ${tr ? html`<span class="sub">vol skill ${signed(tr.vol_skill_pct, 1, { suffix: '%' })} vs naive${tr.vol_skill_ci_pct ? ' [' + num(tr.vol_skill_ci_pct[0], 1) + ', ' + num(tr.vol_skill_ci_pct[1], 1) + ']' : ''}</span><span class="sub">direction Brier skill ${signed(tr.brier_skill_pct, 1, { suffix: '%' })} · ${tr.direction_edge ? 'edge' : 'no edge'}</span>` : ''}</div>
+        ${tr ? html`<span class="sub">vol skill ${delta(tr.vol_skill_pct, 1, { suffix: '%' })} vs naive${tr.vol_skill_ci_pct ? ' [' + num(tr.vol_skill_ci_pct[0], 1) + ', ' + num(tr.vol_skill_ci_pct[1], 1) + ']' : ''}</span><span class="sub">direction Brier skill ${delta(tr.brier_skill_pct, 1, { suffix: '%' })} · ${tr.direction_edge ? 'edge' : 'no edge'}</span>` : ''}</div>
         <div style="margin-top:8px">${notes(d.warnings)}</div>`,
-      src: 'walk-forward test, ' + (r && !rec.fallback ? 'track.lookup cache' : 'forecast track record') + ' · as of ' + (rec.as_of || '—'),
+      src: 'walk-forward test, ' + d.horizon_days + 'D · ' + (r ? 'track.lookup cache' : 'forecast track record') + ' · as of ' + (rec.as_of || '—'),
     };
   });
 }
@@ -357,32 +370,32 @@ function forecastView() {
 const TREND = (r) => (r.above_200d == null ? '—' : r.above_200d ? '▲ above 200d' : '▼ below 200d');
 function scoutView() {
   setHead('Scout');
-  newView(html`<div class="grid">${panel('p-scout', 'Best stocks to consider · ranked screen', { cls: 'c12 op', primary: 1 })}</div>`);
+  newView(html`<div class="grid">${panel('p-scout', 'Factor rankings', { cls: 'c12 op', primary: 1 })}</div>`);
   mount('p-scout', (a) => (a || api)('/api/scout'), (env) => {
     const d = env.data, rows = d.rows || [];
-    if (!rows.length) return { html: html`<div class="pending">No ranked names available</div>${notes(d.warnings)}`, src: srcLine(env) };
-    const acct = d.account_usd;
-    return { html: html`<div class="note warn" role="note"><b>UNPROVEN</b> · ${d.evidence}. Screener out-of-sample: ${d.screen_oos_tag}. A sort order by factors, not a forecast; direction is not claimed.</div>
-      <div class="tblwrap"><table class="tbl scout"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Score</th><th class="l">Reason</th><th title="From 52-week high">52w DD</th><th>Trend</th><th title="21-day 5th to 95th percentile return">21d band</th><th title="${d.sizing_rule}">Size ${acct ? '(acct ' + num(acct, 0) + ')' : '(1% rule)'}</th><th>Evidence</th></tr></thead>
+    const evidence = html`<div class="note" role="note"><b class="warn">! UNPROVEN · ${d.screen_oos_tag || 'NO-EDGE'}</b> Factor scores rank stocks without predicting direction.</div>`;
+    if (!rows.length) return { html: html`${evidence}<div class="pending">No ranked names available</div>${notes(d.warnings)}`, src: srcLine(env) };
+    const acct = d.account_usd, sizing = d.sizing_rule?.replace(/^max 1% account loss: /, '');
+    return { html: html`${evidence}
+      <div class="tblwrap"><table class="tbl scout"><thead><tr><th>#</th><th>Symbol</th><th>Name</th><th>Score</th><th class="l">Reason</th><th title="From 52-week high">52w DD</th><th>Trend</th><th title="21-day 5th to 95th percentile return">21d band</th><th title="${sizing}">Size ${acct ? '(acct ' + num(acct, 0) + ')' : '(1% rule)'}</th></tr></thead>
       <tbody>${rows.map((r) => html`<tr data-sym="${r.symbol}" tabindex="0"><td class="num dim">${r.rank}</td><td class="sym">${r.symbol}</td><td class="l dim nm">${r.name}</td><td class="num">${num(r.score, 2, { sign: true })}</td>
-        <td class="l rs">${r.reason}<div class="sub dim">after-tax: ${r.after_tax}</div></td><td class="num ${cls(r.dd_52w_pct)}">${pct(r.dd_52w_pct, 1, { sign: true })}</td><td class="num ${r.above_200d ? 'gain' : 'loss'}">${TREND(r)}</td>
+        <td class="l rs">${r.reason}<div class="sub dim">after-tax: ${r.after_tax}</div></td><td class="num">${deltaPct(r.dd_52w_pct, 1)}</td><td class="num ${r.above_200d ? 'gain' : 'loss'}">${TREND(r)}</td>
         <td class="num">${r.vol_band ? pct(r.vol_band.p05_pct, 0, { sign: true }) + ' to ' + pct(r.vol_band.p95_pct, 0, { sign: true }) : '—'}<div class="sub dim">vol ${pct(r.vol_ann_pct, 0)}</div></td>
-        <td class="num">${r.sizing.usd != null ? '$' + num(r.sizing.usd, 0) : pct(r.sizing.size_pct_of_account, 1) + ' of acct'}<div class="sub dim">stop −${num(r.sizing.stop_pct, 1)}%</div></td><td><span class="tag warn">UNPROVEN</span></td></tr>`)}</tbody></table></div>
-      <div class="sub dim" style="margin-top:8px">Size = ${d.sizing_rule}. ${acct ? '' : 'No holdings file: shown as a share of the account. '}Click a row to open its chart. Not advice; you place any order by hand.</div>${notes(d.warnings)}`, src: srcLine(env) };
+        <td class="num">${r.sizing.usd != null ? '$' + num(r.sizing.usd, 0) : pct(r.sizing.size_pct_of_account, 1) + ' of acct'}<div class="sub dim">stop −${num(r.sizing.stop_pct, 1)}%</div></td></tr>`)}</tbody></table></div>
+      <div class="sub dim" style="margin-top:8px">Sizing assumes execution at the stop. Actual losses can exceed 1%. ${sizing}. ${acct ? '' : 'Account value unavailable. Sizes are percentages. '}Click a row to open its chart. Not advice; you place any order by hand.</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
   const v = $('#view'); v.onclick = (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); };
   v.onkeydown = (e) => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); } };
   disposers.push(() => { v.onclick = null; v.onkeydown = null; });
 }
 /* ---------------- PICKS ---------------- */
-const PSIGN = (x, d = 2) => (x == null ? '\u2014' : pct(x, d, { sign: true }));
 const PWORD = { AHEAD: 'AHEAD \u25B2', BEHIND: 'BEHIND \u25BC', LEVEL: 'LEVEL =', 'NO DATA': 'NO DATA' };
 function picksScore(sc, h) {
   const r = (sc || {})[h];
   if (!r) return html`<span class="dim">\u2014</span>`;
   if (r.status !== 'matured') return html`<b>PENDING</b> <span class="dim">matures ${fmtDate(r.matures)}</span>`;
   const w = r.excess_qqq_pts > 0 ? 'AHEAD \u25B2' : r.excess_qqq_pts < 0 ? 'BEHIND \u25BC' : 'LEVEL';
-  return html`<b>${w}</b> picks ${PSIGN(r.picks_pct)} \u00B7 QQQ ${PSIGN(r.qqq_pct)} \u00B7 SPY ${PSIGN(r.spy_pct)} \u00B7 <span class="${cls(r.excess_qqq_pts)}">excess ${PSIGN(r.excess_qqq_pts)} pts vs QQQ</span>`;
+  return html`<b>${w}</b> picks ${deltaPct(r.picks_pct)} \u00B7 QQQ ${deltaPct(r.qqq_pct)} \u00B7 SPY ${deltaPct(r.spy_pct)} \u00B7 <span class="${cls(r.excess_qqq_pts)}">excess ${delta(r.excess_qqq_pts, 2, { suffix: ' pt' })} vs QQQ</span>`;
 }
 function picksView() {
   setHead('Picks');
@@ -390,14 +403,14 @@ function picksView() {
   mount('p-picks', (a) => (a || api)('/api/picks'), (env) => {
     const d = env.data, bs = d.batches || [], ev = d.evidence || { horizons: {} };
     if (!bs.length) return { html: html`<div class="pending">No picks recorded</div>${notes(d.warnings)}`, src: srcLine(env) };
-    const evh = (h) => { const x = ev.horizons[h] || {}; return html`<span class="strip-c"><b>+${h}d</b> ${x.matured || 0} of ${ev.min_batches} batches matured \u00B7 mean excess vs QQQ ${x.mean_excess_qqq_pts == null ? 'n/a' : PSIGN(x.mean_excess_qqq_pts) + ' pts'} \u00B7 t ${x.t == null ? 'n/a' : num(x.t, 2)}</span>`; };
+    const evh = (h) => { const x = ev.horizons[h] || {}; return html`<span class="strip-c"><b>+${h}d</b> ${x.matured || 0} of ${ev.min_batches} batches matured \u00B7 mean excess vs QQQ ${x.mean_excess_qqq_pts == null ? 'n/a' : delta(x.mean_excess_qqq_pts, 2, { suffix: ' pt' })} \u00B7 t ${x.t == null ? 'n/a' : num(x.t, 2)}</span>`; };
     return { html: html`<div class="note warn" role="note"><b>UNPROVEN</b> \u00B7 ${d.caveat}. Not advice; you place any order by hand.</div>
       <div class="strip" role="group" aria-label="Scorecard summary">${evh('5')}${evh('10')}</div>
-      ${bs.map((b) => html`<h2 class="picks-h">${b.latest ? 'This week' : 'Earlier batch'} \u00B7 entry ${fmtDate(b.pick_date)} <span class="dim">\u00B7 avg ${PSIGN(b.avg_pct)} \u00B7 QQQ ${PSIGN(b.qqq_pct)} \u00B7 SPY ${PSIGN(b.spy_pct)}</span></h2>
+      ${bs.map((b) => html`<h2 class="picks-h">${b.latest ? 'This week' : 'Earlier batch'} \u00B7 entry ${fmtDate(b.pick_date)} <span class="dim">\u00B7 avg ${deltaPct(b.avg_pct)} \u00B7 QQQ ${deltaPct(b.qqq_pct)} \u00B7 SPY ${deltaPct(b.spy_pct)}</span></h2>
       <div class="strip" role="group" aria-label="Batch scorecard"><span class="strip-c"><b>+5d</b> ${picksScore(b.score, '5')}</span><span class="strip-c"><b>+10d</b> ${picksScore(b.score, '10')}</span></div>
       <div class="tblwrap"><table class="tbl picks"><caption class="sr">Picks entered ${b.pick_date}</caption><thead><tr><th>Ticker</th><th>Entry</th><th class="l">Why</th><th class="l">Risk</th><th>Price</th><th title="Since close of entry date">Since entry</th><th>vs QQQ</th></tr></thead>
       <tbody>${b.picks.map((r) => html`<tr data-sym="${r.ticker}" tabindex="0"><td class="sym">${r.ticker}</td><td class="num dim">${fmtDate(r.pick_date)}</td><td class="l rs">${r.why}</td><td class="l rs">${r.risk || '\u2014'}</td>
-        <td class="num">${r.price == null ? '\u2014' : num(r.price, 2)}</td><td class="num ${cls(r.ret_pct)}">${PSIGN(r.ret_pct)}</td><td class="num ${cls(r.vs_qqq_pts)}">${PSIGN(r.vs_qqq_pts)} pts <b>${PWORD[r.status] || ''}</b></td></tr>`)}</tbody></table></div>`)}
+        <td class="num">${r.price == null ? '\u2014' : num(r.price, 2)}</td><td class="num ${cls(r.ret_pct)}">${deltaPct(r.ret_pct)}</td><td class="num ${cls(r.vs_qqq_pts)}">${delta(r.vs_qqq_pts, 2, { suffix: ' pt' })} <b>${PWORD[r.status] || ''}</b></td></tr>`)}</tbody></table></div>`)}
       <div class="sub dim" style="margin-top:8px">${d.rule} Source: ${({project: 'Mosaic folder picks.csv', live: 'live feed', cached: 'live feed (cached copy)', bundled: 'bundled copy of picks.csv', seed: 'built-in seed copy'})[d.origin] || d.origin}. Click a row to open its chart.</div>${notes(d.warnings)}`, src: srcLine(env) };
   });
   const v = $('#view'); v.onclick = (e) => { const tr = e.target.closest('tr[data-sym]'); if (tr) go('chart', tr.dataset.sym); };
@@ -408,16 +421,21 @@ function picksView() {
 /* ---------------- SCORECARD ---------------- */
 function scorecardView() {
   setHead('Scorecard');
-  newView(html`<div class="stack">${panel('p-frec', 'Forecast record')}${panel('p-sc', 'Live month by month vs ES and NQ', { primary: 1 })}${panel('p-scbt', 'Backtest context · S1 since 2000')}</div>`);
+  newView(html`<div class="stack">${panel('p-frec', 'Forecast record')}${panel('p-sc', 'Monthly position replay vs SPY and QQQ', { primary: 1 })}${panel('p-scbt', 'Backtest context · S1 since 2000')}</div>`);
   mount('p-frec', (a) => (a || api)('/api/forward'), (env) => {
     const d = env.data, by = Object.entries(d.issued_by_symbol || {}).map(([s, c]) => s + ' ' + c).join(' · ');
     if (!(d.n_scored >= (d.min_show || 10))) {
-      return { html: html`<div class="sub">No scored forecasts yet. First results around ${d.first_scorable ? fmtDate(d.first_scorable) : 'a month after the first forecast'}; n issued so far: ${d.n_issued}${d.n_scored ? ' · ' + d.n_scored + ' scored, too few to read' : ''}</div>${by ? html`<div class="sub dim" style="margin-top:6px">Issued by symbol: ${by}</div>` : ''}`, src: srcLine(env) };
+      return { html: html`<div class="sub">${d.n_scored} scored of ${d.n_issued} issued. Hit rates appear after ${d.min_show || 10} scores.${!d.n_scored && d.first_scorable ? ' First results around ' + fmtDate(d.first_scorable) + '.' : ''}</div>${by ? html`<div class="sub dim" style="margin-top:6px">Issued by symbol: ${by}</div>` : ''}`, src: srcLine(env) };
     }
     const cell = (lbl, nom, h, w) => html`<div class="cell"><div class="row"><span class="lbl">${lbl}</span><span class="val">${pct(h.pct, 0)}</span></div><div class="sub">target ${nom} · ${w.sign} ${w.word}</div><div class="sub dim">${h.k} of ${h.n} · 95% range ${num(h.ci95[0], 0)}–${num(h.ci95[1], 0)}</div></div>`;
     const wk = d.by_week || [];
     return { html: html`<div class="rec">${cell('90% band hit-rate', 90, d.hit90, d.hit90_word)}${cell('50% band hit-rate', 50, d.hit50, d.hit50_word)}</div>
-      ${wk.length ? html`<div class="sub dim" style="margin-top:10px">By issue week, 90% / 50% hit-rate (n)</div><div style="display:flex;gap:6px;align-items:flex-end;height:48px;margin-top:4px">${wk.map((w) => html`<div title="week of ${w.week}: 90% band ${w.hit90_pct}%, 50% band ${w.hit50_pct}%, n ${w.n}" style="flex:1;max-width:44px;text-align:center"><div style="height:${Math.max(2, w.hit90_pct * 0.3)}px;background:currentColor;opacity:.55"></div><div class="sub dim" style="font-size:10px">${num(w.hit90_pct, 0)}/${num(w.hit50_pct, 0)} (${w.n})</div></div>`)}</div>` : ''}
+      ${wk.length ? html`<div class="sub dim" style="margin-top:10px">By issue week · 90% / 50% band hit rates (n) · bars show the 90% band hit rate</div>
+        <div class="weeks">${wk.map((w) => html`<div class="week">
+          <div class="week-bar"><i style="height:${clamp(w.hit90_pct, 0, 100)}%"></i></div>
+          <span>${pct(w.hit90_pct, 0)} / ${pct(w.hit50_pct, 0)} (${w.n})</span>
+          <time datetime="${w.week}">${fmtDate(w.week)}</time>
+        </div>`)}</div>` : ''}
       <div class="sub dim" style="margin-top:8px">${d.n_scored} scored of ${d.n_issued} issued${by ? ' · ' + by : ''}. Forecasts of one symbol overlap in time, so the effective n is smaller.</div>
       <div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
@@ -426,21 +444,21 @@ function scorecardView() {
     if (!sm) return { html: html`<div class="pending">No live record yet</div>${notes(d.warnings)}`, src: srcLine(env) };
     const mname = (r) => new Date(r.month + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) + (r.partial ? ' (to date)' : '');
     return {
-      html: html`<div class="herorow" style="margin-bottom:12px"><div><span class="lbl">Position since ${fmtDate(d.entry)}</span><div class="hero-num schero ${wipe('sc')}" style="color:var(--model)">${pct(sm.cum_pos_pct, 1, { sign: true })}</div></div>
-        <div class="sub" style="padding-bottom:6px;flex:1;min-width:260px">SPY (ES) ${pct(sm.cum_spy_pct, 1, { sign: true })} · gap ${signed(sm.cum_gap_spy_pt, 1, { suffix: ' pt' })} &nbsp; QQQ (NQ) ${pct(sm.cum_qqq_pct, 1, { sign: true })} · gap ${signed(sm.cum_gap_qqq_pt, 1, { suffix: ' pt' })} · through ${fmtDate(sm.through)}</div></div>
-        <table class="tbl"><thead><tr><th>Month</th><th>Position</th><th>SPY (ES)</th><th>QQQ (NQ)</th><th>Gap vs ES</th><th>Gap vs NQ</th><th>Cum. position</th><th>Cum. gap ES</th><th>Cum. gap NQ</th></tr></thead>
-        <tbody>${ms.map((r) => html`<tr><td class="sym">${mname(r)}</td><td class="num" style="color:var(--model)">${signed(r.pos_pct, 2, { suffix: '%' })}</td><td class="num">${signed(r.spy_pct, 2, { suffix: '%' })}</td><td class="num">${signed(r.qqq_pct, 2, { suffix: '%' })}</td>
-          <td class="num">${signed(r.gap_spy_pt, 2, { suffix: ' pt' })}</td><td class="num">${signed(r.gap_qqq_pt, 2, { suffix: ' pt' })}</td><td class="num">${signed(r.cum_pos_pct, 2, { suffix: '%' })}</td><td class="num">${signed(r.cum_gap_spy_pt, 2, { suffix: ' pt' })}</td><td class="num">${signed(r.cum_gap_qqq_pt, 2, { suffix: ' pt' })}</td></tr>`)}</tbody></table>
-        <div class="sub dim" style="margin-top:8px">${sm.closed_months} closed month${sm.closed_months === 1 ? '' : 's'}. Position = current lots replayed from the entry open (cost basis); benchmarks from the entry-day open; adjusted closes; pre-tax.</div>
+      html: html`<div class="herorow" style="margin-bottom:12px"><div><span class="lbl">${d.s1_default ? 'S1 default' : 'Position'} since ${fmtDate(d.entry)}</span><div class="hero-num schero">${deltaPct(sm.cum_pos_pct, 1)}</div></div>
+        <div class="sub" style="padding-bottom:6px;flex:1;min-width:260px">SPY ${deltaPct(sm.cum_spy_pct, 1)} · gap ${delta(sm.cum_gap_spy_pt, 1, { suffix: ' pt' })} &nbsp; QQQ ${deltaPct(sm.cum_qqq_pct, 1)} · gap ${delta(sm.cum_gap_qqq_pt, 1, { suffix: ' pt' })} · through ${fmtDate(sm.through)}</div></div>
+        <div class="tblwrap"><table class="tbl"><thead><tr><th>Month</th><th>Position</th><th>SPY</th><th>QQQ</th><th>Gap vs SPY</th><th>Gap vs QQQ</th><th>Cum. position</th><th>Cum. gap SPY</th><th>Cum. gap QQQ</th></tr></thead>
+        <tbody>${ms.map((r) => html`<tr><td class="sym">${mname(r)}</td><td class="num">${deltaPct(r.pos_pct)}</td><td class="num">${deltaPct(r.spy_pct)}</td><td class="num">${deltaPct(r.qqq_pct)}</td>
+          <td class="num">${delta(r.gap_spy_pt, 2, { suffix: ' pt' })}</td><td class="num">${delta(r.gap_qqq_pt, 2, { suffix: ' pt' })}</td><td class="num">${deltaPct(r.cum_pos_pct)}</td><td class="num">${delta(r.cum_gap_spy_pt, 2, { suffix: ' pt' })}</td><td class="num">${delta(r.cum_gap_qqq_pt, 2, { suffix: ' pt' })}</td></tr>`)}</tbody></table></div>
+        <div class="sub dim" style="margin-top:8px">${sm.closed_months} closed month${sm.closed_months === 1 ? '' : 's'}. Current lots replayed from cost basis where available. Benchmarks start at the entry-day open. Adjusted closes, pre-tax.</div>
         <div style="margin-top:6px">${notes(d.warnings)}</div>`,
       src: srcLine(env),
     };
   });
   mount('p-scbt', (a) => (a || api)('/api/scorecard_bt'), (env) => {
     const d = env.data, st = d.stats || {};
-    const row = (l, x) => (x ? html`<tr><td class="sym">${l}</td><td class="num">${int(x.n)}</td><td class="num">${signed(x.avg_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${signed(x.median_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${pct(x.pct_ahead, 0)}</td><td class="num">${signed(x.worst_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.worst_month}</span></td><td class="num">${signed(x.best_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.best_month}</span></td></tr>` : '');
-    return { html: html`<table class="tbl"><thead><tr><th>S1 minus</th><th>Months</th><th>Avg gap</th><th>Median gap</th><th>Months ahead</th><th>Worst month</th><th>Best month</th></tr></thead><tbody>${row('QQQ (NQ)', st.vs_qqq)}${row('SPY (ES)', st.vs_spy)}</tbody></table>
-      <div class="sub dim" style="margin-top:8px">Monthly history from ${d.since}, after costs and before tax: context for how lumpy a month can be, not a forecast. S1 leads or lags by single points most months, so a short live record says little.</div><div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
+    const row = (l, x) => (x ? html`<tr><td class="sym">${l}</td><td class="num">${int(x.n)}</td><td class="num">${delta(x.avg_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${delta(x.median_gap_pt, 2, { suffix: ' pt' })}</td><td class="num">${pct(x.pct_ahead, 0)}</td><td class="num">${delta(x.worst_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.worst_month}</span></td><td class="num">${delta(x.best_gap_pt, 1, { suffix: ' pt' })} <span class="dim">${x.best_month}</span></td></tr>` : '');
+    return { html: html`<table class="tbl"><thead><tr><th>S1 minus</th><th>Months</th><th>Avg gap</th><th>Median gap</th><th>Months ahead</th><th>Worst month</th><th>Best month</th></tr></thead><tbody>${row('QQQ', st.vs_qqq)}${row('SPY', st.vs_spy)}</tbody></table>
+      <div class="sub dim" style="margin-top:8px">Monthly history from ${d.since}, after costs and before tax: context for how lumpy a month can be, not a forecast.</div><div style="margin-top:6px">${notes(d.warnings)}</div>`, src: srcLine(env) };
   });
 }
 
@@ -459,7 +477,7 @@ function seesView() {
   });
   mount('p-sc2', load, (env) => {
     const cs = env.data.calls;
-    return { html: cs.length ? html`<table class="tbl"><thead><tr><th>Time (UTC)</th><th>Tool</th><th>Args</th><th>ms</th><th>Result</th></tr></thead><tbody>${cs.map((c) => html`<tr><td class="num">${c.ts_utc.slice(11, 19)}</td><td class="sym">${c.tool.replace('mosaic_', '')}</td><td class="dim">${c.args || '—'}</td><td class="num">${int(c.ms)}</td><td class="${c.ok ? '' : 'loss'}">${c.ok ? '✓ OK' : '✗ FAIL'}</td></tr>`)}</tbody></table>` : html`<div class="pending">No tool calls recorded yet. They appear here when Claude Code calls the Mosaic MCP server.</div>`,
+    return { html: cs.length ? html`<table class="tbl"><thead><tr><th>Time (UTC)</th><th>Tool</th><th>Args</th><th>ms</th><th>Result</th></tr></thead><tbody>${cs.map((c) => html`<tr><td class="num">${c.ts_utc.slice(11, 19)}</td><td class="sym">${c.tool.replace('mosaic_', '')}</td><td class="dim">${c.args || '—'}</td><td class="num">${int(c.ms)}</td><td class="${c.ok ? '' : 'error'}">${c.ok ? '✓ OK' : '✗ FAIL'}</td></tr>`)}</tbody></table>` : html`<div class="pending">No tool calls recorded yet. They appear here when Claude Code calls the Mosaic MCP server.</div>`,
       meta: cs.length + ' shown' };
   });
   mount('p-tl', load, (env) => {
@@ -519,7 +537,7 @@ function aboutView() {
   const tg = mountThemeGrid($('#themes')); $('#themes').classList.add('inline'); disposers.push(tg.dispose);
   mount('p-ab', async () => ({ data: meta.health || (await api('/api/health')).data, as_of: null }), (env) => {
     const h = env.data; meta.health = h;
-    return { html: html`<div class="hero-num ${wipe('ab')}" style="font-size:clamp(44px,5vw,64px);margin:4px 0 16px -2px;text-transform:none">v${h.version}</div><div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
+    return { html: html`<div class="hero-num" style="font-size:clamp(44px,5vw,64px);margin:4px 0 16px -2px;text-transform:none">v${h.version}</div><div class="kv"><div class="lbl">Version</div><div class="v">${h.version}</div><div class="lbl">Build</div><div class="v">${h.build}</div><div class="lbl">Data dir</div><div class="v" style="word-break:break-all">${h.data_dir}</div><div class="lbl">Models dir</div><div class="v" style="word-break:break-all">${h.models_dir}</div><div class="lbl">Mode</div><div class="v">${MOCK ? html`<span class="badge warn">! Mock data</span>` : 'live'}</div></div>`, src: 'GET /api/health' };
   });
 }
 
@@ -734,7 +752,7 @@ function checkView() {
       <div class="pb"><form id="ck-form" class="ck-form">
         ${field('symbol', 'Symbol', d.symbol, { mode: 'text', max: 10, help: 'ticker, e.g. NVDA' })}
         <label class="ck-f"><span class="lbl">Side</span><select class="in" id="ck-side" name="side" aria-describedby="ck-help-side"><option value="buy"${raw(d.side !== 'sell' ? ' selected' : '')}>buy</option><option value="sell"${raw(d.side === 'sell' ? ' selected' : '')}>sell</option></select><span class="sub dim" id="ck-help-side">sell checks the wash-sale rule</span></label>
-        ${field('shares', 'Shares', d.shares, { help: 'shares to buy' })}
+        ${field('shares', 'Shares', d.shares, { help: d.side === 'sell' ? 'shares to sell' : 'shares to buy' })}
         ${field('price', 'Price', d.price, { ph: 'last quote', help: 'blank = last quote' })}
         ${field('hold_days', 'Days held', d.hold_days, { mode: 'numeric', help: '0 for a new buy' })}
         ${field('stop_pct', 'Stop %', d.stop_pct, { help: 'planned stop, 8 = −8%' })}
@@ -744,6 +762,12 @@ function checkView() {
     <section class="panel c7" id="p-ck-out"><div class="ph"><span class="lbl">Result</span><span class="meta" id="ck-meta"></span></div>
       <div class="pb" id="ck-out" aria-live="polite"><div class="pending">Fill the form and run the check</div></div><div class="src" id="ck-src">&nbsp;</div></section></div>`);
   const form = $('#ck-form');
+  form.oninput = () => {
+    ++checkRun;
+    $('#ck-help-shares').textContent = 'shares to ' + $('#ck-side').value;
+    $('#ck-meta').textContent = $('#ck-src').textContent = '';
+    $('#ck-out').innerHTML = '<div class="pending">Inputs changed. Run again.</div>';
+  };
   form.onsubmit = (e) => { e.preventDefault(); runCheck(); };
   if (d.symbol && d.shares) runCheck();
 }
@@ -754,6 +778,7 @@ async function runCheck() {
   const v = { symbol: get('symbol').toUpperCase(), side: get('side') || 'buy', shares: get('shares'), price: get('price'), hold_days: get('hold_days'), stop_pct: get('stop_pct'), account_usd: get('account_usd') };
   save('check', v);
   const out = $('#ck-out'), src = $('#ck-src'), meta = $('#ck-meta');
+  meta.textContent = src.textContent = '';
   out.innerHTML = '<div class="skel" role="status" aria-label="Checking"><i></i><i></i><i></i></div>';
   try {
     const q = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
@@ -768,13 +793,13 @@ async function runCheck() {
     src.textContent = '';
   }
 }
-const CK_CLS = { PASS: 'gain', WARN: 'warn', FAIL: 'loss' };
+const CK_CLS = { PASS: 'gain', WARN: 'warn', FAIL: 'error' };
 function renderCheck(d) {
   const sign = { PASS: '\u2713', WARN: '!', FAIL: '\u2717' };
   const at = d.after_tax, sz = d.size, lev = d.leverage;
   const row = (l, v) => html`<div class="lbl">${l}</div><div class="v">${v}</div>`;
   const summary = `<div class="ck-sum"><span class="tag ${CK_CLS[d.overall] || ''}">${sign[d.overall] || '?'} ${d.overall}</span> <b>${esc(d.symbol || 'no symbol')}</b>${d.shares != null ? ' · ' + num(d.shares, Number.isInteger(d.shares) ? 0 : 2) + ' sh' : ''}${d.price != null ? ' @ ' + usd(d.price, 2) : ''}</div>`;
-  const kv = d.position_usd == null ? '' : `<div class="kv">${row('Position', usd(d.position_usd, 0) + (d.pct_of_account != null ? ' · ' + pct(d.pct_of_account, 2) + ' of account' : ' · account size unknown'))}${row('After tax, +10%', 'net ' + pct(at.net_pct, 2, { sign: true }) + ' of position · ' + (at.term === 'long' ? 'long-term ' + pct(at.rate * 100, 2) : 'short-term ' + pct(at.rate * 100, 2)) + (at.days_to_long_term != null && at.term === 'short' ? ' · ' + at.days_to_long_term + ' days to long-term' : ''))}${sz ? row('Max shares, 1% rule', num(sz.max_shares, 0) + ' sh at −' + num(sz.stop_pct, 1) + '% stop · budget ' + usd(sz.risk_budget_usd, 0)) : ''}${lev ? row('Gross exposure', num(lev.gross_pct / 100, 2) + '× (cap 1.5×)') : ''}</div>`;
+  const kv = d.position_usd == null ? '' : `<div class="kv">${row('Position', usd(d.position_usd, 0) + (d.pct_of_account != null ? ' · ' + pct(d.pct_of_account, 2) + ' of account' : ' · account size unknown'))}${d.side === 'sell' ? '' : row('After tax, +10%', 'net ' + pct(at.net_pct, 2, { sign: true }) + ' of position · ' + (at.term === 'long' ? 'long-term ' + pct(at.rate * 100, 2) : 'short-term ' + pct(at.rate * 100, 2)) + (at.days_to_long_term != null && at.term === 'short' ? ' · ' + at.days_to_long_term + ' days to long-term' : ''))}${sz ? row('Max shares, 1% rule', num(sz.max_shares, 0) + ' sh at −' + num(sz.stop_pct, 1) + '% stop · budget ' + usd(sz.risk_budget_usd, 0)) : ''}${lev ? row('Gross exposure', num(lev.gross_pct / 100, 2) + '× (cap 1.5×)') : ''}</div>`;
   const list = `<ul class="ck-list" aria-label="Checks">${d.checks.map((c) => `<li><span class="ck-s ${CK_CLS[c.status]}"><b aria-hidden="true">${sign[c.status]}</b> ${c.status}</span><span class="ck-l">${esc(c.label)}</span><span class="ck-d dim">${esc(c.detail)}</span></li>`).join('')}</ul>`;
   const warns = (d.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join('');
   const s1 = d.s1_sleeve && d.s1_sleeve.line ? `<div class="sub">${esc(d.s1_sleeve.line)}</div>` : '';
@@ -783,7 +808,7 @@ function renderCheck(d) {
 
 const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView };
 window.addEventListener('hashchange', route);
-window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="loss">! ${esc(e.message)}</span>`); });
+window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="error">! ${esc(e.message)}</span>`); });
 renderStatus();
 initSliders();
 loadTape();
