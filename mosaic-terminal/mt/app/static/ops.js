@@ -55,6 +55,10 @@ export function opsBoard(X) {
     ${op('p-news', 'news', 'News and events', { cls: 'flush' })}
     ${op('p-watch', 'watch', 'Watchlist', { cls: 'flush wlbox', ctl: '<span class="wl-bar"><input class="in" id="wl-in" type="text" placeholder="Filter or add…" aria-label="Filter watchlist or add a ticker" autocomplete="off" spellcheck="false" maxlength="40"><span class="wl-hint" id="wl-hint" aria-live="polite"></span></span>' })}
     ${op('p-q', 'heat', heatTitles[heatS], { primary: true, cls: 'flush tessbox', ctl: secSeg('heats', [['All', 'all'], ['Held', 'held'], ['Watch', 'watch']], heatS) })}
+    ${op('p-hud', 'hud', 'S1 HUD', { cls: 'flush hud' })}
+    ${op('p-gau', 'gau', 'Drawdown gauge', { cls: 'flush hud' })}
+    ${op('p-nod', 'nod', 'S1 rule graph', { cls: 'flush hud' })}
+    ${op('p-stk', 'stk', 'Status', { cls: 'flush hud' })}
     ${op('p-sec', 'sec', 'Sectors', { ctl: secSeg('secw', [['1D', '1d'], ['5D', '5d'], ['1M', '1m']], secW) })}
     ${op('p-mov', 'mov', 'Movers', { cls: 'flush', ctl: secSeg('movt', [['Gain', 'gainers'], ['Lose', 'losers'], ['Vol', 'active'], ['Drops', 'drops']], movT) })}
     ${op('p-cal', 'cal', 'Calendar', { cls: 'flush', ctl: secSeg('calt', [['Events', 'events'], ['CFTC', 'cftc']], calT) })}
@@ -97,6 +101,82 @@ export function opsBoard(X) {
           ${warnLine(d.warnings?.length ? d.warnings : env.warnings)}
         </div>`,
         src: '' + String(d.sources?.prices?.source || env.source || '—').split('(')[0].trim() + ' · as of ' + (d.sources?.prices?.as_of || d.as_of || '—'),
+      };
+    });
+  }
+
+
+  /* ---------- HUD panels (S1 readouts, drawdown gauge, rule graph, status cards): real /api/s1 + /api/positions fields only ---------- */
+  const fin = (x) => Number.isFinite(x);
+  const na = (why) => html`<span class="hna" title="${why || 'not returned by the API'}">n/a <b class="warn">! missing</b></span>`;
+  const hudNote = (d, env) => warnLine(d.warnings?.length ? d.warnings : env.warnings);
+  // exit threshold is derived from the data (1 - exit_line / hi12), never assumed
+  const exitThr = (L) => (fin(L.exit_line) && fin(L.hi12) && L.hi12 > 0 ? (1 - L.exit_line / L.hi12) * 100 : null);
+  const hudRead = (l, v, s) => html`<div class="hr"><span class="hl">${l}</span><span class="hv">${v}</span><span class="hs">${s || ''}</span></div>`;
+  function loadHud() {
+    return mount('p-hud', (a) => (a || api)('/api/s1'), (env) => {
+      const d = env.data, L = d.levels || {}, nc = d.next_check || {}, out = d.state === 'OUT';
+      const mv = out ? L.rise_to_reentry_pct : L.drop_to_exit_pct, arrow = (x) => (x > 0 ? '▲' : '▼');
+      return {
+        html: html`<div class="hudg">
+          ${hudRead(out ? 'QQQ to re-entry line' : 'QQQ to exit line', fin(mv) ? html`<span class="${mv > 0 ? 'gain' : 'loss'}">${arrow(mv)} ${num(Math.abs(mv), 2)}%</span>` : na(), fin(out ? L.reentry_line : L.exit_line) ? html`${out ? 're-entry' : 'exit'} ${num(out ? L.reentry_line : L.exit_line, 2)} · close ${num(L.close, 2)}` : 'line n/a')}
+          ${hudRead('Drawdown from 12M high', fin(L.dd_pct) ? html`<span class="loss">▼ ${num(Math.abs(L.dd_pct), 2)}%</span>` : na(), fin(L.hi12) ? html`12M high ${num(L.hi12, 2)}` : 'high n/a')}
+          ${hudRead('Next month-end check', fin(nc.calendar_days) ? html`${int(nc.calendar_days)}<small>d</small>` : na(), nc.date ? html`${fmtDate(nc.date)}${fin(nc.sessions) ? ' · ' + int(nc.sessions) + ' sessions' : ''}${nc.due_now ? html` · <b class="warn">! DUE NOW</b>` : ''}` : 'date n/a')}
+        </div>${hudNote(d, env)}`,
+        src: String(d.sources?.prices?.source || env.source || '—').split('(')[0].trim() + ' · as of ' + (d.as_of || '—'),
+      };
+    });
+  }
+  function loadGauge() {
+    return mount('p-gau', (a) => (a || api)('/api/s1'), (env) => {
+      const d = env.data, L = d.levels || {}, thr = exitThr(L), dd = fin(L.dd_pct) ? Math.abs(L.dd_pct) : null;
+      if (dd == null || thr == null || !(thr > 0)) return { html: html`<div class="gwrap"><span class="hna">${na('needs levels.dd_pct, hi12, exit_line')}</span></div>`, src: 'as of ' + (d.as_of || '—') };
+      const max = Math.max(thr * 1.25, dd * 1.05), A0 = -120, A1 = 120, R = 46, C = 60;
+      const pt = (v, r) => { const a = ((A0 + (clamp(v, 0, max) / max) * (A1 - A0)) - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+      const arc = (v0, v1, r) => { const [x0, y0] = pt(v0, r), [x1, y1] = pt(v1, r); return `M${x0.toFixed(1)},${y0.toFixed(1)}A${r},${r} 0 ${((v1 - v0) / max) * (A1 - A0) > 180 ? 1 : 0} 1 ${x1.toFixed(1)},${y1.toFixed(1)}`; };
+      const ticks = Array.from({ length: 26 }, (_, i) => { const v = (i / 25) * max, [a, b] = pt(v, R + 4), [c, e] = pt(v, R + (i % 5 ? 7 : 10)); return `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${e.toFixed(1)}"/>`; }).join('');
+      const [nx, ny] = pt(dd, R - 8), [t0x, t0y] = pt(thr, R - 6), [t1x, t1y] = pt(thr, R + 13), used = (dd / thr) * 100;
+      return {
+        html: html`<div class="gwrap"><svg class="gsv" viewBox="0 0 120 112" role="img" aria-label="QQQ drawdown ${num(dd, 1)} percent of 12 month high; exit threshold ${num(thr, 1)} percent; ${num(used, 0)} percent of the way to exit"><g class="gtk">${raw(ticks)}</g>
+          <path class="gbg" d="${raw(arc(0, max, R))}"/><path class="gfg" pathLength="1" d="${raw(arc(0, dd, R))}"/>
+          <line class="gth" x1="${t0x.toFixed(1)}" y1="${t0y.toFixed(1)}" x2="${t1x.toFixed(1)}" y2="${t1y.toFixed(1)}"/><line class="gnd" x1="${C}" y1="${C}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}"/><circle class="gcn" cx="${C}" cy="${C}" r="2.5"/>
+          <text class="gnum" x="${C}" y="86" text-anchor="middle">▼ ${num(dd, 1)}%</text><text class="glab" x="${C}" y="97" text-anchor="middle">VS ${num(thr, 0)}% EXIT LINE</text><text class="glab" x="${C}" y="108" text-anchor="middle">${num(used, 0)}% USED</text></svg></div>`,
+        src: 'as of ' + (d.as_of || '—'),
+      };
+    });
+  }
+  function loadGraph() {
+    return mount('p-nod', (a) => (a || api)('/api/s1'), (env) => {
+      const d = env.data, L = d.levels || {}, nc = d.next_check || {}, out = d.state === 'OUT', known = d.state === 'IN' || out, thr = exitThr(L);
+      const node = (k, v, s) => html`<div class="nd"><span class="nk">${k}</span><b class="nv">${v}</b><span class="ns">${s}</span></div>`;
+      const link = html`<svg class="nl" viewBox="0 0 20 8" aria-hidden="true"><path d="M0,4H17M13,1L17,4L13,7"/></svg>`;
+      return {
+        html: html`<div class="nodes">
+          ${node('QQQ', fin(L.close) ? num(L.close, 2) : 'n/a', fin(L.hi12) ? '12M hi ' + num(L.hi12, 2) : 'hi n/a')}${link}
+          ${node('S1 rule', fin(L.exit_line) ? num(L.exit_line, 2) : 'n/a', thr == null ? 'exit line' : 'exit −' + num(thr, 0) + '% of hi')}${link}
+          ${node('State', known ? (out ? '▼ EXIT' : '▲ HOLD') : 'n/a', known ? 'S1 ' + d.state + (d.provisional ? ' · provisional' : '') : '! unknown')}${link}
+          ${node('Next check', nc.date ? fmtDate(nc.date).slice(5) : 'n/a', nc.after_et ? 'after ' + nc.after_et + ' ET' : 'time n/a')}
+        </div>${hudNote(d, env)}`,
+        src: 'as of ' + (d.as_of || '—'),
+      };
+    });
+  }
+  function loadStack() {
+    return mount('p-stk', async (a) => {
+      const f = a || api, [s, p] = await Promise.allSettled([f('/api/s1'), f('/api/positions')]);
+      if (s.status === 'rejected' && p.status === 'rejected') throw s.reason;
+      return { data: { s1: s.value?.data, pos: p.value?.data, srcs: [s.value?.source, p.value?.source] }, source: s.value?.source || p.value?.source, warnings: [] };
+    }, (env) => {
+      const { s1, pos } = env.data, t = pos?.totals, nc = s1?.next_check, card = (k, v, s) => html`<div class="sk"><span class="hl">${k}</span><b class="hv2">${v}</b><span class="hs">${s || ''}</span></div>`;
+      const st = s1?.state === 'IN' || s1?.state === 'OUT' ? s1.state : null;
+      return {
+        html: html`<div class="stk">
+          ${card('Position value', fin(t?.value) ? usd(t.value, 2) : na(pos ? 'totals.value missing' : '/api/positions failed'), pos?.holdings?.origin === 's1-default' ? 'S1 default entry' : fin(t?.day_chg_pct) ? html`day ${dpct(t.day_chg_pct, 2)}` : '')}
+          ${card('S1 state', st ? (st === 'IN' ? '▲ IN' : '▼ OUT') : na('/api/s1 failed'), s1 ? 'confirmed ' + fmtDate(s1.state_date) + (s1.provisional ? ' · provisional' : '') : '')}
+          ${card('Next check', nc?.date ? fmtDate(nc.date) : na(), nc ? (nc.weekday || '') + ' after ' + (nc.after_et || '—') + ' ET' : '')}
+          ${card('Data', s1?.as_of ? 'as of ' + s1.as_of : na(), String(s1?.sources?.prices?.source || env.source || '—').split('(')[0].trim())}
+        </div>${s1 && pos ? '' : html`<div class="wn"><b>!</b><span class="wt">${s1 ? '/api/positions' : '/api/s1'} unavailable</span></div>`}`,
+        src: 'S1 + holdings',
       };
     });
   }
@@ -573,7 +653,7 @@ export function opsBoard(X) {
   }
 
   /* ---------- wiring ---------- */
-  const loaders = { s1: loadS1, pos: loadPos, watch: loadWatch, heat: loadHeat, sec: loadSec, mac: loadMac, news: loadNews, mov: loadMov, cal: loadCal };
+  const loaders = { s1: loadS1, hud: loadHud, gau: loadGauge, nod: loadGraph, stk: loadStack, pos: loadPos, watch: loadWatch, heat: loadHeat, sec: loadSec, mac: loadMac, news: loadNews, mov: loadMov, cal: loadCal };
   const loadAll = () => { Object.values(loaders).forEach((f) => f()); X.loadTape(); };
   const reload = (k) => (k && loaders[k] ? loaders[k]() : loadAll());
   S.onWatch = () => { loadWatch(); loadHeat(); };

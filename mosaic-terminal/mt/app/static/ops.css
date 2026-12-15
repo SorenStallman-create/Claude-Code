@@ -35,31 +35,33 @@
 .view:has(.ob) { gap: 0; height: 100%; min-height: 0; }
 .ob { flex: 1; min-height: 0; height: 100%; display: grid; gap: 6px; align-content: stretch;
   grid-template-columns: minmax(0, 1.18fr) repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto repeat(2, minmax(72px, .8fr)) minmax(96px, 1fr) minmax(96px, 1fr) minmax(104px, 1.1fr);
+  grid-template-rows: auto repeat(2, minmax(72px, .8fr)) minmax(96px, 1fr) minmax(96px, 1fr) minmax(104px, 1.1fr) minmax(150px, .9fr);
   grid-template-areas:
     "s1    s1   s1   s1  s1"
     "pos   geo  geo  mac news"
     "pos   geo  geo  mac news"
     "watch heat heat sec news"
     "watch heat heat sec mov"
-    "watch heat heat cal mov"; }
+    "watch heat heat cal mov"
+    "hud   hud  gau  nod stk"; }
 @media (max-width: 1499px) {
-  .ob { grid-template-columns: minmax(0, 1.12fr) repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(2, minmax(72px, .85fr)) repeat(3, minmax(92px, 1fr));
+  .ob { grid-template-columns: minmax(0, 1.12fr) repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(2, minmax(72px, .85fr)) repeat(3, minmax(92px, 1fr)) minmax(150px, .9fr);
     grid-template-areas:
       "s1    s1   s1   s1"
       "pos   geo  geo  mac"
       "pos   geo  geo  mac"
       "watch heat heat news"
       "watch heat heat sec"
-      "watch cal  mov  sec"; }
+      "watch cal  mov  sec"
+      "hud   gau  nod  stk"; }
 }
 @media (max-width: 1099px) {
   .ob { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(230px, auto);
-    grid-template-areas: "s1 s1" "geo geo" "pos mac" "watch heat" "news sec" "mov cal"; }
+    grid-template-areas: "s1 s1" "geo geo" "pos mac" "watch heat" "news sec" "mov cal" "hud gau" "nod stk"; }
   #view:has(.ob) .op.is-max { max-height: none; }
   #view:has(.ob) .op { max-height: 380px; }
 }
-@media (max-width: 640px) { .ob { grid-template-columns: 1fr; grid-template-areas: "s1" "geo" "pos" "mac" "watch" "heat" "news" "sec" "mov" "cal"; } }
+@media (max-width: 640px) { .ob { grid-template-columns: 1fr; grid-template-areas: "s1" "geo" "pos" "mac" "watch" "heat" "news" "sec" "mov" "cal" "hud" "gau" "nod" "stk"; } }
 
 /* panel shell */
 .op { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--strong); background: var(--panel); border-radius: 0; animation: opin 360ms var(--ease-out) calc(var(--i, 0) * 45ms) both; }
@@ -469,3 +471,37 @@
 .kv.hk .hg { grid-column: 1 / -1; margin-top: 10px; padding-bottom: 4px; border-bottom: 1px solid var(--hair); font: 600 10px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .kv.hk .hg:first-child { margin-top: 0; }
 .op .meta .nw { white-space: nowrap; }
+
+/* ---------- HUD panels: readouts, gauge, rule graph, status cards. Theme vars only; direction = glyph + sign + label, colour is extra ---------- */
+.hud { display: flex; flex-direction: column; }
+.hudg { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hr { display: flex; overflow: hidden; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 12px; border-right: 1px solid var(--hair); min-width: 0; }
+.hr:last-child { border-right: 0; }
+.hl { font: 600 9.5px/1.2 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.hv { font: 600 clamp(16px, 1.5vw, 24px)/1 var(--mono); font-variant-numeric: tabular-nums slashed-zero; color: var(--text); white-space: nowrap; }
+.hv small { font-size: .45em; margin-left: 2px; color: var(--muted); }
+.hs { font: 10.5px/1.3 var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hna { font: 600 12px/1.3 var(--mono); color: var(--muted); } .hna .warn { color: var(--warn); font-size: 10px; }
+.hud .gain { color: var(--gain); } .hud .loss { color: var(--loss); }
+.gwrap { flex: 1; min-height: 0; display: grid; place-items: center; padding: 2px; }
+.gsv { width: 100%; height: 100%; max-height: 100%; }
+.gsv .gtk line { stroke: var(--muted); stroke-width: .6; }
+.gsv .gbg { fill: none; stroke: var(--hair); stroke-width: 3; }
+.gsv .gfg { fill: none; stroke: var(--gain); stroke-width: 3; stroke-linecap: butt; }
+.gsv .gth { stroke: var(--loss); stroke-width: 2; }
+.gsv .gnd { stroke: var(--text); stroke-width: 1.2; } .gsv .gcn { fill: var(--text); }
+.gsv .gnum { font: 700 13px var(--mono); fill: var(--text); } .gsv .glab { font: 600 5.6px var(--ui); letter-spacing: .08em; fill: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .gsv .gfg { stroke-dasharray: 1; animation: gdraw 700ms var(--ease-out) both; } @keyframes gdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } } }
+.nodes { flex: 1; display: flex; align-items: center; gap: 2px; padding: 8px; min-height: 0; }
+.nd { flex: 1 1 0; align-self: center; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px; border: 1px solid var(--strong); }
+.nk { font: 600 9px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.nv { font: 600 11.5px/1.1 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.ns { font: 9.5px/1.2 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.nl { flex: none; width: 14px; height: 6px; } .nl path { fill: none; stroke: var(--muted); stroke-width: 1; }
+.stk { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 4px; padding: 6px; min-height: 0; }
+.sk { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; padding: 4px 8px; border: 1px solid var(--hair); border-left: 2px solid var(--strong); }
+.hv2 { font: 600 12.5px/1.1 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.sk .hs { font-size: 9.5px; white-space: normal; overflow-wrap: anywhere; }
+.stk { overflow: auto; }
+#p-hud.is-max .hv { font-size: clamp(36px, 6vw, 80px); } #p-gau.is-max .gsv { max-height: 80vh; }
+@media (max-width: 1099px) { .hudg { grid-template-columns: 1fr; } .hr { border-right: 0; border-bottom: 1px solid var(--hair); } }
