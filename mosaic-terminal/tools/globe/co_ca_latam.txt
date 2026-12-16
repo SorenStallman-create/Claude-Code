@@ -1,0 +1,141 @@
+RY.TO|Royal Bank of Canada|Banks|tor|210|0
+TD.TO|Toronto-Dominion Bank|Banks|tor|145|0
+BNS.TO|Bank of Nova Scotia|Banks|tor|85|0
+BMO.TO|Bank of Montreal|Banks|tor|85|0
+CM.TO|CIBC|Banks|tor|65|0
+NA.TO|National Bank of Canada|Banks|mtl|40|0
+MFC.TO|Manulife Financial|Insurance|tor|60|0
+SLF.TO|Sun Life Financial|Insurance|tor|33|0
+GWO.TO|Great-West Lifeco|Insurance|wpg|35|0
+IFC.TO|Intact Financial|Insurance|tor|38|0
+BN.TO|Brookfield Corporation|Financials|tor|110|0
+BAM.TO|Brookfield Asset Management|Financials|tor|90|0
+ENB.TO|Enbridge|Energy|cal|105|0
+TRP.TO|TC Energy|Energy|cal|55|0
+CNQ.TO|Canadian Natural Resources|Energy|cal|65|0
+SU.TO|Suncor Energy|Energy|cal|50|0
+CVE.TO|Cenovus Energy|Energy|cal|30|0
+IMO.TO|Imperial Oil|Energy|cal|40|0
+PPL.TO|Pembina Pipeline|Energy|cal|25|0
+TOU.TO|Tourmaline Oil|Energy|cal|20|0
+CP.TO|Canadian Pacific Kansas City|Industrials|cal|70|0
+CNR.TO|Canadian National Railway|Industrials|mtl|70|0
+WCN.TO|Waste Connections|Industrials|tor|45|0
+TFII.TO|TFI International|Industrials|mtl|10|0
+WSP.TO|WSP Global|Industrials|mtl|25|0
+BCE.TO|BCE|Telecom|mtl|30|0
+T.TO|TELUS|Telecom|van|25|0
+RCI-B.TO|Rogers Communications|Telecom|tor|22|0
+CSU.TO|Constellation Software|Software|tor|70|0
+OTEX.TO|Open Text|Software|wpg|9|0
+GIB-A.TO|CGI Inc|Software|mtl|25|0
+DSG.TO|Descartes Systems|Software|ott|11|0
+LSPD.TO|Lightspeed Commerce|Software|mtl|2|0
+NTR.TO|Nutrien|Materials|sas|30|0
+ABX.TO|Barrick Mining|Materials|tor|60|0
+AEM.TO|Agnico Eagle Mines|Materials|tor|85|0
+WPM.TO|Wheaton Precious Metals|Materials|van|45|0
+FNV.TO|Franco-Nevada|Materials|tor|35|0
+K.TO|Kinross Gold|Materials|tor|25|0
+TECK-B.TO|Teck Resources|Materials|van|22|0
+FM.TO|First Quantum Minerals|Materials|van|15|0
+CCO.TO|Cameco|Energy|sas|35|0
+MG.TO|Magna International|Autos|tor|14|0
+ATD.TO|Alimentation Couche-Tard|Retail|mtl|50|0
+L.TO|Loblaw|Retail|tor|60|0
+DOL.TO|Dollarama|Retail|mtl|35|0
+QSR.TO|Restaurant Brands International|Consumer|tor|30|0
+SAP.TO|Saputo|Consumer|mtl|12|0
+MRU.TO|Metro Inc|Retail|mtl|15|0
+FTS.TO|Fortis|Utilities|stj|25|0
+EMA.TO|Emera|Utilities|hal|14|0
+H.TO|Hydro One|Utilities|tor|25|0
+GFL.TO|GFL Environmental|Industrials|tor|18|0
+CAE.TO|CAE|Aerospace|mtl|9|0
+BBD-B.TO|Bombardier|Aerospace|mtl|12|0
+ATZ.TO|Aritzia|Retail|van|8|0
+CLS.TO|Celestica|Hardware|tor|25|0
+BB|BlackBerry|Software|wpg|2.5|1
+GOOS|Canada Goose|Consumer|tor|1.2|1
+PBR|Petrobras|Energy|rio|85|1
+VALE|Vale|Materials|rio|45|1
+ITUB|Itau Unibanco|Banks|saopaulo|65|1
+BBD|Bradesco|Banks|saopaulo|28|1
+BBAS3.SA|Banco do Brasil|Banks|bsb|28|0
+B3SA3.SA|B3 Brasil Bolsa Balcao|Financials|saopaulo|10|0
+WEGE3.SA|WEG|Industrials|jar|30|0
+ITSA4.SA|Itausa|Financials|saopaulo|20|0
+SANB11.SA|Banco Santander Brasil|Banks|saopaulo|20|0
+BPAC11.SA|Banco BTG Pactual|Banks|rio|28|0
+ELET3.SA|Eletrobras|Utilities|rio|20|0
+SBSP3.SA|Sabesp|Utilities|saopaulo|20|0
+CMIG4.SA|CEMIG|Utilities|bh|8|0
+CPLE6.SA|Copel|Utilities|cur|7|0
+EQTL3.SA|Equatorial Energia|Utilities|rio|9|0
+RADL3.SA|RaiaDrogasil|Retail|saopaulo|10|0
+RENT3.SA|Localiza|Industrials|bh|9|0
+SUZB3.SA|Suzano|Materials|saopaulo|13|0
+KLBN11.SA|Klabin|Materials|saopaulo|5|0
+GGBR4.SA|Gerdau|Materials|poa|6|0
+CSNA3.SA|CSN|Materials|rio|2|0
+PRIO3.SA|PRIO|Energy|rio|9|0
+RAIL3.SA|Rumo|Industrials|cur|7|0
+RDOR3.SA|Rede D'Or|Health|rio|15|0
+LREN3.SA|Lojas Renner|Retail|poa|3|0
+ABEV|Ambev|Consumer|saopaulo|35|1
+JBSS32.SA|JBS|Consumer|saopaulo|17|0
+BRFS3.SA|BRF|Consumer|saopaulo|5|0
+EMBJ|Embraer|Aerospace|saopaulo|9|1
+NU|Nu Holdings|Banks|saopaulo|75|1
+STNE|StoneCo|Financials|rio|5|1
+PAGS|PagSeguro|Financials|saopaulo|3|1
+XP|XP Inc|Financials|saopaulo|9|1
+VIV|Telefonica Brasil|Telecom|saopaulo|9|1
+TIMS|TIM Brasil|Telecom|rio|8|1
+MELI|MercadoLibre|Internet|mon|110|1
+GLOB|Globant|Software|lux|3|1
+DESP|Despegar|Internet|ba|1|1
+YPF|YPF|Energy|ba|13|1
+GGAL|Grupo Financiero Galicia|Banks|ba|9|1
+BMA|Banco Macro|Banks|ba|6|1
+PAM|Pampa Energia|Utilities|ba|4|1
+TGS|Transportadora de Gas del Sur|Energy|ba|5|1
+TEO|Telecom Argentina|Telecom|ba|3|1
+CRESY|Cresud|Consumer|ba|1|1
+AMX|America Movil|Telecom|mex|60|1
+WALMEX.MX|Walmart de Mexico|Retail|mex|50|0
+FEMSAUBD.MX|FEMSA|Consumer|mty|35|0
+GFNORTEO.MX|Banorte|Banks|mty|22|0
+GMEXICOB.MX|Grupo Mexico|Materials|mex|50|0
+CEMEXCPO.MX|Cemex|Materials|mty|10|0
+BIMBOA.MX|Grupo Bimbo|Consumer|mex|12|0
+GAPB.MX|Grupo Aeroportuario del Pacifico|Industrials|gdl|15|0
+ASURB.MX|ASUR|Industrials|mex|13|0
+OMAB.MX|OMA|Industrials|mty|5|0
+KOFUBL.MX|Coca-Cola FEMSA|Consumer|mex|17|0
+TLEVISACPO.MX|Televisa|Media|mex|3|0
+ELEKTRA.MX|Grupo Elektra|Retail|mex|8|0
+BBAJIOO.MX|Banco del Bajio|Banks|mex|4|0
+AC.MX|Arca Continental|Consumer|mty|16|0
+LIVEPOLC-1.MX|El Puerto de Liverpool|Retail|mex|6|0
+PINFRA.MX|Promotora y Operadora de Infraestructura|Industrials|mex|4|0
+VESTA.MX|Corporacion Inmobiliaria Vesta|Real estate|mex|2|0
+BAP|Credicorp|Banks|lima|18|1
+BVN|Buenaventura|Materials|lima|5|1
+SCCO|Southern Copper|Materials|phx|120|1
+BCH|Banco de Chile|Banks|sant|16|1
+BSAC|Banco Santander Chile|Banks|sant|11|1
+SQM|SQM|Materials|sant|10|1
+CCU|CCU|Consumer|sant|2.5|1
+ENIC|Enel Chile|Utilities|sant|4|1
+LTM|LATAM Airlines|Industrials|sant|12|1
+FALABELLA.SN|Falabella|Retail|sant|13|0
+COPEC.SN|Empresas Copec|Energy|sant|9|0
+CENCOSUD.SN|Cencosud|Retail|sant|7|0
+EC|Ecopetrol|Energy|bog|20|1
+CIB|Bancolombia|Banks|med|11|1
+ISA.CL|Interconexion Electrica|Utilities|med|7|0
+GRUPOSURA.CL|Grupo Sura|Insurance|med|4|0
+CPAC|Cementos Pacasmayo|Materials|lima|1|1
+CPA|Copa Holdings|Industrials|pan|4|1
+BLX|Banco Latinoamericano de Comercio Exterior|Banks|pan|1.5|1

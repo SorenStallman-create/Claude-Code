@@ -18,27 +18,27 @@ export const THEMES = [
   ['vapor', 'Vaporwave', 'Neon glow, synthwave grid', 'dark', 'synthwave neon magenta cyan glow'],
   ['blueprint', 'Blueprint', 'Line drawing on grid paper', 'dark', 'blue cyan grid technical drawing'],
   ['sunset', 'Sunset Editorial', 'Serif italic, warm plum', 'dark', 'serif warm editorial'],
-  ['amber-dense', 'Amber Dense', 'Amber on black, thin rules, dense mono', 'dark', 'amber bloomberg terminal black dense mono 1px'],
-  ['matrix-cyan', 'Matrix Cyan', 'Near-black, cyan glass panels', 'dark', 'matrix cyan electric blue glass dark terminal'],
-  ['paper-tape', 'Paper Tape', 'Charcoal, off-white ink, yellow accent', 'dark', 'paper tape charcoal yellow off-white ticker'],
-  ['hud-node', 'HUD Node', 'Black, pale mono, green tags, bracket panels', 'dark', 'hud node palantir black green white bracket hud terminal'],
+  ['amber-dense', 'Amber Dense', 'Amber on black, inverse-video labels, 20 px rows', 'dark', 'amber bloomberg terminal black dense mono 1px inverse trading floor'],
+  ['matrix-cyan', 'Matrix Cyan', 'Aqua glass on near-black, soft bloom', 'dark', 'matrix cyan aqua electric blue glass dark terminal bloom'],
+  ['paper-tape', 'Paper Tape', 'Charcoal, dashed rules, perforated cream strip', 'dark', 'paper tape charcoal yellow off-white ticker dashed receipt'],
+  ['hud-node', 'HUD Node', 'Black, pale mono, mint tags, bracket panels', 'dark', 'hud node palantir black mint green white bracket hud terminal'],
   ['liquid', 'Liquid Glass', 'Clear glass, pastel mesh', 'light', 'glass liquid apple translucent pastel airy light blur'],
-  ['daylight', 'Daylight Swiss', 'Light, airy sans', 'light', 'swiss minimal airy'],
+  ['daylight', 'Linen', 'Soft light: warm off-white, softened ink', 'light', 'daylight light soft linen warm swiss minimal airy easy eyes'],
   ['paper', 'Paper', 'Editorial serif, hairline rules', 'light', 'serif newspaper warm minimal editorial'],
-  ['swiss', 'Swiss Grid', 'Ultra-minimal, red accent', 'light', 'minimal white grotesk red whitespace'],
-  ['monolight', 'Mono Light', 'Stark black on white', 'light', 'minimal mono terminal stark'],
   ['brutal', 'Neo-Brutal', 'Thick borders, hard shadows', 'light', 'brutalist bold flat bright'],
 ];
 const KEY = 'mosaic.theme';
+const ALIAS = { swiss: 'daylight', monolight: 'daylight' }; // retired light themes keep working from saved settings
 const listeners = new Set();
 let cache = {};
 let cur = DEFAULT_THEME;
-try { const v = JSON.parse(localStorage.getItem(KEY)); if (THEMES.some((t) => t[0] === v)) cur = v; } catch { /* ignore */ }
+try { let v = JSON.parse(localStorage.getItem(KEY)); v = ALIAS[v] || v; if (THEMES.some((t) => t[0] === v)) cur = v; } catch { /* ignore */ }
 document.documentElement.dataset.theme = cur;
 
 export const theme = () => cur;
 export const onTheme = (f) => { listeners.add(f); return () => listeners.delete(f); };
 export function setTheme(t) {
+  t = ALIAS[t] || t;
   if (!THEMES.some((x) => x[0] === t) || t === cur) return;
   cur = t; cache = {};
   const root = document.documentElement;

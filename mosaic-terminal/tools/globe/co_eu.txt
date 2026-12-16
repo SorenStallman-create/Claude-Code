@@ -1,0 +1,334 @@
+SHEL|Shell|Energy|lon|210|1
+AZN|AstraZeneca|Health|cam|250|1
+HSBC|HSBC Holdings|Banks|lon|230|1
+ULVR.L|Unilever|Consumer|lon|150|0
+BP|BP|Energy|lon|85|1
+GSK|GSK|Health|lon|85|1
+DGE.L|Diageo|Consumer|lon|60|0
+RIO|Rio Tinto|Materials|lon|110|1
+BTI|British American Tobacco|Consumer|lon|100|1
+LSEG.L|London Stock Exchange Group|Financials|lon|65|0
+BARC.L|Barclays|Banks|lon|60|0
+LLOY.L|Lloyds Banking Group|Banks|lon|55|0
+NWG.L|NatWest Group|Banks|edi|50|0
+STAN.L|Standard Chartered|Banks|lon|40|0
+RR.L|Rolls-Royce Holdings|Aerospace|lon|130|0
+BA.L|BAE Systems|Aerospace|lon|60|0
+REL.L|RELX|Media|lon|85|0
+GLEN.L|Glencore|Materials|zug|60|0
+AAL.L|Anglo American|Materials|lon|35|0
+ANTO.L|Antofagasta|Materials|lon|28|0
+BHP|BHP Group|Materials|mel|140|1
+VOD|Vodafone|Telecom|lon|25|1
+BT-A.L|BT Group|Telecom|lon|22|0
+TSCO.L|Tesco|Retail|wey|30|0
+SBRY.L|J Sainsbury|Retail|lon|9|0
+IMB.L|Imperial Brands|Consumer|brist|35|0
+RKT.L|Reckitt|Consumer|slough|50|0
+CPG.L|Compass Group|Consumer|lon|55|0
+IHG|InterContinental Hotels|Consumer|slough|20|1
+NG.L|National Grid|Utilities|lon|75|0
+SSE.L|SSE|Utilities|edi|28|0
+CNA.L|Centrica|Utilities|slough|11|0
+PRU.L|Prudential plc|Insurance|lon|30|0
+AV.L|Aviva|Insurance|lon|25|0
+LGEN.L|Legal & General|Insurance|lon|20|0
+III.L|3i Group|Financials|lon|45|0
+EXPN.L|Experian|Financials|dub|45|0
+SGE.L|Sage Group|Software|manc|17|0
+AUTO.L|Auto Trader|Internet|manc|10|0
+WPP|WPP|Media|lon|5|1
+RMV.L|Rightmove|Internet|lon|8|0
+OCDO.L|Ocado|Retail|lon|3|0
+JD.L|JD Sports|Retail|manc|5|0
+NXT.L|Next plc|Retail|lon|22|0
+BKG.L|Berkeley Group|Real estate|lon|6|0
+LAND.L|Landsec|Real estate|lon|6|0
+SGRO.L|Segro|Real estate|lon|11|0
+SMT.L|Scottish Mortgage Trust|Financials|edi|14|0
+BME.L|B&M European Value Retail|Retail|lux|3|0
+SMIN.L|Smiths Group|Industrials|lon|10|0
+IMI.L|IMI|Industrials|brum|7|0
+WEIR.L|Weir Group|Industrials|glas|9|0
+HLMA.L|Halma|Industrials|lon|15|0
+SPX.L|Spirax Group|Industrials|cheltenham|6|0
+MNDI.L|Mondi|Materials|lon|7|0
+CRH|CRH|Materials|dub|70|1
+FLTR.L|Flutter Entertainment|Consumer|dub|40|0
+RYA.IR|Ryanair|Industrials|dub|28|0
+ICLR|ICON plc|Health|dub|13|1
+SMURF|Smurfit WestRock|Materials|dub|20|1
+KRX.IR|Kingspan|Industrials|dub|15|0
+BIRG.IR|Bank of Ireland|Banks|dub|11|0
+AIBG.IR|AIB Group|Banks|dub|18|0
+SAP|SAP|Software|wal|300|1
+SIE.DE|Siemens|Industrials|muc|190|0
+ALV.DE|Allianz|Insurance|muc|150|0
+DTE.DE|Deutsche Telekom|Telecom|bon|180|0
+MUV2.DE|Munich Re|Insurance|muc|75|0
+DB1.DE|Deutsche Boerse|Financials|fra|55|0
+DBK.DE|Deutsche Bank|Banks|fra|65|0
+CBK.DE|Commerzbank|Banks|fra|40|0
+RHM.DE|Rheinmetall|Aerospace|dus|90|0
+AIR.PA|Airbus|Aerospace|tls|160|0
+MBG.DE|Mercedes-Benz Group|Autos|stu|55|0
+BMW.DE|BMW|Autos|muc|55|0
+VOW3.DE|Volkswagen|Autos|wolf|50|0
+P911.DE|Porsche AG|Autos|stu|35|0
+PAH3.DE|Porsche Automobil Holding|Autos|stu|12|0
+ADS.DE|Adidas|Consumer|her|40|0
+PUM.DE|Puma|Consumer|her|4|0
+BAS.DE|BASF|Materials|lud|45|0
+BAYN.DE|Bayer|Health|lev|30|0
+MRK.DE|Merck KGaA|Health|dar|55|0
+FRE.DE|Fresenius|Health|bad|25|0
+FME.DE|Fresenius Medical Care|Health|bad|14|0
+SHL.DE|Siemens Healthineers|Health|erl|60|0
+IFX.DE|Infineon|Semis|muc|55|0
+ENR.DE|Siemens Energy|Industrials|muc|80|0
+EOAN.DE|E.ON|Utilities|ess|40|0
+RWE.DE|RWE|Utilities|ess|28|0
+DHL.DE|DHL Group|Industrials|bon|55|0
+LHA.DE|Lufthansa|Industrials|fra|9|0
+HEN3.DE|Henkel|Consumer|dus|30|0
+BEI.DE|Beiersdorf|Consumer|ham|24|0
+CON.DE|Continental|Autos|han|15|0
+HNR1.DE|Hannover Re|Insurance|han|35|0
+HEI.DE|Heidelberg Materials|Materials|hei|35|0
+SY1.DE|Symrise|Materials|hol|12|0
+QIA.DE|Qiagen|Health|ven|10|0
+SRT3.DE|Sartorius|Health|got2|18|0
+AIXA.DE|Aixtron|Semis|her2|3|0
+ZAL.DE|Zalando|Internet|ber|8|0
+DHER.DE|Delivery Hero|Internet|ber|7|0
+TKA.DE|thyssenkrupp|Materials|ess|6|0
+VNA.DE|Vonovia|Real estate|bochum|25|0
+DTG.DE|Daimler Truck|Autos|stu|35|0
+MTX.DE|MTU Aero Engines|Aerospace|muc|22|0
+HOT.DE|Hochtief|Industrials|ess|15|0
+MC.PA|LVMH|Consumer|par|330|0
+RMS.PA|Hermes|Consumer|par|230|0
+OR.PA|L'Oreal|Consumer|par|220|0
+TTE|TotalEnergies|Energy|par|140|1
+SU.PA|Schneider Electric|Industrials|rueil|140|0
+SAN.PA|Sanofi|Health|par|120|0
+AI.PA|Air Liquide|Materials|par|100|0
+BNP.PA|BNP Paribas|Banks|par|95|0
+GLE.PA|Societe Generale|Banks|par|35|0
+ACA.PA|Credit Agricole|Banks|montrouge|50|0
+CS.PA|AXA|Insurance|par|85|0
+SAF.PA|Safran|Aerospace|par|120|0
+EL.PA|EssilorLuxottica|Health|charenton|130|0
+KER.PA|Kering|Consumer|par|35|0
+CDI.PA|Christian Dior|Consumer|par|60|0
+DG.PA|Vinci|Industrials|nanterre|75|0
+ENGI.PA|Engie|Utilities|colombes|55|0
+CAP.PA|Capgemini|Software|par|25|0
+DSY.PA|Dassault Systemes|Software|velizy|30|0
+STMPA.PA|STMicroelectronics|Semis|gen|25|0
+BN.PA|Danone|Consumer|par|50|0
+RI.PA|Pernod Ricard|Consumer|par|25|0
+ML.PA|Michelin|Autos|clermont|25|0
+SGO.PA|Saint-Gobain|Industrials|courb|55|0
+HO.PA|Thales|Aerospace|par|45|0
+RNO.PA|Renault|Autos|boulogne|12|0
+STLAP.PA|Stellantis|Autos|ams|35|0
+ORA.PA|Orange|Telecom|par|35|0
+VIE.PA|Veolia|Utilities|par|22|0
+LR.PA|Legrand|Industrials|lim|30|0
+PUB.PA|Publicis|Media|par|25|0
+BVI.PA|Bureau Veritas|Industrials|nsur|13|0
+TEP.PA|Teleperformance|Industrials|par|6|0
+URW.PA|Unibail-Rodamco-Westfield|Real estate|par|12|0
+EDEN.PA|Edenred|Financials|issy|8|0
+AC.PA|Accor|Consumer|issy|12|0
+CA.PA|Carrefour|Retail|massy|10|0
+ATO.PA|Eviden|Software|bezons|1|0
+UBI.PA|Ubisoft|Media|par|1.5|0
+PRX.AS|Prosus|Internet|ams|140|0
+INGA.AS|ING Group|Banks|ams|65|0
+AD.AS|Ahold Delhaize|Retail|zaan|33|0
+HEIA.AS|Heineken|Consumer|ams|50|0
+ADYEN.AS|Adyen|Financials|ams|50|0
+WKL.AS|Wolters Kluwer|Software|alph|35|0
+PHIA.AS|Philips|Health|ams|25|0
+AKZA.AS|Akzo Nobel|Materials|ams|10|0
+DSFIR.AS|DSM-Firmenich|Materials|kaiseraugst|25|0
+ASM.AS|ASM International|Equipment|alm2|25|0
+BESI.AS|BE Semiconductor|Equipment|duiven|13|0
+NN.AS|NN Group|Insurance|hag|16|0
+ABN.AS|ABN AMRO|Banks|ams|18|0
+IMCD.AS|IMCD|Materials|rot|6|0
+UMG.AS|Universal Music Group|Media|hil|50|0
+RAND.AS|Randstad|Industrials|dies|8|0
+KPN.AS|KPN|Telecom|rot|17|0
+EXO.MI|Exor|Financials|ams|22|0
+ABI.BR|Anheuser-Busch InBev|Consumer|leu|120|0
+UCB.BR|UCB|Health|brx|40|0
+KBC.BR|KBC Group|Banks|brx|40|0
+SOLB.BR|Solvay|Materials|brx|3|0
+GBLB.BR|Groupe Bruxelles Lambert|Financials|brx|11|0
+ARGX|argenx|Health|brx|40|1
+UMI.BR|Umicore|Materials|brx|3|0
+AGS.BR|Ageas|Insurance|brx|12|0
+ACKB.BR|Ackermans & van Haaren|Financials|antw|5|0
+NESN.SW|Nestle|Consumer|vev|240|0
+ROG.SW|Roche|Health|bas|280|0
+NOVN.SW|Novartis|Health|bas|250|0
+UBSG.SW|UBS Group|Banks|zur|110|0
+ZURN.SW|Zurich Insurance|Insurance|zur|100|0
+ABBN.SW|ABB|Industrials|zur|110|0
+CFR.SW|Richemont|Consumer|gen|110|0
+SREN.SW|Swiss Re|Insurance|zur|50|0
+LONN.SW|Lonza|Health|bas|45|0
+SIKA.SW|Sika|Materials|bar|30|0
+HOLN.SW|Holcim|Materials|zug|45|0
+GIVN.SW|Givaudan|Materials|gen|40|0
+ALC|Alcon|Health|gen|40|1
+SCMN.SW|Swisscom|Telecom|bern|30|0
+SLHN.SW|Swiss Life|Insurance|zur|30|0
+GEBN.SW|Geberit|Industrials|rap|20|0
+KNIN.SW|Kuehne + Nagel|Industrials|schind|22|0
+SOON.SW|Sonova|Health|stafa|10|0
+STMN.SW|Straumann|Health|bas|18|0
+PGHN.SW|Partners Group|Financials|zug|35|0
+LOGN.SW|Logitech|Hardware|lau|15|0
+SGSN.SW|SGS|Industrials|gen|20|0
+UHR.SW|Swatch Group|Consumer|biel|10|0
+BAER.SW|Julius Baer|Banks|zur|13|0
+TEMN.SW|Temenos|Software|gen|6|0
+ENEL.MI|Enel|Utilities|rom|90|0
+ENI.MI|Eni|Energy|rom|50|0
+ISP.MI|Intesa Sanpaolo|Banks|tur|85|0
+UCG.MI|UniCredit|Banks|mil_it|95|0
+RACE|Ferrari|Autos|mod|85|1
+G.MI|Assicurazioni Generali|Insurance|tri|55|0
+LDO.MI|Leonardo|Aerospace|rom|35|0
+PRY.MI|Prysmian|Industrials|mil_it|25|0
+TRN.MI|Terna|Utilities|rom|20|0
+SRG.MI|Snam|Utilities|mil_it|17|0
+MONC.MI|Moncler|Consumer|mil_it|15|0
+CPR.MI|Campari|Consumer|mil_it|8|0
+BMPS.MI|Banca Monte dei Paschi|Banks|sie|13|0
+BAMI.MI|Banco BPM|Banks|mil_it|18|0
+MB.MI|Mediobanca|Financials|mil_it|16|0
+REC.MI|Recordati|Health|mil_it|12|0
+DIA.MI|DiaSorin|Health|sal|5|0
+TIT.MI|Telecom Italia|Telecom|mil_it|8|0
+BC.MI|Brunello Cucinelli|Consumer|sol|8|0
+ITX.MC|Inditex|Retail|arteixo|190|0
+SAN.MC|Banco Santander|Banks|san|130|0
+BBVA.MC|BBVA|Banks|bil|100|0
+IBE.MC|Iberdrola|Utilities|bil|120|0
+TEF.MC|Telefonica|Telecom|mad|25|0
+REP.MC|Repsol|Energy|mad|20|0
+AMS.MC|Amadeus IT|Software|mad|35|0
+CABK.MC|CaixaBank|Banks|valencia|55|0
+SAB.MC|Banco Sabadell|Banks|sabadell|12|0
+FER.MC|Ferrovial|Industrials|mad|40|0
+ACS.MC|ACS|Industrials|mad|18|0
+ENG.MC|Enagas|Utilities|mad|4|0
+ELE.MC|Endesa|Utilities|mad|28|0
+NTGY.MC|Naturgy|Utilities|mad|28|0
+GRF.MC|Grifols|Health|bcn|6|0
+AENA.MC|Aena|Industrials|mad|40|0
+IAG.MC|International Airlines Group|Industrials|mad|22|0
+CLNX.MC|Cellnex|Telecom|bcn|25|0
+ANA.MC|Acciona|Utilities|mad|7|0
+RED.MC|Redeia|Utilities|mad|11|0
+EDP.LS|EDP|Utilities|lis|15|0
+EDPR.LS|EDP Renovaveis|Utilities|mad|10|0
+GALP.LS|Galp Energia|Energy|lis|12|0
+JMT.LS|Jeronimo Martins|Retail|lis|15|0
+BCP.LS|Banco Comercial Portugues|Banks|por|10|0
+EUROB.AT|Eurobank|Banks|ath|9|0
+ALPHA.AT|Alpha Services and Holdings|Banks|ath|7|0
+OPAP.AT|OPAP|Consumer|ath|7|0
+OMV.VI|OMV|Energy|vie|15|0
+EBS.VI|Erste Group|Banks|vie|40|0
+VER.VI|Verbund|Utilities|vie|25|0
+RBI.VI|Raiffeisen Bank International|Banks|vie|9|0
+VOE.VI|voestalpine|Materials|linz|6|0
+ATCO-A.ST|Atlas Copco|Industrials|sto|85|0
+VOLV-B.ST|Volvo|Autos|got|60|0
+ERIC-B.ST|Ericsson|Hardware|sto|30|0
+INVE-B.ST|Investor AB|Financials|sto|85|0
+SEB-A.ST|SEB|Banks|sto|35|0
+SHB-A.ST|Handelsbanken|Banks|sto|27|0
+SWED-A.ST|Swedbank|Banks|sto|27|0
+NDA-SE.ST|Nordea Bank|Banks|hel|55|0
+HEXA-B.ST|Hexagon|Industrials|sto|30|0
+SAND.ST|Sandvik|Industrials|sandviken|25|0
+ALFA.ST|Alfa Laval|Industrials|lund|20|0
+ASSA-B.ST|Assa Abloy|Industrials|sto|35|0
+HM-B.ST|H&M|Retail|sto|25|0
+EVO.ST|Evolution|Consumer|sto|15|0
+SKF-B.ST|SKF|Industrials|got|10|0
+ESSITY-B.ST|Essity|Consumer|sto|20|0
+TELIA.ST|Telia|Telecom|sto|12|0
+BOL.ST|Boliden|Materials|sto|10|0
+SAAB-B.ST|Saab|Aerospace|link|30|0
+EQT.ST|EQT|Financials|sto|35|0
+NIBE-B.ST|Nibe Industrier|Industrials|mark|9|0
+SSAB-A.ST|SSAB|Materials|sto|5|0
+VOLCAR-B.ST|Volvo Car|Autos|got|5|0
+SINCH.ST|Sinch|Software|sto|3|0
+KINV-B.ST|Kinnevik|Financials|sto|3|0
+NOVO-B.CO|Novo Nordisk|Health|bag|350|0
+DSV.CO|DSV|Industrials|hed|50|0
+MAERSK-B.CO|A.P. Moller-Maersk|Industrials|cph|20|0
+VWS.CO|Vestas Wind Systems|Industrials|aar|13|0
+ORSTED.CO|Orsted|Utilities|frid|9|0
+DANSKE.CO|Danske Bank|Banks|cph|35|0
+CARL-B.CO|Carlsberg|Consumer|cph|20|0
+COLO-B.CO|Coloplast|Health|hum|18|0
+GMAB.CO|Genmab|Health|cph|15|0
+PNDORA.CO|Pandora|Consumer|cph|14|0
+DEMANT.CO|Demant|Health|smor|8|0
+LUN.CO|Lundbeck|Health|cph|5|0
+ZEAL.CO|Zealand Pharma|Health|gla|6|0
+TRYG.CO|Tryg|Insurance|bal2|15|0
+ISS.CO|ISS|Industrials|cph|5|0
+GN.CO|GN Store Nord|Hardware|bal2|3|0
+NZYM-B.CO|Novonesis|Materials|bag|30|0
+EQNR|Equinor|Energy|sta|65|1
+DNB.OL|DNB Bank|Banks|osl|40|0
+TEL.OL|Telenor|Telecom|osl|20|0
+MOWI.OL|Mowi|Consumer|ber2|10|0
+YAR.OL|Yara|Materials|osl|9|0
+AKRBP.OL|Aker BP|Energy|osl|13|0
+NHY.OL|Norsk Hydro|Materials|osl|13|0
+ORK.OL|Orkla|Consumer|osl|11|0
+SALM.OL|SalMar|Consumer|froya|6|0
+STB.OL|Storebrand|Insurance|osl|6|0
+SUBC.OL|Subsea 7|Energy|sta|7|0
+KOG.OL|Kongsberg Gruppen|Aerospace|kongs|20|0
+NOKIA|Nokia|Hardware|esp|30|1
+KNEBV.HE|Kone|Industrials|esp|35|0
+SAMPO.HE|Sampo|Insurance|hel|27|0
+NESTE.HE|Neste|Energy|esp|14|0
+UPM.HE|UPM-Kymmene|Materials|hel|15|0
+STERV.HE|Stora Enso|Materials|hel|9|0
+WRT1V.HE|Wartsila|Industrials|hel|15|0
+FORTUM.HE|Fortum|Utilities|esp|15|0
+ELISA.HE|Elisa|Telecom|hel|8|0
+KESKOB.HE|Kesko|Retail|hel|8|0
+ORNBV.HE|Orion|Health|esp|9|0
+METSO.HE|Metso|Industrials|hel|9|0
+PKN.WA|Orlen|Energy|plock|20|0
+PKO.WA|PKO Bank Polski|Banks|war|25|0
+PZU.WA|PZU|Insurance|war|13|0
+PEO.WA|Bank Pekao|Banks|war|12|0
+KGH.WA|KGHM|Materials|lub|8|0
+DNP.WA|Dino Polska|Retail|krot|9|0
+ALE.WA|Allegro|Internet|poz|8|0
+CDR.WA|CD Projekt|Media|war|6|0
+LPP.WA|LPP|Retail|gdn|8|0
+CEZ.PR|CEZ|Utilities|pra|25|0
+KOMB.PR|Komercni banka|Banks|pra|10|0
+OTP.BD|OTP Bank|Banks|bud|18|0
+MOL.BD|MOL Group|Energy|bud|9|0
+RICHT.BD|Gedeon Richter|Health|bud|5|0
+H2O.RO|Hidroelectrica|Utilities|buc|11|0
+SNP.RO|OMV Petrom|Energy|buc|10|0
+TLV.RO|Banca Transilvania|Banks|clu|6|0

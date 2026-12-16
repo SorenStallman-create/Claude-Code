@@ -1,0 +1,223 @@
+2222.SR|Saudi Aramco|Energy|dha|1600|0
+1120.SR|Al Rajhi Bank|Banks|rid|110|0
+1180.SR|Saudi National Bank|Banks|jed|45|0
+2010.SR|SABIC|Materials|rid|55|0
+7010.SR|stc (Saudi Telecom)|Telecom|rid|50|0
+1211.SR|Ma'aden|Materials|rid|55|0
+2082.SR|ACWA Power|Utilities|rid|30|0
+1150.SR|Alinma Bank|Banks|rid|18|0
+1140.SR|Bank Albilad|Banks|rid|13|0
+1010.SR|Riyad Bank|Banks|rid|25|0
+4002.SR|Mouwasat Medical Services|Health|dha|4|0
+4013.SR|Dr. Sulaiman Al Habib|Health|rid|25|0
+2280.SR|Almarai|Consumer|rid|11|0
+7203.SR|Elm|Software|rid|20|0
+1810.SR|Seera Holding|Consumer|jed|3|0
+2020.SR|SABIC Agri-Nutrients|Materials|rid|13|0
+2380.SR|Petro Rabigh|Energy|jed|2|0
+5110.SR|Saudi Electricity|Utilities|rid|18|0
+IHC.AE|International Holding Company|Financials|abu|230|0
+FAB.AE|First Abu Dhabi Bank|Banks|abu|55|0
+ADNOCDIST.AE|ADNOC Distribution|Energy|abu|12|0
+ADNOCGAS.AE|ADNOC Gas|Energy|abu|65|0
+TAQA.AE|TAQA|Utilities|abu|10|0
+ALPHADHABI.AE|Alpha Dhabi|Financials|abu|8|0
+ADNOCDRILL.AE|ADNOC Drilling|Energy|abu|17|0
+EAND.AE|e& (Emirates Telecom)|Telecom|abu|45|0
+ADCB.AE|Abu Dhabi Commercial Bank|Banks|abu|22|0
+ADIB.AE|Abu Dhabi Islamic Bank|Banks|abu|13|0
+AIRARABIA.AE|Air Arabia|Industrials|shj|3|0
+EMAAR.AE|Emaar Properties|Real estate|dxb|35|0
+EMIRATESNBD.AE|Emirates NBD|Banks|dxb|35|0
+DIB.AE|Dubai Islamic Bank|Banks|dxb|17|0
+DEWA.AE|DEWA|Utilities|dxb|28|0
+SALIK.AE|Salik|Industrials|dxb|9|0
+QNBK.QA|Qatar National Bank|Banks|doh|50|0
+IQCD.QA|Industries Qatar|Industrials|doh|20|0
+QIBK.QA|Qatar Islamic Bank|Banks|doh|17|0
+ORDS.QA|Ooredoo|Telecom|doh|9|0
+QEWS.QA|Qatar Electricity & Water|Utilities|doh|5|0
+QAMC.QA|Qatar Aluminium Manufacturing|Materials|doh|3|0
+NBK.KW|National Bank of Kuwait|Banks|kwt|25|0
+KFH.KW|Kuwait Finance House|Banks|kwt|30|0
+ZAIN.KW|Zain Group|Telecom|kwt|6|0
+AGLTY.KW|Agility Public Warehousing|Industrials|kwt|2|0
+OQGN.OM|OQ Gas Networks|Energy|mus|2.5|0
+BKMB.OM|Bank Muscat|Banks|mus|5|0
+OMANTEL.OM|Omantel|Telecom|mus|3|0
+BBK.BH|BBK|Banks|man|2|0
+ARBK.JO|Arab Bank|Banks|amm|6|0
+POT.JO|Arab Potash|Materials|amm|3|0
+NICE|NICE Systems|Software|raan|9|1
+CHKP|Check Point Software|Software|tlv|23|1
+CYBR|CyberArk|Software|petah|20|1
+WIX|Wix.com|Software|tlv|8|1
+MNDY|monday.com|Software|tlv|12|1
+TEVA|Teva Pharmaceutical|Health|tlv|20|1
+ESLT|Elbit Systems|Aerospace|hai|20|1
+ICL|ICL Group|Materials|tlv|7|1
+LUMI.TA|Bank Leumi|Banks|tlv|20|0
+POLI.TA|Bank Hapoalim|Banks|tlv|22|0
+DSCT.TA|Israel Discount Bank|Banks|tlv|10|0
+MZTF.TA|Mizrahi Tefahot Bank|Banks|ram|11|0
+TSEM|Tower Semiconductor|Semis|migdal|9|1
+NVMI|Nova Ltd|Equipment|reh|8|1
+GLBE|Global-E Online|Internet|petah|7|1
+FVRR|Fiverr|Internet|tlv|1.5|1
+INMD|InMode|Health|yok2|1|1
+KSPI|Kaspi.kz|Financials|alm|17|1
+HMY|Harmony Gold|Materials|jnb|10|1
+GFI|Gold Fields|Materials|jnb|25|1
+SBSW|Sibanye-Stillwater|Materials|jnb|5|1
+NPN.JO|Naspers|Internet|cpt|35|0
+SOL.JO|Sasol|Energy|jnb|4|0
+SBK.JO|Standard Bank Group|Banks|jnb|25|0
+FSR.JO|FirstRand|Banks|jnb|28|0
+ABG.JO|Absa Group|Banks|jnb|12|0
+NED.JO|Nedbank|Banks|jnb|9|0
+CPI.JO|Capitec|Banks|stel|28|0
+MTN.JO|MTN Group|Telecom|jnb|17|0
+VOD.JO|Vodacom|Telecom|jnb|16|0
+SHP.JO|Shoprite|Retail|cpt|13|0
+AGL.JO|Anglo American Platinum|Materials|jnb|13|0
+IMP.JO|Impala Platinum|Materials|jnb|8|0
+APN.JO|Aspen Pharmacare|Health|dbn|3|0
+DSY.JO|Discovery Ltd|Insurance|jnb|9|0
+SLM.JO|Sanlam|Insurance|cpt|13|0
+BID.JO|Bid Corporation|Consumer|jnb|9|0
+WHL.JO|Woolworths Holdings|Retail|cpt|3|0
+EXX.JO|Exxaro|Materials|pret|4|0
+KIO.JO|Kumba Iron Ore|Materials|pret|7|0
+MNP.JO|Mondi Plc SA|Materials|jnb|1|0
+OMU.JO|Old Mutual|Insurance|jnb|6|0
+ARI.JO|African Rainbow Minerals|Materials|jnb|2.5|0
+COMI.CA|Commercial International Bank|Banks|cai|7|0
+EAST.CA|Eastern Company|Consumer|cai|1|0
+SWDY.CA|Elsewedy Electric|Industrials|cai|4|0
+EFIH.CA|EFG Holding|Financials|cai|3|0
+DANGCEM.LG|Dangote Cement|Materials|lag|9|0
+GTCO.LG|Guaranty Trust Holding|Banks|lag|3.5|0
+ZENITHBANK.LG|Zenith Bank|Banks|lag|3|0
+MTNN.LG|MTN Nigeria|Telecom|lag|9|0
+AIRTELAFRI.LG|Airtel Africa|Telecom|lag|7|0
+SCOM.NR|Safaricom|Telecom|nai|3.5|0
+EQTY.NR|Equity Group|Banks|nai|2|0
+EABL.NR|East African Breweries|Consumer|nai|1|0
+IAM.CS|Maroc Telecom|Telecom|rab|8|0
+ATW.CS|Attijariwafa Bank|Banks|cas|11|0
+BCP.CS|Banque Centrale Populaire|Banks|cas|4|0
+GCB.GH|GCB Bank|Banks|acc|0.5|0
+RELIANCE.NS|Reliance Industries|Energy|mum|230|0
+TCS.NS|Tata Consultancy Services|Software|mum|140|0
+HDFCBANK.NS|HDFC Bank|Banks|mum|190|0
+ICICIBANK.NS|ICICI Bank|Banks|mum|115|0
+INFY.NS|Infosys|Software|blr|75|0
+BHARTIARTL.NS|Bharti Airtel|Telecom|del|120|0
+SBIN.NS|State Bank of India|Banks|mum|90|0
+LICI.NS|Life Insurance Corp of India|Insurance|mum|70|0
+ITC.NS|ITC|Consumer|kol|65|0
+HINDUNILVR.NS|Hindustan Unilever|Consumer|mum|65|0
+LT.NS|Larsen & Toubro|Industrials|mum|58|0
+BAJFINANCE.NS|Bajaj Finance|Financials|pun|65|0
+HCLTECH.NS|HCL Technologies|Software|noi|45|0
+KOTAKBANK.NS|Kotak Mahindra Bank|Banks|mum|45|0
+AXISBANK.NS|Axis Bank|Banks|mum|40|0
+MARUTI.NS|Maruti Suzuki|Autos|del|45|0
+SUNPHARMA.NS|Sun Pharmaceutical|Health|mum|45|0
+M&M.NS|Mahindra & Mahindra|Autos|mum|45|0
+TATAMOTORS.NS|Tata Motors|Autos|mum|30|0
+TATASTEEL.NS|Tata Steel|Materials|mum|22|0
+NTPC.NS|NTPC|Utilities|del|35|0
+ONGC.NS|ONGC|Energy|del|32|0
+POWERGRID.NS|Power Grid Corp|Utilities|gur|32|0
+ADANIENT.NS|Adani Enterprises|Industrials|ahm|35|0
+ADANIPORTS.NS|Adani Ports|Industrials|ahm|32|0
+ADANIGREEN.NS|Adani Green Energy|Utilities|ahm|20|0
+ADANIPOWER.NS|Adani Power|Utilities|ahm|25|0
+ULTRACEMCO.NS|UltraTech Cement|Materials|mum|40|0
+ASIANPAINT.NS|Asian Paints|Materials|mum|28|0
+TITAN.NS|Titan Company|Consumer|blr|35|0
+NESTLEIND.NS|Nestle India|Consumer|mum|25|0
+WIPRO.NS|Wipro|Software|blr|30|0
+TECHM.NS|Tech Mahindra|Software|pun|16|0
+JSWSTEEL.NS|JSW Steel|Materials|mum|30|0
+COALINDIA.NS|Coal India|Energy|kol|30|0
+BAJAJFINSV.NS|Bajaj Finserv|Financials|pun|33|0
+BAJAJ-AUTO.NS|Bajaj Auto|Autos|pun|26|0
+EICHERMOT.NS|Eicher Motors|Autos|del|17|0
+HEROMOTOCO.NS|Hero MotoCorp|Autos|del|10|0
+DRREDDY.NS|Dr. Reddy's Laboratories|Health|hyd|11|0
+CIPLA.NS|Cipla|Health|mum|14|0
+DIVISLAB.NS|Divi's Laboratories|Health|hyd|18|0
+APOLLOHOSP.NS|Apollo Hospitals|Health|che|12|0
+INDUSINDBK.NS|IndusInd Bank|Banks|mum|7|0
+SBILIFE.NS|SBI Life Insurance|Insurance|mum|20|0
+HDFCLIFE.NS|HDFC Life|Insurance|mum|16|0
+BPCL.NS|Bharat Petroleum|Energy|mum|13|0
+IOC.NS|Indian Oil|Energy|mum|22|0
+GRASIM.NS|Grasim Industries|Materials|mum|20|0
+HINDALCO.NS|Hindalco|Materials|mum|18|0
+VEDL.NS|Vedanta|Materials|mum|20|0
+TRENT.NS|Trent|Retail|mum|25|0
+ZOMATO.NS|Eternal (Zomato)|Internet|gur|28|0
+HAL.NS|Hindustan Aeronautics|Aerospace|blr|35|0
+BEL.NS|Bharat Electronics|Aerospace|blr|30|0
+DMART.NS|Avenue Supermarts|Retail|mum|30|0
+PIDILITIND.NS|Pidilite|Materials|mum|17|0
+SIEMENS.NS|Siemens India|Industrials|mum|14|0
+TATAPOWER.NS|Tata Power|Utilities|mum|15|0
+JIOFIN.NS|Jio Financial Services|Financials|mum|20|0
+IRFC.NS|Indian Railway Finance|Financials|del|20|0
+LTIM.NS|LTIMindtree|Software|mum|17|0
+MMYT|MakeMyTrip|Internet|gur|10|1
+PAYTM.NS|Paytm|Financials|noi|7|0
+NYKAA.NS|FSN E-Commerce (Nykaa)|Retail|mum|7|0
+SWIGGY.NS|Swiggy|Internet|blr|9|0
+HYUNDAI.NS|Hyundai Motor India|Autos|che|17|0
+LODHA.NS|Macrotech Developers|Real estate|mum|13|0
+DLF.NS|DLF|Real estate|gur|22|0
+GODREJCP.NS|Godrej Consumer Products|Consumer|mum|13|0
+MCDOWELL-N.NS|United Spirits|Consumer|blr|13|0
+BRITANNIA.NS|Britannia Industries|Consumer|blr|15|0
+TATACONSUM.NS|Tata Consumer Products|Consumer|mum|12|0
+DABUR.NS|Dabur India|Consumer|gha|11|0
+HDFCAMC.NS|HDFC Asset Management|Financials|mum|12|0
+CHOLAFIN.NS|Cholamandalam Investment|Financials|che|14|0
+SHRIRAMFIN.NS|Shriram Finance|Financials|mum|20|0
+PNB.NS|Punjab National Bank|Banks|del|13|0
+BANKBARODA.NS|Bank of Baroda|Banks|vad|15|0
+CANBK.NS|Canara Bank|Banks|blr|13|0
+UNIONBANK.NS|Union Bank of India|Banks|mum|13|0
+IDFCFIRSTB.NS|IDFC First Bank|Banks|mum|7|0
+YESBANK.NS|Yes Bank|Banks|mum|7|0
+LUPIN.NS|Lupin|Health|mum|11|0
+AUROPHARMA.NS|Aurobindo Pharma|Health|hyd|8|0
+TORNTPHARM.NS|Torrent Pharmaceuticals|Health|ahm|13|0
+MAXHEALTH.NS|Max Healthcare|Health|gur|13|0
+SUZLON.NS|Suzlon Energy|Utilities|pun|10|0
+INDIGO.NS|InterGlobe Aviation (IndiGo)|Industrials|gur|25|0
+TVSMOTOR.NS|TVS Motor|Autos|che|17|0
+ASHOKLEY.NS|Ashok Leyland|Autos|che|8|0
+MOTHERSON.NS|Samvardhana Motherson|Autos|noi|11|0
+HAVELLS.NS|Havells India|Industrials|noi|11|0
+ABB.NS|ABB India|Industrials|blr|15|0
+SOLARINDS.NS|Solar Industries|Materials|nag2|13|0
+VOLTAS.NS|Voltas|Industrials|mum|5|0
+MPHASIS.NS|Mphasis|Software|blr|6|0
+PERSISTENT.NS|Persistent Systems|Software|pun|10|0
+COFORGE.NS|Coforge|Software|noi|7|0
+OFSS.NS|Oracle Financial Services Software|Software|mum|9|0
+POLICYBZR.NS|PB Fintech|Financials|gur|10|0
+DIXON.NS|Dixon Technologies|Hardware|noi|10|0
+LAURUSLABS.NS|Laurus Labs|Health|hyd|5|0
+ENGROH.KA|Engro Holdings|Industrials|kar|1.5|0
+OGDC.KA|Oil and Gas Development Company|Energy|isl|5|0
+HBL.KA|Habib Bank|Banks|kar|2|0
+LUCK.KA|Lucky Cement|Materials|kar|2|0
+FFC.KA|Fauji Fertilizer|Materials|rwp|2|0
+MCB.KA|MCB Bank|Banks|lah|2|0
+MEZN.KA|Meezan Bank|Banks|kar|3|0
+GRAMEENPHONE.DH|Grameenphone|Telecom|dhk|1.5|0
+SQURPHARMA.DH|Square Pharmaceuticals|Health|dhk|1|0
+JKH.CM|John Keells Holdings|Industrials|col2|0.5|0
+COMB.CM|Commercial Bank of Ceylon|Banks|col2|0.5|0

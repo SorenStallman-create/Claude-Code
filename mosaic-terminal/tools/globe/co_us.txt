@@ -1,0 +1,341 @@
+# sym|name|sector|city|capB|us
+BRK-B|Berkshire Hathaway|Insurance|oma|1000|1
+JPM|JPMorgan Chase|Banks|nyc|800|1
+V|Visa|Financials|sf|650|1
+MA|Mastercard|Financials|nyc|520|1
+WMT|Walmart|Retail|bvl|800|1
+LLY|Eli Lilly|Health|ind|750|1
+XOM|Exxon Mobil|Energy|hou|480|1
+UNH|UnitedHealth|Health|msp|300|1
+JNJ|Johnson & Johnson|Health|nwk|480|1
+COST|Costco|Retail|sea|420|1
+HD|Home Depot|Retail|atl|370|1
+PG|Procter & Gamble|Consumer|cin|350|1
+BAC|Bank of America|Banks|cha|350|1
+ABBV|AbbVie|Health|chi|370|1
+NFLX|Netflix|Media|sj|480|1
+KO|Coca-Cola|Consumer|atl|300|1
+CVX|Chevron|Energy|hou|290|1
+WFC|Wells Fargo|Banks|sf|260|1
+PM|Philip Morris Intl|Consumer|nyc|240|1
+MRK|Merck|Health|nwk|230|1
+GE|GE Aerospace|Aerospace|cin|300|1
+CAT|Caterpillar|Industrials|dal|230|1
+PEP|PepsiCo|Consumer|nyc|200|1
+TMO|Thermo Fisher|Health|bos|220|1
+ABT|Abbott Laboratories|Health|chi|230|1
+IBM|IBM|Software|nyc|260|1
+GS|Goldman Sachs|Banks|nyc|230|1
+MS|Morgan Stanley|Banks|nyc|240|1
+AXP|American Express|Financials|nyc|230|1
+MCD|McDonald's|Consumer|chi|210|1
+LIN|Linde|Materials|stm|210|1
+DIS|Walt Disney|Media|la|200|1
+ISRG|Intuitive Surgical|Health|sny|200|1
+INTU|Intuit|Software|mv|190|1
+NOW|ServiceNow|Software|sc|200|1
+ADBE|Adobe|Software|sj|150|1
+T|AT&T|Telecom|dal|200|1
+VZ|Verizon|Telecom|nyc|180|1
+RTX|RTX|Aerospace|bos|220|1
+BKNG|Booking Holdings|Consumer|nyc|170|1
+UBER|Uber|Internet|sf|190|1
+PLTR|Palantir|Software|den|400|1
+PANW|Palo Alto Networks|Software|sc|130|1
+CRWD|CrowdStrike|Software|aus|120|1
+ANET|Arista Networks|Hardware|sc|140|1
+SPGI|S&P Global|Financials|nyc|150|1
+BLK|BlackRock|Financials|nyc|160|1
+SCHW|Charles Schwab|Financials|dal|170|1
+C|Citigroup|Banks|nyc|180|1
+USB|U.S. Bancorp|Banks|msp|75|1
+PNC|PNC Financial|Banks|pit|75|1
+TFC|Truist|Banks|cha|58|1
+COF|Capital One|Financials|mcl|130|1
+BK|BNY Mellon|Banks|nyc|75|1
+MET|MetLife|Insurance|nyc|55|1
+PRU|Prudential Financial|Insurance|nwk|40|1
+AIG|AIG|Insurance|nyc|45|1
+CB|Chubb|Insurance|zug|110|1
+PGR|Progressive|Insurance|cle|140|1
+TRV|Travelers|Insurance|nyc|60|1
+ALL|Allstate|Insurance|chi|50|1
+MMC|Marsh McLennan|Insurance|nyc|100|1
+AON|Aon|Insurance|dub|75|1
+ICE|Intercontinental Exchange|Financials|atl|100|1
+CME|CME Group|Financials|chi|100|1
+MCO|Moody's|Financials|nyc|85|1
+BX|Blackstone|Financials|nyc|200|1
+KKR|KKR|Financials|nyc|120|1
+APO|Apollo Global|Financials|nyc|75|1
+FI|Fiserv|Financials|mil|85|1
+PYPL|PayPal|Financials|sj|65|1
+SQ|Block|Financials|sf|40|1
+COIN|Coinbase|Financials|nyc|70|1
+HOOD|Robinhood|Financials|mpk|75|1
+LOW|Lowe's|Retail|cha|140|1
+TJX|TJX|Retail|bos|150|1
+TGT|Target|Retail|msp|45|1
+NKE|Nike|Consumer|pdx|95|1
+SBUX|Starbucks|Consumer|sea|100|1
+CMG|Chipotle|Consumer|la|55|1
+YUM|Yum Brands|Consumer|dal|40|1
+MAR|Marriott|Consumer|beth|75|1
+HLT|Hilton|Consumer|mcl|65|1
+ABNB|Airbnb|Internet|sf|75|1
+DASH|DoorDash|Internet|sf|100|1
+EBAY|eBay|Internet|sj|40|1
+ORLY|O'Reilly Automotive|Retail|kc|85|1
+AZO|AutoZone|Retail|mem|65|1
+ROST|Ross Stores|Retail|sf|50|1
+DG|Dollar General|Retail|nash|25|1
+BBY|Best Buy|Retail|msp|17|1
+F|Ford|Autos|det|45|1
+GM|General Motors|Autos|det|55|1
+RIVN|Rivian|Autos|la|15|1
+LCID|Lucid|Autos|sf|6|1
+DE|Deere|Industrials|mil|130|1
+HON|Honeywell|Industrials|cha|140|1
+UNP|Union Pacific|Industrials|oma|140|1
+CSX|CSX|Industrials|jax|65|1
+NSC|Norfolk Southern|Industrials|atl|60|1
+UPS|UPS|Industrials|atl|85|1
+FDX|FedEx|Industrials|mem|65|1
+LMT|Lockheed Martin|Aerospace|beth|110|1
+BA|Boeing|Aerospace|mcl|150|1
+GD|General Dynamics|Aerospace|mcl|90|1
+NOC|Northrop Grumman|Aerospace|mcl|80|1
+LHX|L3Harris|Aerospace|orl|50|1
+TDG|TransDigm|Aerospace|cle|80|1
+ETN|Eaton|Industrials|dub|130|1
+EMR|Emerson Electric|Industrials|stl|75|1
+ITW|Illinois Tool Works|Industrials|chi|75|1
+MMM|3M|Industrials|msp|85|1
+PH|Parker-Hannifin|Industrials|cle|90|1
+CMI|Cummins|Industrials|ind|55|1
+PCAR|PACCAR|Industrials|sea|50|1
+WM|Waste Management|Industrials|hou|90|1
+RSG|Republic Services|Industrials|phx|70|1
+DAL|Delta Air Lines|Industrials|atl|40|1
+UAL|United Airlines|Industrials|chi|30|1
+LUV|Southwest Airlines|Industrials|dal|20|1
+AAL|American Airlines|Industrials|fw|9|1
+COP|ConocoPhillips|Energy|hou|120|1
+EOG|EOG Resources|Energy|hou|65|1
+OXY|Occidental|Energy|hou|45|1
+SLB|SLB|Energy|hou|55|1
+HAL|Halliburton|Energy|hou|20|1
+BKR|Baker Hughes|Energy|hou|45|1
+MPC|Marathon Petroleum|Energy|col|55|1
+VLO|Valero|Energy|sa|50|1
+PSX|Phillips 66|Energy|hou|55|1
+WMB|Williams Companies|Energy|tul|70|1
+KMI|Kinder Morgan|Energy|hou|60|1
+OKE|ONEOK|Energy|tul|45|1
+ET|Energy Transfer|Energy|dal|60|1
+EPD|Enterprise Products|Energy|hou|70|1
+NEE|NextEra Energy|Utilities|orl|150|1
+DUK|Duke Energy|Utilities|cha|95|1
+SO|Southern Company|Utilities|atl|100|1
+D|Dominion Energy|Utilities|ric|50|1
+AEP|American Electric Power|Utilities|col|58|1
+EXC|Exelon|Utilities|chi|45|1
+SRE|Sempra|Utilities|sd|55|1
+XEL|Xcel Energy|Utilities|msp|42|1
+PCG|PG&E|Utilities|sf|35|1
+CEG|Constellation Energy|Utilities|bal|100|1
+VST|Vistra|Utilities|dal|60|1
+FSLR|First Solar|Energy|phx|25|1
+ENPH|Enphase|Energy|sf|6|1
+PFE|Pfizer|Health|nyc|150|1
+BMY|Bristol-Myers Squibb|Health|nyc|105|1
+GILD|Gilead Sciences|Health|sf|140|1
+AMGN|Amgen|Health|la|150|1
+VRTX|Vertex|Health|bos|120|1
+REGN|Regeneron|Health|nyc|70|1
+MRNA|Moderna|Health|cmb|10|1
+BIIB|Biogen|Health|cmb|20|1
+DHR|Danaher|Health|dc|150|1
+MDT|Medtronic|Health|dub|120|1
+SYK|Stryker|Health|mil|140|1
+BSX|Boston Scientific|Health|bos|140|1
+EW|Edwards Lifesciences|Health|la|45|1
+BDX|Becton Dickinson|Health|nwk|55|1
+ZBH|Zimmer Biomet|Health|ind|20|1
+CI|Cigna|Health|hfd|85|1
+ELV|Elevance Health|Health|ind|75|1
+HUM|Humana|Health|lou|30|1
+CVS|CVS Health|Health|bos|85|1
+HCA|HCA Healthcare|Health|nash|100|1
+MCK|McKesson|Health|dal|95|1
+CAH|Cardinal Health|Health|col|35|1
+IQV|IQVIA|Health|ral|35|1
+A|Agilent|Health|sc|40|1
+DXCM|Dexcom|Health|sd|28|1
+IDXX|IDEXX|Health|bos|55|1
+ZTS|Zoetis|Health|nwk|75|1
+SHOP|Shopify|Software|ott|190|1
+WDAY|Workday|Software|pa|65|1
+SNOW|Snowflake|Software|bos|75|1
+DDOG|Datadog|Software|nyc|45|1
+NET|Cloudflare|Software|sf|70|1
+ZS|Zscaler|Software|sj|45|1
+FTNT|Fortinet|Software|sny|75|1
+TEAM|Atlassian|Software|syd|55|1
+ADSK|Autodesk|Software|sf|65|1
+ROP|Roper Technologies|Software|stl|55|1
+FICO|Fair Isaac|Software|sj|45|1
+ACN|Accenture|Software|dub|210|1
+CTSH|Cognizant|Software|nwk|35|1
+ADP|Automatic Data Processing|Software|nwk|120|1
+PAYX|Paychex|Software|rr|45|1
+HPQ|HP Inc|Hardware|pa|28|1
+HPE|Hewlett Packard Enterprise|Hardware|sj|30|1
+NTAP|NetApp|Hardware|sj|25|1
+WDC|Western Digital|Hardware|sj|40|1
+STX|Seagate|Hardware|mil2|35|1
+MSI|Motorola Solutions|Hardware|chi|75|1
+GLW|Corning|Hardware|pit|40|1
+APH|Amphenol|Hardware|stm|130|1
+ON|ON Semiconductor|Semis|phx|20|1
+MCHP|Microchip Technology|Semis|phx|35|1
+MPWR|Monolithic Power|Semis|sea|40|1
+LSCC|Lattice Semiconductor|Semis|pdx|10|1
+TER|Teradyne|Equipment|bos|25|1
+COHR|Coherent|Hardware|pit|18|1
+LITE|Lumentum|Hardware|sj|10|1
+CMCSA|Comcast|Media|phl|140|1
+CHTR|Charter Communications|Media|stm|45|1
+TMUS|T-Mobile US|Telecom|sea|270|1
+WBD|Warner Bros. Discovery|Media|nyc|30|1
+SPOT|Spotify|Media|sto|120|1
+PINS|Pinterest|Internet|sf|25|1
+SNAP|Snap|Internet|la|15|1
+RDDT|Reddit|Internet|sf|30|1
+LYV|Live Nation|Media|la|35|1
+EA|Electronic Arts|Media|rc|50|1
+TTWO|Take-Two Interactive|Media|nyc|45|1
+RBLX|Roblox|Media|sf|50|1
+KHC|Kraft Heinz|Consumer|chi|32|1
+MDLZ|Mondelez|Consumer|chi|80|1
+GIS|General Mills|Consumer|msp|30|1
+HSY|Hershey|Consumer|phl|38|1
+CL|Colgate-Palmolive|Consumer|nyc|70|1
+KMB|Kimberly-Clark|Consumer|irv|42|1
+EL|Estee Lauder|Consumer|nyc|30|1
+MO|Altria|Consumer|ric|100|1
+KR|Kroger|Retail|cin|45|1
+STZ|Constellation Brands|Consumer|ric|30|1
+MNST|Monster Beverage|Consumer|la|60|1
+KDP|Keurig Dr Pepper|Consumer|bos|45|1
+ADM|Archer-Daniels-Midland|Consumer|chi|25|1
+SYY|Sysco|Consumer|hou|38|1
+LULU|Lululemon|Consumer|van|25|1
+DECK|Deckers|Consumer|la|15|1
+CCL|Carnival|Consumer|mia|35|1
+RCL|Royal Caribbean|Consumer|mia|75|1
+LVS|Las Vegas Sands|Consumer|lv|35|1
+MGM|MGM Resorts|Consumer|lv|10|1
+WYNN|Wynn Resorts|Consumer|lv|12|1
+DHI|D.R. Horton|Real estate|fw|45|1
+LEN|Lennar|Real estate|mia|30|1
+PLD|Prologis|Real estate|sf|110|1
+AMT|American Tower|Real estate|bos|95|1
+EQIX|Equinix|Real estate|rc|75|1
+CCI|Crown Castle|Real estate|hou|40|1
+PSA|Public Storage|Real estate|la|50|1
+O|Realty Income|Real estate|sd|52|1
+SPG|Simon Property|Real estate|ind|60|1
+WELL|Welltower|Real estate|col|110|1
+DLR|Digital Realty|Real estate|aus|55|1
+NUE|Nucor|Materials|cha|35|1
+FCX|Freeport-McMoRan|Materials|phx|60|1
+NEM|Newmont|Materials|den|90|1
+SHW|Sherwin-Williams|Materials|cle|85|1
+APD|Air Products|Materials|prn|60|1
+ECL|Ecolab|Materials|msp|75|1
+DOW|Dow|Materials|det|18|1
+DD|DuPont|Materials|wil|30|1
+LYB|LyondellBasell|Materials|hou|18|1
+MLM|Martin Marietta|Materials|ral|38|1
+VMC|Vulcan Materials|Materials|bal|38|1
+CTVA|Corteva|Materials|wil|45|1
+MOS|Mosaic|Materials|tpa|8|1
+AA|Alcoa|Materials|pit|8|1
+CLF|Cleveland-Cliffs|Materials|cle|6|1
+ALB|Albemarle|Materials|ral|11|1
+URI|United Rentals|Industrials|stm|60|1
+FAST|Fastenal|Industrials|msp|50|1
+GWW|W.W. Grainger|Industrials|chi|45|1
+CTAS|Cintas|Industrials|cin|80|1
+ODFL|Old Dominion Freight|Industrials|ral|35|1
+JBHT|J.B. Hunt|Industrials|bvl|15|1
+IR|Ingersoll Rand|Industrials|stm|32|1
+OTIS|Otis Worldwide|Industrials|hfd|40|1
+CARR|Carrier Global|Industrials|mia|55|1
+JCI|Johnson Controls|Industrials|cork|75|1
+XYL|Xylem|Industrials|stm|30|1
+ROK|Rockwell Automation|Industrials|mil|40|1
+HWM|Howmet Aerospace|Aerospace|pit|75|1
+RKLB|Rocket Lab|Aerospace|la|25|1
+TSN|Tyson Foods|Consumer|bvl|20|1
+HRL|Hormel|Consumer|msp|15|1
+CPRT|Copart|Industrials|aus|45|1
+VRSK|Verisk|Software|nwk|40|1
+TRU|TransUnion|Financials|chi|18|1
+EFX|Equifax|Financials|atl|30|1
+NDAQ|Nasdaq Inc|Financials|nyc|50|1
+CBOE|Cboe Global Markets|Financials|chi|25|1
+TROW|T. Rowe Price|Financials|bal|23|1
+STT|State Street|Banks|bos|30|1
+NTRS|Northern Trust|Banks|chi|25|1
+FITB|Fifth Third|Banks|cin|30|1
+KEY|KeyCorp|Banks|cle|20|1
+RF|Regions Financial|Banks|nash|25|1
+HBAN|Huntington Bancshares|Banks|col|25|1
+MTB|M&T Bank|Banks|nyc|30|1
+SYF|Synchrony|Financials|stm|25|1
+DFS|Discover Financial|Financials|chi|45|1
+ALLY|Ally Financial|Financials|det|12|1
+AFL|Aflac|Insurance|col|60|1
+HIG|Hartford Financial|Insurance|hfd|38|1
+LNC|Lincoln National|Insurance|phl|8|1
+UPST|Upstart|Financials|sf|6|1
+SOFI|SoFi|Financials|sf|30|1
+AFRM|Affirm|Financials|sf|25|1
+MSTR|Strategy (MicroStrategy)|Software|mcl|80|1
+AI|C3.ai|Software|rc|3|1
+U|Unity Software|Software|sf|10|1
+TWLO|Twilio|Software|sf|18|1
+OKTA|Okta|Software|sf|15|1
+MDB|MongoDB|Software|nyc|25|1
+HUBS|HubSpot|Software|cmb|30|1
+ZM|Zoom|Software|sj|22|1
+DOCU|DocuSign|Software|sf|15|1
+SMAR|Smartsheet|Software|sea|7|1
+PATH|UiPath|Software|nyc|7|1
+GTLB|GitLab|Software|sf|8|1
+CFLT|Confluent|Software|mv|8|1
+TTD|The Trade Desk|Internet|la|30|1
+APP|AppLovin|Software|pa|150|1
+DKNG|DraftKings|Consumer|bos|20|1
+LYFT|Lyft|Internet|sf|7|1
+ETSY|Etsy|Internet|nyc|6|1
+W|Wayfair|Internet|bos|9|1
+CHWY|Chewy|Internet|jax|15|1
+ROKU|Roku|Media|sj|12|1
+TDOC|Teladoc|Health|nyc|1.5|1
+HIMS|Hims & Hers|Health|sf|10|1
+VEEV|Veeva Systems|Health|sf|40|1
+RMD|ResMed|Health|sd|40|1
+ALGN|Align Technology|Health|sj|13|1
+HOLX|Hologic|Health|bos|15|1
+BAX|Baxter|Health|chi|10|1
+LH|Labcorp|Health|ral|22|1
+DGX|Quest Diagnostics|Health|nwk|20|1
+MOH|Molina Healthcare|Health|la|15|1
+CNC|Centene|Health|stl|18|1
+EOSE|Eos Energy|Energy|nwk|2|1
+BE|Bloom Energy|Energy|sj|20|1
+OKLO|Oklo|Energy|sc|15|1
+SMR|NuScale Power|Energy|bos|5|1

@@ -166,13 +166,39 @@ def _mac_dock_menu(win):
 _keep = []
 
 
+class WindowApi:
+    """js_api for the frameless Windows window (in-app title bar buttons)."""
+    def __init__(self):
+        self.window = None
+        self._max = False
+
+    def minimize(self):
+        self.window.minimize()
+
+    def toggle_maximize(self):
+        if self._max:
+            self.window.restore()
+        else:
+            self.window.maximize()
+        self._max = not self._max
+
+    def close(self):
+        self.window.destroy()
+
+
 def open_window(url, storage_path=None):
     """Create the window and block until it is closed. Raises NativeUnavailable if it cannot start."""
     wv = _webview()
     backend()
     _prepare_process()
     try:
-        win = wv.create_window(APP_NAME, url, width=1440, height=900, min_size=(1100, 700), background_color=BG)
+        ckw = {}
+        if os.name == "nt":                        # hide the white native title bar; static/titlebar.js draws one
+            api = WindowApi()
+            ckw.update(frameless=True, easy_drag=False, js_api=api)
+        win = wv.create_window(APP_NAME, url, width=1440, height=900, min_size=(1100, 700), background_color=BG, resizable=True, **ckw)
+        if "js_api" in ckw:
+            api.window = win
         if os.name == "nt":
             try:                                   # cosmetic only: never let icon/dark-title hookup stop the window
                 win.events.shown += lambda: _win_icon_and_dark(win)

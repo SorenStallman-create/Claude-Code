@@ -1,10 +1,10 @@
+import './titlebar.js';
 import { api, MOCK, meta, onMeta, peek, savedLabel } from './api.js';
+import { lazy, preloadModules, idle, prefetch, ago, bust, capTransitions, FRESH_MS } from './cache.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
-import { mountGlobe } from './globe.js';
 import { COMPANIES as SEED } from './globe-data.js';
-import { renderTessera } from './tessera.js';
 import { opsBoard } from './ops.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
@@ -12,11 +12,11 @@ import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MI
 import { fanSeries } from './fan.js';
 import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
-import { flowView, webView } from './web.js';
+import { graphsView, renderViz } from './viz.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
-const HIDDEN = ['about', 'sees', 'flow', 'web']; // routable and in the Ctrl-K palette, not in the rail
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', flow: 'Data flow', web: 'Correlation web', about: 'About', sees: 'Claude sees' };
+const HIDDEN = ['about', 'sees', 'flow', 'web', 'graphs']; // routable and in the Ctrl-K palette, not in the rail
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', flow: 'Data flow', web: 'Correlation web', graphs: 'Graphs', about: 'About', sees: 'Claude sees' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -37,6 +37,10 @@ S.addWatch = (sym) => { sym = String(sym).trim().toUpperCase(); if (!symOk(sym) 
 S.removeWatch = (sym) => S.setWatch(S.watch.filter((x) => x !== sym));
 document.documentElement.dataset.density = S.density; // 'comfortable' | 'compact' (row heights and paddings in ops.css)
 S.setDensity = (d) => { S.density = d; save('density', d); document.documentElement.dataset.density = d; window.dispatchEvent(new CustomEvent('mosaic:density', { detail: d })); };
+// heavy modules load on demand (and are preloaded when the browser is idle): same call shapes as before, the returned disposer works before the module arrives
+const lazyCall = (name, fn) => (...a) => { let off = null, dead = false; lazy(name).then((m) => { if (!dead) off = m[fn](...a); }).catch((e) => console.warn('module ' + name + ' failed', e)); return () => { dead = true; if (typeof off === 'function') off(); }; };
+const mountGlobe = lazyCall('globe', 'mountGlobe'), renderTessera = lazyCall('tessera', 'renderTessera');
+capTransitions();
 let disposers = [];
 const V = $('#view');
 const MODS = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
@@ -77,12 +81,12 @@ async function mount(id, loader, render) {
     // stale-while-revalidate: paint the saved copy at once (if any), then replace it with the fresh one
     if (!body.dataset.ready) {
       const pk = await peek(loader);
-      if (pk && p.isConnected) { try { paint(pk.value, 'saved ' + savedLabel(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
+      if (pk && p.isConnected) { try { paint(pk.value, Date.now() - pk.saved < FRESH_MS ? null : 'cached ' + ago(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
     }
     const env = await loader();
     if (!p.isConnected) return;
     const note = env.offline ? 'offline · showing data saved ' + savedLabel(env.offline) : env.stale ? 'offline · server is showing saved data' : null;
-    if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|offline .*)$/, ''), note); return env; }
+    if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|cached .*|offline .*)$/, ''), note); return env; }
     return paint(env, note);
   } catch (e) {
     if (!p.isConnected) return;
@@ -94,6 +98,7 @@ async function mount(id, loader, render) {
 }
 let srcText = '';
 function setSrc(t) { srcText = t || ''; renderStatus(); }
+const embed = (pid, vid, o) => { const b = document.querySelector('#' + pid + ' [data-body]'); if (b) renderViz(vid, b, { compact: true, ...o }); };
 function setHead(title, tools = '') { $('#vtitle').textContent = title; $('#vtools').innerHTML = tools; }
 function newView(inner) { V.innerHTML = html`<div class="view">${inner}</div>`; V.scrollTop = 0; }
 function track(c) { disposers.push(() => c.destroy()); return c; }
@@ -113,7 +118,7 @@ function go(view, sym) {
 let lastIn = 'pointer';
 document.addEventListener('keydown', () => { lastIn = 'key'; }, true);
 document.addEventListener('pointerdown', () => { lastIn = 'pointer'; }, true);
-let routed = false;
+let routed = false, routeSeq = 0;
 function route() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split('/');
   const view = VIEWS.includes(v) || HIDDEN.includes(v) ? v : 'overview';
@@ -123,11 +128,22 @@ function route() {
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
-  const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; VIEW_FN[view](); };
+  const seq = ++routeSeq;
+  const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; return VIEW_FN[view](() => seq === routeSeq); };
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
 $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast'].includes(a.dataset.view) ? S.sym : null); }));
+/* ---------------- prefetch: warm the cache for views the user is likely to open next ---------------- */
+const PF = {
+  overview: () => ['/api/s1', '/api/positions', '/api/macro', '/api/news', '/api/movers', '/api/flows', '/api/drops', '/api/sectors?w=1d'],
+  chart: () => ['/api/bars?' + qs({ sym: S.sym, range: S.range }), '/api/bars?' + qs({ sym: S.sym, range: '5y' })],
+  forecast: () => ['/api/forecast?' + qs({ sym: S.sym, h: S.hz }), '/api/bars?' + qs({ sym: S.sym, range: '3mo' }), '/api/positions', '/api/forward', '/api/next'],
+  scout: () => ['/api/scout'], picks: () => ['/api/picks'], scorecard: () => ['/api/scorecard', '/api/scorecard_bt'], globe: () => ['/api/globe/groups'],
+};
+const MOD_FOR = { globe: ['globe'], flow: ['web'], web: ['web'] };
+const warmView = (v) => { try { prefetch(PF[v]?.() || [], (p) => api(p, { quiet: true })); (MOD_FOR[v] || []).forEach((m) => lazy(m).catch(() => {})); } catch { /* best effort */ } };
+$$('#nav a').forEach((a) => { const w = () => warmView(a.dataset.view); a.addEventListener('pointerenter', w); a.addEventListener('focus', w); });
 $('#kbtn').onclick = () => openPalette();
 const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('aria-pressed', String(soundOn())); sbtn.querySelector('span').textContent = soundOn() ? 'Sound' : 'Muted'; }; sbtn.onclick = toggleSound; onSound(syncS); syncS(); }
 
@@ -180,7 +196,7 @@ const OPS = {
   api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs,
   onDispose: (f) => disposers.push(f), setMarket: (m) => { S.market = m; renderStatus(); },
 };
-function overview() { const o = opsBoard(OPS); S.ovReload = o.reload; disposers.push(o.dispose, () => { S.ovReload = null; }); }
+function overview() { const o = opsBoard(OPS); S.ovReload = () => { bust(); return o.reload(); }; disposers.push(o.dispose, () => { S.ovReload = null; }); }
 
 /* ---------------- CHART ---------------- */
 const sma = (arr, n) => arr.map((_, i) => (i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
@@ -257,7 +273,8 @@ function forecastView() {
   $('#hz').onclick = (e) => { const b = e.target.closest('button'); if (b) { S.hz = +b.dataset.v; forecastView(); } };
   newView(html`<div class="grid">
     <div class="c8 stack">${panel('p-fan', 'Return distribution', { primary: 1 })}${panel('p-rec', 'Tested record', {})}${panel('p-fwd', 'Forward record · all logged forecasts')}</div>
-    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}${panel('p-cal', 'Calibration · next-day scores')}</div></div>`);
+    <div class="c4 stack">${panel('p-q', 'Quantiles')}${panel('p-pr', 'Probabilities')}${panel('p-vol', 'Volatility and drawdown')}${panel('p-cal', 'Calibration · next-day scores')}</div>${panel('p-viz-fc', 'Rolling correlation · ' + S.sym + ' vs bonds, gold, energy', { cls: 'c12 vz-mini' })}</div>`);
+  embed('p-viz-fc', 'rolling', { sym: S.sym });
   let env0;
   const fpath = '/api/forecast?' + qs({ sym: S.sym, h: S.hz });
   // a = cache-only api during the instant-paint peek; never memoise that promise
@@ -371,7 +388,8 @@ function forecastView() {
 const TREND = (r) => (r.above_200d == null ? '—' : r.above_200d ? '▲ above 200d' : '▼ below 200d');
 function scoutView() {
   setHead('Scout');
-  newView(html`<div class="grid">${panel('p-scout', 'Factor rankings', { cls: 'c12 op', primary: 1 })}</div>`);
+  newView(html`<div class="grid">${panel('p-scout', 'Factor rankings', { cls: 'c12 op', primary: 1 })}${panel('p-viz-sc', 'Risk vs score', { cls: 'c12 vz-mini' })}</div>`);
+  embed('p-viz-sc', 'scatter');
   mount('p-scout', (a) => (a || api)('/api/scout'), (env) => {
     const d = env.data, rows = d.rows || [];
     const evidence = html`<div class="note" role="note"><b class="warn">! UNPROVEN · ${d.screen_oos_tag || 'NO-EDGE'}</b> Factor scores rank stocks without predicting direction.</div>`;
@@ -400,7 +418,8 @@ function picksScore(sc, h) {
 }
 function picksView() {
   setHead('Picks');
-  newView(html`<div class="grid">${panel('p-picks', 'Weekly picks \u00B7 paper ledger', { cls: 'c12', primary: 1 })}</div>`);
+  newView(html`<div class="grid">${panel('p-picks', 'Weekly picks \u00B7 paper ledger', { cls: 'c12', primary: 1 })}${panel('p-viz-pk', 'Picks vs QQQ', { cls: 'c12 vz-mini' })}</div>`);
+  embed('p-viz-pk', 'lollipop');
   mount('p-picks', (a) => (a || api)('/api/picks'), (env) => {
     const d = env.data, bs = d.batches || [], ev = d.evidence || { horizons: {} };
     if (!bs.length) return { html: html`<div class="pending">No picks recorded</div>${notes(d.warnings)}`, src: srcLine(env) };
@@ -637,7 +656,7 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check', d: 'flow', w: 'web' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check', d: 'flow', w: 'web', v: 'graphs' };
   const VNAME = TITLES;
   const actions = () => [
     ...[...VIEWS, ...HIDDEN].map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
@@ -660,7 +679,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const G = (t) => ['#', t];
-    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees, D Data flow, W Correlation web)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
+    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees, D Data flow, W Correlation web, V Graphs)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
       G('Overview board'), ['F', 'Expand the panel under the pointer to full screen (again or Esc to restore)'], ['A', 'Watchlist: add a ticker (focus the filter box)'], ['J K', 'Watchlist: move down / up'], ['↵', 'Watchlist: open the chart of the selected row'], ['X', 'Watchlist: remove the selected row'], ['⇧ ↵', 'Filter box: add the typed ticker (↵ alone opens the top match)'],
       G('Chart'), ['[  ]', 'Change range'], ['S', 'Toggle SMA'], ['D W M Q H X Y F', 'Range: 1D 5D 1M 3M 6M YTD 1Y MAX'],
       G('Globe'), ['← ↑ → ↓', 'Rotate'], ['+ / -', 'Zoom in / out'], ['0', 'Reset view'], ['Space', 'Spin on / off'], ['F', 'Cycle sector filter'], ['N / P', 'Next / previous company in the web'], ['Shift+click', 'Add companies near the clicked spot'], ['Esc', 'Clear focus']];
@@ -808,7 +827,7 @@ function renderCheck(d) {
 }
 
 const WX = { api, mount, panel, setHead, newView, go, get disposers() { return disposers; } };
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: () => flowView(WX), web: () => webView(WX) };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: (ok) => lazy('web').then((m) => ok() && m.flowView(WX)), web: (ok) => lazy('web').then((m) => ok() && m.webView(WX)), graphs: () => graphsView(WX) };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="error">! ${esc(e.message)}</span>`); });
 renderStatus();
@@ -817,3 +836,5 @@ loadTape();
 function restartBanner(on) { const el = document.getElementById('restart'); if (el) el.hidden = !on; }
 api('/api/health').then((r) => { meta.health = r.data; renderStatus(); restartBanner(r.data.restart_required); }).catch(() => {});
 route();
+// after first paint: preload heavy modules, then warm every other view's data (two requests at a time) while the browser is idle
+setTimeout(() => idle(() => { preloadModules(); Object.keys(PF).filter((v) => v !== S.view).forEach((v, i) => setTimeout(() => warmView(v), 300 * i)); }), 600);

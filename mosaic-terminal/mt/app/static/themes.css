@@ -15,13 +15,12 @@
 /* the original nine, described to the picker previews only (their real styling stays in app.css) */
 [data-theme="ocean"] { --page: radial-gradient(120% 90% at 78% -10%, #0F3A52 0%, transparent 60%), radial-gradient(90% 80% at 0% 100%, #1B1F5E 0%, transparent 55%), #04141F; --pn-bg: rgba(14,42,58,.7); --pn-bd: rgba(160,220,240,.22); --pn-sh: 0 6px 16px rgba(0,0,0,.28); }
 [data-theme="sunset"] { --pn-bg: #2A1222; --pn-bd: rgba(255,200,170,.2); --pn-sh: 0 4px 12px rgba(0,0,0,.3); }
-[data-theme="daylight"] { --pn-bg: #fff; --pn-bd: rgba(23,19,31,.12); --pn-sh: 0 1px 2px rgba(40,20,90,.08); }
+[data-theme="daylight"] { --pn-bg: #F5F0E6; --pn-bd: rgba(43,40,35,.16); --pn-sh: 0 1px 2px rgba(60,45,20,.08); }
 [data-theme="instrument"] { --pn-bd: #fff; }
 [data-theme="crt"] { --pn-bs: dashed; --pn-bd: rgba(255,194,74,.5); }
 
 /* contrast touch-ups for two of the original themes (colour values only; their look is unchanged) */
 [data-theme="classic"] { --dim: #918A7A; }
-[data-theme="daylight"] { --sma50: #167A60; --sma200: #6A5E82; --warn: #7E6000; --warn-soft: #7E6000; }
 
 /* ---------------------------------------------------------------------------------------------------
    1. TRADING DESK (bloomberg): dense amber terminal. Pure black, amber chrome, white numerals, square, tight, stepped motion.
@@ -69,8 +68,8 @@
 [data-theme="paper"] {
   --bg: #F4EFE4; --ink: #F4EFE4; --text: #1F1B16; --muted: #5A5246; --dim: #6C6455; --raised: #FBF8F1; --panel: #F4EFE4;
   --text-rgb: 31,27,22; --bg-rgb: 244,239,228;
-  --accent: #8C2F1B; --accent-hi: #A53B25; --on-accent: #fff; --focus: #8C2F1B; --sel: rgba(140,47,27,.2);
-  --model: #8C2F1B; --model-rgb: 140,47,27; --model-ink: #fff; --fill: #8C2F1B; --fill-rgb: 140,47,27;
+  --accent: #8C2F1B; --accent-hi: #A53B25; --on-accent: #F8F4EB; --focus: #8C2F1B; --sel: rgba(140,47,27,.2);
+  --model: #8C2F1B; --model-rgb: 140,47,27; --model-ink: #F8F4EB; --fill: #8C2F1B; --fill-rgb: 140,47,27;
   --gain: #124F94; --loss: #B04A08; --loss-rgb: 176,74,8; --warn: #7A5A00; --warn-soft: #7A5A00;
   --bench: #1F1B16; --cross: #1F1B16; --tick: #1F1B16; --sma50: #1B7A62; --sma200: #6A5F4D;
   --slab: #1F1B16; --slab-ink: #F4EFE4; --slab-ink-rgb: 244,239,228; --slab-muted: #CFC6B4; --slab-dim: #B3A993; --slab-gain: #8CC4FF; --slab-loss: #FFA566; --slab-warn: #FFD84D; --slab-model: #F2A58F;
@@ -87,41 +86,12 @@
 /* ---------------------------------------------------------------------------------------------------
    4. SWISS GRID: ultra-minimal. White, Archivo grotesk, one red accent, no boxes, a heavy black rule per block, big air.
    --------------------------------------------------------------------------------------------------- */
-[data-theme="swiss"] {
-  --bg: #FFFFFF; --ink: #FFFFFF; --text: #0A0A0A; --muted: #4A4A4A; --dim: #666666; --raised: #FFFFFF; --panel: #FFFFFF;
-  --text-rgb: 10,10,10; --bg-rgb: 255,255,255;
-  --accent: #D0021B; --accent-hi: #E8142D; --on-accent: #fff; --focus: #D0021B; --sel: rgba(208,2,27,.18);
-  --model: #0A0A0A; --model-rgb: 10,10,10; --model-ink: #fff; --fill: #0A0A0A; --fill-rgb: 10,10,10;
-  --gain: #0A4DA0; --loss: #C24E00; --loss-rgb: 194,78,0; --warn: #7A5A00; --warn-soft: #7A5A00;
-  --bench: #D0021B; --cross: #0A0A0A; --tick: #0A0A0A; --sma50: #D0021B; --sma200: #666666;
-  --slab: #0A0A0A; --slab-ink: #FFFFFF; --slab-ink-rgb: 255,255,255; --slab-muted: #D0D0D0; --slab-dim: #AFAFAF; --slab-gain: #8CC4FF; --slab-loss: #FF9A55; --slab-warn: #FFD84D; --slab-model: #FFFFFF;
-  --scrim: rgba(255,255,255,.7); --shadow: rgba(0,0,0,.15); --scroll: #C8C8C8;
-  --tile-up-lo: #BCD6F2; --tile-up-hi: #2F6FBC; --tile-dn-lo: #F5C9A3; --tile-dn-hi: #D2600F; --tile-none: #E8E8E8; --tile-ink: #0A0A0A;
-  --ui: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
-  --r: 0px; --bw: 2px; --row: 32px; --chart-w: 1.2; --enter: 200ms;
-  --d-case: none; --d-stretch: 100%; --d-wdth: 100; --d-wt: 700;
-  --pn-bg: transparent; --pn-bd: transparent; --pn-r: 0px;
-}
+/* swiss: retired, aliased to daylight in theme.js */
 
 /* ---------------------------------------------------------------------------------------------------
    5. MONO LIGHT: stark black on white, one font, 1px black rules, prompt-style titles, dotted hairlines, inverted selection.
    --------------------------------------------------------------------------------------------------- */
-[data-theme="monolight"] {
-  --bg: #FFFFFF; --ink: #FFFFFF; --text: #000000; --muted: #3D3D3D; --dim: #5C5C5C; --raised: #F2F2F2; --panel: #FFFFFF;
-  --text-rgb: 0,0,0; --bg-rgb: 255,255,255;
-  --accent: #000000; --accent-hi: #333333; --on-accent: #fff; --focus: #000000; --sel: rgba(0,0,0,.18);
-  --model: #000000; --model-rgb: 0,0,0; --model-ink: #fff; --fill: #000000; --fill-rgb: 0,0,0;
-  --gain: #0B3FA8; --loss: #B04500; --loss-rgb: 176,69,0; --warn: #6B5000; --warn-soft: #6B5000;
-  --bench: #000000; --cross: #000000; --tick: #000000; --sma50: #0B7A5C; --sma200: #666666;
-  --slab: #000000; --slab-ink: #FFFFFF; --slab-ink-rgb: 255,255,255; --slab-muted: #D6D6D6; --slab-dim: #B4B4B4; --slab-gain: #8CC4FF; --slab-loss: #FF9A55; --slab-warn: #FFD84D; --slab-model: #FFFFFF;
-  --scrim: rgba(255,255,255,.72); --shadow: rgba(0,0,0,.18); --scroll: #BEBEBE;
-  --tile-up-lo: #B8D2F2; --tile-up-hi: #2A66BC; --tile-dn-lo: #F3C6A0; --tile-dn-hi: #C85A0C; --tile-none: #E4E4E4; --tile-ink: #000;
-  --ui: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --display: "Geist Mono", ui-monospace, Menlo, Consolas, monospace; --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
-  --r: 0px; --bw: 1px; --row: 24px; --chart-w: 1.3; --enter: 0ms;
-  --d-case: none; --d-stretch: 100%; --d-wdth: 100; --d-wt: 600;
-  --ease: steps(1, end);
-  --pn-bg: #fff; --pn-bd: #000;
-}
+/* monolight: retired, aliased to daylight in theme.js */
 
 /* ---------------------------------------------------------------------------------------------------
    6. NORD FROST: calm, cool, soft. Blue-grey, rounded, quiet translucent cards, slow ease-out, no hard contrast.
@@ -250,86 +220,155 @@
    12. AMBER DENSE: amber-on-black terminal. Pure black, amber type, thin 1px rules, square corners, dense rows, stepped motion.
    --------------------------------------------------------------------------------------------------- */
 [data-theme="amber-dense"] {
-  --bg: #000000; --ink: #000000; --text: #FFB23A; --muted: #F0A030; --dim: #D89A3C; --raised: #141000; --panel: #080600;
-  --text-rgb: 255,178,58; --bg-rgb: 0,0,0;
-  --accent: #FFB000; --accent-hi: #FFC340; --on-accent: #000; --focus: #FFE14D; --sel: rgba(255,176,0,.38);
+  --bg: #000000; --ink: #000000; --text: #FFB84D; --muted: #E8A43E; --dim: #C28A38; --raised: #16110A; --panel: #070500;
+  --text-rgb: 255,184,77; --bg-rgb: 0,0,0;
+  --hair: #3A2A0A; --strong: #8C6612; --rule: #B8841E; --wash: rgba(255,176,0,.07);
+  --accent: #FFB000; --accent-hi: #FFC940; --on-accent: #000000; --focus: #FFFFFF; --sel: rgba(255,176,0,.38);
   --model: #FFB000; --model-rgb: 255,176,0; --model-ink: #000; --fill: #FFB000; --fill-rgb: 255,176,0;
-  --gain: #4DA3FF; --loss: #FF6A1F; --loss-rgb: 255,106,31; --warn: #FFE14D; --warn-soft: #E0C84A;
-  --bench: #FFB23A; --cross: #FFB000; --tick: #FFB000; --sma50: #4DD6B8; --sma200: #C8C8C8;
-  --slab: #3A2600; --slab-ink: #FFF1D6; --slab-ink-rgb: 255,241,214; --slab-muted: #E3C58A; --slab-dim: #E0C27E; --slab-gain: #7CCBFF; --slab-loss: #FFA15C; --slab-warn: #FFE14D; --slab-model: #FFC46B;
-  --scrim: rgba(0,0,0,.75); --shadow: rgba(0,0,0,.8); --scroll: #5A4A2A;
-  --tile-up-lo: #7FC4FF; --tile-up-hi: #2A86E0; --tile-dn-lo: #FFBC82; --tile-dn-hi: #FF6A1F; --tile-none: #2A2A2A; --tile-ink: #000;
+  --gain: #6DBBFF; --loss: #FF5F1F; --loss-rgb: 255,95,31; --warn: #FFEA70; --warn-soft: #E8D060;
+  --bench: #FFE2A8; --cross: #FFFFFF; --tick: #FFB84D; --sma50: #4DD6B8; --sma200: #D0D0D0;
+  --slab: #3A2600; --slab-ink: #FFF1D6; --slab-ink-rgb: 255,241,214; --slab-muted: #E9CB92; --slab-dim: #DDBE80; --slab-gain: #86CCFF; --slab-loss: #FF8A3D; --slab-warn: #FFEA70; --slab-model: #FFC46B;
+  --scrim: rgba(0,0,0,.78); --shadow: rgba(0,0,0,.85); --scroll: #6A5018;
+  --tile-up-lo: #A9D6FF; --tile-up-hi: #2F7AD6; --tile-dn-lo: #FFBC82; --tile-dn-hi: #FF8A3A; --tile-none: #A08E66; --tile-ink: #000000;
   --ui: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --display: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r: 0px; --bw: 1px; --row: 20px; --chart-w: 1.3; --enter: 0ms;
+  --r: 0px; --bw: 1px; --row: 20px; --ppad: 6px; --chart-w: 1.3; --enter: 0ms;
   --d-case: uppercase; --d-stretch: 100%; --d-wdth: 100; --d-wt: 700;
   --ease: steps(1, end);
-  --pn-bd: #5A4300; --pn-bg: #080600; --pn-bw: 1px; --pn-r: 0px;
+  --pn-bd: #7F5C10; --pn-bg: #070500; --pn-bw: 1px; --pn-bs: solid; --pn-r: 0px; --pn-sh: none; --pn-bl: none;
 }
+/* AMBER DENSE: a trading-floor grid. Hairline amber rules, solid inverse-video panel labels, 20 px rows, no motion, white block focus. */
+[data-theme="amber-dense"] .rail { background: #000; border-right: 1px solid var(--rule); }
+[data-theme="amber-dense"] .wordmark { font-size: 15px; letter-spacing: .12em; font-weight: 800; }
+[data-theme="amber-dense"] .vhead { height: 34px; border-bottom: 1px solid var(--rule); }
+[data-theme="amber-dense"] .vhead h1 { font-size: 12px; letter-spacing: .14em; }
+[data-theme="amber-dense"] .vhead h1::after { display: none; }
+[data-theme="amber-dense"] .op .ph { height: 20px; padding: 0; background: transparent; border-bottom: 1px solid var(--pn-bd); }
+[data-theme="amber-dense"] .op .ot, [data-theme="amber-dense"] .panel:not(.slab) .ph .lbl { background: var(--accent); color: #000; padding: 0 7px; height: 100%; display: inline-flex; align-items: center; letter-spacing: .1em; }
+[data-theme="amber-dense"] .op .ph .meta, [data-theme="amber-dense"] .op .ph > :not(.ot):not(.lbl) { padding-right: 6px; }
+[data-theme="amber-dense"] .tape { border-top: 1px solid var(--pn-bd); border-bottom: 1px solid var(--pn-bd); background: #070500; }
+[data-theme="amber-dense"] .status { border-top: 1px solid var(--rule); }
+[data-theme="amber-dense"] #view { padding: 6px 8px 8px; }
+[data-theme="amber-dense"] .grid, [data-theme="amber-dense"] .stack, [data-theme="amber-dense"] .view { gap: 6px; }
+[data-theme="amber-dense"] .btn, [data-theme="amber-dense"] .chip { text-transform: uppercase; letter-spacing: .06em; font-weight: 600; height: 24px; }
+[data-theme="amber-dense"] .btn:hover, [data-theme="amber-dense"] .chip:hover { background: var(--accent); color: #000; border-color: var(--accent); }
+[data-theme="amber-dense"] .tbl td, [data-theme="amber-dense"] .tbl th { border-bottom: 1px solid var(--hair); }
+[data-theme="amber-dense"] :focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+[data-theme="amber-dense"] .tess .tile text, [data-theme="amber-dense"] .tess .tile .tsym { fill: var(--tile-ink); stroke: rgba(255,255,255,.28); stroke-width: 2px; }
 
 /* ---------------------------------------------------------------------------------------------------
    13. MATRIX CYAN: near-black ground, cyan and electric-blue accent, glassy translucent panels with a soft cyan bloom.
    --------------------------------------------------------------------------------------------------- */
 [data-theme="matrix-cyan"] {
-  --bg: #02060A; --ink: #02060A; --text: #D7F7FF; --muted: #A8E6F5; --dim: #8FD6EA; --raised: #0B1C28; --panel: #06121A;
-  --text-rgb: 215,247,255; --bg-rgb: 2,6,10;
-  --accent: #1AB8FF; --accent-hi: #4DCBFF; --on-accent: #00101A; --focus: #4DFFE0; --sel: rgba(26,184,255,.3);
-  --model: #4DFFE0; --model-rgb: 77,255,224; --model-ink: #00101A; --fill: #1AB8FF; --fill-rgb: 26,184,255;
-  --gain: #6BB8FF; --loss: #FF9F2E; --loss-rgb: 255,159,46; --warn: #FFE14D; --warn-soft: #E0C84A;
-  --bench: #D7F7FF; --cross: #4DFFE0; --tick: #4DFFE0; --sma50: #4DFFD2; --sma200: #B0C4D0;
-  --slab: #0A3450; --slab-ink: #E6FBFF; --slab-ink-rgb: 230,251,255; --slab-muted: #A9DDEE; --slab-dim: #8FCBE0; --slab-gain: #8CC8FF; --slab-loss: #FFB070; --slab-warn: #FFE14D; --slab-model: #9FFFEA;
-  --scrim: rgba(2,6,10,.7); --shadow: rgba(0,0,0,.55); --scroll: #114A66;
-  --tile-up-lo: #B6F0FF; --tile-up-hi: #1AB8FF; --tile-dn-lo: #FFC48A; --tile-dn-hi: #FF9F2E; --tile-none: #0E2433; --tile-ink: #02060A;
+  --bg: #02060A; --ink: #02060A; --text: #DDF8FF; --muted: #B0E6F4; --dim: #88C9DC; --raised: #0D2231; --panel: #06121A;
+  --text-rgb: 221,248,255; --bg-rgb: 2,6,10;
+  --hair: rgba(120,220,255,.16); --strong: #3F7E96; --rule: #3F7E96; --wash: rgba(120,220,255,.06);
+  --accent: #2EE6D6; --accent-hi: #7DF3E8; --on-accent: #00161A; --focus: #FFFFFF; --sel: rgba(46,230,214,.3);
+  --model: #4DEBDD; --model-rgb: 77,235,221; --model-ink: #00161A; --fill: #1BC8BC; --fill-rgb: 27,200,188;
+  --gain: #A4C0FF; --loss: #FF7A00; --loss-rgb: 255,122,0; --warn: #FFE14D; --warn-soft: #E0C84A;
+  --bench: #DDF8FF; --cross: #FFFFFF; --tick: #7DF3E8; --sma50: #E8D8A0; --sma200: #9DB4C2;
+  --slab: #0A3450; --slab-ink: #E8FBFF; --slab-ink-rgb: 232,251,255; --slab-muted: #B0DEEE; --slab-dim: #94CBE0; --slab-gain: #B4CCFF; --slab-loss: #FF8A2B; --slab-warn: #FFE14D; --slab-model: #7FF2E6;
+  --scrim: rgba(2,6,10,.72); --shadow: rgba(0,0,0,.6); --scroll: #2B6B85;
+  --tile-up-lo: #B9CEFF; --tile-up-hi: #4A80F0; --tile-dn-lo: #FFBE80; --tile-dn-hi: #FF7A00; --tile-none: #7E9DB0; --tile-ink: #02060A;
   --ui: "Geist", system-ui, sans-serif; --display: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r: 10px; --bw: 1px; --row: 26px; --chart-w: 1.4; --enter: 300ms;
+  --r: 10px; --bw: 1px; --row: 25px; --chart-w: 1.5; --enter: 300ms;
   --d-case: none; --d-stretch: 100%; --d-wdth: 100; --d-wt: 600;
   --ease: cubic-bezier(.2,.8,.2,1);
-  --page: radial-gradient(90% 70% at 88% 0%, rgba(26,184,255,.24), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(77,255,224,.12), transparent 60%), #02060A; --pn-bg: rgba(11,28,40,.55); --pn-bd: rgba(120,220,255,.24); --pn-bw: 1px; --pn-bs: solid; --pn-sh: 0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); --pn-r: 10px; --pn-bl: blur(14px) saturate(1.3);
+  --page: radial-gradient(90% 70% at 88% 0%, rgba(26,184,255,.16), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(46,230,214,.08), transparent 60%), #02060A; --pn-bg: rgba(10,28,40,.62); --pn-bd: rgba(120,220,255,.5); --pn-bw: 1px; --pn-bs: solid; --pn-sh: 0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(160,240,255,.14), 0 0 22px rgba(26,184,255,.07); --pn-r: 10px; --pn-bl: blur(14px) saturate(1.3);
 }
+/* MATRIX CYAN: cool glass. Aqua is the brand, periwinkle blue is gain, deep orange is loss (no green, no red). Soft bloom, rounded, white focus with an aqua halo. */
+[data-theme="matrix-cyan"] .rail { background: rgba(2,6,10,.55); border-right: 1px solid var(--strong); }
+[data-theme="matrix-cyan"] .wordmark { color: var(--accent); letter-spacing: .08em; text-shadow: 0 0 14px rgba(46,230,214,.5); }
+[data-theme="matrix-cyan"] .vhead { background: rgba(2,6,10,.4); border-bottom: 1px solid var(--strong); }
+[data-theme="matrix-cyan"] .vhead h1 { letter-spacing: .01em; }
+[data-theme="matrix-cyan"] .op .ph { background: linear-gradient(180deg, rgba(120,220,255,.1), rgba(120,220,255,.02)); border-bottom: 1px solid var(--hair); }
+[data-theme="matrix-cyan"] .op .ot { color: var(--accent); text-shadow: 0 0 10px rgba(46,230,214,.4); }
+[data-theme="matrix-cyan"] .op .ot::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); margin-right: 7px; vertical-align: 1px; }
+[data-theme="matrix-cyan"] .status { background: rgba(2,6,10,.55); border-top-color: var(--strong); }
+[data-theme="matrix-cyan"] .tape { border-top-color: var(--strong); }
+[data-theme="matrix-cyan"] .btn.primary { box-shadow: 0 0 16px rgba(46,230,214,.35); }
+[data-theme="matrix-cyan"] .btn:hover, [data-theme="matrix-cyan"] .chip:hover { border-color: var(--accent); box-shadow: 0 0 10px rgba(46,230,214,.25); }
+[data-theme="matrix-cyan"] :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(46,230,214,.3); }
+[data-theme="matrix-cyan"] .slab { --focus: #FFFFFF; }
+[data-theme="matrix-cyan"] .tess .tile text, [data-theme="matrix-cyan"] .tess .tile .tsym { fill: var(--tile-ink); stroke: rgba(255,255,255,.3); stroke-width: 2px; }
 
 /* ---------------------------------------------------------------------------------------------------
    14. PAPER TAPE: charcoal ground, off-white ink, yellow accent, a light value slab like a printed tape strip.
    --------------------------------------------------------------------------------------------------- */
 [data-theme="paper-tape"] {
-  --bg: #2B2B2B; --ink: #2B2B2B; --text: #F7F3E8; --muted: #E6E1D3; --dim: #D8D2C2; --raised: #363636; --panel: #2F2F2F;
+  --bg: #2B2B2B; --ink: #2B2B2B; --text: #F7F3E8; --muted: #E0DBCB; --dim: #BEB8A7; --raised: #3A3A38; --panel: #323230;
   --text-rgb: 247,243,232; --bg-rgb: 43,43,43;
-  --accent: #FFD23F; --accent-hi: #FFE070; --on-accent: #1A1A1A; --focus: #FFD23F; --sel: rgba(255,210,63,.28);
+  --hair: #4A4944; --strong: #8E897B; --rule: #8E897B; --wash: rgba(255,210,63,.06);
+  --accent: #FFD23F; --accent-hi: #FFE070; --on-accent: #1A1A1A; --focus: #FFD23F; --sel: rgba(255,210,63,.3);
   --model: #FFD23F; --model-rgb: 255,210,63; --model-ink: #1A1A1A; --fill: #FFD23F; --fill-rgb: 255,210,63;
-  --gain: #A6D4FF; --loss: #FFC48A; --loss-rgb: 255,196,138; --warn: #FFD23F; --warn-soft: #E0BC30;
-  --bench: #F7F3E8; --cross: #FFD23F; --tick: #F7F3E8; --sma50: #8EE3CC; --sma200: #CFCABB;
-  --slab: #F5F1E6; --slab-ink: #1A1A1A; --slab-ink-rgb: 26,26,26; --slab-muted: #3A3A3A; --slab-dim: #444444; --slab-gain: #0A3F8A; --slab-loss: #7A3300; --slab-warn: #4D3A00; --slab-model: #5E3F00;
-  --scrim: rgba(20,20,20,.7); --shadow: rgba(0,0,0,.4); --scroll: #555555;
-  --tile-up-lo: #A6D4FF; --tile-up-hi: #2F7FD6; --tile-dn-lo: #FFC48A; --tile-dn-hi: #E07A20; --tile-none: #CFCBC0; --tile-ink: #1A1A1A;
+  --gain: #A8D2FF; --loss: #FF8426; --loss-rgb: 255,132,38; --warn: #FFD23F; --warn-soft: #E8C02E;
+  --bench: #F7F3E8; --cross: #FFFFFF; --tick: #F7F3E8; --sma50: #8EE3CC; --sma200: #CFCABB;
+  --slab: #F5F1E6; --slab-ink: #1A1A1A; --slab-ink-rgb: 26,26,26; --slab-muted: #3A3A3A; --slab-dim: #4A4A46; --slab-gain: #0A3A8A; --slab-loss: #B04A00; --slab-warn: #6B4F00; --slab-model: #6B4800;
+  --scrim: rgba(20,20,20,.72); --shadow: rgba(0,0,0,.45); --scroll: #6A6A64;
+  --tile-up-lo: #B4D8FF; --tile-up-hi: #3A86E0; --tile-dn-lo: #FFC48A; --tile-dn-hi: #FFA04A; --tile-none: #CFCBC0; --tile-ink: #101010;
   --ui: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --display: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r: 2px; --bw: 1px; --row: 24px; --chart-w: 1.3; --enter: 160ms;
   --d-case: uppercase; --d-stretch: 100%; --d-wdth: 100; --d-wt: 700;
   --ease: cubic-bezier(.3,.7,.3,1);
-  --pn-bd: #4A4A4A; --pn-bg: #2F2F2F; --pn-bw: 1px; --pn-bs: solid; --pn-r: 2px; --pn-sh: 0 1px 0 rgba(0,0,0,.4);
+  --pn-bd: #8A8678; --pn-bg: #323230; --pn-bw: 1px; --pn-bs: dashed; --pn-r: 2px; --pn-sh: 0 1px 0 rgba(0,0,0,.4); --pn-bl: none;
 }
+/* PAPER TAPE: a printed ticker strip. Dashed rules, dotted table lines, a yellow margin tick on every panel header, and a perforated cream slab. Focus is a yellow ring, dark ink on the slab. */
+[data-theme="paper-tape"] .rail { border-right: 1px dashed var(--strong); }
+[data-theme="paper-tape"] .wordmark { color: var(--accent); }
+[data-theme="paper-tape"] .vhead { border-bottom: 1px dashed var(--strong); }
+[data-theme="paper-tape"] .vhead h1 { font-size: 13px; letter-spacing: .12em; }
+[data-theme="paper-tape"] .op .ph { box-shadow: inset 3px 0 0 var(--accent); padding-left: 11px; border-bottom: 1px dotted var(--strong); }
+[data-theme="paper-tape"] .op .ot { letter-spacing: .12em; }
+[data-theme="paper-tape"] .tape { border-top: 1px dashed var(--strong); border-bottom: 1px dashed var(--strong); }
+[data-theme="paper-tape"] .status { border-top: 1px dashed var(--strong); }
+[data-theme="paper-tape"] .tbl td, [data-theme="paper-tape"] .tbl th { border-bottom: 1px dotted var(--strong); }
+[data-theme="paper-tape"] .slab { border-top: 0; background-image: radial-gradient(circle at 8px 0, var(--bg) 3.4px, transparent 3.9px), radial-gradient(circle at 8px 100%, var(--bg) 3.4px, transparent 3.9px); background-size: 16px 8px; background-repeat: repeat-x; background-position: 0 0, 0 100%; }
+[data-theme="paper-tape"] .slab :focus-visible, [data-theme="paper-tape"] .slab:focus-visible { outline-color: #1A1A1A; }
+[data-theme="paper-tape"] .slab { --focus: #1A1A1A; }
+[data-theme="paper-tape"] :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[data-theme="paper-tape"] .slab .in { background: #FFFDF6; }
+[data-theme="paper-tape"] .tess .tile text, [data-theme="paper-tape"] .tess .tile .tsym { fill: var(--tile-ink); stroke: rgba(255,255,255,.4); stroke-width: 2px; }
 
 
 /* 15. HUD NODE: black ground, pale-white mono type, signal-green tags, thin white rules, corner-bracket panels. Gain blue, loss orange (never red/green). */
 [data-theme="hud-node"] {
-  --bg: #000000; --ink: #000000; --text: #E9F1EC; --muted: #C4D0C9; --dim: #A3B2AA; --raised: #0D120F; --panel: #050806;
+  --bg: #000000; --ink: #000000; --text: #E9F1EC; --muted: #C4D0C9; --dim: #9AA9A1; --raised: #101613; --panel: #050806;
   --text-rgb: 233,241,236; --bg-rgb: 0,0,0;
-  --accent: #3DDC84; --accent-hi: #6BEBA2; --on-accent: #00140A; --focus: #FFFFFF; --sel: rgba(61,220,132,.3);
-  --model: #3DDC84; --model-rgb: 61,220,132; --model-ink: #00140A; --fill: #3DDC84; --fill-rgb: 61,220,132;
-  --gain: #6BB8FF; --loss: #FF8A2B; --loss-rgb: 255,138,43; --warn: #FFE14D; --warn-soft: #E0C84A;
-  --bench: #E9F1EC; --cross: #FFFFFF; --tick: #E9F1EC; --sma50: #3DDC84; --sma200: #B8C4BD;
-  --slab: #F2F5F3; --slab-ink: #0A0F0C; --slab-ink-rgb: 10,15,12; --slab-muted: #2E3A33; --slab-dim: #3C4A42; --slab-gain: #0A3F8A; --slab-loss: #8A3A00; --slab-warn: #4D3A00; --slab-model: #0B6B36;
-  --scrim: rgba(0,0,0,.78); --shadow: rgba(0,0,0,.8); --scroll: #3A463F;
-  --tile-up-lo: #A6D4FF; --tile-up-hi: #2F7FD6; --tile-dn-lo: #FFC48A; --tile-dn-hi: #E07A20; --tile-none: #1A201C; --tile-ink: #000;
+  --hair: #26302B; --strong: #6B7872; --rule: #6B7872; --wash: rgba(79,227,163,.06);
+  --accent: #4FE3A3; --accent-hi: #7AF0BE; --on-accent: #00140A; --focus: #FFFFFF; --sel: rgba(79,227,163,.3);
+  --model: #4FE3A3; --model-rgb: 79,227,163; --model-ink: #00140A; --fill: #4FE3A3; --fill-rgb: 79,227,163;
+  --gain: #8CC8FF; --loss: #FF7A1F; --loss-rgb: 255,122,31; --warn: #FFE14D; --warn-soft: #E0C84A;
+  --bench: #E9F1EC; --cross: #FFFFFF; --tick: #E9F1EC; --sma50: #4FE3A3; --sma200: #B8C4BD;
+  --slab: #F2F5F3; --slab-ink: #0A0F0C; --slab-ink-rgb: 10,15,12; --slab-muted: #2E3A33; --slab-dim: #3C4A42; --slab-gain: #0A3A8A; --slab-loss: #B04A00; --slab-warn: #4D3A00; --slab-model: #0B6B36;
+  --scrim: rgba(0,0,0,.8); --shadow: rgba(0,0,0,.85); --scroll: #55625B;
+  --tile-up-lo: #A9D4FF; --tile-up-hi: #2F7AD6; --tile-dn-lo: #FFC48A; --tile-dn-hi: #FF8A2E; --tile-none: #8E9A92; --tile-ink: #000000;
   --ui: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --display: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r: 0px; --bw: 1px; --row: 22px; --chart-w: 1.2; --enter: 120ms;
   --d-case: uppercase; --d-stretch: 100%; --d-wdth: 100; --d-wt: 600;
   --ease: steps(4, end);
-  --pn-bd: rgba(233,241,236,.28); --pn-bg: #050806; --pn-bw: 1px; --pn-bs: solid; --pn-r: 0px; --pn-sh: none;
+  --pn-bd: #5F6B65; --pn-bg: #050806; --pn-bw: 1px; --pn-bs: solid; --pn-r: 0px; --pn-sh: none; --pn-bl: none;
 }
+/* HUD NODE: instrument overlay. Pale mono on black, corner-bracket panels, signal-mint "tag" labels prefixed with //, square white focus. */
 [data-theme="hud-node"] .panel:not(.slab), [data-theme="hud-node"] .op:not(.slab) {
   background-image: linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text)), linear-gradient(var(--text),var(--text));
   background-repeat: no-repeat;
   background-size: 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px, 9px 1px, 1px 9px;
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
 }
+[data-theme="hud-node"] .rail { border-right: 1px solid var(--strong); }
+[data-theme="hud-node"] .wordmark { letter-spacing: .16em; font-weight: 700; }
+[data-theme="hud-node"] .vhead { border-bottom: 1px solid var(--strong); }
+[data-theme="hud-node"] .vhead h1 { font-size: 12px; letter-spacing: .16em; }
+[data-theme="hud-node"] .vhead h1::before { content: "// "; color: var(--accent); }
+[data-theme="hud-node"] .op .ph { background: transparent; border-bottom: 1px dotted var(--strong); }
+[data-theme="hud-node"] .op .ot { color: var(--accent); letter-spacing: .14em; }
+[data-theme="hud-node"] .op .ot::before { content: "// "; color: var(--dim); }
+[data-theme="hud-node"] .tape { border-top: 1px solid var(--strong); border-bottom: 1px solid var(--strong); }
+[data-theme="hud-node"] .status { border-top: 1px solid var(--strong); }
+[data-theme="hud-node"] .btn:hover, [data-theme="hud-node"] .chip:hover { background: rgba(79,227,163,.12); border-color: var(--accent); }
+[data-theme="hud-node"] :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+[data-theme="hud-node"] .slab { --focus: #0A0F0C; }
+[data-theme="hud-node"] .slab .in { background: #FFFFFF; }
+[data-theme="hud-node"] .tess .tile text, [data-theme="hud-node"] .tess .tile .tsym { fill: var(--tile-ink); stroke: rgba(255,255,255,.3); stroke-width: 2px; }
 
 
 /* =====================================================================================================

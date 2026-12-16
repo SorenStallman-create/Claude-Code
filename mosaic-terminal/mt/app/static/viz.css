@@ -1,0 +1,23 @@
+/* Graphs view: theme variables only. gain = blue, loss = orange; every colour is paired with an arrow or sign in the markup. */
+.vz-wrap { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .vz-wrap { grid-template-columns: 1fr; } }
+.vz-list ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--strong); }
+.vz-item { display: grid; grid-template-columns: 22px 1fr; column-gap: 6px; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--hair); background: transparent; color: var(--muted); font: 12px/16px var(--mono); cursor: pointer; }
+.vz-item:hover { color: var(--text); background: var(--raised); }
+.vz-item[aria-pressed="true"] { color: var(--text); background: var(--raised); box-shadow: inset 3px 0 0 var(--model); }
+.vz-n { color: var(--dim); } .vz-k { grid-column: 2; color: var(--dim); font-size: 11px; }
+.vz-box { min-height: 80px; } .vz-fig { max-width: 880px; }
+.vz-svg { width: 100%; height: auto; display: block; font-family: var(--mono); overflow: visible; }
+.vz-svg .k-gain { --c: var(--gain); } .vz-svg .k-loss { --c: var(--loss); } .vz-svg .k-model { --c: var(--model); } .vz-svg .k-dim { --c: var(--dim); } .vz-svg .k-text { --c: var(--text); }
+.vz-svg .dot { fill: var(--c); stroke: var(--bg); stroke-width: 1.2; cursor: crosshair; } .vz-svg .dot.hollow { fill: var(--bg); stroke: var(--c); stroke-width: 2; } .vz-svg .dot:hover { stroke: var(--text); stroke-width: 2; }
+.vz-svg .ln { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; } .vz-svg .ln.thin { stroke-width: 1; opacity: .7; } .vz-svg .ln.dash { stroke-dasharray: 5 4; } .vz-svg .ln.stem { stroke-width: 2.5; } .vz-svg .ln:hover { opacity: 1; stroke-width: 3; }
+.vz-svg .area { fill: var(--c); fill-opacity: .14; stroke: none; }
+.vz-svg .grd { stroke: var(--hair); stroke-width: 1; fill: none; }
+.vz-svg .tk { fill: var(--dim); font-size: 10px; } .vz-svg .qd { fill: var(--dim); font-size: 10px; } .vz-svg .lb { fill: var(--text); font-size: 11px; } .vz-svg .lb.on { fill: var(--bg); font-weight: 700; }
+.vz-svg marker path { fill: var(--model); }
+.vz-empty { color: var(--muted); font: 13px/20px var(--ui); padding: 12px 0; }
+.vz-src { margin-top: 6px; } .vz-leg i { font-style: normal; }
+.vz-leg .k-gain { color: var(--gain); } .vz-leg .k-loss { color: var(--loss); } .vz-leg .k-model { color: var(--model); } .vz-leg .k-dim { color: var(--dim); }
+.vz-tip { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; padding: 6px 9px; font: 11px/16px var(--mono); background: var(--raised); color: var(--text); border: 1px solid var(--strong); white-space: nowrap; }
+.vz-mini .vz-fig { max-width: 560px; }
+@media (prefers-reduced-motion: no-preference) { .vz-svg .dot { transition: stroke-width 120ms; } }
