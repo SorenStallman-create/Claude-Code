@@ -1,0 +1,406 @@
+# key|Display name|lat|lon|region   (regions: US CA LATAM EU UK ME AF IN CN JP KR TW SEA AU)
+nyc|New York, US|40.71|-74.01|US
+chi|Chicago, US|41.88|-87.63|US
+la|Los Angeles, US|34.05|-118.24|US
+sf|San Francisco, US|37.77|-122.42|US
+sc|Santa Clara, US|37.35|-121.96|US
+sj|San Jose, US|37.34|-121.89|US
+cup|Cupertino, US|37.32|-122.03|US
+mv|Mountain View, US|37.39|-122.08|US
+pa|Palo Alto, US|37.44|-122.14|US
+rc|Redwood City, US|37.49|-122.24|US
+sea|Seattle, US|47.61|-122.33|US
+red|Redmond, US|47.67|-122.12|US
+aus|Austin, US|30.27|-97.74|US
+hou|Houston, US|29.76|-95.37|US
+dal|Dallas, US|32.78|-96.8|US
+fw|Fort Worth, US|32.75|-97.33|US
+atl|Atlanta, US|33.75|-84.39|US
+bos|Boston, US|42.36|-71.06|US
+cha|Charlotte, US|35.23|-80.84|US
+msp|Minneapolis, US|44.98|-93.27|US
+phl|Philadelphia, US|39.95|-75.17|US
+den|Denver, US|39.74|-104.99|US
+phx|Phoenix, US|33.45|-112.07|US
+mia|Miami, US|25.76|-80.19|US
+dc|Washington DC, US|38.9|-77.04|US
+mcl|McLean VA, US|38.93|-77.18|US
+det|Detroit, US|42.33|-83.05|US
+cin|Cincinnati, US|39.1|-84.51|US
+cle|Cleveland, US|41.5|-81.69|US
+pit|Pittsburgh, US|40.44|-80.0|US
+stl|St. Louis, US|38.63|-90.2|US
+nash|Nashville, US|36.16|-86.78|US
+oma|Omaha, US|41.26|-95.93|US
+bvl|Bentonville, US|36.37|-94.21|US
+stm|Stamford, US|41.05|-73.54|US
+hfd|Hartford, US|41.76|-72.67|US
+ind|Indianapolis, US|39.77|-86.16|US
+col|Columbus OH, US|39.96|-83.0|US
+mil|Milwaukee, US|43.04|-87.91|US
+ric|Richmond, US|37.54|-77.44|US
+lou|Louisville, US|38.25|-85.76|US
+slc|Salt Lake City, US|40.76|-111.89|US
+pdx|Portland, US|45.52|-122.68|US
+sd|San Diego, US|32.72|-117.16|US
+nwk|Newark NJ, US|40.74|-74.17|US
+prn|Princeton NJ, US|40.36|-74.66|US
+wil|Wilmington DE, US|39.74|-75.55|US
+kc|Kansas City, US|39.1|-94.58|US
+mem|Memphis, US|35.15|-90.05|US
+tul|Tulsa, US|36.15|-95.99|US
+okc|Oklahoma City, US|35.47|-97.52|US
+ral|Raleigh, US|35.78|-78.64|US
+orl|Orlando, US|28.54|-81.38|US
+tpa|Tampa, US|27.95|-82.46|US
+jax|Jacksonville, US|30.33|-81.66|US
+lv|Las Vegas, US|36.17|-115.14|US
+bal|Baltimore, US|39.29|-76.61|US
+beth|Bethesda, US|38.98|-77.1|US
+boi|Boise, US|43.62|-116.2|US
+sa|San Antonio, US|29.42|-98.49|US
+irv|Irving TX, US|32.81|-96.95|US
+rr|Round Rock, US|30.51|-97.68|US
+frm|Fremont, US|37.55|-121.99|US
+mil2|Milpitas, US|37.43|-121.9|US
+sny|Sunnyvale, US|37.37|-122.03|US
+mpk|Menlo Park, US|37.45|-122.18|US
+cmb|Cambridge MA, US|42.37|-71.1|US
+tor|Toronto, CA|43.65|-79.38|CA
+mtl|Montreal, CA|45.5|-73.57|CA
+van|Vancouver, CA|49.28|-123.12|CA
+cal|Calgary, CA|51.05|-114.07|CA
+ott|Ottawa, CA|45.42|-75.7|CA
+wpg|Winnipeg, CA|49.9|-97.14|CA
+qc|Quebec City, CA|46.81|-71.21|CA
+hal|Halifax, CA|44.65|-63.57|CA
+edm|Edmonton, CA|53.55|-113.49|CA
+saopaulo|Sao Paulo, BR|-23.55|-46.63|LATAM
+rio|Rio de Janeiro, BR|-22.91|-43.17|LATAM
+bh|Belo Horizonte, BR|-19.92|-43.94|LATAM
+poa|Porto Alegre, BR|-30.03|-51.23|LATAM
+cur|Curitiba, BR|-25.43|-49.27|LATAM
+bsb|Brasilia, BR|-15.79|-47.88|LATAM
+mex|Mexico City, MX|19.43|-99.13|LATAM
+mty|Monterrey, MX|25.69|-100.32|LATAM
+gdl|Guadalajara, MX|20.67|-103.35|LATAM
+ba|Buenos Aires, AR|-34.6|-58.38|LATAM
+sant|Santiago, CL|-33.45|-70.67|LATAM
+bog|Bogota, CO|4.71|-74.07|LATAM
+med|Medellin, CO|6.24|-75.58|LATAM
+lima|Lima, PE|-12.05|-77.04|LATAM
+pan|Panama City, PA|8.98|-79.52|LATAM
+lon|London, UK|51.51|-0.13|UK
+edi|Edinburgh, UK|55.95|-3.19|UK
+cardiff|Cardiff, UK|51.48|-3.18|UK
+cam|Cambridge, UK|52.2|0.12|UK
+slough|Slough, UK|51.51|-0.59|UK
+wey|Weybridge, UK|51.37|-0.46|UK
+brum|Birmingham, UK|52.49|-1.89|UK
+manc|Manchester, UK|53.48|-2.24|UK
+dub|Dublin, IE|53.35|-6.26|EU
+par|Paris, FR|48.86|2.35|EU
+lyon|Lyon, FR|45.76|4.84|EU
+tls|Toulouse, FR|43.6|1.44|EU
+fra|Frankfurt, DE|50.11|8.68|EU
+muc|Munich, DE|48.14|11.58|EU
+ber|Berlin, DE|52.52|13.4|EU
+ham|Hamburg, DE|53.55|9.99|EU
+dus|Dusseldorf, DE|51.23|6.78|EU
+stu|Stuttgart, DE|48.78|9.18|EU
+wal|Walldorf, DE|49.3|8.64|EU
+her|Herzogenaurach, DE|49.57|10.88|EU
+lev|Leverkusen, DE|51.03|6.98|EU
+wolf|Wolfsburg, DE|52.42|10.79|EU
+dar|Darmstadt, DE|49.87|8.65|EU
+han|Hanover, DE|52.37|9.73|EU
+ams|Amsterdam, NL|52.37|4.9|EU
+hag|The Hague, NL|52.08|4.31|EU
+eind|Eindhoven, NL|51.44|5.48|EU
+rot|Rotterdam, NL|51.92|4.48|EU
+brx|Brussels, BE|50.85|4.35|EU
+leu|Leuven, BE|50.88|4.7|EU
+lux|Luxembourg, LU|49.61|6.13|EU
+zur|Zurich, CH|47.38|8.54|EU
+bas|Basel, CH|47.56|7.59|EU
+gen|Geneva, CH|46.2|6.14|EU
+zug|Zug, CH|47.17|8.52|EU
+vev|Vevey, CH|46.46|6.84|EU
+rom|Rome, IT|41.9|12.5|EU
+mil_it|Milan, IT|45.46|9.19|EU
+tri|Trieste, IT|45.65|13.78|EU
+tur|Turin, IT|45.07|7.69|EU
+mad|Madrid, ES|40.42|-3.7|EU
+bcn|Barcelona, ES|41.39|2.17|EU
+bil|Bilbao, ES|43.26|-2.93|EU
+san|Santander, ES|43.46|-3.8|EU
+lis|Lisbon, PT|38.72|-9.14|EU
+por|Porto, PT|41.15|-8.61|EU
+ath|Athens, GR|37.98|23.73|EU
+vie|Vienna, AT|48.21|16.37|EU
+sto|Stockholm, SE|59.33|18.07|EU
+got|Gothenburg, SE|57.71|11.97|EU
+mal|Malmo, SE|55.6|13.0|EU
+cph|Copenhagen, DK|55.68|12.57|EU
+bag|Bagsvaerd, DK|55.76|12.45|EU
+bil2|Billund, DK|55.73|9.12|EU
+osl|Oslo, NO|59.91|10.75|EU
+sta|Stavanger, NO|58.97|5.73|EU
+ber2|Bergen, NO|60.39|5.32|EU
+hel|Helsinki, FI|60.17|24.94|EU
+esp|Espoo, FI|60.21|24.66|EU
+war|Warsaw, PL|52.23|21.01|EU
+pra|Prague, CZ|50.08|14.44|EU
+bud|Budapest, HU|47.5|19.04|EU
+buc|Bucharest, RO|44.43|26.1|EU
+ist|Istanbul, TR|41.01|28.98|ME
+ank|Ankara, TR|39.93|32.86|ME
+kyiv|Kyiv, UA|50.45|30.52|EU
+mos|Moscow, RU|55.76|37.62|EU
+tlv|Tel Aviv, IL|32.09|34.78|ME
+jer|Jerusalem, IL|31.77|35.21|ME
+hai|Haifa, IL|32.79|34.99|ME
+rid|Riyadh, SA|24.71|46.68|ME
+dha|Dhahran, SA|26.29|50.11|ME
+jed|Jeddah, SA|21.54|39.17|ME
+abu|Abu Dhabi, AE|24.45|54.38|ME
+dxb|Dubai, AE|25.2|55.27|ME
+doh|Doha, QA|25.29|51.53|ME
+kwt|Kuwait City, KW|29.38|47.99|ME
+mus|Muscat, OM|23.59|58.41|ME
+man|Manama, BH|26.23|50.59|ME
+amm|Amman, JO|31.95|35.93|ME
+cai|Cairo, EG|30.04|31.24|AF
+jnb|Johannesburg, ZA|-26.2|28.05|AF
+cpt|Cape Town, ZA|-33.92|18.42|AF
+dbn|Durban, ZA|-29.86|31.02|AF
+lag|Lagos, NG|6.52|3.38|AF
+nai|Nairobi, KE|-1.29|36.82|AF
+cas|Casablanca, MA|33.57|-7.59|AF
+rab|Rabat, MA|34.02|-6.84|AF
+acc|Accra, GH|5.6|-0.19|AF
+tun|Tunis, TN|36.81|10.18|AF
+mum|Mumbai, IN|19.08|72.88|IN
+del|New Delhi, IN|28.61|77.21|IN
+gur|Gurugram, IN|28.46|77.03|IN
+noi|Noida, IN|28.57|77.32|IN
+blr|Bengaluru, IN|12.97|77.59|IN
+hyd|Hyderabad, IN|17.39|78.49|IN
+che|Chennai, IN|13.08|80.27|IN
+pun|Pune, IN|18.52|73.86|IN
+kol|Kolkata, IN|22.57|88.36|IN
+ahm|Ahmedabad, IN|23.02|72.57|IN
+vad|Vadodara, IN|22.31|73.18|IN
+bei|Beijing, CN|39.9|116.4|CN
+sha|Shanghai, CN|31.23|121.47|CN
+shz|Shenzhen, CN|22.54|114.06|CN
+gz|Guangzhou, CN|23.13|113.26|CN
+hz|Hangzhou, CN|30.27|120.15|CN
+wux|Wuxi, CN|31.49|120.31|CN
+nj|Nanjing, CN|32.06|118.8|CN
+cd|Chengdu, CN|30.57|104.07|CN
+wuh|Wuhan, CN|30.59|114.31|CN
+xia|Xiamen, CN|24.48|118.09|CN
+ningde|Ningde, CN|26.66|119.55|CN
+hef|Hefei, CN|31.82|117.23|CN
+ten|Tianjin, CN|39.34|117.36|CN
+cq|Chongqing, CN|29.56|106.55|CN
+ys|Yinchuan, CN|38.49|106.23|CN
+qd|Qingdao, CN|36.07|120.38|CN
+dg|Dongguan, CN|23.02|113.75|CN
+fs|Foshan, CN|23.02|113.12|CN
+zhu|Zhuhai, CN|22.27|113.58|CN
+sz|Suzhou, CN|31.3|120.59|CN
+cs|Changsha, CN|28.23|112.94|CN
+zh|Zhengzhou, CN|34.75|113.63|CN
+gui|Guiyang, CN|26.65|106.63|CN
+kun|Kunming, CN|25.04|102.72|CN
+hk|Hong Kong, HK|22.32|114.17|CN
+mac|Macau, MO|22.2|113.54|CN
+tok|Tokyo, JP|35.68|139.69|JP
+osa|Osaka, JP|34.69|135.5|JP
+nag|Nagoya, JP|35.18|136.91|JP
+toy|Toyota City, JP|35.08|137.16|JP
+kyo|Kyoto, JP|35.01|135.77|JP
+yok|Yokohama, JP|35.44|139.64|JP
+kob|Kobe, JP|34.69|135.2|JP
+hir|Hiroshima, JP|34.39|132.46|JP
+fuk|Fukuoka, JP|33.59|130.4|JP
+seo|Seoul, KR|37.57|126.98|KR
+pan2|Seongnam, KR|37.42|127.13|KR
+inc|Incheon, KR|37.46|126.7|KR
+pus|Busan, KR|35.18|129.08|KR
+uls|Ulsan, KR|35.54|129.31|KR
+pohang|Pohang, KR|36.02|129.34|KR
+dae|Daejeon, KR|36.35|127.38|KR
+tpe|Taipei, TW|25.03|121.57|TW
+ntp|New Taipei, TW|25.01|121.46|TW
+hsi|Hsinchu, TW|24.8|120.97|TW
+tai|Taichung, TW|24.15|120.67|TW
+kao|Kaohsiung, TW|22.63|120.3|TW
+tao|Taoyuan, TW|24.99|121.3|TW
+sin|Singapore, SG|1.35|103.82|SEA
+kl|Kuala Lumpur, MY|3.14|101.69|SEA
+pen|Penang, MY|5.41|100.33|SEA
+jak|Jakarta, ID|-6.21|106.85|SEA
+ban|Bangkok, TH|13.76|100.5|SEA
+man2|Manila, PH|14.6|120.98|SEA
+hcm|Ho Chi Minh City, VN|10.82|106.63|SEA
+han2|Hanoi, VN|21.03|105.85|SEA
+syd|Sydney, AU|-33.87|151.21|AU
+mel|Melbourne, AU|-37.81|144.96|AU
+bri|Brisbane, AU|-27.47|153.03|AU
+per|Perth, AU|-31.95|115.86|AU
+ade|Adelaide, AU|-34.93|138.6|AU
+akl|Auckland, NZ|-36.85|174.76|AU
+wlg|Wellington, NZ|-41.29|174.78|AU
+chc|Christchurch, NZ|-43.53|172.64|AU
+dun|Dunedin, NZ|-45.87|170.5|AU
+alm|Almaty, KZ|43.24|76.89|ME
+dhk|Dhaka, BD|23.81|90.41|IN
+kar|Karachi, PK|24.86|67.0|IN
+lah|Lahore, PK|31.55|74.34|IN
+col2|Colombo, LK|6.93|79.86|IN
+cork|Cork, IE|51.9|-8.47|EU
+jar|Jaragua do Sul, BR|-26.49|-49.07|LATAM
+sas|Saskatoon, CA|52.13|-106.67|CA
+stj|St. John's, CA|47.56|-52.71|CA
+mon|Montevideo, UY|-34.9|-56.16|LATAM
+brist|Bristol, UK|51.45|-2.59|UK
+glas|Glasgow, UK|55.86|-4.25|UK
+cheltenham|Cheltenham, UK|51.9|-2.08|UK
+bon|Bonn, DE|50.73|7.1|EU
+lud|Ludwigshafen, DE|49.48|8.44|EU
+bad|Bad Homburg, DE|50.23|8.62|EU
+erl|Erlangen, DE|49.6|11.0|EU
+ess|Essen, DE|51.46|7.01|EU
+hei|Heidelberg, DE|49.4|8.69|EU
+hol|Holzminden, DE|51.83|9.45|EU
+ven|Venlo, NL|51.37|6.17|EU
+got2|Goettingen, DE|51.53|9.93|EU
+her2|Herzogenrath, DE|50.87|6.09|EU
+bochum|Bochum, DE|51.48|7.22|EU
+rueil|Rueil-Malmaison, FR|48.88|2.19|EU
+montrouge|Montrouge, FR|48.82|2.32|EU
+charenton|Charenton-le-Pont, FR|48.82|2.41|EU
+nanterre|Nanterre, FR|48.89|2.21|EU
+colombes|Colombes, FR|48.92|2.25|EU
+velizy|Velizy-Villacoublay, FR|48.78|2.2|EU
+clermont|Clermont-Ferrand, FR|45.78|3.08|EU
+courb|Courbevoie, FR|48.9|2.26|EU
+boulogne|Boulogne-Billancourt, FR|48.84|2.24|EU
+lim|Limoges, FR|45.83|1.26|EU
+nsur|Neuilly-sur-Seine, FR|48.88|2.27|EU
+issy|Issy-les-Moulineaux, FR|48.82|2.27|EU
+massy|Massy, FR|48.73|2.27|EU
+bezons|Bezons, FR|48.93|2.21|EU
+veld|Veldhoven, NL|51.41|5.46|EU
+zaan|Zaandam, NL|52.44|4.83|EU
+alph|Alphen aan den Rijn, NL|52.13|4.66|EU
+kaiseraugst|Kaiseraugst, CH|47.53|7.72|EU
+alm2|Almere, NL|52.37|5.22|EU
+duiven|Duiven, NL|51.95|6.0|EU
+hil|Hilversum, NL|52.22|5.18|EU
+dies|Diemen, NL|52.34|4.96|EU
+antw|Antwerp, BE|51.22|4.4|EU
+bar|Baar, CH|47.2|8.53|EU
+bern|Bern, CH|46.95|7.45|EU
+rap|Rapperswil-Jona, CH|47.23|8.82|EU
+schind|Schindellegi, CH|47.17|8.71|EU
+stafa|Staefa, CH|47.24|8.73|EU
+lau|Lausanne, CH|46.52|6.63|EU
+biel|Biel, CH|47.14|7.25|EU
+mod|Maranello, IT|44.53|10.87|EU
+sie|Siena, IT|43.32|11.33|EU
+sal|Saluggia, IT|45.22|8.02|EU
+sol|Solomeo, IT|43.0|12.3|EU
+arteixo|Arteixo, ES|43.3|-8.51|EU
+valencia|Valencia, ES|39.47|-0.38|EU
+sabadell|Sabadell, ES|41.54|2.11|EU
+linz|Linz, AT|48.31|14.29|EU
+sandviken|Sandviken, SE|60.62|16.78|EU
+lund|Lund, SE|55.7|13.19|EU
+link|Linkoping, SE|58.41|15.62|EU
+mark|Markaryd, SE|56.46|13.59|EU
+hed|Hedehusene, DK|55.65|12.2|EU
+aar|Aarhus, DK|56.16|10.2|EU
+frid|Fredericia, DK|55.57|9.75|EU
+hum|Humlebaek, DK|55.96|12.53|EU
+smor|Smorum, DK|55.74|12.31|EU
+gla|Glostrup, DK|55.66|12.4|EU
+bal2|Ballerup, DK|55.73|12.36|EU
+froya|Froya, NO|63.7|8.8|EU
+kongs|Kongsberg, NO|59.67|9.65|EU
+plock|Plock, PL|52.55|19.7|EU
+lub|Lubin, PL|51.4|16.2|EU
+krot|Krotoszyn, PL|51.7|17.4|EU
+poz|Poznan, PL|52.41|16.93|EU
+gdn|Gdansk, PL|54.35|18.65|EU
+clu|Cluj-Napoca, RO|46.77|23.59|EU
+shj|Sharjah, AE|25.35|55.41|ME
+raan|Raanana, IL|32.18|34.87|ME
+petah|Petah Tikva, IL|32.09|34.89|ME
+ram|Ramat Gan, IL|32.08|34.81|ME
+migdal|Migdal HaEmek, IL|32.68|35.24|ME
+reh|Rehovot, IL|31.89|34.81|ME
+yok2|Yokneam, IL|32.66|35.1|ME
+stel|Stellenbosch, ZA|-33.93|18.86|AF
+pret|Pretoria, ZA|-25.75|28.19|AF
+gha|Ghaziabad, IN|28.67|77.45|IN
+nag2|Nagpur, IN|21.15|79.09|IN
+isl|Islamabad, PK|33.68|73.05|IN
+rwp|Rawalpindi, PK|33.6|73.04|IN
+baod|Baoding, CN|38.87|115.46|CN
+yuy|Yuyao, CN|30.04|121.15|CN
+yibin|Yibin, CN|28.77|104.64|CN
+yunfu|Yunfu, CN|22.92|112.04|CN
+nany|Nanyang, CN|33.0|112.53|CN
+wei|Weifang, CN|36.71|119.16|CN
+shaox|Shaoxing, CN|30.0|120.58|CN
+fuz|Fuzhou, CN|26.07|119.3|CN
+jin|Jinjiang, CN|24.82|118.57|CN
+hohhot|Hohhot, CN|40.84|111.75|CN
+shij|Shijiazhuang, CN|38.04|114.51|CN
+lyg|Lianyungang, CN|34.6|119.22|CN
+zhongshan|Zhongshan, CN|22.52|113.39|CN
+xian|Xi'an, CN|34.34|108.94|CN
+tianj|Tianjin Binhai, CN|39.03|117.7|CN
+xia2|Shanghang, CN|25.05|116.42|CN
+yant|Yantai, CN|37.46|121.45|CN
+wuhu|Wuhu, CN|31.35|118.43|CN
+shen|Shenyang, CN|41.8|123.43|CN
+luoy|Luoyang, CN|34.62|112.45|CN
+zhuz|Zhuzhou, CN|27.83|113.13|CN
+luliang|Luliang, CN|37.52|111.14|CN
+luzhou|Luzhou, CN|28.87|105.44|CN
+huiz|Huizhou, CN|23.11|114.42|CN
+xinyu|Xinyu, CN|27.82|114.92|CN
+ningbo|Ningbo, CN|29.87|121.54|CN
+osh|Oshino, JP|35.46|138.83|JP
+yam|Yamaguchi, JP|34.18|131.47|JP
+nagaok|Nagaokakyo, JP|34.93|135.7|JP
+kawasaki|Kawasaki, JP|35.53|139.7|JP
+hama|Hamamatsu, JP|34.71|137.73|JP
+iwata|Iwata, JP|34.72|137.85|JP
+kariya|Kariya, JP|34.99|137.0|JP
+chiba|Chiba, JP|35.61|140.12|JP
+sakai|Sakai, JP|34.57|135.48|JP
+sapporo|Sapporo, JP|43.06|141.35|JP
+suw|Suwon, KR|37.26|127.03|KR
+ich|Icheon, KR|37.28|127.44|KR
+yongin|Yongin, KR|37.24|127.18|KR
+jeju|Jeju, KR|33.5|126.53|KR
+naju|Naju, KR|35.02|126.72|KR
+geoje|Geoje, KR|34.88|128.62|KR
+chang|Changwon, KR|35.23|128.68|KR
+sach|Sacheon, KR|35.0|128.06|KR
+anyang|Anyang, KR|37.39|126.95|KR
+cheong|Cheongju, KR|36.64|127.49|KR
+hwa|Hwaseong, KR|37.2|126.83|KR
+seong|Seongnam Pangyo, KR|37.4|127.11|KR
+yunl|Yunlin, TW|23.7|120.43|TW
+tai2|Tainan, TW|22.99|120.21|TW
+kee|Keelung, TW|25.13|121.74|TW
+ban2|Bandung, ID|-6.91|107.61|SEA
+gres|Gresik, ID|-7.16|112.65|SEA
+cebu|Cebu, PH|10.32|123.89|SEA

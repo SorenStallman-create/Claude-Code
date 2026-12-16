@@ -1,0 +1,400 @@
+7203.T|Toyota Motor|Autos|toy|280|0
+8306.T|Mitsubishi UFJ Financial|Banks|tok|190|0
+6758.T|Sony Group|Consumer|tok|150|0
+6861.T|Keyence|Hardware|osa|110|0
+9984.T|SoftBank Group|Financials|tok|200|0
+9983.T|Fast Retailing|Retail|yam|110|0
+6098.T|Recruit Holdings|Internet|tok|90|0
+8316.T|Sumitomo Mitsui Financial|Banks|tok|110|0
+8411.T|Mizuho Financial|Banks|tok|80|0
+9432.T|NTT|Telecom|tok|85|0
+9433.T|KDDI|Telecom|tok|45|0
+9434.T|SoftBank Corp|Telecom|tok|75|0
+8058.T|Mitsubishi Corporation|Industrials|tok|70|0
+8031.T|Mitsui & Co|Industrials|tok|65|0
+8001.T|Itochu|Industrials|tok|75|0
+8002.T|Marubeni|Industrials|tok|35|0
+8053.T|Sumitomo Corporation|Industrials|tok|35|0
+7974.T|Nintendo|Media|kyo|110|0
+7011.T|Mitsubishi Heavy Industries|Aerospace|tok|90|0
+7012.T|Kawasaki Heavy Industries|Aerospace|kob|18|0
+7013.T|IHI|Aerospace|tok|25|0
+6501.T|Hitachi|Industrials|tok|130|0
+6502.T|Toshiba|Industrials|tok|20|0
+6503.T|Mitsubishi Electric|Industrials|tok|50|0
+6954.T|Fanuc|Industrials|osh|30|0
+6367.T|Daikin Industries|Industrials|osa|35|0
+6594.T|Nidec|Industrials|kyo|20|0
+6981.T|Murata Manufacturing|Hardware|nagaok|40|0
+6762.T|TDK|Hardware|tok|25|0
+6857.T|Advantest|Equipment|tok|110|0
+6146.T|Disco Corporation|Equipment|tok|40|0
+6920.T|Lasertec|Equipment|yok|10|0
+7735.T|Screen Holdings|Equipment|kyo|12|0
+6723.T|Renesas Electronics|Semis|tok|25|0
+6702.T|Fujitsu|Software|kawasaki|45|0
+6701.T|NEC|Software|tok|30|0
+6752.T|Panasonic Holdings|Consumer|osa|30|0
+7267.T|Honda Motor|Autos|tok|45|0
+7201.T|Nissan Motor|Autos|yok|9|0
+7269.T|Suzuki Motor|Autos|hama|27|0
+7270.T|Subaru|Autos|tok|13|0
+7261.T|Mazda Motor|Autos|hir|5|0
+7272.T|Yamaha Motor|Autos|iwata|9|0
+6902.T|Denso|Autos|kariya|45|0
+7741.T|HOYA|Health|tok|45|0
+4063.T|Shin-Etsu Chemical|Materials|tok|80|0
+4502.T|Takeda Pharmaceutical|Health|osa|45|0
+4568.T|Daiichi Sankyo|Health|tok|45|0
+4519.T|Chugai Pharmaceutical|Health|tok|90|0
+4503.T|Astellas Pharma|Health|tok|20|0
+4578.T|Otsuka Holdings|Health|tok|30|0
+4523.T|Eisai|Health|tok|9|0
+4543.T|Terumo|Health|tok|28|0
+7733.T|Olympus|Health|tok|15|0
+6869.T|Sysmex|Health|kob|9|0
+4661.T|Oriental Land|Consumer|chiba|37|0
+2914.T|Japan Tobacco|Consumer|tok|65|0
+2502.T|Asahi Group|Consumer|tok|22|0
+2503.T|Kirin Holdings|Consumer|tok|14|0
+2802.T|Ajinomoto|Consumer|tok|25|0
+4452.T|Kao|Consumer|tok|22|0
+4911.T|Shiseido|Consumer|tok|9|0
+8267.T|Aeon|Retail|chiba|20|0
+3382.T|Seven & i Holdings|Retail|tok|35|0
+9020.T|JR East|Industrials|tok|27|0
+9022.T|JR Central|Industrials|nag|25|0
+9021.T|JR West|Industrials|osa|13|0
+9201.T|Japan Airlines|Industrials|tok|9|0
+9202.T|ANA Holdings|Industrials|tok|9|0
+9101.T|Nippon Yusen|Industrials|tok|16|0
+9104.T|Mitsui O.S.K. Lines|Industrials|tok|12|0
+9531.T|Tokyo Gas|Utilities|tok|13|0
+9503.T|Kansai Electric Power|Utilities|osa|15|0
+9501.T|Tokyo Electric Power|Utilities|tok|9|0
+9502.T|Chubu Electric Power|Utilities|nag|11|0
+5401.T|Nippon Steel|Materials|tok|20|0
+5108.T|Bridgestone|Autos|tok|30|0
+5020.T|ENEOS Holdings|Energy|tok|17|0
+1605.T|Inpex|Energy|tok|20|0
+1925.T|Daiwa House|Real estate|osa|22|0
+8801.T|Mitsui Fudosan|Real estate|tok|30|0
+8802.T|Mitsubishi Estate|Real estate|tok|24|0
+8830.T|Sumitomo Realty|Real estate|tok|20|0
+8766.T|Tokio Marine Holdings|Insurance|tok|75|0
+8725.T|MS&AD Insurance|Insurance|tok|40|0
+8630.T|Sompo Holdings|Insurance|tok|30|0
+8750.T|Dai-ichi Life|Insurance|tok|35|0
+8604.T|Nomura Holdings|Financials|tok|25|0
+8591.T|ORIX|Financials|tok|28|0
+8309.T|Sumitomo Mitsui Trust|Banks|tok|25|0
+8308.T|Resona Holdings|Banks|tok|20|0
+8473.T|SBI Holdings|Financials|tok|10|0
+8697.T|Japan Exchange Group|Financials|tok|12|0
+6178.T|Japan Post Holdings|Financials|tok|45|0
+7182.T|Japan Post Bank|Banks|tok|45|0
+4307.T|Nomura Research Institute|Software|tok|20|0
+4684.T|Obic|Software|tok|20|0
+2413.T|M3|Health|tok|9|0
+3659.T|Nexon|Media|tok|10|0
+9766.T|Konami Group|Media|tok|15|0
+7832.T|Bandai Namco|Media|tok|18|0
+9697.T|Capcom|Media|osa|12|0
+7751.T|Canon|Hardware|tok|30|0
+6971.T|Kyocera|Hardware|kyo|20|0
+7309.T|Shimano|Consumer|sakai|12|0
+6301.T|Komatsu|Industrials|tok|28|0
+6326.T|Kubota|Industrials|osa|15|0
+6471.T|NSK|Industrials|tok|3|0
+6273.T|SMC|Industrials|tok|22|0
+6645.T|Omron|Industrials|kyo|6|0
+6988.T|Nitto Denko|Materials|osa|13|0
+3407.T|Asahi Kasei|Materials|tok|11|0
+4188.T|Mitsubishi Chemical Group|Materials|tok|8|0
+3402.T|Toray Industries|Materials|tok|8|0
+4005.T|Sumitomo Chemical|Materials|tok|6|0
+5713.T|Sumitomo Metal Mining|Materials|tok|8|0
+1801.T|Taisei|Industrials|tok|15|0
+1812.T|Kajima|Industrials|tok|16|0
+1802.T|Obayashi|Industrials|tok|14|0
+2768.T|Sojitz|Industrials|tok|6|0
+8015.T|Toyota Tsusho|Industrials|nag|16|0
+9843.T|Nitori Holdings|Retail|sapporo|13|0
+7532.T|Pan Pacific International|Retail|tok|20|0
+3092.T|ZOZO|Internet|chiba|8|0
+4755.T|Rakuten Group|Internet|tok|14|0
+4689.T|LY Corporation|Internet|tok|20|0
+2432.T|DeNA|Media|tok|2|0
+9613.T|NTT Data Group|Software|tok|35|0
+373220.KS|LG Energy Solution|Industrials|seo|60|0
+207940.KS|Samsung Biologics|Health|inc|55|0
+005380.KS|Hyundai Motor|Autos|seo|45|0
+000270.KS|Kia|Autos|seo|32|0
+012330.KS|Hyundai Mobis|Autos|seo|20|0
+005490.KS|POSCO Holdings|Materials|pohang|20|0
+051910.KS|LG Chem|Materials|seo|10|0
+006400.KS|Samsung SDI|Industrials|yongin|10|0
+035420.KS|NAVER|Internet|pan2|30|0
+035720.KS|Kakao|Internet|jeju|15|0
+105560.KS|KB Financial Group|Banks|seo|40|0
+055550.KS|Shinhan Financial Group|Banks|seo|30|0
+086790.KS|Hana Financial Group|Banks|seo|20|0
+316140.KS|Woori Financial Group|Banks|seo|15|0
+032830.KS|Samsung Life Insurance|Insurance|seo|25|0
+000810.KS|Samsung Fire & Marine|Insurance|seo|15|0
+028260.KS|Samsung C&T|Industrials|seo|22|0
+009150.KS|Samsung Electro-Mechanics|Hardware|suw|13|0
+066570.KS|LG Electronics|Consumer|seo|11|0
+003550.KS|LG Corp|Industrials|seo|10|0
+034730.KS|SK Inc|Industrials|seo|8|0
+096770.KS|SK Innovation|Energy|seo|9|0
+017670.KS|SK Telecom|Telecom|seo|10|0
+030200.KS|KT Corp|Telecom|seo|9|0
+015760.KS|Korea Electric Power|Utilities|naju|17|0
+009540.KS|HD Korea Shipbuilding|Industrials|uls|30|0
+329180.KS|HD Hyundai Heavy Industries|Industrials|uls|30|0
+042660.KS|Hanwha Ocean|Industrials|geoje|20|0
+012450.KS|Hanwha Aerospace|Aerospace|chang|40|0
+047810.KS|Korea Aerospace Industries|Aerospace|sach|9|0
+064350.KS|Hyundai Rotem|Industrials|chang|13|0
+267260.KS|HD Hyundai Electric|Industrials|uls|12|0
+010120.KS|LS Electric|Industrials|anyang|9|0
+247540.KQ|EcoPro BM|Industrials|cheong|10|0
+086520.KQ|EcoPro|Industrials|cheong|8|0
+196170.KQ|Alteogen|Health|dae|20|0
+068270.KS|Celltrion|Health|inc|28|0
+128940.KS|Hanmi Pharmaceutical|Health|hwa|3|0
+051900.KS|LG H&H|Consumer|seo|4|0
+090430.KS|Amorepacific|Consumer|seo|6|0
+097950.KS|CJ CheilJedang|Consumer|seo|3|0
+033780.KS|KT&G|Consumer|dae|10|0
+010950.KS|S-Oil|Energy|seo|6|0
+011200.KS|HMM|Industrials|seo|10|0
+003490.KS|Korean Air Lines|Industrials|seo|9|0
+259960.KS|Krafton|Media|seo|15|0
+036570.KS|NCsoft|Media|seong|3|0
+251270.KS|Netmarble|Media|seo|3|0
+035900.KQ|JYP Entertainment|Media|seo|2|0
+352820.KS|HYBE|Media|seo|7|0
+000100.KS|Yuhan|Health|seo|8|0
+402340.KS|SK Square|Financials|seo|20|0
+403870.KQ|HPSP|Equipment|hwa|2|0
+042700.KS|Hanmi Semiconductor|Equipment|inc|8|0
+058470.KQ|Leeno Industrial|Semis|pohang|1.5|0
+2308.TW|Delta Electronics|Hardware|tpe|90|0
+2382.TW|Quanta Computer|Hardware|tao|40|0
+3231.TW|Wistron|Hardware|tpe|25|0
+2357.TW|ASUSTeK Computer|Hardware|tpe|15|0
+2353.TW|Acer|Hardware|ntp|4|0
+2324.TW|Compal Electronics|Hardware|tpe|5|0
+4938.TW|Pegatron|Hardware|tpe|8|0
+2356.TW|Inventec|Hardware|tpe|6|0
+3711.TW|ASE Technology Holding|Semis|kao|35|0
+2303.TW|United Microelectronics|Foundry|hsi|17|0
+3034.TW|Novatek Microelectronics|Semis|hsi|8|0
+3443.TW|Global Unichip|Semis|hsi|6|0
+3661.TW|Alchip Technologies|Semis|tpe|10|0
+2379.TW|Realtek Semiconductor|Semis|hsi|10|0
+6415.TW|Silergy|Semis|tpe|5|0
+5274.TW|ASPEED Technology|Semis|hsi|8|0
+3008.TW|Largan Precision|Hardware|tai|9|0
+2412.TW|Chunghwa Telecom|Telecom|tpe|30|0
+3045.TW|Taiwan Mobile|Telecom|tpe|10|0
+4904.TW|Far EasTone|Telecom|ntp|9|0
+2881.TW|Fubon Financial|Financials|tpe|35|0
+2882.TW|Cathay Financial|Financials|tpe|35|0
+2891.TW|CTBC Financial|Financials|tpe|27|0
+2886.TW|Mega Financial|Financials|tpe|17|0
+2884.TW|E.SUN Financial|Financials|tpe|15|0
+2885.TW|Yuanta Financial|Financials|tpe|13|0
+2892.TW|First Financial|Financials|tpe|13|0
+2880.TW|Hua Nan Financial|Financials|tpe|12|0
+2890.TW|SinoPac Financial|Financials|tpe|10|0
+2883.TW|China Development Financial|Financials|tpe|8|0
+2887.TW|Taishin Financial|Financials|tpe|9|0
+5880.TW|Taiwan Cooperative Financial|Financials|tpe|10|0
+1301.TW|Formosa Plastics|Materials|tpe|10|0
+1303.TW|Nan Ya Plastics|Materials|tpe|9|0
+1326.TW|Formosa Chemicals & Fibre|Materials|tpe|8|0
+6505.TW|Formosa Petrochemical|Energy|yunl|20|0
+2002.TW|China Steel|Materials|kao|11|0
+1216.TW|Uni-President Enterprises|Consumer|tai2|17|0
+2912.TW|President Chain Store|Retail|tpe|10|0
+2207.TW|Hotai Motor|Autos|tpe|9|0
+2301.TW|Lite-On Technology|Hardware|tpe|11|0
+2345.TW|Accton Technology|Hardware|hsi|15|0
+3037.TW|Unimicron|Hardware|tao|9|0
+2327.TW|Yageo|Hardware|kao|8|0
+2395.TW|Advantech|Hardware|tpe|9|0
+2618.TW|EVA Airways|Industrials|tao|7|0
+2610.TW|China Airlines|Industrials|tao|6|0
+2603.TW|Evergreen Marine|Industrials|tpe|15|0
+2609.TW|Yang Ming Marine|Industrials|kee|7|0
+2615.TW|Wan Hai Lines|Industrials|tpe|4|0
+6669.TW|Wiwynn|Hardware|tpe|20|0
+2376.TW|Gigabyte Technology|Hardware|ntp|8|0
+2377.TW|Micro-Star International (MSI)|Hardware|ntp|6|0
+3017.TW|Asia Vital Components|Hardware|ntp|8|0
+D05.SI|DBS Group|Banks|sin|110|0
+O39.SI|OCBC|Banks|sin|60|0
+U11.SI|United Overseas Bank|Banks|sin|60|0
+Z74.SI|Singtel|Telecom|sin|45|0
+C6L.SI|Singapore Airlines|Industrials|sin|16|0
+BN4.SI|Keppel|Industrials|sin|9|0
+C09.SI|City Developments|Real estate|sin|5|0
+G13.SI|Genting Singapore|Consumer|sin|6|0
+S68.SI|Singapore Exchange|Financials|sin|13|0
+S63.SI|ST Engineering|Aerospace|sin|18|0
+U96.SI|Sembcorp Industries|Utilities|sin|9|0
+C07.SI|Jardine Cycle & Carriage|Industrials|sin|9|0
+F34.SI|Wilmar International|Consumer|sin|15|0
+9CI.SI|CapitaLand Investment|Real estate|sin|10|0
+C38U.SI|CapitaLand Integrated Commercial Trust|Real estate|sin|12|0
+A17U.SI|CapitaLand Ascendas REIT|Real estate|sin|11|0
+SE|Sea Limited|Internet|sin|110|1
+GRAB|Grab Holdings|Internet|sin|22|1
+1155.KL|Malayan Banking (Maybank)|Banks|kl|33|0
+1295.KL|Public Bank|Banks|kl|22|0
+1023.KL|CIMB Group|Banks|kl|20|0
+5347.KL|Tenaga Nasional|Utilities|kl|22|0
+5225.KL|IHH Healthcare|Health|kl|14|0
+6888.KL|Axiata Group|Telecom|kl|7|0
+1082.KL|Hong Leong Financial|Financials|kl|11|0
+5183.KL|Petronas Chemicals|Materials|kl|8|0
+5681.KL|Petronas Dagangan|Energy|kl|5|0
+4707.KL|Nestle Malaysia|Consumer|kl|5|0
+3182.KL|Genting Berhad|Consumer|kl|4|0
+4065.KL|PPB Group|Consumer|kl|5|0
+6012.KL|Maxis|Telecom|kl|9|0
+5819.KL|Hong Leong Bank|Banks|kl|11|0
+1015.KL|AMMB Holdings|Banks|kl|5|0
+1066.KL|RHB Bank|Banks|kl|8|0
+5326.KL|99 Speed Mart|Retail|kl|5|0
+3816.KL|MISC Berhad|Energy|kl|8|0
+5398.KL|Gamuda|Industrials|kl|5|0
+1961.KL|IOI Corporation|Consumer|kl|6|0
+2445.KL|Kuala Lumpur Kepong|Consumer|kl|5|0
+1818.KL|Bursa Malaysia|Financials|kl|2|0
+5296.KL|MR DIY|Retail|kl|4|0
+0166.KL|Inari Amertron|Semis|pen|3|0
+BBCA.JK|Bank Central Asia|Banks|jak|70|0
+BBRI.JK|Bank Rakyat Indonesia|Banks|jak|40|0
+BMRI.JK|Bank Mandiri|Banks|jak|30|0
+BBNI.JK|Bank Negara Indonesia|Banks|jak|12|0
+TLKM.JK|Telkom Indonesia|Telecom|ban2|20|0
+ASII.JK|Astra International|Industrials|jak|18|0
+AMMN.JK|Amman Mineral|Materials|jak|55|0
+BYAN.JK|Bayan Resources|Energy|jak|30|0
+GOTO.JK|GoTo Gojek Tokopedia|Internet|jak|4|0
+UNVR.JK|Unilever Indonesia|Consumer|jak|5|0
+ICBP.JK|Indofood CBP|Consumer|jak|9|0
+INDF.JK|Indofood Sukses Makmur|Consumer|jak|6|0
+ADRO.JK|Alamtri Resources (Adaro)|Energy|jak|6|0
+ANTM.JK|Aneka Tambang (Antam)|Materials|jak|4|0
+CPIN.JK|Charoen Pokphand Indonesia|Consumer|jak|5|0
+TPIA.JK|Chandra Asri Pacific|Materials|jak|8|0
+BREN.JK|Barito Renewables|Utilities|jak|70|0
+MDKA.JK|Merdeka Copper Gold|Materials|jak|4|0
+KLBF.JK|Kalbe Farma|Health|jak|5|0
+SMGR.JK|Semen Indonesia|Materials|gres|2|0
+PTT.BK|PTT PCL|Energy|ban|28|0
+PTTEP.BK|PTT Exploration & Production|Energy|ban|15|0
+AOT.BK|Airports of Thailand|Industrials|ban|20|0
+CPALL.BK|CP All|Retail|ban|17|0
+ADVANC.BK|Advanced Info Service|Telecom|ban|27|0
+SCB.BK|SCBX Group|Banks|ban|13|0
+KBANK.BK|Kasikornbank|Banks|ban|13|0
+BBL.BK|Bangkok Bank|Banks|ban|9|0
+GULF.BK|Gulf Energy Development|Utilities|ban|20|0
+SCC.BK|Siam Cement|Materials|ban|5|0
+CPN.BK|Central Pattana|Real estate|ban|8|0
+BDMS.BK|Bangkok Dusit Medical|Health|ban|11|0
+CPF.BK|Charoen Pokphand Foods|Consumer|ban|5|0
+DELTA.BK|Delta Electronics Thailand|Hardware|ban|40|0
+TRUE.BK|True Corporation|Telecom|ban|13|0
+KTB.BK|Krung Thai Bank|Banks|ban|9|0
+TTB.BK|TMBThanachart Bank|Banks|ban|6|0
+MINT.BK|Minor International|Consumer|ban|5|0
+BANPU.BK|Banpu|Energy|ban|1.5|0
+BEM.BK|Bangkok Expressway and Metro|Industrials|ban|4|0
+SM.PS|SM Investments|Industrials|man2|18|0
+BDO.PS|BDO Unibank|Banks|man2|14|0
+SMPH.PS|SM Prime Holdings|Real estate|man2|10|0
+ICT.PS|International Container Terminal Services|Industrials|man2|14|0
+AC.PS|Ayala Corporation|Industrials|man2|5|0
+ALI.PS|Ayala Land|Real estate|man2|4|0
+BPI.PS|Bank of the Philippine Islands|Banks|man2|10|0
+TEL.PS|PLDT|Telecom|man2|4|0
+GLO.PS|Globe Telecom|Telecom|man2|4|0
+JFC.PS|Jollibee Foods|Consumer|man2|4|0
+URC.PS|Universal Robina|Consumer|man2|3|0
+MBT.PS|Metropolitan Bank & Trust|Banks|man2|5|0
+AEV.PS|Aboitiz Equity Ventures|Industrials|cebu|3|0
+MER.PS|Manila Electric|Utilities|man2|8|0
+VCB.VN|Vietcombank|Banks|han2|25|0
+VIC.VN|Vingroup|Real estate|han2|35|0
+VHM.VN|Vinhomes|Real estate|han2|12|0
+BID.VN|BIDV|Banks|han2|12|0
+CTG.VN|VietinBank|Banks|han2|9|0
+HPG.VN|Hoa Phat Group|Materials|han2|9|0
+FPT.VN|FPT Corporation|Software|han2|8|0
+VNM.VN|Vinamilk|Consumer|hcm|6|0
+MWG.VN|Mobile World Investment|Retail|hcm|4|0
+MSN.VN|Masan Group|Consumer|hcm|4|0
+TCB.VN|Techcombank|Banks|han2|8|0
+ACB.VN|Asia Commercial Bank|Banks|hcm|5|0
+GAS.VN|PetroVietnam Gas|Energy|hcm|7|0
+VPB.VN|VPBank|Banks|han2|7|0
+VJC.VN|Vietjet Aviation|Industrials|hcm|2.5|0
+CBA.AX|Commonwealth Bank of Australia|Banks|syd|190|0
+CSL.AX|CSL|Health|mel|75|0
+NAB.AX|National Australia Bank|Banks|mel|70|0
+WBC.AX|Westpac|Banks|syd|75|0
+ANZ.AX|ANZ Group|Banks|mel|55|0
+WES.AX|Wesfarmers|Retail|per|60|0
+MQG.AX|Macquarie Group|Financials|syd|60|0
+GMG.AX|Goodman Group|Real estate|syd|50|0
+WDS.AX|Woodside Energy|Energy|per|30|0
+TLS.AX|Telstra|Telecom|mel|40|0
+WOW.AX|Woolworths Group|Retail|syd|25|0
+COL.AX|Coles Group|Retail|mel|22|0
+FMG.AX|Fortescue|Materials|per|35|0
+RIO.AX|Rio Tinto Ltd|Materials|mel|30|0
+TCL.AX|Transurban|Industrials|mel|30|0
+QBE.AX|QBE Insurance|Insurance|syd|22|0
+SUN.AX|Suncorp Group|Insurance|bri|17|0
+IAG.AX|Insurance Australia Group|Insurance|syd|13|0
+ALL.AX|Aristocrat Leisure|Consumer|syd|30|0
+BXB.AX|Brambles|Industrials|syd|18|0
+SCG.AX|Scentre Group|Real estate|syd|17|0
+STO.AX|Santos|Energy|ade|15|0
+NST.AX|Northern Star Resources|Materials|per|18|0
+EVN.AX|Evolution Mining|Materials|syd|13|0
+PLS.AX|Pilbara Minerals|Materials|per|6|0
+MIN.AX|Mineral Resources|Materials|per|6|0
+S32.AX|South32|Materials|per|9|0
+ORG.AX|Origin Energy|Utilities|syd|15|0
+APA.AX|APA Group|Utilities|syd|8|0
+XRO.AX|Xero|Software|wlg|13|0
+WTC.AX|WiseTech Global|Software|syd|20|0
+REA.AX|REA Group|Internet|mel|20|0
+CAR.AX|CAR Group|Internet|syd|10|0
+COH.AX|Cochlear|Health|syd|13|0
+SHL.AX|Sonic Healthcare|Health|syd|8|0
+PME.AX|Pro Medicus|Health|mel|20|0
+TWE.AX|Treasury Wine Estates|Consumer|mel|4|0
+JBH.AX|JB Hi-Fi|Retail|mel|7|0
+LYC.AX|Lynas Rare Earths|Materials|per|8|0
+PDN.AX|Paladin Energy|Energy|per|3|0
+NXT.AX|NEXTDC|Real estate|syd|7|0
+ASX.AX|ASX Ltd|Financials|syd|8|0
+AMC.AX|Amcor|Materials|mel|15|0
+JHX.AX|James Hardie Industries|Materials|dub|13|0
+IFT.NZ|Infratil|Utilities|wlg|7|0
+FPH.NZ|Fisher & Paykel Healthcare|Health|akl|13|0
+AIA.NZ|Auckland International Airport|Industrials|akl|8|0
+MEL.NZ|Meridian Energy|Utilities|wlg|7|0
+SPK.NZ|Spark New Zealand|Telecom|akl|2.5|0
+FBU.NZ|Fletcher Building|Materials|akl|2|0
+CEN.NZ|Contact Energy|Utilities|wlg|5|0
+AIR.NZ|Air New Zealand|Industrials|akl|1.2|0

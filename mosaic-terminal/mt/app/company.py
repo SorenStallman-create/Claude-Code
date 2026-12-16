@@ -2,6 +2,7 @@
 search(q): Yahoo Finance search -> equities. profile(sym): SEC EDGAR (name, HQ city, shares) + last price -> market cap,
 HQ geocoded with OpenStreetMap Nominatim (city only is sent), US-state centroid as fallback. peers(sym): Yahoo
 'similar stocks'. These are NOT verified competitors or suppliers; the UI labels them as similar stocks."""
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 from mt import market, sec
@@ -324,3 +325,21 @@ def batch(kind, key, limit=10):
     if out["skipped"]:
         out["warnings"].append("could not look up: " + ", ".join(out["skipped"]))
     return out
+
+
+# ---- worldwide seed (tools/globe/build_globe.py -> data/globe_companies.csv): approximate caps, city-level HQ, NOT live ----
+WORLD_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "globe_companies.csv")
+
+
+def world_seed():
+    """Rows of the worldwide seed: sym, name, sector, city, lat, lon, cap_b ($B, approximate), region, us. as_of is always 'seed'."""
+    import csv
+    with open(WORLD_CSV, encoding="utf-8", newline="") as f:
+        return [{**r, "lat": float(r["lat"]), "lon": float(r["lon"]), "cap_b": float(r["cap_b"]), "us": r["us"] == "1"} for r in csv.DictReader(f)]
+
+
+def world_summary():
+    rows, by = world_seed(), {}
+    for r in rows:
+        by[r["region"]] = by.get(r["region"], 0) + 1
+    return {"n": len(rows), "regions": by}

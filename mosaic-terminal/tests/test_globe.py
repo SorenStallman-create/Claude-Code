@@ -40,3 +40,69 @@ def test_profile_places_foreign_listing_at_exchange_city(monkeypatch):
 def test_hub_search_text_has_aliases():
     q = {h["id"]: h["q"] for h in pt.hubs()}
     assert "australia" in q["australia"] and "sydney" in q["australia"] and "united kingdom" in q["london"]
+
+
+# ---- worldwide seed (tools/globe/build_globe.py -> data/globe_companies.csv) ----
+import math, os, re, subprocess, sys
+
+REGIONS = {"US", "CA", "LATAM", "EU", "UK", "ME", "AF", "IN", "CN", "JP", "KR", "TW", "SEA", "AU"}
+
+
+def _rows():
+    return company.world_seed()
+
+
+def test_world_seed_size_and_regions():
+    rows = _rows()
+    assert len(rows) >= 600
+    by = company.world_summary()["regions"]
+    assert set(by) == REGIONS and all(n >= 30 for n in by.values())
+
+
+def test_world_seed_coordinates_caps_and_dupes():
+    rows = _rows()
+    syms = [r["sym"] for r in rows]
+    assert len(syms) == len(set(syms))
+    names = [r["name"].lower() for r in rows]
+    assert len(names) == len(set(names))
+    for r in rows:
+        assert -90 <= r["lat"] <= 90 and -180 <= r["lon"] <= 180 and not (r["lat"] == 0 and r["lon"] == 0), r["sym"]
+        assert 0 < r["cap_b"] < 6000 and r["name"] and r["sector"] and r["city"], r["sym"]
+        assert r["region"] in REGIONS
+
+
+def test_world_seed_no_overlap_with_hand_seed():
+    js = open(os.path.join(os.path.dirname(company.WORLD_CSV), "..", "static", "globe-data.js"), encoding="utf-8").read()
+    seed = set(re.findall(r"^\s*\['([^']+)', '", js, re.M))
+    assert len(seed) > 30 and not seed & {r["sym"] for r in _rows()}
+
+
+def test_world_seed_us_flag_matches_country():
+    for r in _rows():
+        if r["us"]:   # US-listed shares: no exchange suffix
+            assert "." not in r["sym"] or r["sym"] in {"BRK-B"} or r["sym"].count(".") == 0, r["sym"]
+        if r["city"].endswith(", US"):
+            assert r["region"] == "US"
+
+
+def test_known_hq_cities_are_where_expected():
+    by = {r["sym"]: r for r in _rows()}
+    def near(sym, la, lo, km=60):
+        assert company._km((by[sym]["lat"], by[sym]["lon"]), (la, lo)) < km, sym
+    near("JPM", 40.71, -74.01); near("SAP", 49.3, 8.64); near("7203.T", 35.08, 137.16); near("0700.HK", 22.54, 114.06)
+    near("CBA.AX", -33.87, 151.21); near("RELIANCE.NS", 19.08, 72.88); near("2222.SR", 26.29, 50.11)
+
+
+def test_build_script_is_reproducible(tmp_path):
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    before = open(company.WORLD_CSV, "rb").read()
+    r = subprocess.run([sys.executable, os.path.join(root, "tools", "globe", "build_globe.py")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert open(company.WORLD_CSV, "rb").read() == before
+
+
+def test_globe_routes_expose_seed_honestly():
+    from mt.app import server
+    d = server.ep_globe_companies({"region": "jp"})
+    assert d["as_of"] == "seed" and d["n"] > 30 and all(c["region"] == "JP" for c in d["companies"]) and d["warnings"]
+    assert server.ep_globe_groups({})["world"]["n"] >= 600
