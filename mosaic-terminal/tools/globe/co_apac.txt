@@ -1,0 +1,131 @@
+0700.HK|Tencent|Internet|shz|650|0
+BABA|Alibaba|Internet|hz|350|1
+PDD|PDD Holdings|Internet|sha|170|1
+JD|JD.com|Internet|bei|50|1
+BIDU|Baidu|Internet|bei|40|1
+NTES|NetEase|Media|hz|75|1
+TCOM|Trip.com|Internet|sha|45|1
+1810.HK|Xiaomi|Hardware|bei|160|0
+3690.HK|Meituan|Internet|bei|80|0
+1024.HK|Kuaishou|Internet|bei|35|0
+1211.HK|BYD|Autos|shz|130|0
+2015.HK|Li Auto|Autos|bei|20|0
+9868.HK|XPeng|Autos|gz|15|0
+9866.HK|NIO|Autos|sha|10|0
+0175.HK|Geely Automobile|Autos|hz|25|0
+2333.HK|Great Wall Motor|Autos|baod|18|0
+0992.HK|Lenovo|Hardware|hk|18|0
+1347.HK|Hua Hong Semiconductor|Semis|sha|10|0
+0285.HK|BYD Electronic|Hardware|shz|13|0
+2382.HK|Sunny Optical|Hardware|yuy|10|0
+0522.HK|ASMPT|Equipment|hk|5|0
+300750.SZ|CATL|Industrials|ningde|190|0
+000858.SZ|Wuliangye Yibin|Consumer|yibin|50|0
+000333.SZ|Midea Group|Consumer|fs|75|0
+000651.SZ|Gree Electric|Consumer|zhu|35|0
+002415.SZ|Hikvision|Hardware|hz|35|0
+300059.SZ|East Money Information|Financials|sha|55|0
+002475.SZ|Luxshare Precision|Hardware|dg|45|0
+002371.SZ|Naura Technology|Equipment|bei|35|0
+300124.SZ|Inovance Technology|Industrials|shz|20|0
+300498.SZ|Wens Foodstuff|Consumer|yunfu|10|0
+000725.SZ|BOE Technology|Hardware|bei|25|0
+000002.SZ|China Vanke|Real estate|shz|8|0
+000001.SZ|Ping An Bank|Banks|shz|35|0
+002714.SZ|Muyuan Foods|Consumer|nany|25|0
+002230.SZ|iFlytek|Software|hef|17|0
+002241.SZ|Goertek|Hardware|wei|10|0
+300782.SZ|Maxscend Microelectronics|Semis|wux|5|0
+002050.SZ|Sanhua Intelligent Controls|Industrials|shaox|20|0
+300308.SZ|Zhongji Innolight|Hardware|sz|60|0
+300502.SZ|Eoptolink|Hardware|cd|35|0
+600519.SS|Kweichow Moutai|Consumer|gui|250|0
+601318.SS|Ping An Insurance|Insurance|shz|140|0
+600036.SS|China Merchants Bank|Banks|shz|140|0
+601398.SS|ICBC|Banks|bei|290|0
+601939.SS|China Construction Bank|Banks|bei|270|0
+601288.SS|Agricultural Bank of China|Banks|bei|260|0
+601988.SS|Bank of China|Banks|bei|200|0
+601328.SS|Bank of Communications|Banks|sha|85|0
+601166.SS|Industrial Bank|Banks|fuz|55|0
+600000.SS|Shanghai Pudong Development Bank|Banks|sha|40|0
+600030.SS|CITIC Securities|Financials|bei|60|0
+601211.SS|Guotai Haitong Securities|Financials|sha|30|0
+601628.SS|China Life Insurance|Insurance|bei|130|0
+601601.SS|China Pacific Insurance|Insurance|sha|45|0
+601336.SS|New China Life Insurance|Insurance|bei|20|0
+600900.SS|China Yangtze Power|Utilities|bei|75|0
+600028.SS|Sinopec|Energy|bei|80|0
+601857.SS|PetroChina|Energy|bei|180|0
+601088.SS|China Shenhua Energy|Energy|bei|85|0
+0883.HK|CNOOC|Energy|bei|120|0
+0941.HK|China Mobile|Telecom|hk|220|0
+0728.HK|China Telecom|Telecom|bei|75|0
+0762.HK|China Unicom|Telecom|hk|40|0
+0388.HK|Hong Kong Exchanges and Clearing|Financials|hk|65|0
+1299.HK|AIA Group|Insurance|hk|110|0
+0016.HK|Sun Hung Kai Properties|Real estate|hk|40|0
+0001.HK|CK Hutchison|Industrials|hk|25|0
+0002.HK|CLP Holdings|Utilities|hk|22|0
+0003.HK|Hong Kong and China Gas|Utilities|hk|16|0
+0006.HK|Power Assets|Utilities|hk|13|0
+0011.HK|Hang Seng Bank|Banks|hk|25|0
+2388.HK|BOC Hong Kong|Banks|hk|45|0
+0066.HK|MTR Corporation|Industrials|hk|23|0
+0688.HK|China Overseas Land|Real estate|hk|20|0
+1109.HK|China Resources Land|Real estate|hk|20|0
+0027.HK|Galaxy Entertainment|Consumer|mac|20|0
+1928.HK|Sands China|Consumer|mac|15|0
+0880.HK|SJM Holdings|Consumer|mac|2|0
+2020.HK|Anta Sports|Consumer|jin|30|0
+2331.HK|Li Ning|Consumer|bei|6|0
+9992.HK|Pop Mart|Consumer|bei|45|0
+9633.HK|Nongfu Spring|Consumer|hz|60|0
+0291.HK|China Resources Beer|Consumer|hk|13|0
+0322.HK|Tingyi|Consumer|ten|7|0
+2319.HK|Mengniu Dairy|Consumer|hohhot|9|0
+1093.HK|CSPC Pharmaceutical|Health|shij|10|0
+1177.HK|Sino Biopharmaceutical|Health|hk|13|0
+2269.HK|WuXi Biologics|Health|wux|17|0
+603259.SS|WuXi AppTec|Health|wux|30|0
+600276.SS|Jiangsu Hengrui Medicine|Health|lyg|50|0
+300760.SZ|Mindray Medical|Health|shz|30|0
+6160.HK|BeOne Medicines (BeiGene)|Health|bei|35|0
+9926.HK|Akeso|Health|zhongshan|15|0
+2359.HK|WuXi XDC|Health|wux|8|0
+601012.SS|LONGi Green Energy|Energy|xian|13|0
+688256.SS|Cambricon Technologies|Semis|bei|85|0
+688041.SS|Hygon Information Technology|Semis|tianj|50|0
+688012.SS|Advanced Micro-Fabrication Equipment|Equipment|sha|18|0
+603501.SS|OmniVision (Will Semiconductor)|Semis|sha|20|0
+601899.SS|Zijin Mining|Materials|xia2|75|0
+600309.SS|Wanhua Chemical|Materials|yant|25|0
+600585.SS|Conch Cement|Materials|wuhu|13|0
+601668.SS|China State Construction|Industrials|bei|45|0
+601186.SS|China Railway Construction|Industrials|bei|15|0
+601390.SS|China Railway Group|Industrials|bei|13|0
+601766.SS|CRRC|Industrials|bei|23|0
+600031.SS|Sany Heavy Industry|Industrials|cs|25|0
+000157.SZ|Zoomlion|Industrials|cs|9|0
+601919.SS|COSCO Shipping Holdings|Industrials|sha|25|0
+601111.SS|Air China|Industrials|bei|14|0
+600029.SS|China Southern Airlines|Industrials|gz|12|0
+600150.SS|China Shipbuilding Industry|Industrials|bei|20|0
+600760.SS|AVIC Shenyang Aircraft|Aerospace|shen|16|0
+002179.SZ|AVIC Optoelectronics|Aerospace|luoy|8|0
+600893.SS|AECC Aviation Power|Aerospace|zhuz|14|0
+600887.SS|Inner Mongolia Yili|Consumer|hohhot|27|0
+600809.SS|Shanxi Xinghuacun Fen Wine|Consumer|luliang|30|0
+000568.SZ|Luzhou Laojiao|Consumer|luzhou|20|0
+603288.SS|Foshan Haitian Flavouring|Consumer|fs|25|0
+600690.SS|Haier Smart Home|Consumer|qd|30|0
+300014.SZ|EVE Energy|Industrials|huiz|13|0
+002460.SZ|Ganfeng Lithium|Materials|xinyu|8|0
+002466.SZ|Tianqi Lithium|Materials|cd|5|0
+601127.SS|Seres Group|Autos|cq|25|0
+000625.SZ|Changan Automobile|Autos|cq|15|0
+600104.SS|SAIC Motor|Autos|sha|25|0
+601238.SS|GAC Group|Autos|gz|10|0
+600741.SS|Huayu Automotive|Autos|sha|8|0
+601689.SS|Tuopu Group|Autos|ningbo|16|0
+603986.SS|GigaDevice|Semis|bei|10|0

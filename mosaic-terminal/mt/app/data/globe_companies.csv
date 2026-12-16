@@ -1,0 +1,1570 @@
+sym,name,sector,city,lat,lon,cap_b,region,us
+2222.SR,Saudi Aramco,Energy,"Dhahran, SA",26.29,50.11,1600.0,ME,0
+BRK-B,Berkshire Hathaway,Insurance,"Omaha, US",41.26,-95.93,1000.0,US,1
+JPM,JPMorgan Chase,Banks,"New York, US",40.71,-74.01,800.0,US,1
+WMT,Walmart,Retail,"Bentonville, US",36.37,-94.21,800.0,US,1
+LLY,Eli Lilly,Health,"Indianapolis, US",39.77,-86.16,750.0,US,1
+0700.HK,Tencent,Internet,"Shenzhen, CN",22.54,114.06,650.0,CN,0
+V,Visa,Financials,"San Francisco, US",37.77,-122.42,650.0,US,1
+MA,Mastercard,Financials,"New York, US",40.71,-74.01,520.0,US,1
+XOM,Exxon Mobil,Energy,"Houston, US",29.76,-95.37,480.0,US,1
+JNJ,Johnson & Johnson,Health,"Newark NJ, US",40.74,-74.17,480.0,US,1
+NFLX,Netflix,Media,"San Jose, US",37.34,-121.89,480.0,US,1
+COST,Costco,Retail,"Seattle, US",47.61,-122.33,420.0,US,1
+PLTR,Palantir,Software,"Denver, US",39.74,-104.99,400.0,US,1
+HD,Home Depot,Retail,"Atlanta, US",33.75,-84.39,370.0,US,1
+ABBV,AbbVie,Health,"Chicago, US",41.88,-87.63,370.0,US,1
+BABA,Alibaba,Internet,"Hangzhou, CN",30.27,120.15,350.0,CN,1
+NOVO-B.CO,Novo Nordisk,Health,"Bagsvaerd, DK",55.76,12.45,350.0,EU,0
+PG,Procter & Gamble,Consumer,"Cincinnati, US",39.1,-84.51,350.0,US,1
+BAC,Bank of America,Banks,"Charlotte, US",35.23,-80.84,350.0,US,1
+MC.PA,LVMH,Consumer,"Paris, FR",48.86,2.35,330.0,EU,0
+SAP,SAP,Software,"Walldorf, DE",49.3,8.64,300.0,EU,1
+UNH,UnitedHealth,Health,"Minneapolis, US",44.98,-93.27,300.0,US,1
+KO,Coca-Cola,Consumer,"Atlanta, US",33.75,-84.39,300.0,US,1
+GE,GE Aerospace,Aerospace,"Cincinnati, US",39.1,-84.51,300.0,US,1
+601398.SS,ICBC,Banks,"Beijing, CN",39.9,116.4,290.0,CN,0
+CVX,Chevron,Energy,"Houston, US",29.76,-95.37,290.0,US,1
+7203.T,Toyota Motor,Autos,"Toyota City, JP",35.08,137.16,280.0,JP,0
+ROG.SW,Roche,Health,"Basel, CH",47.56,7.59,280.0,EU,0
+601939.SS,China Construction Bank,Banks,"Beijing, CN",39.9,116.4,270.0,CN,0
+TMUS,T-Mobile US,Telecom,"Seattle, US",47.61,-122.33,270.0,US,1
+601288.SS,Agricultural Bank of China,Banks,"Beijing, CN",39.9,116.4,260.0,CN,0
+WFC,Wells Fargo,Banks,"San Francisco, US",37.77,-122.42,260.0,US,1
+IBM,IBM,Software,"New York, US",40.71,-74.01,260.0,US,1
+600519.SS,Kweichow Moutai,Consumer,"Guiyang, CN",26.65,106.63,250.0,CN,0
+AZN,AstraZeneca,Health,"Cambridge, UK",52.2,0.12,250.0,UK,1
+NOVN.SW,Novartis,Health,"Basel, CH",47.56,7.59,250.0,EU,0
+NESN.SW,Nestle,Consumer,"Vevey, CH",46.46,6.84,240.0,EU,0
+PM,Philip Morris Intl,Consumer,"New York, US",40.71,-74.01,240.0,US,1
+MS,Morgan Stanley,Banks,"New York, US",40.71,-74.01,240.0,US,1
+HSBC,HSBC Holdings,Banks,"London, UK",51.51,-0.13,230.0,UK,1
+RMS.PA,Hermes,Consumer,"Paris, FR",48.86,2.35,230.0,EU,0
+IHC.AE,International Holding Company,Financials,"Abu Dhabi, AE",24.45,54.38,230.0,ME,0
+RELIANCE.NS,Reliance Industries,Energy,"Mumbai, IN",19.08,72.88,230.0,IN,0
+MRK,Merck,Health,"Newark NJ, US",40.74,-74.17,230.0,US,1
+CAT,Caterpillar,Industrials,"Dallas, US",32.78,-96.8,230.0,US,1
+ABT,Abbott Laboratories,Health,"Chicago, US",41.88,-87.63,230.0,US,1
+GS,Goldman Sachs,Banks,"New York, US",40.71,-74.01,230.0,US,1
+AXP,American Express,Financials,"New York, US",40.71,-74.01,230.0,US,1
+0941.HK,China Mobile,Telecom,"Hong Kong, HK",22.32,114.17,220.0,CN,0
+OR.PA,L'Oreal,Consumer,"Paris, FR",48.86,2.35,220.0,EU,0
+TMO,Thermo Fisher,Health,"Boston, US",42.36,-71.06,220.0,US,1
+RTX,RTX,Aerospace,"Boston, US",42.36,-71.06,220.0,US,1
+RY.TO,Royal Bank of Canada,Banks,"Toronto, CA",43.65,-79.38,210.0,CA,0
+SHEL,Shell,Energy,"London, UK",51.51,-0.13,210.0,UK,1
+MCD,McDonald's,Consumer,"Chicago, US",41.88,-87.63,210.0,US,1
+LIN,Linde,Materials,"Stamford, US",41.05,-73.54,210.0,US,1
+ACN,Accenture,Software,"Dublin, IE",53.35,-6.26,210.0,EU,1
+601988.SS,Bank of China,Banks,"Beijing, CN",39.9,116.4,200.0,CN,0
+9984.T,SoftBank Group,Financials,"Tokyo, JP",35.68,139.69,200.0,JP,0
+PEP,PepsiCo,Consumer,"New York, US",40.71,-74.01,200.0,US,1
+DIS,Walt Disney,Media,"Los Angeles, US",34.05,-118.24,200.0,US,1
+ISRG,Intuitive Surgical,Health,"Sunnyvale, US",37.37,-122.03,200.0,US,1
+NOW,ServiceNow,Software,"Santa Clara, US",37.35,-121.96,200.0,US,1
+T,AT&T,Telecom,"Dallas, US",32.78,-96.8,200.0,US,1
+BX,Blackstone,Financials,"New York, US",40.71,-74.01,200.0,US,1
+300750.SZ,CATL,Industrials,"Ningde, CN",26.66,119.55,190.0,CN,0
+8306.T,Mitsubishi UFJ Financial,Banks,"Tokyo, JP",35.68,139.69,190.0,JP,0
+CBA.AX,Commonwealth Bank of Australia,Banks,"Sydney, AU",-33.87,151.21,190.0,AU,0
+SIE.DE,Siemens,Industrials,"Munich, DE",48.14,11.58,190.0,EU,0
+ITX.MC,Inditex,Retail,"Arteixo, ES",43.3,-8.51,190.0,EU,0
+HDFCBANK.NS,HDFC Bank,Banks,"Mumbai, IN",19.08,72.88,190.0,IN,0
+INTU,Intuit,Software,"Mountain View, US",37.39,-122.08,190.0,US,1
+UBER,Uber,Internet,"San Francisco, US",37.77,-122.42,190.0,US,1
+SHOP,Shopify,Software,"Ottawa, CA",45.42,-75.7,190.0,CA,1
+601857.SS,PetroChina,Energy,"Beijing, CN",39.9,116.4,180.0,CN,0
+DTE.DE,Deutsche Telekom,Telecom,"Bonn, DE",50.73,7.1,180.0,EU,0
+VZ,Verizon,Telecom,"New York, US",40.71,-74.01,180.0,US,1
+C,Citigroup,Banks,"New York, US",40.71,-74.01,180.0,US,1
+PDD,PDD Holdings,Internet,"Shanghai, CN",31.23,121.47,170.0,CN,1
+BKNG,Booking Holdings,Consumer,"New York, US",40.71,-74.01,170.0,US,1
+SCHW,Charles Schwab,Financials,"Dallas, US",32.78,-96.8,170.0,US,1
+1810.HK,Xiaomi,Hardware,"Beijing, CN",39.9,116.4,160.0,CN,0
+AIR.PA,Airbus,Aerospace,"Toulouse, FR",43.6,1.44,160.0,EU,0
+BLK,BlackRock,Financials,"New York, US",40.71,-74.01,160.0,US,1
+6758.T,Sony Group,Consumer,"Tokyo, JP",35.68,139.69,150.0,JP,0
+ULVR.L,Unilever,Consumer,"London, UK",51.51,-0.13,150.0,UK,0
+ALV.DE,Allianz,Insurance,"Munich, DE",48.14,11.58,150.0,EU,0
+ADBE,Adobe,Software,"San Jose, US",37.34,-121.89,150.0,US,1
+SPGI,S&P Global,Financials,"New York, US",40.71,-74.01,150.0,US,1
+TJX,TJX,Retail,"Boston, US",42.36,-71.06,150.0,US,1
+BA,Boeing,Aerospace,"McLean VA, US",38.93,-77.18,150.0,US,1
+NEE,NextEra Energy,Utilities,"Orlando, US",28.54,-81.38,150.0,US,1
+PFE,Pfizer,Health,"New York, US",40.71,-74.01,150.0,US,1
+AMGN,Amgen,Health,"Los Angeles, US",34.05,-118.24,150.0,US,1
+DHR,Danaher,Health,"Washington DC, US",38.9,-77.04,150.0,US,1
+APP,AppLovin,Software,"Palo Alto, US",37.44,-122.14,150.0,US,1
+TD.TO,Toronto-Dominion Bank,Banks,"Toronto, CA",43.65,-79.38,145.0,CA,0
+601318.SS,Ping An Insurance,Insurance,"Shenzhen, CN",22.54,114.06,140.0,CN,0
+600036.SS,China Merchants Bank,Banks,"Shenzhen, CN",22.54,114.06,140.0,CN,0
+BHP,BHP Group,Materials,"Melbourne, AU",-37.81,144.96,140.0,AU,1
+TTE,TotalEnergies,Energy,"Paris, FR",48.86,2.35,140.0,EU,1
+SU.PA,Schneider Electric,Industrials,"Rueil-Malmaison, FR",48.88,2.19,140.0,EU,0
+PRX.AS,Prosus,Internet,"Amsterdam, NL",52.37,4.9,140.0,EU,0
+TCS.NS,Tata Consultancy Services,Software,"Mumbai, IN",19.08,72.88,140.0,IN,0
+ANET,Arista Networks,Hardware,"Santa Clara, US",37.35,-121.96,140.0,US,1
+PGR,Progressive,Insurance,"Cleveland, US",41.5,-81.69,140.0,US,1
+LOW,Lowe's,Retail,"Charlotte, US",35.23,-80.84,140.0,US,1
+HON,Honeywell,Industrials,"Charlotte, US",35.23,-80.84,140.0,US,1
+UNP,Union Pacific,Industrials,"Omaha, US",41.26,-95.93,140.0,US,1
+GILD,Gilead Sciences,Health,"San Francisco, US",37.77,-122.42,140.0,US,1
+SYK,Stryker,Health,"Milwaukee, US",43.04,-87.91,140.0,US,1
+BSX,Boston Scientific,Health,"Boston, US",42.36,-71.06,140.0,US,1
+CMCSA,Comcast,Media,"Philadelphia, US",39.95,-75.17,140.0,US,1
+1211.HK,BYD,Autos,"Shenzhen, CN",22.54,114.06,130.0,CN,0
+601628.SS,China Life Insurance,Insurance,"Beijing, CN",39.9,116.4,130.0,CN,0
+6501.T,Hitachi,Industrials,"Tokyo, JP",35.68,139.69,130.0,JP,0
+RR.L,Rolls-Royce Holdings,Aerospace,"London, UK",51.51,-0.13,130.0,UK,0
+EL.PA,EssilorLuxottica,Health,"Charenton-le-Pont, FR",48.82,2.41,130.0,EU,0
+SAN.MC,Banco Santander,Banks,"Santander, ES",43.46,-3.8,130.0,EU,0
+PANW,Palo Alto Networks,Software,"Santa Clara, US",37.35,-121.96,130.0,US,1
+COF,Capital One,Financials,"McLean VA, US",38.93,-77.18,130.0,US,1
+DE,Deere,Industrials,"Milwaukee, US",43.04,-87.91,130.0,US,1
+ETN,Eaton,Industrials,"Dublin, IE",53.35,-6.26,130.0,EU,1
+APH,Amphenol,Hardware,"Stamford, US",41.05,-73.54,130.0,US,1
+0883.HK,CNOOC,Energy,"Beijing, CN",39.9,116.4,120.0,CN,0
+SCCO,Southern Copper,Materials,"Phoenix, US",33.45,-112.07,120.0,US,1
+SAN.PA,Sanofi,Health,"Paris, FR",48.86,2.35,120.0,EU,0
+SAF.PA,Safran,Aerospace,"Paris, FR",48.86,2.35,120.0,EU,0
+ABI.BR,Anheuser-Busch InBev,Consumer,"Leuven, BE",50.88,4.7,120.0,EU,0
+IBE.MC,Iberdrola,Utilities,"Bilbao, ES",43.26,-2.93,120.0,EU,0
+BHARTIARTL.NS,Bharti Airtel,Telecom,"New Delhi, IN",28.61,77.21,120.0,IN,0
+CRWD,CrowdStrike,Software,"Austin, US",30.27,-97.74,120.0,US,1
+KKR,KKR,Financials,"New York, US",40.71,-74.01,120.0,US,1
+COP,ConocoPhillips,Energy,"Houston, US",29.76,-95.37,120.0,US,1
+VRTX,Vertex,Health,"Boston, US",42.36,-71.06,120.0,US,1
+MDT,Medtronic,Health,"Dublin, IE",53.35,-6.26,120.0,EU,1
+ADP,Automatic Data Processing,Software,"Newark NJ, US",40.74,-74.17,120.0,US,1
+SPOT,Spotify,Media,"Stockholm, SE",59.33,18.07,120.0,EU,1
+ICICIBANK.NS,ICICI Bank,Banks,"Mumbai, IN",19.08,72.88,115.0,IN,0
+1299.HK,AIA Group,Insurance,"Hong Kong, HK",22.32,114.17,110.0,CN,0
+6861.T,Keyence,Hardware,"Osaka, JP",34.69,135.5,110.0,JP,0
+9983.T,Fast Retailing,Retail,"Yamaguchi, JP",34.18,131.47,110.0,JP,0
+8316.T,Sumitomo Mitsui Financial,Banks,"Tokyo, JP",35.68,139.69,110.0,JP,0
+7974.T,Nintendo,Media,"Kyoto, JP",35.01,135.77,110.0,JP,0
+6857.T,Advantest,Equipment,"Tokyo, JP",35.68,139.69,110.0,JP,0
+D05.SI,DBS Group,Banks,"Singapore, SG",1.35,103.82,110.0,SEA,0
+SE,Sea Limited,Internet,"Singapore, SG",1.35,103.82,110.0,SEA,1
+BN.TO,Brookfield Corporation,Financials,"Toronto, CA",43.65,-79.38,110.0,CA,0
+MELI,MercadoLibre,Internet,"Montevideo, UY",-34.9,-56.16,110.0,LATAM,1
+RIO,Rio Tinto,Materials,"London, UK",51.51,-0.13,110.0,UK,1
+UBSG.SW,UBS Group,Banks,"Zurich, CH",47.38,8.54,110.0,EU,0
+ABBN.SW,ABB,Industrials,"Zurich, CH",47.38,8.54,110.0,EU,0
+CFR.SW,Richemont,Consumer,"Geneva, CH",46.2,6.14,110.0,EU,0
+1120.SR,Al Rajhi Bank,Banks,"Riyadh, SA",24.71,46.68,110.0,ME,0
+CB,Chubb,Insurance,"Zug, CH",47.17,8.52,110.0,EU,1
+LMT,Lockheed Martin,Aerospace,"Bethesda, US",38.98,-77.1,110.0,US,1
+PLD,Prologis,Real estate,"San Francisco, US",37.77,-122.42,110.0,US,1
+WELL,Welltower,Real estate,"Columbus OH, US",39.96,-83.0,110.0,US,1
+ENB.TO,Enbridge,Energy,"Calgary, CA",51.05,-114.07,105.0,CA,0
+BMY,Bristol-Myers Squibb,Health,"New York, US",40.71,-74.01,105.0,US,1
+BTI,British American Tobacco,Consumer,"London, UK",51.51,-0.13,100.0,UK,1
+AI.PA,Air Liquide,Materials,"Paris, FR",48.86,2.35,100.0,EU,0
+ZURN.SW,Zurich Insurance,Insurance,"Zurich, CH",47.38,8.54,100.0,EU,0
+BBVA.MC,BBVA,Banks,"Bilbao, ES",43.26,-2.93,100.0,EU,0
+MMC,Marsh McLennan,Insurance,"New York, US",40.71,-74.01,100.0,US,1
+ICE,Intercontinental Exchange,Financials,"Atlanta, US",33.75,-84.39,100.0,US,1
+CME,CME Group,Financials,"Chicago, US",41.88,-87.63,100.0,US,1
+SBUX,Starbucks,Consumer,"Seattle, US",47.61,-122.33,100.0,US,1
+DASH,DoorDash,Internet,"San Francisco, US",37.77,-122.42,100.0,US,1
+SO,Southern Company,Utilities,"Atlanta, US",33.75,-84.39,100.0,US,1
+CEG,Constellation Energy,Utilities,"Baltimore, US",39.29,-76.61,100.0,US,1
+HCA,HCA Healthcare,Health,"Nashville, US",36.16,-86.78,100.0,US,1
+MO,Altria,Consumer,"Richmond, US",37.54,-77.44,100.0,US,1
+BNP.PA,BNP Paribas,Banks,"Paris, FR",48.86,2.35,95.0,EU,0
+UCG.MI,UniCredit,Banks,"Milan, IT",45.46,9.19,95.0,EU,0
+NKE,Nike,Consumer,"Portland, US",45.52,-122.68,95.0,US,1
+DUK,Duke Energy,Utilities,"Charlotte, US",35.23,-80.84,95.0,US,1
+MCK,McKesson,Health,"Dallas, US",32.78,-96.8,95.0,US,1
+AMT,American Tower,Real estate,"Boston, US",42.36,-71.06,95.0,US,1
+6098.T,Recruit Holdings,Internet,"Tokyo, JP",35.68,139.69,90.0,JP,0
+7011.T,Mitsubishi Heavy Industries,Aerospace,"Tokyo, JP",35.68,139.69,90.0,JP,0
+4519.T,Chugai Pharmaceutical,Health,"Tokyo, JP",35.68,139.69,90.0,JP,0
+2308.TW,Delta Electronics,Hardware,"Taipei, TW",25.03,121.57,90.0,TW,0
+BAM.TO,Brookfield Asset Management,Financials,"Toronto, CA",43.65,-79.38,90.0,CA,0
+RHM.DE,Rheinmetall,Aerospace,"Dusseldorf, DE",51.23,6.78,90.0,EU,0
+ENEL.MI,Enel,Utilities,"Rome, IT",41.9,12.5,90.0,EU,0
+SBIN.NS,State Bank of India,Banks,"Mumbai, IN",19.08,72.88,90.0,IN,0
+GD,General Dynamics,Aerospace,"McLean VA, US",38.93,-77.18,90.0,US,1
+PH,Parker-Hannifin,Industrials,"Cleveland, US",41.5,-81.69,90.0,US,1
+WM,Waste Management,Industrials,"Houston, US",29.76,-95.37,90.0,US,1
+NEM,Newmont,Materials,"Denver, US",39.74,-104.99,90.0,US,1
+601328.SS,Bank of Communications,Banks,"Shanghai, CN",31.23,121.47,85.0,CN,0
+601088.SS,China Shenhua Energy,Energy,"Beijing, CN",39.9,116.4,85.0,CN,0
+688256.SS,Cambricon Technologies,Semis,"Beijing, CN",39.9,116.4,85.0,CN,0
+9432.T,NTT,Telecom,"Tokyo, JP",35.68,139.69,85.0,JP,0
+BNS.TO,Bank of Nova Scotia,Banks,"Toronto, CA",43.65,-79.38,85.0,CA,0
+BMO.TO,Bank of Montreal,Banks,"Toronto, CA",43.65,-79.38,85.0,CA,0
+AEM.TO,Agnico Eagle Mines,Materials,"Toronto, CA",43.65,-79.38,85.0,CA,0
+PBR,Petrobras,Energy,"Rio de Janeiro, BR",-22.91,-43.17,85.0,LATAM,1
+BP,BP,Energy,"London, UK",51.51,-0.13,85.0,UK,1
+GSK,GSK,Health,"London, UK",51.51,-0.13,85.0,UK,1
+REL.L,RELX,Media,"London, UK",51.51,-0.13,85.0,UK,0
+CS.PA,AXA,Insurance,"Paris, FR",48.86,2.35,85.0,EU,0
+ISP.MI,Intesa Sanpaolo,Banks,"Turin, IT",45.07,7.69,85.0,EU,0
+RACE,Ferrari,Autos,"Maranello, IT",44.53,10.87,85.0,EU,1
+ATCO-A.ST,Atlas Copco,Industrials,"Stockholm, SE",59.33,18.07,85.0,EU,0
+INVE-B.ST,Investor AB,Financials,"Stockholm, SE",59.33,18.07,85.0,EU,0
+MCO,Moody's,Financials,"New York, US",40.71,-74.01,85.0,US,1
+FI,Fiserv,Financials,"Milwaukee, US",43.04,-87.91,85.0,US,1
+ORLY,O'Reilly Automotive,Retail,"Kansas City, US",39.1,-94.58,85.0,US,1
+UPS,UPS,Industrials,"Atlanta, US",33.75,-84.39,85.0,US,1
+MMM,3M,Industrials,"Minneapolis, US",44.98,-93.27,85.0,US,1
+CI,Cigna,Health,"Hartford, US",41.76,-72.67,85.0,US,1
+CVS,CVS Health,Health,"Boston, US",42.36,-71.06,85.0,US,1
+SHW,Sherwin-Williams,Materials,"Cleveland, US",41.5,-81.69,85.0,US,1
+3690.HK,Meituan,Internet,"Beijing, CN",39.9,116.4,80.0,CN,0
+600028.SS,Sinopec,Energy,"Beijing, CN",39.9,116.4,80.0,CN,0
+8411.T,Mizuho Financial,Banks,"Tokyo, JP",35.68,139.69,80.0,JP,0
+4063.T,Shin-Etsu Chemical,Materials,"Tokyo, JP",35.68,139.69,80.0,JP,0
+ENR.DE,Siemens Energy,Industrials,"Munich, DE",48.14,11.58,80.0,EU,0
+NOC,Northrop Grumman,Aerospace,"McLean VA, US",38.93,-77.18,80.0,US,1
+TDG,TransDigm,Aerospace,"Cleveland, US",41.5,-81.69,80.0,US,1
+MDLZ,Mondelez,Consumer,"Chicago, US",41.88,-87.63,80.0,US,1
+CTAS,Cintas,Industrials,"Cincinnati, US",39.1,-84.51,80.0,US,1
+MSTR,Strategy (MicroStrategy),Software,"McLean VA, US",38.93,-77.18,80.0,US,1
+NTES,NetEase,Media,"Hangzhou, CN",30.27,120.15,75.0,CN,1
+000333.SZ,Midea Group,Consumer,"Foshan, CN",23.02,113.12,75.0,CN,0
+600900.SS,China Yangtze Power,Utilities,"Beijing, CN",39.9,116.4,75.0,CN,0
+0728.HK,China Telecom,Telecom,"Beijing, CN",39.9,116.4,75.0,CN,0
+601899.SS,Zijin Mining,Materials,"Shanghang, CN",25.05,116.42,75.0,CN,0
+9434.T,SoftBank Corp,Telecom,"Tokyo, JP",35.68,139.69,75.0,JP,0
+8001.T,Itochu,Industrials,"Tokyo, JP",35.68,139.69,75.0,JP,0
+8766.T,Tokio Marine Holdings,Insurance,"Tokyo, JP",35.68,139.69,75.0,JP,0
+CSL.AX,CSL,Health,"Melbourne, AU",-37.81,144.96,75.0,AU,0
+WBC.AX,Westpac,Banks,"Sydney, AU",-33.87,151.21,75.0,AU,0
+NU,Nu Holdings,Banks,"Sao Paulo, BR",-23.55,-46.63,75.0,LATAM,1
+NG.L,National Grid,Utilities,"London, UK",51.51,-0.13,75.0,UK,0
+MUV2.DE,Munich Re,Insurance,"Munich, DE",48.14,11.58,75.0,EU,0
+DG.PA,Vinci,Industrials,"Nanterre, FR",48.89,2.21,75.0,EU,0
+INFY.NS,Infosys,Software,"Bengaluru, IN",12.97,77.59,75.0,IN,0
+USB,U.S. Bancorp,Banks,"Minneapolis, US",44.98,-93.27,75.0,US,1
+PNC,PNC Financial,Banks,"Pittsburgh, US",40.44,-80.0,75.0,US,1
+BK,BNY Mellon,Banks,"New York, US",40.71,-74.01,75.0,US,1
+AON,Aon,Insurance,"Dublin, IE",53.35,-6.26,75.0,EU,1
+APO,Apollo Global,Financials,"New York, US",40.71,-74.01,75.0,US,1
+HOOD,Robinhood,Financials,"Menlo Park, US",37.45,-122.18,75.0,US,1
+MAR,Marriott,Consumer,"Bethesda, US",38.98,-77.1,75.0,US,1
+ABNB,Airbnb,Internet,"San Francisco, US",37.77,-122.42,75.0,US,1
+EMR,Emerson Electric,Industrials,"St. Louis, US",38.63,-90.2,75.0,US,1
+ITW,Illinois Tool Works,Industrials,"Chicago, US",41.88,-87.63,75.0,US,1
+ELV,Elevance Health,Health,"Indianapolis, US",39.77,-86.16,75.0,US,1
+ZTS,Zoetis,Health,"Newark NJ, US",40.74,-74.17,75.0,US,1
+SNOW,Snowflake,Software,"Boston, US",42.36,-71.06,75.0,US,1
+FTNT,Fortinet,Software,"Sunnyvale, US",37.37,-122.03,75.0,US,1
+MSI,Motorola Solutions,Hardware,"Chicago, US",41.88,-87.63,75.0,US,1
+RCL,Royal Caribbean,Consumer,"Miami, US",25.76,-80.19,75.0,US,1
+EQIX,Equinix,Real estate,"Redwood City, US",37.49,-122.24,75.0,US,1
+ECL,Ecolab,Materials,"Minneapolis, US",44.98,-93.27,75.0,US,1
+JCI,Johnson Controls,Industrials,"Cork, IE",51.9,-8.47,75.0,EU,1
+HWM,Howmet Aerospace,Aerospace,"Pittsburgh, US",40.44,-80.0,75.0,US,1
+8058.T,Mitsubishi Corporation,Industrials,"Tokyo, JP",35.68,139.69,70.0,JP,0
+BBCA.JK,Bank Central Asia,Banks,"Jakarta, ID",-6.21,106.85,70.0,SEA,0
+BREN.JK,Barito Renewables,Utilities,"Jakarta, ID",-6.21,106.85,70.0,SEA,0
+NAB.AX,National Australia Bank,Banks,"Melbourne, AU",-37.81,144.96,70.0,AU,0
+CP.TO,Canadian Pacific Kansas City,Industrials,"Calgary, CA",51.05,-114.07,70.0,CA,0
+CNR.TO,Canadian National Railway,Industrials,"Montreal, CA",45.5,-73.57,70.0,CA,0
+CSU.TO,Constellation Software,Software,"Toronto, CA",43.65,-79.38,70.0,CA,0
+CRH,CRH,Materials,"Dublin, IE",53.35,-6.26,70.0,EU,1
+LICI.NS,Life Insurance Corp of India,Insurance,"Mumbai, IN",19.08,72.88,70.0,IN,0
+COIN,Coinbase,Financials,"New York, US",40.71,-74.01,70.0,US,1
+RSG,Republic Services,Industrials,"Phoenix, US",33.45,-112.07,70.0,US,1
+WMB,Williams Companies,Energy,"Tulsa, US",36.15,-95.99,70.0,US,1
+EPD,Enterprise Products,Energy,"Houston, US",29.76,-95.37,70.0,US,1
+REGN,Regeneron,Health,"New York, US",40.71,-74.01,70.0,US,1
+NET,Cloudflare,Software,"San Francisco, US",37.77,-122.42,70.0,US,1
+CL,Colgate-Palmolive,Consumer,"New York, US",40.71,-74.01,70.0,US,1
+0388.HK,Hong Kong Exchanges and Clearing,Financials,"Hong Kong, HK",22.32,114.17,65.0,CN,0
+8031.T,Mitsui & Co,Industrials,"Tokyo, JP",35.68,139.69,65.0,JP,0
+2914.T,Japan Tobacco,Consumer,"Tokyo, JP",35.68,139.69,65.0,JP,0
+CM.TO,CIBC,Banks,"Toronto, CA",43.65,-79.38,65.0,CA,0
+CNQ.TO,Canadian Natural Resources,Energy,"Calgary, CA",51.05,-114.07,65.0,CA,0
+ITUB,Itau Unibanco,Banks,"Sao Paulo, BR",-23.55,-46.63,65.0,LATAM,1
+LSEG.L,London Stock Exchange Group,Financials,"London, UK",51.51,-0.13,65.0,UK,0
+DBK.DE,Deutsche Bank,Banks,"Frankfurt, DE",50.11,8.68,65.0,EU,0
+INGA.AS,ING Group,Banks,"Amsterdam, NL",52.37,4.9,65.0,EU,0
+EQNR,Equinor,Energy,"Stavanger, NO",58.97,5.73,65.0,EU,1
+ADNOCGAS.AE,ADNOC Gas,Energy,"Abu Dhabi, AE",24.45,54.38,65.0,ME,0
+ITC.NS,ITC,Consumer,"Kolkata, IN",22.57,88.36,65.0,IN,0
+HINDUNILVR.NS,Hindustan Unilever,Consumer,"Mumbai, IN",19.08,72.88,65.0,IN,0
+BAJFINANCE.NS,Bajaj Finance,Financials,"Pune, IN",18.52,73.86,65.0,IN,0
+PYPL,PayPal,Financials,"San Jose, US",37.34,-121.89,65.0,US,1
+HLT,Hilton,Consumer,"McLean VA, US",38.93,-77.18,65.0,US,1
+AZO,AutoZone,Retail,"Memphis, US",35.15,-90.05,65.0,US,1
+CSX,CSX,Industrials,"Jacksonville, US",30.33,-81.66,65.0,US,1
+FDX,FedEx,Industrials,"Memphis, US",35.15,-90.05,65.0,US,1
+EOG,EOG Resources,Energy,"Houston, US",29.76,-95.37,65.0,US,1
+WDAY,Workday,Software,"Palo Alto, US",37.44,-122.14,65.0,US,1
+ADSK,Autodesk,Software,"San Francisco, US",37.77,-122.42,65.0,US,1
+300308.SZ,Zhongji Innolight,Hardware,"Suzhou, CN",31.3,120.59,60.0,CN,0
+600030.SS,CITIC Securities,Financials,"Beijing, CN",39.9,116.4,60.0,CN,0
+9633.HK,Nongfu Spring,Consumer,"Hangzhou, CN",30.27,120.15,60.0,CN,0
+373220.KS,LG Energy Solution,Industrials,"Seoul, KR",37.57,126.98,60.0,KR,0
+O39.SI,OCBC,Banks,"Singapore, SG",1.35,103.82,60.0,SEA,0
+U11.SI,United Overseas Bank,Banks,"Singapore, SG",1.35,103.82,60.0,SEA,0
+WES.AX,Wesfarmers,Retail,"Perth, AU",-31.95,115.86,60.0,AU,0
+MQG.AX,Macquarie Group,Financials,"Sydney, AU",-33.87,151.21,60.0,AU,0
+MFC.TO,Manulife Financial,Insurance,"Toronto, CA",43.65,-79.38,60.0,CA,0
+ABX.TO,Barrick Mining,Materials,"Toronto, CA",43.65,-79.38,60.0,CA,0
+L.TO,Loblaw,Retail,"Toronto, CA",43.65,-79.38,60.0,CA,0
+AMX,America Movil,Telecom,"Mexico City, MX",19.43,-99.13,60.0,LATAM,1
+DGE.L,Diageo,Consumer,"London, UK",51.51,-0.13,60.0,UK,0
+BARC.L,Barclays,Banks,"London, UK",51.51,-0.13,60.0,UK,0
+BA.L,BAE Systems,Aerospace,"London, UK",51.51,-0.13,60.0,UK,0
+GLEN.L,Glencore,Materials,"Zug, CH",47.17,8.52,60.0,EU,0
+SHL.DE,Siemens Healthineers,Health,"Erlangen, DE",49.6,11.0,60.0,EU,0
+CDI.PA,Christian Dior,Consumer,"Paris, FR",48.86,2.35,60.0,EU,0
+VOLV-B.ST,Volvo,Autos,"Gothenburg, SE",57.71,11.97,60.0,EU,0
+TRV,Travelers,Insurance,"New York, US",40.71,-74.01,60.0,US,1
+NSC,Norfolk Southern,Industrials,"Atlanta, US",33.75,-84.39,60.0,US,1
+KMI,Kinder Morgan,Energy,"Houston, US",29.76,-95.37,60.0,US,1
+ET,Energy Transfer,Energy,"Dallas, US",32.78,-96.8,60.0,US,1
+VST,Vistra,Utilities,"Dallas, US",32.78,-96.8,60.0,US,1
+MNST,Monster Beverage,Consumer,"Los Angeles, US",34.05,-118.24,60.0,US,1
+SPG,Simon Property,Real estate,"Indianapolis, US",39.77,-86.16,60.0,US,1
+FCX,Freeport-McMoRan,Materials,"Phoenix, US",33.45,-112.07,60.0,US,1
+APD,Air Products,Materials,"Princeton NJ, US",40.36,-74.66,60.0,US,1
+URI,United Rentals,Industrials,"Stamford, US",41.05,-73.54,60.0,US,1
+AFL,Aflac,Insurance,"Columbus OH, US",39.96,-83.0,60.0,US,1
+LT.NS,Larsen & Toubro,Industrials,"Mumbai, IN",19.08,72.88,58.0,IN,0
+TFC,Truist,Banks,"Charlotte, US",35.23,-80.84,58.0,US,1
+AEP,American Electric Power,Utilities,"Columbus OH, US",39.96,-83.0,58.0,US,1
+300059.SZ,East Money Information,Financials,"Shanghai, CN",31.23,121.47,55.0,CN,0
+601166.SS,Industrial Bank,Banks,"Fuzhou, CN",26.07,119.3,55.0,CN,0
+207940.KS,Samsung Biologics,Health,"Incheon, KR",37.46,126.7,55.0,KR,0
+AMMN.JK,Amman Mineral,Materials,"Jakarta, ID",-6.21,106.85,55.0,SEA,0
+ANZ.AX,ANZ Group,Banks,"Melbourne, AU",-37.81,144.96,55.0,AU,0
+TRP.TO,TC Energy,Energy,"Calgary, CA",51.05,-114.07,55.0,CA,0
+LLOY.L,Lloyds Banking Group,Banks,"London, UK",51.51,-0.13,55.0,UK,0
+CPG.L,Compass Group,Consumer,"London, UK",51.51,-0.13,55.0,UK,0
+DB1.DE,Deutsche Boerse,Financials,"Frankfurt, DE",50.11,8.68,55.0,EU,0
+MBG.DE,Mercedes-Benz Group,Autos,"Stuttgart, DE",48.78,9.18,55.0,EU,0
+BMW.DE,BMW,Autos,"Munich, DE",48.14,11.58,55.0,EU,0
+MRK.DE,Merck KGaA,Health,"Darmstadt, DE",49.87,8.65,55.0,EU,0
+IFX.DE,Infineon,Semis,"Munich, DE",48.14,11.58,55.0,EU,0
+DHL.DE,DHL Group,Industrials,"Bonn, DE",50.73,7.1,55.0,EU,0
+ENGI.PA,Engie,Utilities,"Colombes, FR",48.92,2.25,55.0,EU,0
+SGO.PA,Saint-Gobain,Industrials,"Courbevoie, FR",48.9,2.26,55.0,EU,0
+G.MI,Assicurazioni Generali,Insurance,"Trieste, IT",45.65,13.78,55.0,EU,0
+CABK.MC,CaixaBank,Banks,"Valencia, ES",39.47,-0.38,55.0,EU,0
+NDA-SE.ST,Nordea Bank,Banks,"Helsinki, FI",60.17,24.94,55.0,EU,0
+2010.SR,SABIC,Materials,"Riyadh, SA",24.71,46.68,55.0,ME,0
+1211.SR,Ma'aden,Materials,"Riyadh, SA",24.71,46.68,55.0,ME,0
+FAB.AE,First Abu Dhabi Bank,Banks,"Abu Dhabi, AE",24.45,54.38,55.0,ME,0
+MET,MetLife,Insurance,"New York, US",40.71,-74.01,55.0,US,1
+CMG,Chipotle,Consumer,"Los Angeles, US",34.05,-118.24,55.0,US,1
+GM,General Motors,Autos,"Detroit, US",42.33,-83.05,55.0,US,1
+CMI,Cummins,Industrials,"Indianapolis, US",39.77,-86.16,55.0,US,1
+SLB,SLB,Energy,"Houston, US",29.76,-95.37,55.0,US,1
+MPC,Marathon Petroleum,Energy,"Columbus OH, US",39.96,-83.0,55.0,US,1
+PSX,Phillips 66,Energy,"Houston, US",29.76,-95.37,55.0,US,1
+SRE,Sempra,Utilities,"San Diego, US",32.72,-117.16,55.0,US,1
+BDX,Becton Dickinson,Health,"Newark NJ, US",40.74,-74.17,55.0,US,1
+IDXX,IDEXX,Health,"Boston, US",42.36,-71.06,55.0,US,1
+TEAM,Atlassian,Software,"Sydney, AU",-33.87,151.21,55.0,AU,1
+ROP,Roper Technologies,Software,"St. Louis, US",38.63,-90.2,55.0,US,1
+DLR,Digital Realty,Real estate,"Austin, US",30.27,-97.74,55.0,US,1
+CARR,Carrier Global,Industrials,"Miami, US",25.76,-80.19,55.0,US,1
+O,Realty Income,Real estate,"San Diego, US",32.72,-117.16,52.0,US,1
+JD,JD.com,Internet,"Beijing, CN",39.9,116.4,50.0,CN,1
+000858.SZ,Wuliangye Yibin,Consumer,"Yibin, CN",28.77,104.64,50.0,CN,0
+600276.SS,Jiangsu Hengrui Medicine,Health,"Lianyungang, CN",34.6,119.22,50.0,CN,0
+688041.SS,Hygon Information Technology,Semis,"Tianjin Binhai, CN",39.03,117.7,50.0,CN,0
+6503.T,Mitsubishi Electric,Industrials,"Tokyo, JP",35.68,139.69,50.0,JP,0
+GMG.AX,Goodman Group,Real estate,"Sydney, AU",-33.87,151.21,50.0,AU,0
+SU.TO,Suncor Energy,Energy,"Calgary, CA",51.05,-114.07,50.0,CA,0
+ATD.TO,Alimentation Couche-Tard,Retail,"Montreal, CA",45.5,-73.57,50.0,CA,0
+WALMEX.MX,Walmart de Mexico,Retail,"Mexico City, MX",19.43,-99.13,50.0,LATAM,0
+GMEXICOB.MX,Grupo Mexico,Materials,"Mexico City, MX",19.43,-99.13,50.0,LATAM,0
+NWG.L,NatWest Group,Banks,"Edinburgh, UK",55.95,-3.19,50.0,UK,0
+RKT.L,Reckitt,Consumer,"Slough, UK",51.51,-0.59,50.0,UK,0
+VOW3.DE,Volkswagen,Autos,"Wolfsburg, DE",52.42,10.79,50.0,EU,0
+ACA.PA,Credit Agricole,Banks,"Montrouge, FR",48.82,2.32,50.0,EU,0
+BN.PA,Danone,Consumer,"Paris, FR",48.86,2.35,50.0,EU,0
+HEIA.AS,Heineken,Consumer,"Amsterdam, NL",52.37,4.9,50.0,EU,0
+ADYEN.AS,Adyen,Financials,"Amsterdam, NL",52.37,4.9,50.0,EU,0
+UMG.AS,Universal Music Group,Media,"Hilversum, NL",52.22,5.18,50.0,EU,0
+SREN.SW,Swiss Re,Insurance,"Zurich, CH",47.38,8.54,50.0,EU,0
+ENI.MI,Eni,Energy,"Rome, IT",41.9,12.5,50.0,EU,0
+DSV.CO,DSV,Industrials,"Hedehusene, DK",55.65,12.2,50.0,EU,0
+7010.SR,stc (Saudi Telecom),Telecom,"Riyadh, SA",24.71,46.68,50.0,ME,0
+QNBK.QA,Qatar National Bank,Banks,"Doha, QA",25.29,51.53,50.0,ME,0
+ALL,Allstate,Insurance,"Chicago, US",41.88,-87.63,50.0,US,1
+ROST,Ross Stores,Retail,"San Francisco, US",37.77,-122.42,50.0,US,1
+LHX,L3Harris,Aerospace,"Orlando, US",28.54,-81.38,50.0,US,1
+PCAR,PACCAR,Industrials,"Seattle, US",47.61,-122.33,50.0,US,1
+VLO,Valero,Energy,"San Antonio, US",29.42,-98.49,50.0,US,1
+D,Dominion Energy,Utilities,"Richmond, US",37.54,-77.44,50.0,US,1
+EA,Electronic Arts,Media,"Redwood City, US",37.49,-122.24,50.0,US,1
+RBLX,Roblox,Media,"San Francisco, US",37.77,-122.42,50.0,US,1
+PSA,Public Storage,Real estate,"Los Angeles, US",34.05,-118.24,50.0,US,1
+FAST,Fastenal,Industrials,"Minneapolis, US",44.98,-93.27,50.0,US,1
+NDAQ,Nasdaq Inc,Financials,"New York, US",40.71,-74.01,50.0,US,1
+TCOM,Trip.com,Internet,"Shanghai, CN",31.23,121.47,45.0,CN,1
+002475.SZ,Luxshare Precision,Hardware,"Dongguan, CN",23.02,113.75,45.0,CN,0
+601601.SS,China Pacific Insurance,Insurance,"Shanghai, CN",31.23,121.47,45.0,CN,0
+2388.HK,BOC Hong Kong,Banks,"Hong Kong, HK",22.32,114.17,45.0,CN,0
+9992.HK,Pop Mart,Consumer,"Beijing, CN",39.9,116.4,45.0,CN,0
+601668.SS,China State Construction,Industrials,"Beijing, CN",39.9,116.4,45.0,CN,0
+9433.T,KDDI,Telecom,"Tokyo, JP",35.68,139.69,45.0,JP,0
+6702.T,Fujitsu,Software,"Kawasaki, JP",35.53,139.7,45.0,JP,0
+7267.T,Honda Motor,Autos,"Tokyo, JP",35.68,139.69,45.0,JP,0
+6902.T,Denso,Autos,"Kariya, JP",34.99,137.0,45.0,JP,0
+7741.T,HOYA,Health,"Tokyo, JP",35.68,139.69,45.0,JP,0
+4502.T,Takeda Pharmaceutical,Health,"Osaka, JP",34.69,135.5,45.0,JP,0
+4568.T,Daiichi Sankyo,Health,"Tokyo, JP",35.68,139.69,45.0,JP,0
+6178.T,Japan Post Holdings,Financials,"Tokyo, JP",35.68,139.69,45.0,JP,0
+7182.T,Japan Post Bank,Banks,"Tokyo, JP",35.68,139.69,45.0,JP,0
+005380.KS,Hyundai Motor,Autos,"Seoul, KR",37.57,126.98,45.0,KR,0
+Z74.SI,Singtel,Telecom,"Singapore, SG",1.35,103.82,45.0,SEA,0
+WCN.TO,Waste Connections,Industrials,"Toronto, CA",43.65,-79.38,45.0,CA,0
+WPM.TO,Wheaton Precious Metals,Materials,"Vancouver, CA",49.28,-123.12,45.0,CA,0
+VALE,Vale,Materials,"Rio de Janeiro, BR",-22.91,-43.17,45.0,LATAM,1
+III.L,3i Group,Financials,"London, UK",51.51,-0.13,45.0,UK,0
+EXPN.L,Experian,Financials,"Dublin, IE",53.35,-6.26,45.0,EU,0
+BAS.DE,BASF,Materials,"Ludwigshafen, DE",49.48,8.44,45.0,EU,0
+HO.PA,Thales,Aerospace,"Paris, FR",48.86,2.35,45.0,EU,0
+LONN.SW,Lonza,Health,"Basel, CH",47.56,7.59,45.0,EU,0
+HOLN.SW,Holcim,Materials,"Zug, CH",47.17,8.52,45.0,EU,0
+1180.SR,Saudi National Bank,Banks,"Jeddah, SA",21.54,39.17,45.0,ME,0
+EAND.AE,e& (Emirates Telecom),Telecom,"Abu Dhabi, AE",24.45,54.38,45.0,ME,0
+HCLTECH.NS,HCL Technologies,Software,"Noida, IN",28.57,77.32,45.0,IN,0
+KOTAKBANK.NS,Kotak Mahindra Bank,Banks,"Mumbai, IN",19.08,72.88,45.0,IN,0
+MARUTI.NS,Maruti Suzuki,Autos,"New Delhi, IN",28.61,77.21,45.0,IN,0
+SUNPHARMA.NS,Sun Pharmaceutical,Health,"Mumbai, IN",19.08,72.88,45.0,IN,0
+M&M.NS,Mahindra & Mahindra,Autos,"Mumbai, IN",19.08,72.88,45.0,IN,0
+AIG,AIG,Insurance,"New York, US",40.71,-74.01,45.0,US,1
+TGT,Target,Retail,"Minneapolis, US",44.98,-93.27,45.0,US,1
+F,Ford,Autos,"Detroit, US",42.33,-83.05,45.0,US,1
+OXY,Occidental,Energy,"Houston, US",29.76,-95.37,45.0,US,1
+BKR,Baker Hughes,Energy,"Houston, US",29.76,-95.37,45.0,US,1
+OKE,ONEOK,Energy,"Tulsa, US",36.15,-95.99,45.0,US,1
+EXC,Exelon,Utilities,"Chicago, US",41.88,-87.63,45.0,US,1
+EW,Edwards Lifesciences,Health,"Los Angeles, US",34.05,-118.24,45.0,US,1
+DDOG,Datadog,Software,"New York, US",40.71,-74.01,45.0,US,1
+ZS,Zscaler,Software,"San Jose, US",37.34,-121.89,45.0,US,1
+FICO,Fair Isaac,Software,"San Jose, US",37.34,-121.89,45.0,US,1
+PAYX,Paychex,Software,"Round Rock, US",30.51,-97.68,45.0,US,1
+CHTR,Charter Communications,Media,"Stamford, US",41.05,-73.54,45.0,US,1
+TTWO,Take-Two Interactive,Media,"New York, US",40.71,-74.01,45.0,US,1
+KR,Kroger,Retail,"Cincinnati, US",39.1,-84.51,45.0,US,1
+KDP,Keurig Dr Pepper,Consumer,"Boston, US",42.36,-71.06,45.0,US,1
+DHI,D.R. Horton,Real estate,"Fort Worth, US",32.75,-97.33,45.0,US,1
+CTVA,Corteva,Materials,"Wilmington DE, US",39.74,-75.55,45.0,US,1
+GWW,W.W. Grainger,Industrials,"Chicago, US",41.88,-87.63,45.0,US,1
+CPRT,Copart,Industrials,"Austin, US",30.27,-97.74,45.0,US,1
+DFS,Discover Financial,Financials,"Chicago, US",41.88,-87.63,45.0,US,1
+XEL,Xcel Energy,Utilities,"Minneapolis, US",44.98,-93.27,42.0,US,1
+KMB,Kimberly-Clark,Consumer,"Irving TX, US",32.81,-96.95,42.0,US,1
+BIDU,Baidu,Internet,"Beijing, CN",39.9,116.4,40.0,CN,1
+600000.SS,Shanghai Pudong Development Bank,Banks,"Shanghai, CN",31.23,121.47,40.0,CN,0
+0762.HK,China Unicom,Telecom,"Hong Kong, HK",22.32,114.17,40.0,CN,0
+0016.HK,Sun Hung Kai Properties,Real estate,"Hong Kong, HK",22.32,114.17,40.0,CN,0
+6981.T,Murata Manufacturing,Hardware,"Nagaokakyo, JP",34.93,135.7,40.0,JP,0
+6146.T,Disco Corporation,Equipment,"Tokyo, JP",35.68,139.69,40.0,JP,0
+8725.T,MS&AD Insurance,Insurance,"Tokyo, JP",35.68,139.69,40.0,JP,0
+105560.KS,KB Financial Group,Banks,"Seoul, KR",37.57,126.98,40.0,KR,0
+012450.KS,Hanwha Aerospace,Aerospace,"Changwon, KR",35.23,128.68,40.0,KR,0
+2382.TW,Quanta Computer,Hardware,"Taoyuan, TW",24.99,121.3,40.0,TW,0
+BBRI.JK,Bank Rakyat Indonesia,Banks,"Jakarta, ID",-6.21,106.85,40.0,SEA,0
+DELTA.BK,Delta Electronics Thailand,Hardware,"Bangkok, TH",13.76,100.5,40.0,SEA,0
+TLS.AX,Telstra,Telecom,"Melbourne, AU",-37.81,144.96,40.0,AU,0
+NA.TO,National Bank of Canada,Banks,"Montreal, CA",45.5,-73.57,40.0,CA,0
+IMO.TO,Imperial Oil,Energy,"Calgary, CA",51.05,-114.07,40.0,CA,0
+STAN.L,Standard Chartered,Banks,"London, UK",51.51,-0.13,40.0,UK,0
+FLTR.L,Flutter Entertainment,Consumer,"Dublin, IE",53.35,-6.26,40.0,EU,0
+CBK.DE,Commerzbank,Banks,"Frankfurt, DE",50.11,8.68,40.0,EU,0
+ADS.DE,Adidas,Consumer,"Herzogenaurach, DE",49.57,10.88,40.0,EU,0
+EOAN.DE,E.ON,Utilities,"Essen, DE",51.46,7.01,40.0,EU,0
+UCB.BR,UCB,Health,"Brussels, BE",50.85,4.35,40.0,EU,0
+KBC.BR,KBC Group,Banks,"Brussels, BE",50.85,4.35,40.0,EU,0
+ARGX,argenx,Health,"Brussels, BE",50.85,4.35,40.0,EU,1
+GIVN.SW,Givaudan,Materials,"Geneva, CH",46.2,6.14,40.0,EU,0
+ALC,Alcon,Health,"Geneva, CH",46.2,6.14,40.0,EU,1
+FER.MC,Ferrovial,Industrials,"Madrid, ES",40.42,-3.7,40.0,EU,0
+AENA.MC,Aena,Industrials,"Madrid, ES",40.42,-3.7,40.0,EU,0
+EBS.VI,Erste Group,Banks,"Vienna, AT",48.21,16.37,40.0,EU,0
+DNB.OL,DNB Bank,Banks,"Oslo, NO",59.91,10.75,40.0,EU,0
+AXISBANK.NS,Axis Bank,Banks,"Mumbai, IN",19.08,72.88,40.0,IN,0
+ULTRACEMCO.NS,UltraTech Cement,Materials,"Mumbai, IN",19.08,72.88,40.0,IN,0
+PRU,Prudential Financial,Insurance,"Newark NJ, US",40.74,-74.17,40.0,US,1
+SQ,Block,Financials,"San Francisco, US",37.77,-122.42,40.0,US,1
+YUM,Yum Brands,Consumer,"Dallas, US",32.78,-96.8,40.0,US,1
+EBAY,eBay,Internet,"San Jose, US",37.34,-121.89,40.0,US,1
+DAL,Delta Air Lines,Industrials,"Atlanta, US",33.75,-84.39,40.0,US,1
+A,Agilent,Health,"Santa Clara, US",37.35,-121.96,40.0,US,1
+WDC,Western Digital,Hardware,"San Jose, US",37.34,-121.89,40.0,US,1
+GLW,Corning,Hardware,"Pittsburgh, US",40.44,-80.0,40.0,US,1
+MPWR,Monolithic Power,Semis,"Seattle, US",47.61,-122.33,40.0,US,1
+CCI,Crown Castle,Real estate,"Houston, US",29.76,-95.37,40.0,US,1
+OTIS,Otis Worldwide,Industrials,"Hartford, US",41.76,-72.67,40.0,US,1
+ROK,Rockwell Automation,Industrials,"Milwaukee, US",43.04,-87.91,40.0,US,1
+VRSK,Verisk,Software,"Newark NJ, US",40.74,-74.17,40.0,US,1
+VEEV,Veeva Systems,Health,"San Francisco, US",37.77,-122.42,40.0,US,1
+RMD,ResMed,Health,"San Diego, US",32.72,-117.16,40.0,US,1
+IFC.TO,Intact Financial,Insurance,"Toronto, CA",43.65,-79.38,38.0,CA,0
+HSY,Hershey,Consumer,"Philadelphia, US",39.95,-75.17,38.0,US,1
+SYY,Sysco,Consumer,"Houston, US",29.76,-95.37,38.0,US,1
+MLM,Martin Marietta,Materials,"Raleigh, US",35.78,-78.64,38.0,US,1
+VMC,Vulcan Materials,Materials,"Baltimore, US",39.29,-76.61,38.0,US,1
+HIG,Hartford Financial,Insurance,"Hartford, US",41.76,-72.67,38.0,US,1
+4661.T,Oriental Land,Consumer,"Chiba, JP",35.61,140.12,37.0,JP,0
+1024.HK,Kuaishou,Internet,"Beijing, CN",39.9,116.4,35.0,CN,0
+000651.SZ,Gree Electric,Consumer,"Zhuhai, CN",22.27,113.58,35.0,CN,0
+002415.SZ,Hikvision,Hardware,"Hangzhou, CN",30.27,120.15,35.0,CN,0
+002371.SZ,Naura Technology,Equipment,"Beijing, CN",39.9,116.4,35.0,CN,0
+000001.SZ,Ping An Bank,Banks,"Shenzhen, CN",22.54,114.06,35.0,CN,0
+300502.SZ,Eoptolink,Hardware,"Chengdu, CN",30.57,104.07,35.0,CN,0
+6160.HK,BeOne Medicines (BeiGene),Health,"Beijing, CN",39.9,116.4,35.0,CN,0
+8002.T,Marubeni,Industrials,"Tokyo, JP",35.68,139.69,35.0,JP,0
+8053.T,Sumitomo Corporation,Industrials,"Tokyo, JP",35.68,139.69,35.0,JP,0
+6367.T,Daikin Industries,Industrials,"Osaka, JP",34.69,135.5,35.0,JP,0
+3382.T,Seven & i Holdings,Retail,"Tokyo, JP",35.68,139.69,35.0,JP,0
+8750.T,Dai-ichi Life,Insurance,"Tokyo, JP",35.68,139.69,35.0,JP,0
+9613.T,NTT Data Group,Software,"Tokyo, JP",35.68,139.69,35.0,JP,0
+3711.TW,ASE Technology Holding,Semis,"Kaohsiung, TW",22.63,120.3,35.0,TW,0
+2881.TW,Fubon Financial,Financials,"Taipei, TW",25.03,121.57,35.0,TW,0
+2882.TW,Cathay Financial,Financials,"Taipei, TW",25.03,121.57,35.0,TW,0
+VIC.VN,Vingroup,Real estate,"Hanoi, VN",21.03,105.85,35.0,SEA,0
+FMG.AX,Fortescue,Materials,"Perth, AU",-31.95,115.86,35.0,AU,0
+GWO.TO,Great-West Lifeco,Insurance,"Winnipeg, CA",49.9,-97.14,35.0,CA,0
+FNV.TO,Franco-Nevada,Materials,"Toronto, CA",43.65,-79.38,35.0,CA,0
+CCO.TO,Cameco,Energy,"Saskatoon, CA",52.13,-106.67,35.0,CA,0
+DOL.TO,Dollarama,Retail,"Montreal, CA",45.5,-73.57,35.0,CA,0
+ABEV,Ambev,Consumer,"Sao Paulo, BR",-23.55,-46.63,35.0,LATAM,1
+FEMSAUBD.MX,FEMSA,Consumer,"Monterrey, MX",25.69,-100.32,35.0,LATAM,0
+AAL.L,Anglo American,Materials,"London, UK",51.51,-0.13,35.0,UK,0
+IMB.L,Imperial Brands,Consumer,"Bristol, UK",51.45,-2.59,35.0,UK,0
+P911.DE,Porsche AG,Autos,"Stuttgart, DE",48.78,9.18,35.0,EU,0
+HNR1.DE,Hannover Re,Insurance,"Hanover, DE",52.37,9.73,35.0,EU,0
+HEI.DE,Heidelberg Materials,Materials,"Heidelberg, DE",49.4,8.69,35.0,EU,0
+DTG.DE,Daimler Truck,Autos,"Stuttgart, DE",48.78,9.18,35.0,EU,0
+GLE.PA,Societe Generale,Banks,"Paris, FR",48.86,2.35,35.0,EU,0
+KER.PA,Kering,Consumer,"Paris, FR",48.86,2.35,35.0,EU,0
+STLAP.PA,Stellantis,Autos,"Amsterdam, NL",52.37,4.9,35.0,EU,0
+ORA.PA,Orange,Telecom,"Paris, FR",48.86,2.35,35.0,EU,0
+WKL.AS,Wolters Kluwer,Software,"Alphen aan den Rijn, NL",52.13,4.66,35.0,EU,0
+PGHN.SW,Partners Group,Financials,"Zug, CH",47.17,8.52,35.0,EU,0
+LDO.MI,Leonardo,Aerospace,"Rome, IT",41.9,12.5,35.0,EU,0
+AMS.MC,Amadeus IT,Software,"Madrid, ES",40.42,-3.7,35.0,EU,0
+SEB-A.ST,SEB,Banks,"Stockholm, SE",59.33,18.07,35.0,EU,0
+ASSA-B.ST,Assa Abloy,Industrials,"Stockholm, SE",59.33,18.07,35.0,EU,0
+EQT.ST,EQT,Financials,"Stockholm, SE",59.33,18.07,35.0,EU,0
+DANSKE.CO,Danske Bank,Banks,"Copenhagen, DK",55.68,12.57,35.0,EU,0
+KNEBV.HE,Kone,Industrials,"Espoo, FI",60.21,24.66,35.0,EU,0
+EMAAR.AE,Emaar Properties,Real estate,"Dubai, AE",25.2,55.27,35.0,ME,0
+EMIRATESNBD.AE,Emirates NBD,Banks,"Dubai, AE",25.2,55.27,35.0,ME,0
+NPN.JO,Naspers,Internet,"Cape Town, ZA",-33.92,18.42,35.0,AF,0
+NTPC.NS,NTPC,Utilities,"New Delhi, IN",28.61,77.21,35.0,IN,0
+ADANIENT.NS,Adani Enterprises,Industrials,"Ahmedabad, IN",23.02,72.57,35.0,IN,0
+TITAN.NS,Titan Company,Consumer,"Bengaluru, IN",12.97,77.59,35.0,IN,0
+HAL.NS,Hindustan Aeronautics,Aerospace,"Bengaluru, IN",12.97,77.59,35.0,IN,0
+PCG,PG&E,Utilities,"San Francisco, US",37.77,-122.42,35.0,US,1
+CAH,Cardinal Health,Health,"Columbus OH, US",39.96,-83.0,35.0,US,1
+IQV,IQVIA,Health,"Raleigh, US",35.78,-78.64,35.0,US,1
+CTSH,Cognizant,Software,"Newark NJ, US",40.74,-74.17,35.0,US,1
+STX,Seagate,Hardware,"Milpitas, US",37.43,-121.9,35.0,US,1
+MCHP,Microchip Technology,Semis,"Phoenix, US",33.45,-112.07,35.0,US,1
+LYV,Live Nation,Media,"Los Angeles, US",34.05,-118.24,35.0,US,1
+CCL,Carnival,Consumer,"Miami, US",25.76,-80.19,35.0,US,1
+LVS,Las Vegas Sands,Consumer,"Las Vegas, US",36.17,-115.14,35.0,US,1
+NUE,Nucor,Materials,"Charlotte, US",35.23,-80.84,35.0,US,1
+ODFL,Old Dominion Freight,Industrials,"Raleigh, US",35.78,-78.64,35.0,US,1
+1155.KL,Malayan Banking (Maybank),Banks,"Kuala Lumpur, MY",3.14,101.69,33.0,SEA,0
+SLF.TO,Sun Life Financial,Insurance,"Toronto, CA",43.65,-79.38,33.0,CA,0
+AD.AS,Ahold Delhaize,Retail,"Zaandam, NL",52.44,4.83,33.0,EU,0
+BAJAJFINSV.NS,Bajaj Finserv,Financials,"Pune, IN",18.52,73.86,33.0,IN,0
+000270.KS,Kia,Autos,"Seoul, KR",37.57,126.98,32.0,KR,0
+ONGC.NS,ONGC,Energy,"New Delhi, IN",28.61,77.21,32.0,IN,0
+POWERGRID.NS,Power Grid Corp,Utilities,"Gurugram, IN",28.46,77.03,32.0,IN,0
+ADANIPORTS.NS,Adani Ports,Industrials,"Ahmedabad, IN",23.02,72.57,32.0,IN,0
+KHC,Kraft Heinz,Consumer,"Chicago, US",41.88,-87.63,32.0,US,1
+IR,Ingersoll Rand,Industrials,"Stamford, US",41.05,-73.54,32.0,US,1
+601211.SS,Guotai Haitong Securities,Financials,"Shanghai, CN",31.23,121.47,30.0,CN,0
+2020.HK,Anta Sports,Consumer,"Jinjiang, CN",24.82,118.57,30.0,CN,0
+603259.SS,WuXi AppTec,Health,"Wuxi, CN",31.49,120.31,30.0,CN,0
+300760.SZ,Mindray Medical,Health,"Shenzhen, CN",22.54,114.06,30.0,CN,0
+600809.SS,Shanxi Xinghuacun Fen Wine,Consumer,"Luliang, CN",37.52,111.14,30.0,CN,0
+600690.SS,Haier Smart Home,Consumer,"Qingdao, CN",36.07,120.38,30.0,CN,0
+6954.T,Fanuc,Industrials,"Oshino, JP",35.46,138.83,30.0,JP,0
+6701.T,NEC,Software,"Tokyo, JP",35.68,139.69,30.0,JP,0
+6752.T,Panasonic Holdings,Consumer,"Osaka, JP",34.69,135.5,30.0,JP,0
+4578.T,Otsuka Holdings,Health,"Tokyo, JP",35.68,139.69,30.0,JP,0
+5108.T,Bridgestone,Autos,"Tokyo, JP",35.68,139.69,30.0,JP,0
+8801.T,Mitsui Fudosan,Real estate,"Tokyo, JP",35.68,139.69,30.0,JP,0
+8630.T,Sompo Holdings,Insurance,"Tokyo, JP",35.68,139.69,30.0,JP,0
+7751.T,Canon,Hardware,"Tokyo, JP",35.68,139.69,30.0,JP,0
+035420.KS,NAVER,Internet,"Seongnam, KR",37.42,127.13,30.0,KR,0
+055550.KS,Shinhan Financial Group,Banks,"Seoul, KR",37.57,126.98,30.0,KR,0
+009540.KS,HD Korea Shipbuilding,Industrials,"Ulsan, KR",35.54,129.31,30.0,KR,0
+329180.KS,HD Hyundai Heavy Industries,Industrials,"Ulsan, KR",35.54,129.31,30.0,KR,0
+2412.TW,Chunghwa Telecom,Telecom,"Taipei, TW",25.03,121.57,30.0,TW,0
+BMRI.JK,Bank Mandiri,Banks,"Jakarta, ID",-6.21,106.85,30.0,SEA,0
+BYAN.JK,Bayan Resources,Energy,"Jakarta, ID",-6.21,106.85,30.0,SEA,0
+WDS.AX,Woodside Energy,Energy,"Perth, AU",-31.95,115.86,30.0,AU,0
+RIO.AX,Rio Tinto Ltd,Materials,"Melbourne, AU",-37.81,144.96,30.0,AU,0
+TCL.AX,Transurban,Industrials,"Melbourne, AU",-37.81,144.96,30.0,AU,0
+ALL.AX,Aristocrat Leisure,Consumer,"Sydney, AU",-33.87,151.21,30.0,AU,0
+CVE.TO,Cenovus Energy,Energy,"Calgary, CA",51.05,-114.07,30.0,CA,0
+BCE.TO,BCE,Telecom,"Montreal, CA",45.5,-73.57,30.0,CA,0
+NTR.TO,Nutrien,Materials,"Saskatoon, CA",52.13,-106.67,30.0,CA,0
+QSR.TO,Restaurant Brands International,Consumer,"Toronto, CA",43.65,-79.38,30.0,CA,0
+WEGE3.SA,WEG,Industrials,"Jaragua do Sul, BR",-26.49,-49.07,30.0,LATAM,0
+TSCO.L,Tesco,Retail,"Weybridge, UK",51.37,-0.46,30.0,UK,0
+PRU.L,Prudential plc,Insurance,"London, UK",51.51,-0.13,30.0,UK,0
+BAYN.DE,Bayer,Health,"Leverkusen, DE",51.03,6.98,30.0,EU,0
+HEN3.DE,Henkel,Consumer,"Dusseldorf, DE",51.23,6.78,30.0,EU,0
+DSY.PA,Dassault Systemes,Software,"Velizy-Villacoublay, FR",48.78,2.2,30.0,EU,0
+LR.PA,Legrand,Industrials,"Limoges, FR",45.83,1.26,30.0,EU,0
+SIKA.SW,Sika,Materials,"Baar, CH",47.2,8.53,30.0,EU,0
+SCMN.SW,Swisscom,Telecom,"Bern, CH",46.95,7.45,30.0,EU,0
+SLHN.SW,Swiss Life,Insurance,"Zurich, CH",47.38,8.54,30.0,EU,0
+ERIC-B.ST,Ericsson,Hardware,"Stockholm, SE",59.33,18.07,30.0,EU,0
+HEXA-B.ST,Hexagon,Industrials,"Stockholm, SE",59.33,18.07,30.0,EU,0
+SAAB-B.ST,Saab,Aerospace,"Linkoping, SE",58.41,15.62,30.0,EU,0
+NZYM-B.CO,Novonesis,Materials,"Bagsvaerd, DK",55.76,12.45,30.0,EU,0
+NOKIA,Nokia,Hardware,"Espoo, FI",60.21,24.66,30.0,EU,1
+2082.SR,ACWA Power,Utilities,"Riyadh, SA",24.71,46.68,30.0,ME,0
+KFH.KW,Kuwait Finance House,Banks,"Kuwait City, KW",29.38,47.99,30.0,ME,0
+TATAMOTORS.NS,Tata Motors,Autos,"Mumbai, IN",19.08,72.88,30.0,IN,0
+WIPRO.NS,Wipro,Software,"Bengaluru, IN",12.97,77.59,30.0,IN,0
+JSWSTEEL.NS,JSW Steel,Materials,"Mumbai, IN",19.08,72.88,30.0,IN,0
+COALINDIA.NS,Coal India,Energy,"Kolkata, IN",22.57,88.36,30.0,IN,0
+BEL.NS,Bharat Electronics,Aerospace,"Bengaluru, IN",12.97,77.59,30.0,IN,0
+DMART.NS,Avenue Supermarts,Retail,"Mumbai, IN",19.08,72.88,30.0,IN,0
+UAL,United Airlines,Industrials,"Chicago, US",41.88,-87.63,30.0,US,1
+HUM,Humana,Health,"Louisville, US",38.25,-85.76,30.0,US,1
+HPE,Hewlett Packard Enterprise,Hardware,"San Jose, US",37.34,-121.89,30.0,US,1
+WBD,Warner Bros. Discovery,Media,"New York, US",40.71,-74.01,30.0,US,1
+RDDT,Reddit,Internet,"San Francisco, US",37.77,-122.42,30.0,US,1
+GIS,General Mills,Consumer,"Minneapolis, US",44.98,-93.27,30.0,US,1
+EL,Estee Lauder,Consumer,"New York, US",40.71,-74.01,30.0,US,1
+STZ,Constellation Brands,Consumer,"Richmond, US",37.54,-77.44,30.0,US,1
+LEN,Lennar,Real estate,"Miami, US",25.76,-80.19,30.0,US,1
+DD,DuPont,Materials,"Wilmington DE, US",39.74,-75.55,30.0,US,1
+XYL,Xylem,Industrials,"Stamford, US",41.05,-73.54,30.0,US,1
+EFX,Equifax,Financials,"Atlanta, US",33.75,-84.39,30.0,US,1
+STT,State Street,Banks,"Boston, US",42.36,-71.06,30.0,US,1
+FITB,Fifth Third,Banks,"Cincinnati, US",39.1,-84.51,30.0,US,1
+MTB,M&T Bank,Banks,"New York, US",40.71,-74.01,30.0,US,1
+SOFI,SoFi,Financials,"San Francisco, US",37.77,-122.42,30.0,US,1
+HUBS,HubSpot,Software,"Cambridge MA, US",42.37,-71.1,30.0,US,1
+TTD,The Trade Desk,Internet,"Los Angeles, US",34.05,-118.24,30.0,US,1
+4543.T,Terumo,Health,"Tokyo, JP",35.68,139.69,28.0,JP,0
+8591.T,ORIX,Financials,"Tokyo, JP",35.68,139.69,28.0,JP,0
+6301.T,Komatsu,Industrials,"Tokyo, JP",35.68,139.69,28.0,JP,0
+068270.KS,Celltrion,Health,"Incheon, KR",37.46,126.7,28.0,KR,0
+PTT.BK,PTT PCL,Energy,"Bangkok, TH",13.76,100.5,28.0,SEA,0
+BBD,Bradesco,Banks,"Sao Paulo, BR",-23.55,-46.63,28.0,LATAM,1
+BBAS3.SA,Banco do Brasil,Banks,"Brasilia, BR",-15.79,-47.88,28.0,LATAM,0
+BPAC11.SA,Banco BTG Pactual,Banks,"Rio de Janeiro, BR",-22.91,-43.17,28.0,LATAM,0
+ANTO.L,Antofagasta,Materials,"London, UK",51.51,-0.13,28.0,UK,0
+SSE.L,SSE,Utilities,"Edinburgh, UK",55.95,-3.19,28.0,UK,0
+RYA.IR,Ryanair,Industrials,"Dublin, IE",53.35,-6.26,28.0,EU,0
+RWE.DE,RWE,Utilities,"Essen, DE",51.46,7.01,28.0,EU,0
+ELE.MC,Endesa,Utilities,"Madrid, ES",40.42,-3.7,28.0,EU,0
+NTGY.MC,Naturgy,Utilities,"Madrid, ES",40.42,-3.7,28.0,EU,0
+DEWA.AE,DEWA,Utilities,"Dubai, AE",25.2,55.27,28.0,ME,0
+FSR.JO,FirstRand,Banks,"Johannesburg, ZA",-26.2,28.05,28.0,AF,0
+CPI.JO,Capitec,Banks,"Stellenbosch, ZA",-33.93,18.86,28.0,AF,0
+ASIANPAINT.NS,Asian Paints,Materials,"Mumbai, IN",19.08,72.88,28.0,IN,0
+ZOMATO.NS,Eternal (Zomato),Internet,"Gurugram, IN",28.46,77.03,28.0,IN,0
+DXCM,Dexcom,Health,"San Diego, US",32.72,-117.16,28.0,US,1
+HPQ,HP Inc,Hardware,"Palo Alto, US",37.44,-122.14,28.0,US,1
+600887.SS,Inner Mongolia Yili,Consumer,"Hohhot, CN",40.84,111.75,27.0,CN,0
+7269.T,Suzuki Motor,Autos,"Hamamatsu, JP",34.71,137.73,27.0,JP,0
+9020.T,JR East,Industrials,"Tokyo, JP",35.68,139.69,27.0,JP,0
+2891.TW,CTBC Financial,Financials,"Taipei, TW",25.03,121.57,27.0,TW,0
+ADVANC.BK,Advanced Info Service,Telecom,"Bangkok, TH",13.76,100.5,27.0,SEA,0
+SHB-A.ST,Handelsbanken,Banks,"Stockholm, SE",59.33,18.07,27.0,EU,0
+SWED-A.ST,Swedbank,Banks,"Stockholm, SE",59.33,18.07,27.0,EU,0
+SAMPO.HE,Sampo,Insurance,"Helsinki, FI",60.17,24.94,27.0,EU,0
+BAJAJ-AUTO.NS,Bajaj Auto,Autos,"Pune, IN",18.52,73.86,26.0,IN,0
+0175.HK,Geely Automobile,Autos,"Hangzhou, CN",30.27,120.15,25.0,CN,0
+000725.SZ,BOE Technology,Hardware,"Beijing, CN",39.9,116.4,25.0,CN,0
+002714.SZ,Muyuan Foods,Consumer,"Nanyang, CN",33.0,112.53,25.0,CN,0
+0001.HK,CK Hutchison,Industrials,"Hong Kong, HK",22.32,114.17,25.0,CN,0
+0011.HK,Hang Seng Bank,Banks,"Hong Kong, HK",22.32,114.17,25.0,CN,0
+600309.SS,Wanhua Chemical,Materials,"Yantai, CN",37.46,121.45,25.0,CN,0
+600031.SS,Sany Heavy Industry,Industrials,"Changsha, CN",28.23,112.94,25.0,CN,0
+601919.SS,COSCO Shipping Holdings,Industrials,"Shanghai, CN",31.23,121.47,25.0,CN,0
+603288.SS,Foshan Haitian Flavouring,Consumer,"Foshan, CN",23.02,113.12,25.0,CN,0
+601127.SS,Seres Group,Autos,"Chongqing, CN",29.56,106.55,25.0,CN,0
+600104.SS,SAIC Motor,Autos,"Shanghai, CN",31.23,121.47,25.0,CN,0
+7013.T,IHI,Aerospace,"Tokyo, JP",35.68,139.69,25.0,JP,0
+6762.T,TDK,Hardware,"Tokyo, JP",35.68,139.69,25.0,JP,0
+6723.T,Renesas Electronics,Semis,"Tokyo, JP",35.68,139.69,25.0,JP,0
+2802.T,Ajinomoto,Consumer,"Tokyo, JP",35.68,139.69,25.0,JP,0
+9022.T,JR Central,Industrials,"Nagoya, JP",35.18,136.91,25.0,JP,0
+8604.T,Nomura Holdings,Financials,"Tokyo, JP",35.68,139.69,25.0,JP,0
+8309.T,Sumitomo Mitsui Trust,Banks,"Tokyo, JP",35.68,139.69,25.0,JP,0
+032830.KS,Samsung Life Insurance,Insurance,"Seoul, KR",37.57,126.98,25.0,KR,0
+3231.TW,Wistron,Hardware,"Taipei, TW",25.03,121.57,25.0,TW,0
+VCB.VN,Vietcombank,Banks,"Hanoi, VN",21.03,105.85,25.0,SEA,0
+WOW.AX,Woolworths Group,Retail,"Sydney, AU",-33.87,151.21,25.0,AU,0
+PPL.TO,Pembina Pipeline,Energy,"Calgary, CA",51.05,-114.07,25.0,CA,0
+WSP.TO,WSP Global,Industrials,"Montreal, CA",45.5,-73.57,25.0,CA,0
+T.TO,TELUS,Telecom,"Vancouver, CA",49.28,-123.12,25.0,CA,0
+GIB-A.TO,CGI Inc,Software,"Montreal, CA",45.5,-73.57,25.0,CA,0
+K.TO,Kinross Gold,Materials,"Toronto, CA",43.65,-79.38,25.0,CA,0
+FTS.TO,Fortis,Utilities,"St. John's, CA",47.56,-52.71,25.0,CA,0
+H.TO,Hydro One,Utilities,"Toronto, CA",43.65,-79.38,25.0,CA,0
+CLS.TO,Celestica,Hardware,"Toronto, CA",43.65,-79.38,25.0,CA,0
+VOD,Vodafone,Telecom,"London, UK",51.51,-0.13,25.0,UK,1
+AV.L,Aviva,Insurance,"London, UK",51.51,-0.13,25.0,UK,0
+FRE.DE,Fresenius,Health,"Bad Homburg, DE",50.23,8.62,25.0,EU,0
+VNA.DE,Vonovia,Real estate,"Bochum, DE",51.48,7.22,25.0,EU,0
+CAP.PA,Capgemini,Software,"Paris, FR",48.86,2.35,25.0,EU,0
+STMPA.PA,STMicroelectronics,Semis,"Geneva, CH",46.2,6.14,25.0,EU,0
+RI.PA,Pernod Ricard,Consumer,"Paris, FR",48.86,2.35,25.0,EU,0
+ML.PA,Michelin,Autos,"Clermont-Ferrand, FR",45.78,3.08,25.0,EU,0
+PUB.PA,Publicis,Media,"Paris, FR",48.86,2.35,25.0,EU,0
+PHIA.AS,Philips,Health,"Amsterdam, NL",52.37,4.9,25.0,EU,0
+DSFIR.AS,DSM-Firmenich,Materials,"Kaiseraugst, CH",47.53,7.72,25.0,EU,0
+ASM.AS,ASM International,Equipment,"Almere, NL",52.37,5.22,25.0,EU,0
+PRY.MI,Prysmian,Industrials,"Milan, IT",45.46,9.19,25.0,EU,0
+TEF.MC,Telefonica,Telecom,"Madrid, ES",40.42,-3.7,25.0,EU,0
+CLNX.MC,Cellnex,Telecom,"Barcelona, ES",41.39,2.17,25.0,EU,0
+VER.VI,Verbund,Utilities,"Vienna, AT",48.21,16.37,25.0,EU,0
+SAND.ST,Sandvik,Industrials,"Sandviken, SE",60.62,16.78,25.0,EU,0
+HM-B.ST,H&M,Retail,"Stockholm, SE",59.33,18.07,25.0,EU,0
+PKO.WA,PKO Bank Polski,Banks,"Warsaw, PL",52.23,21.01,25.0,EU,0
+CEZ.PR,CEZ,Utilities,"Prague, CZ",50.08,14.44,25.0,EU,0
+1010.SR,Riyad Bank,Banks,"Riyadh, SA",24.71,46.68,25.0,ME,0
+4013.SR,Dr. Sulaiman Al Habib,Health,"Riyadh, SA",24.71,46.68,25.0,ME,0
+NBK.KW,National Bank of Kuwait,Banks,"Kuwait City, KW",29.38,47.99,25.0,ME,0
+GFI,Gold Fields,Materials,"Johannesburg, ZA",-26.2,28.05,25.0,AF,1
+SBK.JO,Standard Bank Group,Banks,"Johannesburg, ZA",-26.2,28.05,25.0,AF,0
+ADANIPOWER.NS,Adani Power,Utilities,"Ahmedabad, IN",23.02,72.57,25.0,IN,0
+NESTLEIND.NS,Nestle India,Consumer,"Mumbai, IN",19.08,72.88,25.0,IN,0
+TRENT.NS,Trent,Retail,"Mumbai, IN",19.08,72.88,25.0,IN,0
+INDIGO.NS,InterGlobe Aviation (IndiGo),Industrials,"Gurugram, IN",28.46,77.03,25.0,IN,0
+DG,Dollar General,Retail,"Nashville, US",36.16,-86.78,25.0,US,1
+FSLR,First Solar,Energy,"Phoenix, US",33.45,-112.07,25.0,US,1
+NTAP,NetApp,Hardware,"San Jose, US",37.34,-121.89,25.0,US,1
+TER,Teradyne,Equipment,"Boston, US",42.36,-71.06,25.0,US,1
+PINS,Pinterest,Internet,"San Francisco, US",37.77,-122.42,25.0,US,1
+ADM,Archer-Daniels-Midland,Consumer,"Chicago, US",41.88,-87.63,25.0,US,1
+LULU,Lululemon,Consumer,"Vancouver, CA",49.28,-123.12,25.0,CA,1
+RKLB,Rocket Lab,Aerospace,"Los Angeles, US",34.05,-118.24,25.0,US,1
+CBOE,Cboe Global Markets,Financials,"Chicago, US",41.88,-87.63,25.0,US,1
+NTRS,Northern Trust,Banks,"Chicago, US",41.88,-87.63,25.0,US,1
+RF,Regions Financial,Banks,"Nashville, US",36.16,-86.78,25.0,US,1
+HBAN,Huntington Bancshares,Banks,"Columbus OH, US",39.96,-83.0,25.0,US,1
+SYF,Synchrony,Financials,"Stamford, US",41.05,-73.54,25.0,US,1
+AFRM,Affirm,Financials,"San Francisco, US",37.77,-122.42,25.0,US,1
+MDB,MongoDB,Software,"New York, US",40.71,-74.01,25.0,US,1
+8802.T,Mitsubishi Estate,Real estate,"Tokyo, JP",35.68,139.69,24.0,JP,0
+BEI.DE,Beiersdorf,Consumer,"Hamburg, DE",53.55,9.99,24.0,EU,0
+0066.HK,MTR Corporation,Industrials,"Hong Kong, HK",22.32,114.17,23.0,CN,0
+601766.SS,CRRC,Industrials,"Beijing, CN",39.9,116.4,23.0,CN,0
+CHKP,Check Point Software,Software,"Tel Aviv, IL",32.09,34.78,23.0,ME,1
+TROW,T. Rowe Price,Financials,"Baltimore, US",39.29,-76.61,23.0,US,1
+0002.HK,CLP Holdings,Utilities,"Hong Kong, HK",22.32,114.17,22.0,CN,0
+2502.T,Asahi Group,Consumer,"Tokyo, JP",35.68,139.69,22.0,JP,0
+4452.T,Kao,Consumer,"Tokyo, JP",35.68,139.69,22.0,JP,0
+1925.T,Daiwa House,Real estate,"Osaka, JP",34.69,135.5,22.0,JP,0
+6273.T,SMC,Industrials,"Tokyo, JP",35.68,139.69,22.0,JP,0
+028260.KS,Samsung C&T,Industrials,"Seoul, KR",37.57,126.98,22.0,KR,0
+GRAB,Grab Holdings,Internet,"Singapore, SG",1.35,103.82,22.0,SEA,1
+1295.KL,Public Bank,Banks,"Kuala Lumpur, MY",3.14,101.69,22.0,SEA,0
+5347.KL,Tenaga Nasional,Utilities,"Kuala Lumpur, MY",3.14,101.69,22.0,SEA,0
+COL.AX,Coles Group,Retail,"Melbourne, AU",-37.81,144.96,22.0,AU,0
+QBE.AX,QBE Insurance,Insurance,"Sydney, AU",-33.87,151.21,22.0,AU,0
+RCI-B.TO,Rogers Communications,Telecom,"Toronto, CA",43.65,-79.38,22.0,CA,0
+TECK-B.TO,Teck Resources,Materials,"Vancouver, CA",49.28,-123.12,22.0,CA,0
+GFNORTEO.MX,Banorte,Banks,"Monterrey, MX",25.69,-100.32,22.0,LATAM,0
+BT-A.L,BT Group,Telecom,"London, UK",51.51,-0.13,22.0,UK,0
+NXT.L,Next plc,Retail,"London, UK",51.51,-0.13,22.0,UK,0
+MTX.DE,MTU Aero Engines,Aerospace,"Munich, DE",48.14,11.58,22.0,EU,0
+VIE.PA,Veolia,Utilities,"Paris, FR",48.86,2.35,22.0,EU,0
+EXO.MI,Exor,Financials,"Amsterdam, NL",52.37,4.9,22.0,EU,0
+KNIN.SW,Kuehne + Nagel,Industrials,"Schindellegi, CH",47.17,8.71,22.0,EU,0
+IAG.MC,International Airlines Group,Industrials,"Madrid, ES",40.42,-3.7,22.0,EU,0
+ADCB.AE,Abu Dhabi Commercial Bank,Banks,"Abu Dhabi, AE",24.45,54.38,22.0,ME,0
+POLI.TA,Bank Hapoalim,Banks,"Tel Aviv, IL",32.09,34.78,22.0,ME,0
+TATASTEEL.NS,Tata Steel,Materials,"Mumbai, IN",19.08,72.88,22.0,IN,0
+IOC.NS,Indian Oil,Energy,"Mumbai, IN",19.08,72.88,22.0,IN,0
+DLF.NS,DLF,Real estate,"Gurugram, IN",28.46,77.03,22.0,IN,0
+ZM,Zoom,Software,"San Jose, US",37.34,-121.89,22.0,US,1
+LH,Labcorp,Health,"Raleigh, US",35.78,-78.64,22.0,US,1
+2015.HK,Li Auto,Autos,"Beijing, CN",39.9,116.4,20.0,CN,0
+300124.SZ,Inovance Technology,Industrials,"Shenzhen, CN",22.54,114.06,20.0,CN,0
+002050.SZ,Sanhua Intelligent Controls,Industrials,"Shaoxing, CN",30.0,120.58,20.0,CN,0
+601336.SS,New China Life Insurance,Insurance,"Beijing, CN",39.9,116.4,20.0,CN,0
+0688.HK,China Overseas Land,Real estate,"Hong Kong, HK",22.32,114.17,20.0,CN,0
+1109.HK,China Resources Land,Real estate,"Hong Kong, HK",22.32,114.17,20.0,CN,0
+0027.HK,Galaxy Entertainment,Consumer,"Macau, MO",22.2,113.54,20.0,CN,0
+603501.SS,OmniVision (Will Semiconductor),Semis,"Shanghai, CN",31.23,121.47,20.0,CN,0
+600150.SS,China Shipbuilding Industry,Industrials,"Beijing, CN",39.9,116.4,20.0,CN,0
+000568.SZ,Luzhou Laojiao,Consumer,"Luzhou, CN",28.87,105.44,20.0,CN,0
+6502.T,Toshiba,Industrials,"Tokyo, JP",35.68,139.69,20.0,JP,0
+6594.T,Nidec,Industrials,"Kyoto, JP",35.01,135.77,20.0,JP,0
+4503.T,Astellas Pharma,Health,"Tokyo, JP",35.68,139.69,20.0,JP,0
+8267.T,Aeon,Retail,"Chiba, JP",35.61,140.12,20.0,JP,0
+5401.T,Nippon Steel,Materials,"Tokyo, JP",35.68,139.69,20.0,JP,0
+1605.T,Inpex,Energy,"Tokyo, JP",35.68,139.69,20.0,JP,0
+8830.T,Sumitomo Realty,Real estate,"Tokyo, JP",35.68,139.69,20.0,JP,0
+8308.T,Resona Holdings,Banks,"Tokyo, JP",35.68,139.69,20.0,JP,0
+4307.T,Nomura Research Institute,Software,"Tokyo, JP",35.68,139.69,20.0,JP,0
+4684.T,Obic,Software,"Tokyo, JP",35.68,139.69,20.0,JP,0
+6971.T,Kyocera,Hardware,"Kyoto, JP",35.01,135.77,20.0,JP,0
+7532.T,Pan Pacific International,Retail,"Tokyo, JP",35.68,139.69,20.0,JP,0
+4689.T,LY Corporation,Internet,"Tokyo, JP",35.68,139.69,20.0,JP,0
+012330.KS,Hyundai Mobis,Autos,"Seoul, KR",37.57,126.98,20.0,KR,0
+005490.KS,POSCO Holdings,Materials,"Pohang, KR",36.02,129.34,20.0,KR,0
+086790.KS,Hana Financial Group,Banks,"Seoul, KR",37.57,126.98,20.0,KR,0
+042660.KS,Hanwha Ocean,Industrials,"Geoje, KR",34.88,128.62,20.0,KR,0
+196170.KQ,Alteogen,Health,"Daejeon, KR",36.35,127.38,20.0,KR,0
+402340.KS,SK Square,Financials,"Seoul, KR",37.57,126.98,20.0,KR,0
+6505.TW,Formosa Petrochemical,Energy,"Yunlin, TW",23.7,120.43,20.0,TW,0
+6669.TW,Wiwynn,Hardware,"Taipei, TW",25.03,121.57,20.0,TW,0
+1023.KL,CIMB Group,Banks,"Kuala Lumpur, MY",3.14,101.69,20.0,SEA,0
+TLKM.JK,Telkom Indonesia,Telecom,"Bandung, ID",-6.91,107.61,20.0,SEA,0
+AOT.BK,Airports of Thailand,Industrials,"Bangkok, TH",13.76,100.5,20.0,SEA,0
+GULF.BK,Gulf Energy Development,Utilities,"Bangkok, TH",13.76,100.5,20.0,SEA,0
+WTC.AX,WiseTech Global,Software,"Sydney, AU",-33.87,151.21,20.0,AU,0
+REA.AX,REA Group,Internet,"Melbourne, AU",-37.81,144.96,20.0,AU,0
+PME.AX,Pro Medicus,Health,"Melbourne, AU",-37.81,144.96,20.0,AU,0
+TOU.TO,Tourmaline Oil,Energy,"Calgary, CA",51.05,-114.07,20.0,CA,0
+ITSA4.SA,Itausa,Financials,"Sao Paulo, BR",-23.55,-46.63,20.0,LATAM,0
+SANB11.SA,Banco Santander Brasil,Banks,"Sao Paulo, BR",-23.55,-46.63,20.0,LATAM,0
+ELET3.SA,Eletrobras,Utilities,"Rio de Janeiro, BR",-22.91,-43.17,20.0,LATAM,0
+SBSP3.SA,Sabesp,Utilities,"Sao Paulo, BR",-23.55,-46.63,20.0,LATAM,0
+EC,Ecopetrol,Energy,"Bogota, CO",4.71,-74.07,20.0,LATAM,1
+IHG,InterContinental Hotels,Consumer,"Slough, UK",51.51,-0.59,20.0,UK,1
+LGEN.L,Legal & General,Insurance,"London, UK",51.51,-0.13,20.0,UK,0
+SMURF,Smurfit WestRock,Materials,"Dublin, IE",53.35,-6.26,20.0,EU,1
+GEBN.SW,Geberit,Industrials,"Rapperswil-Jona, CH",47.23,8.82,20.0,EU,0
+SGSN.SW,SGS,Industrials,"Geneva, CH",46.2,6.14,20.0,EU,0
+TRN.MI,Terna,Utilities,"Rome, IT",41.9,12.5,20.0,EU,0
+REP.MC,Repsol,Energy,"Madrid, ES",40.42,-3.7,20.0,EU,0
+ALFA.ST,Alfa Laval,Industrials,"Lund, SE",55.7,13.19,20.0,EU,0
+ESSITY-B.ST,Essity,Consumer,"Stockholm, SE",59.33,18.07,20.0,EU,0
+MAERSK-B.CO,A.P. Moller-Maersk,Industrials,"Copenhagen, DK",55.68,12.57,20.0,EU,0
+CARL-B.CO,Carlsberg,Consumer,"Copenhagen, DK",55.68,12.57,20.0,EU,0
+TEL.OL,Telenor,Telecom,"Oslo, NO",59.91,10.75,20.0,EU,0
+KOG.OL,Kongsberg Gruppen,Aerospace,"Kongsberg, NO",59.67,9.65,20.0,EU,0
+PKN.WA,Orlen,Energy,"Plock, PL",52.55,19.7,20.0,EU,0
+7203.SR,Elm,Software,"Riyadh, SA",24.71,46.68,20.0,ME,0
+IQCD.QA,Industries Qatar,Industrials,"Doha, QA",25.29,51.53,20.0,ME,0
+CYBR,CyberArk,Software,"Petah Tikva, IL",32.09,34.89,20.0,ME,1
+TEVA,Teva Pharmaceutical,Health,"Tel Aviv, IL",32.09,34.78,20.0,ME,1
+ESLT,Elbit Systems,Aerospace,"Haifa, IL",32.79,34.99,20.0,ME,1
+LUMI.TA,Bank Leumi,Banks,"Tel Aviv, IL",32.09,34.78,20.0,ME,0
+ADANIGREEN.NS,Adani Green Energy,Utilities,"Ahmedabad, IN",23.02,72.57,20.0,IN,0
+SBILIFE.NS,SBI Life Insurance,Insurance,"Mumbai, IN",19.08,72.88,20.0,IN,0
+GRASIM.NS,Grasim Industries,Materials,"Mumbai, IN",19.08,72.88,20.0,IN,0
+VEDL.NS,Vedanta,Materials,"Mumbai, IN",19.08,72.88,20.0,IN,0
+JIOFIN.NS,Jio Financial Services,Financials,"Mumbai, IN",19.08,72.88,20.0,IN,0
+IRFC.NS,Indian Railway Finance,Financials,"New Delhi, IN",28.61,77.21,20.0,IN,0
+SHRIRAMFIN.NS,Shriram Finance,Financials,"Mumbai, IN",19.08,72.88,20.0,IN,0
+LUV,Southwest Airlines,Industrials,"Dallas, US",32.78,-96.8,20.0,US,1
+HAL,Halliburton,Energy,"Houston, US",29.76,-95.37,20.0,US,1
+BIIB,Biogen,Health,"Cambridge MA, US",42.37,-71.1,20.0,US,1
+ZBH,Zimmer Biomet,Health,"Indianapolis, US",39.77,-86.16,20.0,US,1
+ON,ON Semiconductor,Semis,"Phoenix, US",33.45,-112.07,20.0,US,1
+TSN,Tyson Foods,Consumer,"Bentonville, US",36.37,-94.21,20.0,US,1
+KEY,KeyCorp,Banks,"Cleveland, US",41.5,-81.69,20.0,US,1
+DKNG,DraftKings,Consumer,"Boston, US",42.36,-71.06,20.0,US,1
+DGX,Quest Diagnostics,Health,"Newark NJ, US",40.74,-74.17,20.0,US,1
+BE,Bloom Energy,Energy,"San Jose, US",37.34,-121.89,20.0,US,1
+2333.HK,Great Wall Motor,Autos,"Baoding, CN",38.87,115.46,18.0,CN,0
+0992.HK,Lenovo,Hardware,"Hong Kong, HK",22.32,114.17,18.0,CN,0
+688012.SS,Advanced Micro-Fabrication Equipment,Equipment,"Shanghai, CN",31.23,121.47,18.0,CN,0
+7012.T,Kawasaki Heavy Industries,Aerospace,"Kobe, JP",34.69,135.2,18.0,JP,0
+7832.T,Bandai Namco,Media,"Tokyo, JP",35.68,139.69,18.0,JP,0
+S63.SI,ST Engineering,Aerospace,"Singapore, SG",1.35,103.82,18.0,SEA,0
+ASII.JK,Astra International,Industrials,"Jakarta, ID",-6.21,106.85,18.0,SEA,0
+SM.PS,SM Investments,Industrials,"Manila, PH",14.6,120.98,18.0,SEA,0
+BXB.AX,Brambles,Industrials,"Sydney, AU",-33.87,151.21,18.0,AU,0
+NST.AX,Northern Star Resources,Materials,"Perth, AU",-31.95,115.86,18.0,AU,0
+GFL.TO,GFL Environmental,Industrials,"Toronto, CA",43.65,-79.38,18.0,CA,0
+BAP,Credicorp,Banks,"Lima, PE",-12.05,-77.04,18.0,LATAM,1
+AIBG.IR,AIB Group,Banks,"Dublin, IE",53.35,-6.26,18.0,EU,0
+SRT3.DE,Sartorius,Health,"Goettingen, DE",51.53,9.93,18.0,EU,0
+ABN.AS,ABN AMRO,Banks,"Amsterdam, NL",52.37,4.9,18.0,EU,0
+STMN.SW,Straumann,Health,"Basel, CH",47.56,7.59,18.0,EU,0
+BAMI.MI,Banco BPM,Banks,"Milan, IT",45.46,9.19,18.0,EU,0
+ACS.MC,ACS,Industrials,"Madrid, ES",40.42,-3.7,18.0,EU,0
+COLO-B.CO,Coloplast,Health,"Humlebaek, DK",55.96,12.53,18.0,EU,0
+OTP.BD,OTP Bank,Banks,"Budapest, HU",47.5,19.04,18.0,EU,0
+1150.SR,Alinma Bank,Banks,"Riyadh, SA",24.71,46.68,18.0,ME,0
+5110.SR,Saudi Electricity,Utilities,"Riyadh, SA",24.71,46.68,18.0,ME,0
+DIVISLAB.NS,Divi's Laboratories,Health,"Hyderabad, IN",17.39,78.49,18.0,IN,0
+HINDALCO.NS,Hindalco,Materials,"Mumbai, IN",19.08,72.88,18.0,IN,0
+COHR,Coherent,Hardware,"Pittsburgh, US",40.44,-80.0,18.0,US,1
+DOW,Dow,Materials,"Detroit, US",42.33,-83.05,18.0,US,1
+LYB,LyondellBasell,Materials,"Houston, US",29.76,-95.37,18.0,US,1
+TRU,TransUnion,Financials,"Chicago, US",41.88,-87.63,18.0,US,1
+TWLO,Twilio,Software,"San Francisco, US",37.77,-122.42,18.0,US,1
+CNC,Centene,Health,"St. Louis, US",38.63,-90.2,18.0,US,1
+002230.SZ,iFlytek,Software,"Hefei, CN",31.82,117.23,17.0,CN,0
+2269.HK,WuXi Biologics,Health,"Wuxi, CN",31.49,120.31,17.0,CN,0
+5020.T,ENEOS Holdings,Energy,"Tokyo, JP",35.68,139.69,17.0,JP,0
+015760.KS,Korea Electric Power,Utilities,"Naju, KR",35.02,126.72,17.0,KR,0
+2303.TW,United Microelectronics,Foundry,"Hsinchu, TW",24.8,120.97,17.0,TW,0
+2886.TW,Mega Financial,Financials,"Taipei, TW",25.03,121.57,17.0,TW,0
+1216.TW,Uni-President Enterprises,Consumer,"Tainan, TW",22.99,120.21,17.0,TW,0
+CPALL.BK,CP All,Retail,"Bangkok, TH",13.76,100.5,17.0,SEA,0
+SUN.AX,Suncorp Group,Insurance,"Brisbane, AU",-27.47,153.03,17.0,AU,0
+SCG.AX,Scentre Group,Real estate,"Sydney, AU",-33.87,151.21,17.0,AU,0
+JBSS32.SA,JBS,Consumer,"Sao Paulo, BR",-23.55,-46.63,17.0,LATAM,0
+KOFUBL.MX,Coca-Cola FEMSA,Consumer,"Mexico City, MX",19.43,-99.13,17.0,LATAM,0
+SGE.L,Sage Group,Software,"Manchester, UK",53.48,-2.24,17.0,UK,0
+KPN.AS,KPN,Telecom,"Rotterdam, NL",51.92,4.48,17.0,EU,0
+SRG.MI,Snam,Utilities,"Milan, IT",45.46,9.19,17.0,EU,0
+ADNOCDRILL.AE,ADNOC Drilling,Energy,"Abu Dhabi, AE",24.45,54.38,17.0,ME,0
+DIB.AE,Dubai Islamic Bank,Banks,"Dubai, AE",25.2,55.27,17.0,ME,0
+QIBK.QA,Qatar Islamic Bank,Banks,"Doha, QA",25.29,51.53,17.0,ME,0
+KSPI,Kaspi.kz,Financials,"Almaty, KZ",43.24,76.89,17.0,ME,1
+MTN.JO,MTN Group,Telecom,"Johannesburg, ZA",-26.2,28.05,17.0,AF,0
+EICHERMOT.NS,Eicher Motors,Autos,"New Delhi, IN",28.61,77.21,17.0,IN,0
+PIDILITIND.NS,Pidilite,Materials,"Mumbai, IN",19.08,72.88,17.0,IN,0
+LTIM.NS,LTIMindtree,Software,"Mumbai, IN",19.08,72.88,17.0,IN,0
+HYUNDAI.NS,Hyundai Motor India,Autos,"Chennai, IN",13.08,80.27,17.0,IN,0
+TVSMOTOR.NS,TVS Motor,Autos,"Chennai, IN",13.08,80.27,17.0,IN,0
+BBY,Best Buy,Retail,"Minneapolis, US",44.98,-93.27,17.0,US,1
+0003.HK,Hong Kong and China Gas,Utilities,"Hong Kong, HK",22.32,114.17,16.0,CN,0
+600760.SS,AVIC Shenyang Aircraft,Aerospace,"Shenyang, CN",41.8,123.43,16.0,CN,0
+601689.SS,Tuopu Group,Autos,"Ningbo, CN",29.87,121.54,16.0,CN,0
+9101.T,Nippon Yusen,Industrials,"Tokyo, JP",35.68,139.69,16.0,JP,0
+1812.T,Kajima,Industrials,"Tokyo, JP",35.68,139.69,16.0,JP,0
+8015.T,Toyota Tsusho,Industrials,"Nagoya, JP",35.18,136.91,16.0,JP,0
+C6L.SI,Singapore Airlines,Industrials,"Singapore, SG",1.35,103.82,16.0,SEA,0
+AC.MX,Arca Continental,Consumer,"Monterrey, MX",25.69,-100.32,16.0,LATAM,0
+BCH,Banco de Chile,Banks,"Santiago, CL",-33.45,-70.67,16.0,LATAM,1
+NN.AS,NN Group,Insurance,"The Hague, NL",52.08,4.31,16.0,EU,0
+MB.MI,Mediobanca,Financials,"Milan, IT",45.46,9.19,16.0,EU,0
+VOD.JO,Vodacom,Telecom,"Johannesburg, ZA",-26.2,28.05,16.0,AF,0
+TECHM.NS,Tech Mahindra,Software,"Pune, IN",18.52,73.86,16.0,IN,0
+HDFCLIFE.NS,HDFC Life,Insurance,"Mumbai, IN",19.08,72.88,16.0,IN,0
+9868.HK,XPeng,Autos,"Guangzhou, CN",23.13,113.26,15.0,CN,0
+1928.HK,Sands China,Consumer,"Macau, MO",22.2,113.54,15.0,CN,0
+9926.HK,Akeso,Health,"Zhongshan, CN",22.52,113.39,15.0,CN,0
+601186.SS,China Railway Construction,Industrials,"Beijing, CN",39.9,116.4,15.0,CN,0
+000625.SZ,Changan Automobile,Autos,"Chongqing, CN",29.56,106.55,15.0,CN,0
+7733.T,Olympus,Health,"Tokyo, JP",35.68,139.69,15.0,JP,0
+9503.T,Kansai Electric Power,Utilities,"Osaka, JP",34.69,135.5,15.0,JP,0
+9766.T,Konami Group,Media,"Tokyo, JP",35.68,139.69,15.0,JP,0
+6326.T,Kubota,Industrials,"Osaka, JP",34.69,135.5,15.0,JP,0
+1801.T,Taisei,Industrials,"Tokyo, JP",35.68,139.69,15.0,JP,0
+035720.KS,Kakao,Internet,"Jeju, KR",33.5,126.53,15.0,KR,0
+316140.KS,Woori Financial Group,Banks,"Seoul, KR",37.57,126.98,15.0,KR,0
+000810.KS,Samsung Fire & Marine,Insurance,"Seoul, KR",37.57,126.98,15.0,KR,0
+259960.KS,Krafton,Media,"Seoul, KR",37.57,126.98,15.0,KR,0
+2357.TW,ASUSTeK Computer,Hardware,"Taipei, TW",25.03,121.57,15.0,TW,0
+2884.TW,E.SUN Financial,Financials,"Taipei, TW",25.03,121.57,15.0,TW,0
+2345.TW,Accton Technology,Hardware,"Hsinchu, TW",24.8,120.97,15.0,TW,0
+2603.TW,Evergreen Marine,Industrials,"Taipei, TW",25.03,121.57,15.0,TW,0
+F34.SI,Wilmar International,Consumer,"Singapore, SG",1.35,103.82,15.0,SEA,0
+PTTEP.BK,PTT Exploration & Production,Energy,"Bangkok, TH",13.76,100.5,15.0,SEA,0
+STO.AX,Santos,Energy,"Adelaide, AU",-34.93,138.6,15.0,AU,0
+ORG.AX,Origin Energy,Utilities,"Sydney, AU",-33.87,151.21,15.0,AU,0
+AMC.AX,Amcor,Materials,"Melbourne, AU",-37.81,144.96,15.0,AU,0
+FM.TO,First Quantum Minerals,Materials,"Vancouver, CA",49.28,-123.12,15.0,CA,0
+MRU.TO,Metro Inc,Retail,"Montreal, CA",45.5,-73.57,15.0,CA,0
+RDOR3.SA,Rede D'Or,Health,"Rio de Janeiro, BR",-22.91,-43.17,15.0,LATAM,0
+GAPB.MX,Grupo Aeroportuario del Pacifico,Industrials,"Guadalajara, MX",20.67,-103.35,15.0,LATAM,0
+HLMA.L,Halma,Industrials,"London, UK",51.51,-0.13,15.0,UK,0
+KRX.IR,Kingspan,Industrials,"Dublin, IE",53.35,-6.26,15.0,EU,0
+CON.DE,Continental,Autos,"Hanover, DE",52.37,9.73,15.0,EU,0
+HOT.DE,Hochtief,Industrials,"Essen, DE",51.46,7.01,15.0,EU,0
+LOGN.SW,Logitech,Hardware,"Lausanne, CH",46.52,6.63,15.0,EU,0
+MONC.MI,Moncler,Consumer,"Milan, IT",45.46,9.19,15.0,EU,0
+EDP.LS,EDP,Utilities,"Lisbon, PT",38.72,-9.14,15.0,EU,0
+JMT.LS,Jeronimo Martins,Retail,"Lisbon, PT",38.72,-9.14,15.0,EU,0
+OMV.VI,OMV,Energy,"Vienna, AT",48.21,16.37,15.0,EU,0
+EVO.ST,Evolution,Consumer,"Stockholm, SE",59.33,18.07,15.0,EU,0
+GMAB.CO,Genmab,Health,"Copenhagen, DK",55.68,12.57,15.0,EU,0
+TRYG.CO,Tryg,Insurance,"Ballerup, DK",55.73,12.36,15.0,EU,0
+UPM.HE,UPM-Kymmene,Materials,"Helsinki, FI",60.17,24.94,15.0,EU,0
+WRT1V.HE,Wartsila,Industrials,"Helsinki, FI",60.17,24.94,15.0,EU,0
+FORTUM.HE,Fortum,Utilities,"Espoo, FI",60.21,24.66,15.0,EU,0
+TATAPOWER.NS,Tata Power,Utilities,"Mumbai, IN",19.08,72.88,15.0,IN,0
+BRITANNIA.NS,Britannia Industries,Consumer,"Bengaluru, IN",12.97,77.59,15.0,IN,0
+BANKBARODA.NS,Bank of Baroda,Banks,"Vadodara, IN",22.31,73.18,15.0,IN,0
+ABB.NS,ABB India,Industrials,"Bengaluru, IN",12.97,77.59,15.0,IN,0
+RIVN,Rivian,Autos,"Los Angeles, US",34.05,-118.24,15.0,US,1
+SNAP,Snap,Internet,"Los Angeles, US",34.05,-118.24,15.0,US,1
+DECK,Deckers,Consumer,"Los Angeles, US",34.05,-118.24,15.0,US,1
+JBHT,J.B. Hunt,Industrials,"Bentonville, US",36.37,-94.21,15.0,US,1
+HRL,Hormel,Consumer,"Minneapolis, US",44.98,-93.27,15.0,US,1
+OKTA,Okta,Software,"San Francisco, US",37.77,-122.42,15.0,US,1
+DOCU,DocuSign,Software,"San Francisco, US",37.77,-122.42,15.0,US,1
+CHWY,Chewy,Internet,"Jacksonville, US",30.33,-81.66,15.0,US,1
+HOLX,Hologic,Health,"Boston, US",42.36,-71.06,15.0,US,1
+MOH,Molina Healthcare,Health,"Los Angeles, US",34.05,-118.24,15.0,US,1
+OKLO,Oklo,Energy,"Santa Clara, US",37.35,-121.96,15.0,US,1
+601111.SS,Air China,Industrials,"Beijing, CN",39.9,116.4,14.0,CN,0
+600893.SS,AECC Aviation Power,Aerospace,"Zhuzhou, CN",27.83,113.13,14.0,CN,0
+2503.T,Kirin Holdings,Consumer,"Tokyo, JP",35.68,139.69,14.0,JP,0
+1802.T,Obayashi,Industrials,"Tokyo, JP",35.68,139.69,14.0,JP,0
+4755.T,Rakuten Group,Internet,"Tokyo, JP",35.68,139.69,14.0,JP,0
+5225.KL,IHH Healthcare,Health,"Kuala Lumpur, MY",3.14,101.69,14.0,SEA,0
+BDO.PS,BDO Unibank,Banks,"Manila, PH",14.6,120.98,14.0,SEA,0
+ICT.PS,International Container Terminal Services,Industrials,"Manila, PH",14.6,120.98,14.0,SEA,0
+MG.TO,Magna International,Autos,"Toronto, CA",43.65,-79.38,14.0,CA,0
+EMA.TO,Emera,Utilities,"Halifax, CA",44.65,-63.57,14.0,CA,0
+SMT.L,Scottish Mortgage Trust,Financials,"Edinburgh, UK",55.95,-3.19,14.0,UK,0
+FME.DE,Fresenius Medical Care,Health,"Bad Homburg, DE",50.23,8.62,14.0,EU,0
+PNDORA.CO,Pandora,Consumer,"Copenhagen, DK",55.68,12.57,14.0,EU,0
+NESTE.HE,Neste,Energy,"Espoo, FI",60.21,24.66,14.0,EU,0
+CIPLA.NS,Cipla,Health,"Mumbai, IN",19.08,72.88,14.0,IN,0
+SIEMENS.NS,Siemens India,Industrials,"Mumbai, IN",19.08,72.88,14.0,IN,0
+CHOLAFIN.NS,Cholamandalam Investment,Financials,"Chennai, IN",13.08,80.27,14.0,IN,0
+0285.HK,BYD Electronic,Hardware,"Shenzhen, CN",22.54,114.06,13.0,CN,0
+0006.HK,Power Assets,Utilities,"Hong Kong, HK",22.32,114.17,13.0,CN,0
+0291.HK,China Resources Beer,Consumer,"Hong Kong, HK",22.32,114.17,13.0,CN,0
+1177.HK,Sino Biopharmaceutical,Health,"Hong Kong, HK",22.32,114.17,13.0,CN,0
+601012.SS,LONGi Green Energy,Energy,"Xi'an, CN",34.34,108.94,13.0,CN,0
+600585.SS,Conch Cement,Materials,"Wuhu, CN",31.35,118.43,13.0,CN,0
+601390.SS,China Railway Group,Industrials,"Beijing, CN",39.9,116.4,13.0,CN,0
+300014.SZ,EVE Energy,Industrials,"Huizhou, CN",23.11,114.42,13.0,CN,0
+7270.T,Subaru,Autos,"Tokyo, JP",35.68,139.69,13.0,JP,0
+9021.T,JR West,Industrials,"Osaka, JP",34.69,135.5,13.0,JP,0
+9531.T,Tokyo Gas,Utilities,"Tokyo, JP",35.68,139.69,13.0,JP,0
+6988.T,Nitto Denko,Materials,"Osaka, JP",34.69,135.5,13.0,JP,0
+9843.T,Nitori Holdings,Retail,"Sapporo, JP",43.06,141.35,13.0,JP,0
+009150.KS,Samsung Electro-Mechanics,Hardware,"Suwon, KR",37.26,127.03,13.0,KR,0
+064350.KS,Hyundai Rotem,Industrials,"Changwon, KR",35.23,128.68,13.0,KR,0
+2885.TW,Yuanta Financial,Financials,"Taipei, TW",25.03,121.57,13.0,TW,0
+2892.TW,First Financial,Financials,"Taipei, TW",25.03,121.57,13.0,TW,0
+S68.SI,Singapore Exchange,Financials,"Singapore, SG",1.35,103.82,13.0,SEA,0
+SCB.BK,SCBX Group,Banks,"Bangkok, TH",13.76,100.5,13.0,SEA,0
+KBANK.BK,Kasikornbank,Banks,"Bangkok, TH",13.76,100.5,13.0,SEA,0
+TRUE.BK,True Corporation,Telecom,"Bangkok, TH",13.76,100.5,13.0,SEA,0
+IAG.AX,Insurance Australia Group,Insurance,"Sydney, AU",-33.87,151.21,13.0,AU,0
+EVN.AX,Evolution Mining,Materials,"Sydney, AU",-33.87,151.21,13.0,AU,0
+XRO.AX,Xero,Software,"Wellington, NZ",-41.29,174.78,13.0,AU,0
+COH.AX,Cochlear,Health,"Sydney, AU",-33.87,151.21,13.0,AU,0
+JHX.AX,James Hardie Industries,Materials,"Dublin, IE",53.35,-6.26,13.0,EU,0
+FPH.NZ,Fisher & Paykel Healthcare,Health,"Auckland, NZ",-36.85,174.76,13.0,AU,0
+SUZB3.SA,Suzano,Materials,"Sao Paulo, BR",-23.55,-46.63,13.0,LATAM,0
+YPF,YPF,Energy,"Buenos Aires, AR",-34.6,-58.38,13.0,LATAM,1
+ASURB.MX,ASUR,Industrials,"Mexico City, MX",19.43,-99.13,13.0,LATAM,0
+FALABELLA.SN,Falabella,Retail,"Santiago, CL",-33.45,-70.67,13.0,LATAM,0
+ICLR,ICON plc,Health,"Dublin, IE",53.35,-6.26,13.0,EU,1
+BVI.PA,Bureau Veritas,Industrials,"Neuilly-sur-Seine, FR",48.88,2.27,13.0,EU,0
+BESI.AS,BE Semiconductor,Equipment,"Duiven, NL",51.95,6.0,13.0,EU,0
+BAER.SW,Julius Baer,Banks,"Zurich, CH",47.38,8.54,13.0,EU,0
+BMPS.MI,Banca Monte dei Paschi,Banks,"Siena, IT",43.32,11.33,13.0,EU,0
+VWS.CO,Vestas Wind Systems,Industrials,"Aarhus, DK",56.16,10.2,13.0,EU,0
+AKRBP.OL,Aker BP,Energy,"Oslo, NO",59.91,10.75,13.0,EU,0
+NHY.OL,Norsk Hydro,Materials,"Oslo, NO",59.91,10.75,13.0,EU,0
+PZU.WA,PZU,Insurance,"Warsaw, PL",52.23,21.01,13.0,EU,0
+1140.SR,Bank Albilad,Banks,"Riyadh, SA",24.71,46.68,13.0,ME,0
+2020.SR,SABIC Agri-Nutrients,Materials,"Riyadh, SA",24.71,46.68,13.0,ME,0
+ADIB.AE,Abu Dhabi Islamic Bank,Banks,"Abu Dhabi, AE",24.45,54.38,13.0,ME,0
+SHP.JO,Shoprite,Retail,"Cape Town, ZA",-33.92,18.42,13.0,AF,0
+AGL.JO,Anglo American Platinum,Materials,"Johannesburg, ZA",-26.2,28.05,13.0,AF,0
+SLM.JO,Sanlam,Insurance,"Cape Town, ZA",-33.92,18.42,13.0,AF,0
+BPCL.NS,Bharat Petroleum,Energy,"Mumbai, IN",19.08,72.88,13.0,IN,0
+LODHA.NS,Macrotech Developers,Real estate,"Mumbai, IN",19.08,72.88,13.0,IN,0
+GODREJCP.NS,Godrej Consumer Products,Consumer,"Mumbai, IN",19.08,72.88,13.0,IN,0
+MCDOWELL-N.NS,United Spirits,Consumer,"Bengaluru, IN",12.97,77.59,13.0,IN,0
+PNB.NS,Punjab National Bank,Banks,"New Delhi, IN",28.61,77.21,13.0,IN,0
+CANBK.NS,Canara Bank,Banks,"Bengaluru, IN",12.97,77.59,13.0,IN,0
+UNIONBANK.NS,Union Bank of India,Banks,"Mumbai, IN",19.08,72.88,13.0,IN,0
+TORNTPHARM.NS,Torrent Pharmaceuticals,Health,"Ahmedabad, IN",23.02,72.57,13.0,IN,0
+MAXHEALTH.NS,Max Healthcare,Health,"Gurugram, IN",28.46,77.03,13.0,IN,0
+SOLARINDS.NS,Solar Industries,Materials,"Nagpur, IN",21.15,79.09,13.0,IN,0
+ALGN,Align Technology,Health,"San Jose, US",37.34,-121.89,13.0,US,1
+600029.SS,China Southern Airlines,Industrials,"Guangzhou, CN",23.13,113.26,12.0,CN,0
+7735.T,Screen Holdings,Equipment,"Kyoto, JP",35.01,135.77,12.0,JP,0
+9104.T,Mitsui O.S.K. Lines,Industrials,"Tokyo, JP",35.68,139.69,12.0,JP,0
+8697.T,Japan Exchange Group,Financials,"Tokyo, JP",35.68,139.69,12.0,JP,0
+9697.T,Capcom,Media,"Osaka, JP",34.69,135.5,12.0,JP,0
+7309.T,Shimano,Consumer,"Sakai, JP",34.57,135.48,12.0,JP,0
+267260.KS,HD Hyundai Electric,Industrials,"Ulsan, KR",35.54,129.31,12.0,KR,0
+2880.TW,Hua Nan Financial,Financials,"Taipei, TW",25.03,121.57,12.0,TW,0
+C38U.SI,CapitaLand Integrated Commercial Trust,Real estate,"Singapore, SG",1.35,103.82,12.0,SEA,0
+BBNI.JK,Bank Negara Indonesia,Banks,"Jakarta, ID",-6.21,106.85,12.0,SEA,0
+VHM.VN,Vinhomes,Real estate,"Hanoi, VN",21.03,105.85,12.0,SEA,0
+BID.VN,BIDV,Banks,"Hanoi, VN",21.03,105.85,12.0,SEA,0
+SAP.TO,Saputo,Consumer,"Montreal, CA",45.5,-73.57,12.0,CA,0
+BBD-B.TO,Bombardier,Aerospace,"Montreal, CA",45.5,-73.57,12.0,CA,0
+BIMBOA.MX,Grupo Bimbo,Consumer,"Mexico City, MX",19.43,-99.13,12.0,LATAM,0
+LTM,LATAM Airlines,Industrials,"Santiago, CL",-33.45,-70.67,12.0,LATAM,1
+PAH3.DE,Porsche Automobil Holding,Autos,"Stuttgart, DE",48.78,9.18,12.0,EU,0
+SY1.DE,Symrise,Materials,"Holzminden, DE",51.83,9.45,12.0,EU,0
+RNO.PA,Renault,Autos,"Boulogne-Billancourt, FR",48.84,2.24,12.0,EU,0
+URW.PA,Unibail-Rodamco-Westfield,Real estate,"Paris, FR",48.86,2.35,12.0,EU,0
+AC.PA,Accor,Consumer,"Issy-les-Moulineaux, FR",48.82,2.27,12.0,EU,0
+AGS.BR,Ageas,Insurance,"Brussels, BE",50.85,4.35,12.0,EU,0
+REC.MI,Recordati,Health,"Milan, IT",45.46,9.19,12.0,EU,0
+SAB.MC,Banco Sabadell,Banks,"Sabadell, ES",41.54,2.11,12.0,EU,0
+GALP.LS,Galp Energia,Energy,"Lisbon, PT",38.72,-9.14,12.0,EU,0
+TELIA.ST,Telia,Telecom,"Stockholm, SE",59.33,18.07,12.0,EU,0
+PEO.WA,Bank Pekao,Banks,"Warsaw, PL",52.23,21.01,12.0,EU,0
+ADNOCDIST.AE,ADNOC Distribution,Energy,"Abu Dhabi, AE",24.45,54.38,12.0,ME,0
+MNDY,monday.com,Software,"Tel Aviv, IL",32.09,34.78,12.0,ME,1
+ABG.JO,Absa Group,Banks,"Johannesburg, ZA",-26.2,28.05,12.0,AF,0
+APOLLOHOSP.NS,Apollo Hospitals,Health,"Chennai, IN",13.08,80.27,12.0,IN,0
+TATACONSUM.NS,Tata Consumer Products,Consumer,"Mumbai, IN",19.08,72.88,12.0,IN,0
+HDFCAMC.NS,HDFC Asset Management,Financials,"Mumbai, IN",19.08,72.88,12.0,IN,0
+WYNN,Wynn Resorts,Consumer,"Las Vegas, US",36.17,-115.14,12.0,US,1
+ALLY,Ally Financial,Financials,"Detroit, US",42.33,-83.05,12.0,US,1
+ROKU,Roku,Media,"San Jose, US",37.34,-121.89,12.0,US,1
+9502.T,Chubu Electric Power,Utilities,"Nagoya, JP",35.18,136.91,11.0,JP,0
+3407.T,Asahi Kasei,Materials,"Tokyo, JP",35.68,139.69,11.0,JP,0
+066570.KS,LG Electronics,Consumer,"Seoul, KR",37.57,126.98,11.0,KR,0
+2002.TW,China Steel,Materials,"Kaohsiung, TW",22.63,120.3,11.0,TW,0
+2301.TW,Lite-On Technology,Hardware,"Taipei, TW",25.03,121.57,11.0,TW,0
+A17U.SI,CapitaLand Ascendas REIT,Real estate,"Singapore, SG",1.35,103.82,11.0,SEA,0
+1082.KL,Hong Leong Financial,Financials,"Kuala Lumpur, MY",3.14,101.69,11.0,SEA,0
+5819.KL,Hong Leong Bank,Banks,"Kuala Lumpur, MY",3.14,101.69,11.0,SEA,0
+BDMS.BK,Bangkok Dusit Medical,Health,"Bangkok, TH",13.76,100.5,11.0,SEA,0
+DSG.TO,Descartes Systems,Software,"Ottawa, CA",45.42,-75.7,11.0,CA,0
+BSAC,Banco Santander Chile,Banks,"Santiago, CL",-33.45,-70.67,11.0,LATAM,1
+CIB,Bancolombia,Banks,"Medellin, CO",6.24,-75.58,11.0,LATAM,1
+CNA.L,Centrica,Utilities,"Slough, UK",51.51,-0.59,11.0,UK,0
+SGRO.L,Segro,Real estate,"London, UK",51.51,-0.13,11.0,UK,0
+BIRG.IR,Bank of Ireland,Banks,"Dublin, IE",53.35,-6.26,11.0,EU,0
+GBLB.BR,Groupe Bruxelles Lambert,Financials,"Brussels, BE",50.85,4.35,11.0,EU,0
+RED.MC,Redeia,Utilities,"Madrid, ES",40.42,-3.7,11.0,EU,0
+ORK.OL,Orkla,Consumer,"Oslo, NO",59.91,10.75,11.0,EU,0
+H2O.RO,Hidroelectrica,Utilities,"Bucharest, RO",44.43,26.1,11.0,EU,0
+2280.SR,Almarai,Consumer,"Riyadh, SA",24.71,46.68,11.0,ME,0
+MZTF.TA,Mizrahi Tefahot Bank,Banks,"Ramat Gan, IL",32.08,34.81,11.0,ME,0
+ATW.CS,Attijariwafa Bank,Banks,"Casablanca, MA",33.57,-7.59,11.0,AF,0
+DRREDDY.NS,Dr. Reddy's Laboratories,Health,"Hyderabad, IN",17.39,78.49,11.0,IN,0
+DABUR.NS,Dabur India,Consumer,"Ghaziabad, IN",28.67,77.45,11.0,IN,0
+LUPIN.NS,Lupin,Health,"Mumbai, IN",19.08,72.88,11.0,IN,0
+MOTHERSON.NS,Samvardhana Motherson,Autos,"Noida, IN",28.57,77.32,11.0,IN,0
+HAVELLS.NS,Havells India,Industrials,"Noida, IN",28.57,77.32,11.0,IN,0
+ALB,Albemarle,Materials,"Raleigh, US",35.78,-78.64,11.0,US,1
+9866.HK,NIO,Autos,"Shanghai, CN",31.23,121.47,10.0,CN,0
+1347.HK,Hua Hong Semiconductor,Semis,"Shanghai, CN",31.23,121.47,10.0,CN,0
+2382.HK,Sunny Optical,Hardware,"Yuyao, CN",30.04,121.15,10.0,CN,0
+300498.SZ,Wens Foodstuff,Consumer,"Yunfu, CN",22.92,112.04,10.0,CN,0
+002241.SZ,Goertek,Hardware,"Weifang, CN",36.71,119.16,10.0,CN,0
+1093.HK,CSPC Pharmaceutical,Health,"Shijiazhuang, CN",38.04,114.51,10.0,CN,0
+601238.SS,GAC Group,Autos,"Guangzhou, CN",23.13,113.26,10.0,CN,0
+603986.SS,GigaDevice,Semis,"Beijing, CN",39.9,116.4,10.0,CN,0
+6920.T,Lasertec,Equipment,"Yokohama, JP",35.44,139.64,10.0,JP,0
+8473.T,SBI Holdings,Financials,"Tokyo, JP",35.68,139.69,10.0,JP,0
+3659.T,Nexon,Media,"Tokyo, JP",35.68,139.69,10.0,JP,0
+051910.KS,LG Chem,Materials,"Seoul, KR",37.57,126.98,10.0,KR,0
+006400.KS,Samsung SDI,Industrials,"Yongin, KR",37.24,127.18,10.0,KR,0
+003550.KS,LG Corp,Industrials,"Seoul, KR",37.57,126.98,10.0,KR,0
+017670.KS,SK Telecom,Telecom,"Seoul, KR",37.57,126.98,10.0,KR,0
+247540.KQ,EcoPro BM,Industrials,"Cheongju, KR",36.64,127.49,10.0,KR,0
+033780.KS,KT&G,Consumer,"Daejeon, KR",36.35,127.38,10.0,KR,0
+011200.KS,HMM,Industrials,"Seoul, KR",37.57,126.98,10.0,KR,0
+3661.TW,Alchip Technologies,Semis,"Taipei, TW",25.03,121.57,10.0,TW,0
+2379.TW,Realtek Semiconductor,Semis,"Hsinchu, TW",24.8,120.97,10.0,TW,0
+3045.TW,Taiwan Mobile,Telecom,"Taipei, TW",25.03,121.57,10.0,TW,0
+2890.TW,SinoPac Financial,Financials,"Taipei, TW",25.03,121.57,10.0,TW,0
+5880.TW,Taiwan Cooperative Financial,Financials,"Taipei, TW",25.03,121.57,10.0,TW,0
+1301.TW,Formosa Plastics,Materials,"Taipei, TW",25.03,121.57,10.0,TW,0
+2912.TW,President Chain Store,Retail,"Taipei, TW",25.03,121.57,10.0,TW,0
+9CI.SI,CapitaLand Investment,Real estate,"Singapore, SG",1.35,103.82,10.0,SEA,0
+SMPH.PS,SM Prime Holdings,Real estate,"Manila, PH",14.6,120.98,10.0,SEA,0
+BPI.PS,Bank of the Philippine Islands,Banks,"Manila, PH",14.6,120.98,10.0,SEA,0
+CAR.AX,CAR Group,Internet,"Sydney, AU",-33.87,151.21,10.0,AU,0
+TFII.TO,TFI International,Industrials,"Montreal, CA",45.5,-73.57,10.0,CA,0
+B3SA3.SA,B3 Brasil Bolsa Balcao,Financials,"Sao Paulo, BR",-23.55,-46.63,10.0,LATAM,0
+RADL3.SA,RaiaDrogasil,Retail,"Sao Paulo, BR",-23.55,-46.63,10.0,LATAM,0
+CEMEXCPO.MX,Cemex,Materials,"Monterrey, MX",25.69,-100.32,10.0,LATAM,0
+SQM,SQM,Materials,"Santiago, CL",-33.45,-70.67,10.0,LATAM,1
+AUTO.L,Auto Trader,Internet,"Manchester, UK",53.48,-2.24,10.0,UK,0
+SMIN.L,Smiths Group,Industrials,"London, UK",51.51,-0.13,10.0,UK,0
+QIA.DE,Qiagen,Health,"Venlo, NL",51.37,6.17,10.0,EU,0
+CA.PA,Carrefour,Retail,"Massy, FR",48.73,2.27,10.0,EU,0
+AKZA.AS,Akzo Nobel,Materials,"Amsterdam, NL",52.37,4.9,10.0,EU,0
+SOON.SW,Sonova,Health,"Staefa, CH",47.24,8.73,10.0,EU,0
+UHR.SW,Swatch Group,Consumer,"Biel, CH",47.14,7.25,10.0,EU,0
+EDPR.LS,EDP Renovaveis,Utilities,"Madrid, ES",40.42,-3.7,10.0,EU,0
+BCP.LS,Banco Comercial Portugues,Banks,"Porto, PT",41.15,-8.61,10.0,EU,0
+SKF-B.ST,SKF,Industrials,"Gothenburg, SE",57.71,11.97,10.0,EU,0
+BOL.ST,Boliden,Materials,"Stockholm, SE",59.33,18.07,10.0,EU,0
+MOWI.OL,Mowi,Consumer,"Bergen, NO",60.39,5.32,10.0,EU,0
+KOMB.PR,Komercni banka,Banks,"Prague, CZ",50.08,14.44,10.0,EU,0
+SNP.RO,OMV Petrom,Energy,"Bucharest, RO",44.43,26.1,10.0,EU,0
+TAQA.AE,TAQA,Utilities,"Abu Dhabi, AE",24.45,54.38,10.0,ME,0
+DSCT.TA,Israel Discount Bank,Banks,"Tel Aviv, IL",32.09,34.78,10.0,ME,0
+HMY,Harmony Gold,Materials,"Johannesburg, ZA",-26.2,28.05,10.0,AF,1
+HEROMOTOCO.NS,Hero MotoCorp,Autos,"New Delhi, IN",28.61,77.21,10.0,IN,0
+MMYT,MakeMyTrip,Internet,"Gurugram, IN",28.46,77.03,10.0,IN,1
+SUZLON.NS,Suzlon Energy,Utilities,"Pune, IN",18.52,73.86,10.0,IN,0
+PERSISTENT.NS,Persistent Systems,Software,"Pune, IN",18.52,73.86,10.0,IN,0
+POLICYBZR.NS,PB Fintech,Financials,"Gurugram, IN",28.46,77.03,10.0,IN,0
+DIXON.NS,Dixon Technologies,Hardware,"Noida, IN",28.57,77.32,10.0,IN,0
+MRNA,Moderna,Health,"Cambridge MA, US",42.37,-71.1,10.0,US,1
+LSCC,Lattice Semiconductor,Semis,"Portland, US",45.52,-122.68,10.0,US,1
+LITE,Lumentum,Hardware,"San Jose, US",37.34,-121.89,10.0,US,1
+MGM,MGM Resorts,Consumer,"Las Vegas, US",36.17,-115.14,10.0,US,1
+U,Unity Software,Software,"San Francisco, US",37.77,-122.42,10.0,US,1
+HIMS,Hims & Hers,Health,"San Francisco, US",37.77,-122.42,10.0,US,1
+BAX,Baxter,Health,"Chicago, US",41.88,-87.63,10.0,US,1
+2319.HK,Mengniu Dairy,Consumer,"Hohhot, CN",40.84,111.75,9.0,CN,0
+000157.SZ,Zoomlion,Industrials,"Changsha, CN",28.23,112.94,9.0,CN,0
+7201.T,Nissan Motor,Autos,"Yokohama, JP",35.44,139.64,9.0,JP,0
+7272.T,Yamaha Motor,Autos,"Iwata, JP",34.72,137.85,9.0,JP,0
+4523.T,Eisai,Health,"Tokyo, JP",35.68,139.69,9.0,JP,0
+6869.T,Sysmex,Health,"Kobe, JP",34.69,135.2,9.0,JP,0
+4911.T,Shiseido,Consumer,"Tokyo, JP",35.68,139.69,9.0,JP,0
+9201.T,Japan Airlines,Industrials,"Tokyo, JP",35.68,139.69,9.0,JP,0
+9202.T,ANA Holdings,Industrials,"Tokyo, JP",35.68,139.69,9.0,JP,0
+9501.T,Tokyo Electric Power,Utilities,"Tokyo, JP",35.68,139.69,9.0,JP,0
+2413.T,M3,Health,"Tokyo, JP",35.68,139.69,9.0,JP,0
+096770.KS,SK Innovation,Energy,"Seoul, KR",37.57,126.98,9.0,KR,0
+030200.KS,KT Corp,Telecom,"Seoul, KR",37.57,126.98,9.0,KR,0
+047810.KS,Korea Aerospace Industries,Aerospace,"Sacheon, KR",35.0,128.06,9.0,KR,0
+010120.KS,LS Electric,Industrials,"Anyang, KR",37.39,126.95,9.0,KR,0
+003490.KS,Korean Air Lines,Industrials,"Seoul, KR",37.57,126.98,9.0,KR,0
+3008.TW,Largan Precision,Hardware,"Taichung, TW",24.15,120.67,9.0,TW,0
+4904.TW,Far EasTone,Telecom,"New Taipei, TW",25.01,121.46,9.0,TW,0
+2887.TW,Taishin Financial,Financials,"Taipei, TW",25.03,121.57,9.0,TW,0
+1303.TW,Nan Ya Plastics,Materials,"Taipei, TW",25.03,121.57,9.0,TW,0
+2207.TW,Hotai Motor,Autos,"Taipei, TW",25.03,121.57,9.0,TW,0
+3037.TW,Unimicron,Hardware,"Taoyuan, TW",24.99,121.3,9.0,TW,0
+2395.TW,Advantech,Hardware,"Taipei, TW",25.03,121.57,9.0,TW,0
+BN4.SI,Keppel,Industrials,"Singapore, SG",1.35,103.82,9.0,SEA,0
+U96.SI,Sembcorp Industries,Utilities,"Singapore, SG",1.35,103.82,9.0,SEA,0
+C07.SI,Jardine Cycle & Carriage,Industrials,"Singapore, SG",1.35,103.82,9.0,SEA,0
+6012.KL,Maxis,Telecom,"Kuala Lumpur, MY",3.14,101.69,9.0,SEA,0
+ICBP.JK,Indofood CBP,Consumer,"Jakarta, ID",-6.21,106.85,9.0,SEA,0
+BBL.BK,Bangkok Bank,Banks,"Bangkok, TH",13.76,100.5,9.0,SEA,0
+KTB.BK,Krung Thai Bank,Banks,"Bangkok, TH",13.76,100.5,9.0,SEA,0
+CTG.VN,VietinBank,Banks,"Hanoi, VN",21.03,105.85,9.0,SEA,0
+HPG.VN,Hoa Phat Group,Materials,"Hanoi, VN",21.03,105.85,9.0,SEA,0
+S32.AX,South32,Materials,"Perth, AU",-31.95,115.86,9.0,AU,0
+OTEX.TO,Open Text,Software,"Winnipeg, CA",49.9,-97.14,9.0,CA,0
+CAE.TO,CAE,Aerospace,"Montreal, CA",45.5,-73.57,9.0,CA,0
+EQTL3.SA,Equatorial Energia,Utilities,"Rio de Janeiro, BR",-22.91,-43.17,9.0,LATAM,0
+RENT3.SA,Localiza,Industrials,"Belo Horizonte, BR",-19.92,-43.94,9.0,LATAM,0
+PRIO3.SA,PRIO,Energy,"Rio de Janeiro, BR",-22.91,-43.17,9.0,LATAM,0
+EMBJ,Embraer,Aerospace,"Sao Paulo, BR",-23.55,-46.63,9.0,LATAM,1
+XP,XP Inc,Financials,"Sao Paulo, BR",-23.55,-46.63,9.0,LATAM,1
+VIV,Telefonica Brasil,Telecom,"Sao Paulo, BR",-23.55,-46.63,9.0,LATAM,1
+GGAL,Grupo Financiero Galicia,Banks,"Buenos Aires, AR",-34.6,-58.38,9.0,LATAM,1
+COPEC.SN,Empresas Copec,Energy,"Santiago, CL",-33.45,-70.67,9.0,LATAM,0
+SBRY.L,J Sainsbury,Retail,"London, UK",51.51,-0.13,9.0,UK,0
+WEIR.L,Weir Group,Industrials,"Glasgow, UK",55.86,-4.25,9.0,UK,0
+LHA.DE,Lufthansa,Industrials,"Frankfurt, DE",50.11,8.68,9.0,EU,0
+EUROB.AT,Eurobank,Banks,"Athens, GR",37.98,23.73,9.0,EU,0
+RBI.VI,Raiffeisen Bank International,Banks,"Vienna, AT",48.21,16.37,9.0,EU,0
+NIBE-B.ST,Nibe Industrier,Industrials,"Markaryd, SE",56.46,13.59,9.0,EU,0
+ORSTED.CO,Orsted,Utilities,"Fredericia, DK",55.57,9.75,9.0,EU,0
+YAR.OL,Yara,Materials,"Oslo, NO",59.91,10.75,9.0,EU,0
+STERV.HE,Stora Enso,Materials,"Helsinki, FI",60.17,24.94,9.0,EU,0
+ORNBV.HE,Orion,Health,"Espoo, FI",60.21,24.66,9.0,EU,0
+METSO.HE,Metso,Industrials,"Helsinki, FI",60.17,24.94,9.0,EU,0
+DNP.WA,Dino Polska,Retail,"Krotoszyn, PL",51.7,17.4,9.0,EU,0
+MOL.BD,MOL Group,Energy,"Budapest, HU",47.5,19.04,9.0,EU,0
+SALIK.AE,Salik,Industrials,"Dubai, AE",25.2,55.27,9.0,ME,0
+ORDS.QA,Ooredoo,Telecom,"Doha, QA",25.29,51.53,9.0,ME,0
+NICE,NICE Systems,Software,"Raanana, IL",32.18,34.87,9.0,ME,1
+TSEM,Tower Semiconductor,Semis,"Migdal HaEmek, IL",32.68,35.24,9.0,ME,1
+NED.JO,Nedbank,Banks,"Johannesburg, ZA",-26.2,28.05,9.0,AF,0
+DSY.JO,Discovery Ltd,Insurance,"Johannesburg, ZA",-26.2,28.05,9.0,AF,0
+BID.JO,Bid Corporation,Consumer,"Johannesburg, ZA",-26.2,28.05,9.0,AF,0
+DANGCEM.LG,Dangote Cement,Materials,"Lagos, NG",6.52,3.38,9.0,AF,0
+MTNN.LG,MTN Nigeria,Telecom,"Lagos, NG",6.52,3.38,9.0,AF,0
+SWIGGY.NS,Swiggy,Internet,"Bengaluru, IN",12.97,77.59,9.0,IN,0
+OFSS.NS,Oracle Financial Services Software,Software,"Mumbai, IN",19.08,72.88,9.0,IN,0
+AAL,American Airlines,Industrials,"Fort Worth, US",32.75,-97.33,9.0,US,1
+W,Wayfair,Internet,"Boston, US",42.36,-71.06,9.0,US,1
+000002.SZ,China Vanke,Real estate,"Shenzhen, CN",22.54,114.06,8.0,CN,0
+2359.HK,WuXi XDC,Health,"Wuxi, CN",31.49,120.31,8.0,CN,0
+002179.SZ,AVIC Optoelectronics,Aerospace,"Luoyang, CN",34.62,112.45,8.0,CN,0
+002460.SZ,Ganfeng Lithium,Materials,"Xinyu, CN",27.82,114.92,8.0,CN,0
+600741.SS,Huayu Automotive,Autos,"Shanghai, CN",31.23,121.47,8.0,CN,0
+4188.T,Mitsubishi Chemical Group,Materials,"Tokyo, JP",35.68,139.69,8.0,JP,0
+3402.T,Toray Industries,Materials,"Tokyo, JP",35.68,139.69,8.0,JP,0
+5713.T,Sumitomo Metal Mining,Materials,"Tokyo, JP",35.68,139.69,8.0,JP,0
+3092.T,ZOZO,Internet,"Chiba, JP",35.61,140.12,8.0,JP,0
+034730.KS,SK Inc,Industrials,"Seoul, KR",37.57,126.98,8.0,KR,0
+086520.KQ,EcoPro,Industrials,"Cheongju, KR",36.64,127.49,8.0,KR,0
+000100.KS,Yuhan,Health,"Seoul, KR",37.57,126.98,8.0,KR,0
+042700.KS,Hanmi Semiconductor,Equipment,"Incheon, KR",37.46,126.7,8.0,KR,0
+4938.TW,Pegatron,Hardware,"Taipei, TW",25.03,121.57,8.0,TW,0
+3034.TW,Novatek Microelectronics,Semis,"Hsinchu, TW",24.8,120.97,8.0,TW,0
+5274.TW,ASPEED Technology,Semis,"Hsinchu, TW",24.8,120.97,8.0,TW,0
+2883.TW,China Development Financial,Financials,"Taipei, TW",25.03,121.57,8.0,TW,0
+1326.TW,Formosa Chemicals & Fibre,Materials,"Taipei, TW",25.03,121.57,8.0,TW,0
+2327.TW,Yageo,Hardware,"Kaohsiung, TW",22.63,120.3,8.0,TW,0
+2376.TW,Gigabyte Technology,Hardware,"New Taipei, TW",25.01,121.46,8.0,TW,0
+3017.TW,Asia Vital Components,Hardware,"New Taipei, TW",25.01,121.46,8.0,TW,0
+5183.KL,Petronas Chemicals,Materials,"Kuala Lumpur, MY",3.14,101.69,8.0,SEA,0
+1066.KL,RHB Bank,Banks,"Kuala Lumpur, MY",3.14,101.69,8.0,SEA,0
+3816.KL,MISC Berhad,Energy,"Kuala Lumpur, MY",3.14,101.69,8.0,SEA,0
+TPIA.JK,Chandra Asri Pacific,Materials,"Jakarta, ID",-6.21,106.85,8.0,SEA,0
+CPN.BK,Central Pattana,Real estate,"Bangkok, TH",13.76,100.5,8.0,SEA,0
+MER.PS,Manila Electric,Utilities,"Manila, PH",14.6,120.98,8.0,SEA,0
+FPT.VN,FPT Corporation,Software,"Hanoi, VN",21.03,105.85,8.0,SEA,0
+TCB.VN,Techcombank,Banks,"Hanoi, VN",21.03,105.85,8.0,SEA,0
+APA.AX,APA Group,Utilities,"Sydney, AU",-33.87,151.21,8.0,AU,0
+SHL.AX,Sonic Healthcare,Health,"Sydney, AU",-33.87,151.21,8.0,AU,0
+LYC.AX,Lynas Rare Earths,Materials,"Perth, AU",-31.95,115.86,8.0,AU,0
+ASX.AX,ASX Ltd,Financials,"Sydney, AU",-33.87,151.21,8.0,AU,0
+AIA.NZ,Auckland International Airport,Industrials,"Auckland, NZ",-36.85,174.76,8.0,AU,0
+ATZ.TO,Aritzia,Retail,"Vancouver, CA",49.28,-123.12,8.0,CA,0
+CMIG4.SA,CEMIG,Utilities,"Belo Horizonte, BR",-19.92,-43.94,8.0,LATAM,0
+TIMS,TIM Brasil,Telecom,"Rio de Janeiro, BR",-22.91,-43.17,8.0,LATAM,1
+ELEKTRA.MX,Grupo Elektra,Retail,"Mexico City, MX",19.43,-99.13,8.0,LATAM,0
+RMV.L,Rightmove,Internet,"London, UK",51.51,-0.13,8.0,UK,0
+ZAL.DE,Zalando,Internet,"Berlin, DE",52.52,13.4,8.0,EU,0
+EDEN.PA,Edenred,Financials,"Issy-les-Moulineaux, FR",48.82,2.27,8.0,EU,0
+RAND.AS,Randstad,Industrials,"Diemen, NL",52.34,4.96,8.0,EU,0
+CPR.MI,Campari,Consumer,"Milan, IT",45.46,9.19,8.0,EU,0
+TIT.MI,Telecom Italia,Telecom,"Milan, IT",45.46,9.19,8.0,EU,0
+BC.MI,Brunello Cucinelli,Consumer,"Solomeo, IT",43.0,12.3,8.0,EU,0
+DEMANT.CO,Demant,Health,"Smorum, DK",55.74,12.31,8.0,EU,0
+ELISA.HE,Elisa,Telecom,"Helsinki, FI",60.17,24.94,8.0,EU,0
+KESKOB.HE,Kesko,Retail,"Helsinki, FI",60.17,24.94,8.0,EU,0
+KGH.WA,KGHM,Materials,"Lubin, PL",51.4,16.2,8.0,EU,0
+ALE.WA,Allegro,Internet,"Poznan, PL",52.41,16.93,8.0,EU,0
+LPP.WA,LPP,Retail,"Gdansk, PL",54.35,18.65,8.0,EU,0
+ALPHADHABI.AE,Alpha Dhabi,Financials,"Abu Dhabi, AE",24.45,54.38,8.0,ME,0
+WIX,Wix.com,Software,"Tel Aviv, IL",32.09,34.78,8.0,ME,1
+NVMI,Nova Ltd,Equipment,"Rehovot, IL",31.89,34.81,8.0,ME,1
+IMP.JO,Impala Platinum,Materials,"Johannesburg, ZA",-26.2,28.05,8.0,AF,0
+IAM.CS,Maroc Telecom,Telecom,"Rabat, MA",34.02,-6.84,8.0,AF,0
+AUROPHARMA.NS,Aurobindo Pharma,Health,"Hyderabad, IN",17.39,78.49,8.0,IN,0
+ASHOKLEY.NS,Ashok Leyland,Autos,"Chennai, IN",13.08,80.27,8.0,IN,0
+MOS,Mosaic,Materials,"Tampa, US",27.95,-82.46,8.0,US,1
+AA,Alcoa,Materials,"Pittsburgh, US",40.44,-80.0,8.0,US,1
+LNC,Lincoln National,Insurance,"Philadelphia, US",39.95,-75.17,8.0,US,1
+GTLB,GitLab,Software,"San Francisco, US",37.77,-122.42,8.0,US,1
+CFLT,Confluent,Software,"Mountain View, US",37.39,-122.08,8.0,US,1
+0322.HK,Tingyi,Consumer,"Tianjin, CN",39.34,117.36,7.0,CN,0
+352820.KS,HYBE,Media,"Seoul, KR",37.57,126.98,7.0,KR,0
+2618.TW,EVA Airways,Industrials,"Taoyuan, TW",24.99,121.3,7.0,TW,0
+2609.TW,Yang Ming Marine,Industrials,"Keelung, TW",25.13,121.74,7.0,TW,0
+6888.KL,Axiata Group,Telecom,"Kuala Lumpur, MY",3.14,101.69,7.0,SEA,0
+GAS.VN,PetroVietnam Gas,Energy,"Ho Chi Minh City, VN",10.82,106.63,7.0,SEA,0
+VPB.VN,VPBank,Banks,"Hanoi, VN",21.03,105.85,7.0,SEA,0
+JBH.AX,JB Hi-Fi,Retail,"Melbourne, AU",-37.81,144.96,7.0,AU,0
+NXT.AX,NEXTDC,Real estate,"Sydney, AU",-33.87,151.21,7.0,AU,0
+IFT.NZ,Infratil,Utilities,"Wellington, NZ",-41.29,174.78,7.0,AU,0
+MEL.NZ,Meridian Energy,Utilities,"Wellington, NZ",-41.29,174.78,7.0,AU,0
+CPLE6.SA,Copel,Utilities,"Curitiba, BR",-25.43,-49.27,7.0,LATAM,0
+RAIL3.SA,Rumo,Industrials,"Curitiba, BR",-25.43,-49.27,7.0,LATAM,0
+CENCOSUD.SN,Cencosud,Retail,"Santiago, CL",-33.45,-70.67,7.0,LATAM,0
+ISA.CL,Interconexion Electrica,Utilities,"Medellin, CO",6.24,-75.58,7.0,LATAM,0
+IMI.L,IMI,Industrials,"Birmingham, UK",52.49,-1.89,7.0,UK,0
+MNDI.L,Mondi,Materials,"London, UK",51.51,-0.13,7.0,UK,0
+DHER.DE,Delivery Hero,Internet,"Berlin, DE",52.52,13.4,7.0,EU,0
+ANA.MC,Acciona,Utilities,"Madrid, ES",40.42,-3.7,7.0,EU,0
+ALPHA.AT,Alpha Services and Holdings,Banks,"Athens, GR",37.98,23.73,7.0,EU,0
+OPAP.AT,OPAP,Consumer,"Athens, GR",37.98,23.73,7.0,EU,0
+SUBC.OL,Subsea 7,Energy,"Stavanger, NO",58.97,5.73,7.0,EU,0
+ICL,ICL Group,Materials,"Tel Aviv, IL",32.09,34.78,7.0,ME,1
+GLBE,Global-E Online,Internet,"Petah Tikva, IL",32.09,34.89,7.0,ME,1
+KIO.JO,Kumba Iron Ore,Materials,"Pretoria, ZA",-25.75,28.19,7.0,AF,0
+COMI.CA,Commercial International Bank,Banks,"Cairo, EG",30.04,31.24,7.0,AF,0
+AIRTELAFRI.LG,Airtel Africa,Telecom,"Lagos, NG",6.52,3.38,7.0,AF,0
+INDUSINDBK.NS,IndusInd Bank,Banks,"Mumbai, IN",19.08,72.88,7.0,IN,0
+PAYTM.NS,Paytm,Financials,"Noida, IN",28.57,77.32,7.0,IN,0
+NYKAA.NS,FSN E-Commerce (Nykaa),Retail,"Mumbai, IN",19.08,72.88,7.0,IN,0
+IDFCFIRSTB.NS,IDFC First Bank,Banks,"Mumbai, IN",19.08,72.88,7.0,IN,0
+YESBANK.NS,Yes Bank,Banks,"Mumbai, IN",19.08,72.88,7.0,IN,0
+COFORGE.NS,Coforge,Software,"Noida, IN",28.57,77.32,7.0,IN,0
+SMAR,Smartsheet,Software,"Seattle, US",47.61,-122.33,7.0,US,1
+PATH,UiPath,Software,"New York, US",40.71,-74.01,7.0,US,1
+LYFT,Lyft,Internet,"San Francisco, US",37.77,-122.42,7.0,US,1
+2331.HK,Li Ning,Consumer,"Beijing, CN",39.9,116.4,6.0,CN,0
+6645.T,Omron,Industrials,"Kyoto, JP",35.01,135.77,6.0,JP,0
+4005.T,Sumitomo Chemical,Materials,"Tokyo, JP",35.68,139.69,6.0,JP,0
+2768.T,Sojitz,Industrials,"Tokyo, JP",35.68,139.69,6.0,JP,0
+090430.KS,Amorepacific,Consumer,"Seoul, KR",37.57,126.98,6.0,KR,0
+010950.KS,S-Oil,Energy,"Seoul, KR",37.57,126.98,6.0,KR,0
+2356.TW,Inventec,Hardware,"Taipei, TW",25.03,121.57,6.0,TW,0
+3443.TW,Global Unichip,Semis,"Hsinchu, TW",24.8,120.97,6.0,TW,0
+2610.TW,China Airlines,Industrials,"Taoyuan, TW",24.99,121.3,6.0,TW,0
+2377.TW,Micro-Star International (MSI),Hardware,"New Taipei, TW",25.01,121.46,6.0,TW,0
+G13.SI,Genting Singapore,Consumer,"Singapore, SG",1.35,103.82,6.0,SEA,0
+1961.KL,IOI Corporation,Consumer,"Kuala Lumpur, MY",3.14,101.69,6.0,SEA,0
+INDF.JK,Indofood Sukses Makmur,Consumer,"Jakarta, ID",-6.21,106.85,6.0,SEA,0
+ADRO.JK,Alamtri Resources (Adaro),Energy,"Jakarta, ID",-6.21,106.85,6.0,SEA,0
+TTB.BK,TMBThanachart Bank,Banks,"Bangkok, TH",13.76,100.5,6.0,SEA,0
+VNM.VN,Vinamilk,Consumer,"Ho Chi Minh City, VN",10.82,106.63,6.0,SEA,0
+PLS.AX,Pilbara Minerals,Materials,"Perth, AU",-31.95,115.86,6.0,AU,0
+MIN.AX,Mineral Resources,Materials,"Perth, AU",-31.95,115.86,6.0,AU,0
+GGBR4.SA,Gerdau,Materials,"Porto Alegre, BR",-30.03,-51.23,6.0,LATAM,0
+BMA,Banco Macro,Banks,"Buenos Aires, AR",-34.6,-58.38,6.0,LATAM,1
+LIVEPOLC-1.MX,El Puerto de Liverpool,Retail,"Mexico City, MX",19.43,-99.13,6.0,LATAM,0
+BKG.L,Berkeley Group,Real estate,"London, UK",51.51,-0.13,6.0,UK,0
+LAND.L,Landsec,Real estate,"London, UK",51.51,-0.13,6.0,UK,0
+SPX.L,Spirax Group,Industrials,"Cheltenham, UK",51.9,-2.08,6.0,UK,0
+TKA.DE,thyssenkrupp,Materials,"Essen, DE",51.46,7.01,6.0,EU,0
+TEP.PA,Teleperformance,Industrials,"Paris, FR",48.86,2.35,6.0,EU,0
+IMCD.AS,IMCD,Materials,"Rotterdam, NL",51.92,4.48,6.0,EU,0
+TEMN.SW,Temenos,Software,"Geneva, CH",46.2,6.14,6.0,EU,0
+GRF.MC,Grifols,Health,"Barcelona, ES",41.39,2.17,6.0,EU,0
+VOE.VI,voestalpine,Materials,"Linz, AT",48.31,14.29,6.0,EU,0
+ZEAL.CO,Zealand Pharma,Health,"Glostrup, DK",55.66,12.4,6.0,EU,0
+SALM.OL,SalMar,Consumer,"Froya, NO",63.7,8.8,6.0,EU,0
+STB.OL,Storebrand,Insurance,"Oslo, NO",59.91,10.75,6.0,EU,0
+CDR.WA,CD Projekt,Media,"Warsaw, PL",52.23,21.01,6.0,EU,0
+TLV.RO,Banca Transilvania,Banks,"Cluj-Napoca, RO",46.77,23.59,6.0,EU,0
+ZAIN.KW,Zain Group,Telecom,"Kuwait City, KW",29.38,47.99,6.0,ME,0
+ARBK.JO,Arab Bank,Banks,"Amman, JO",31.95,35.93,6.0,ME,0
+OMU.JO,Old Mutual,Insurance,"Johannesburg, ZA",-26.2,28.05,6.0,AF,0
+MPHASIS.NS,Mphasis,Software,"Bengaluru, IN",12.97,77.59,6.0,IN,0
+LCID,Lucid,Autos,"San Francisco, US",37.77,-122.42,6.0,US,1
+ENPH,Enphase,Energy,"San Francisco, US",37.77,-122.42,6.0,US,1
+CLF,Cleveland-Cliffs,Materials,"Cleveland, US",41.5,-81.69,6.0,US,1
+UPST,Upstart,Financials,"San Francisco, US",37.77,-122.42,6.0,US,1
+ETSY,Etsy,Internet,"New York, US",40.71,-74.01,6.0,US,1
+0522.HK,ASMPT,Equipment,"Hong Kong, HK",22.32,114.17,5.0,CN,0
+300782.SZ,Maxscend Microelectronics,Semis,"Wuxi, CN",31.49,120.31,5.0,CN,0
+002466.SZ,Tianqi Lithium,Materials,"Chengdu, CN",30.57,104.07,5.0,CN,0
+7261.T,Mazda Motor,Autos,"Hiroshima, JP",34.39,132.46,5.0,JP,0
+2324.TW,Compal Electronics,Hardware,"Taipei, TW",25.03,121.57,5.0,TW,0
+6415.TW,Silergy,Semis,"Taipei, TW",25.03,121.57,5.0,TW,0
+C09.SI,City Developments,Real estate,"Singapore, SG",1.35,103.82,5.0,SEA,0
+5681.KL,Petronas Dagangan,Energy,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+4707.KL,Nestle Malaysia,Consumer,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+4065.KL,PPB Group,Consumer,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+1015.KL,AMMB Holdings,Banks,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+5326.KL,99 Speed Mart,Retail,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+5398.KL,Gamuda,Industrials,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+2445.KL,Kuala Lumpur Kepong,Consumer,"Kuala Lumpur, MY",3.14,101.69,5.0,SEA,0
+UNVR.JK,Unilever Indonesia,Consumer,"Jakarta, ID",-6.21,106.85,5.0,SEA,0
+CPIN.JK,Charoen Pokphand Indonesia,Consumer,"Jakarta, ID",-6.21,106.85,5.0,SEA,0
+KLBF.JK,Kalbe Farma,Health,"Jakarta, ID",-6.21,106.85,5.0,SEA,0
+SCC.BK,Siam Cement,Materials,"Bangkok, TH",13.76,100.5,5.0,SEA,0
+CPF.BK,Charoen Pokphand Foods,Consumer,"Bangkok, TH",13.76,100.5,5.0,SEA,0
+MINT.BK,Minor International,Consumer,"Bangkok, TH",13.76,100.5,5.0,SEA,0
+AC.PS,Ayala Corporation,Industrials,"Manila, PH",14.6,120.98,5.0,SEA,0
+MBT.PS,Metropolitan Bank & Trust,Banks,"Manila, PH",14.6,120.98,5.0,SEA,0
+ACB.VN,Asia Commercial Bank,Banks,"Ho Chi Minh City, VN",10.82,106.63,5.0,SEA,0
+CEN.NZ,Contact Energy,Utilities,"Wellington, NZ",-41.29,174.78,5.0,AU,0
+KLBN11.SA,Klabin,Materials,"Sao Paulo, BR",-23.55,-46.63,5.0,LATAM,0
+BRFS3.SA,BRF,Consumer,"Sao Paulo, BR",-23.55,-46.63,5.0,LATAM,0
+STNE,StoneCo,Financials,"Rio de Janeiro, BR",-22.91,-43.17,5.0,LATAM,1
+TGS,Transportadora de Gas del Sur,Energy,"Buenos Aires, AR",-34.6,-58.38,5.0,LATAM,1
+OMAB.MX,OMA,Industrials,"Monterrey, MX",25.69,-100.32,5.0,LATAM,0
+BVN,Buenaventura,Materials,"Lima, PE",-12.05,-77.04,5.0,LATAM,1
+WPP,WPP,Media,"London, UK",51.51,-0.13,5.0,UK,1
+JD.L,JD Sports,Retail,"Manchester, UK",53.48,-2.24,5.0,UK,0
+ACKB.BR,Ackermans & van Haaren,Financials,"Antwerp, BE",51.22,4.4,5.0,EU,0
+DIA.MI,DiaSorin,Health,"Saluggia, IT",45.22,8.02,5.0,EU,0
+SSAB-A.ST,SSAB,Materials,"Stockholm, SE",59.33,18.07,5.0,EU,0
+VOLCAR-B.ST,Volvo Car,Autos,"Gothenburg, SE",57.71,11.97,5.0,EU,0
+LUN.CO,Lundbeck,Health,"Copenhagen, DK",55.68,12.57,5.0,EU,0
+ISS.CO,ISS,Industrials,"Copenhagen, DK",55.68,12.57,5.0,EU,0
+RICHT.BD,Gedeon Richter,Health,"Budapest, HU",47.5,19.04,5.0,EU,0
+QEWS.QA,Qatar Electricity & Water,Utilities,"Doha, QA",25.29,51.53,5.0,ME,0
+BKMB.OM,Bank Muscat,Banks,"Muscat, OM",23.59,58.41,5.0,ME,0
+SBSW,Sibanye-Stillwater,Materials,"Johannesburg, ZA",-26.2,28.05,5.0,AF,1
+VOLTAS.NS,Voltas,Industrials,"Mumbai, IN",19.08,72.88,5.0,IN,0
+LAURUSLABS.NS,Laurus Labs,Health,"Hyderabad, IN",17.39,78.49,5.0,IN,0
+OGDC.KA,Oil and Gas Development Company,Energy,"Islamabad, PK",33.68,73.05,5.0,IN,0
+SMR,NuScale Power,Energy,"Boston, US",42.36,-71.06,5.0,US,1
+051900.KS,LG H&H,Consumer,"Seoul, KR",37.57,126.98,4.0,KR,0
+2353.TW,Acer,Hardware,"New Taipei, TW",25.01,121.46,4.0,TW,0
+2615.TW,Wan Hai Lines,Industrials,"Taipei, TW",25.03,121.57,4.0,TW,0
+3182.KL,Genting Berhad,Consumer,"Kuala Lumpur, MY",3.14,101.69,4.0,SEA,0
+5296.KL,MR DIY,Retail,"Kuala Lumpur, MY",3.14,101.69,4.0,SEA,0
+GOTO.JK,GoTo Gojek Tokopedia,Internet,"Jakarta, ID",-6.21,106.85,4.0,SEA,0
+ANTM.JK,Aneka Tambang (Antam),Materials,"Jakarta, ID",-6.21,106.85,4.0,SEA,0
+MDKA.JK,Merdeka Copper Gold,Materials,"Jakarta, ID",-6.21,106.85,4.0,SEA,0
+BEM.BK,Bangkok Expressway and Metro,Industrials,"Bangkok, TH",13.76,100.5,4.0,SEA,0
+ALI.PS,Ayala Land,Real estate,"Manila, PH",14.6,120.98,4.0,SEA,0
+TEL.PS,PLDT,Telecom,"Manila, PH",14.6,120.98,4.0,SEA,0
+GLO.PS,Globe Telecom,Telecom,"Manila, PH",14.6,120.98,4.0,SEA,0
+JFC.PS,Jollibee Foods,Consumer,"Manila, PH",14.6,120.98,4.0,SEA,0
+MWG.VN,Mobile World Investment,Retail,"Ho Chi Minh City, VN",10.82,106.63,4.0,SEA,0
+MSN.VN,Masan Group,Consumer,"Ho Chi Minh City, VN",10.82,106.63,4.0,SEA,0
+TWE.AX,Treasury Wine Estates,Consumer,"Melbourne, AU",-37.81,144.96,4.0,AU,0
+PAM,Pampa Energia,Utilities,"Buenos Aires, AR",-34.6,-58.38,4.0,LATAM,1
+BBAJIOO.MX,Banco del Bajio,Banks,"Mexico City, MX",19.43,-99.13,4.0,LATAM,0
+PINFRA.MX,Promotora y Operadora de Infraestructura,Industrials,"Mexico City, MX",19.43,-99.13,4.0,LATAM,0
+ENIC,Enel Chile,Utilities,"Santiago, CL",-33.45,-70.67,4.0,LATAM,1
+GRUPOSURA.CL,Grupo Sura,Insurance,"Medellin, CO",6.24,-75.58,4.0,LATAM,0
+CPA,Copa Holdings,Industrials,"Panama City, PA",8.98,-79.52,4.0,LATAM,1
+PUM.DE,Puma,Consumer,"Herzogenaurach, DE",49.57,10.88,4.0,EU,0
+ENG.MC,Enagas,Utilities,"Madrid, ES",40.42,-3.7,4.0,EU,0
+4002.SR,Mouwasat Medical Services,Health,"Dhahran, SA",26.29,50.11,4.0,ME,0
+SOL.JO,Sasol,Energy,"Johannesburg, ZA",-26.2,28.05,4.0,AF,0
+EXX.JO,Exxaro,Materials,"Pretoria, ZA",-25.75,28.19,4.0,AF,0
+SWDY.CA,Elsewedy Electric,Industrials,"Cairo, EG",30.04,31.24,4.0,AF,0
+BCP.CS,Banque Centrale Populaire,Banks,"Casablanca, MA",33.57,-7.59,4.0,AF,0
+GTCO.LG,Guaranty Trust Holding,Banks,"Lagos, NG",6.52,3.38,3.5,AF,0
+SCOM.NR,Safaricom,Telecom,"Nairobi, KE",-1.29,36.82,3.5,AF,0
+6471.T,NSK,Industrials,"Tokyo, JP",35.68,139.69,3.0,JP,0
+128940.KS,Hanmi Pharmaceutical,Health,"Hwaseong, KR",37.2,126.83,3.0,KR,0
+097950.KS,CJ CheilJedang,Consumer,"Seoul, KR",37.57,126.98,3.0,KR,0
+036570.KS,NCsoft,Media,"Seongnam Pangyo, KR",37.4,127.11,3.0,KR,0
+251270.KS,Netmarble,Media,"Seoul, KR",37.57,126.98,3.0,KR,0
+0166.KL,Inari Amertron,Semis,"Penang, MY",5.41,100.33,3.0,SEA,0
+URC.PS,Universal Robina,Consumer,"Manila, PH",14.6,120.98,3.0,SEA,0
+AEV.PS,Aboitiz Equity Ventures,Industrials,"Cebu, PH",10.32,123.89,3.0,SEA,0
+PDN.AX,Paladin Energy,Energy,"Perth, AU",-31.95,115.86,3.0,AU,0
+LREN3.SA,Lojas Renner,Retail,"Porto Alegre, BR",-30.03,-51.23,3.0,LATAM,0
+PAGS,PagSeguro,Financials,"Sao Paulo, BR",-23.55,-46.63,3.0,LATAM,1
+GLOB,Globant,Software,"Luxembourg, LU",49.61,6.13,3.0,EU,1
+TEO,Telecom Argentina,Telecom,"Buenos Aires, AR",-34.6,-58.38,3.0,LATAM,1
+TLEVISACPO.MX,Televisa,Media,"Mexico City, MX",19.43,-99.13,3.0,LATAM,0
+OCDO.L,Ocado,Retail,"London, UK",51.51,-0.13,3.0,UK,0
+BME.L,B&M European Value Retail,Retail,"Luxembourg, LU",49.61,6.13,3.0,EU,0
+AIXA.DE,Aixtron,Semis,"Herzogenrath, DE",50.87,6.09,3.0,EU,0
+SOLB.BR,Solvay,Materials,"Brussels, BE",50.85,4.35,3.0,EU,0
+UMI.BR,Umicore,Materials,"Brussels, BE",50.85,4.35,3.0,EU,0
+SINCH.ST,Sinch,Software,"Stockholm, SE",59.33,18.07,3.0,EU,0
+KINV-B.ST,Kinnevik,Financials,"Stockholm, SE",59.33,18.07,3.0,EU,0
+GN.CO,GN Store Nord,Hardware,"Ballerup, DK",55.73,12.36,3.0,EU,0
+1810.SR,Seera Holding,Consumer,"Jeddah, SA",21.54,39.17,3.0,ME,0
+AIRARABIA.AE,Air Arabia,Industrials,"Sharjah, AE",25.35,55.41,3.0,ME,0
+QAMC.QA,Qatar Aluminium Manufacturing,Materials,"Doha, QA",25.29,51.53,3.0,ME,0
+OMANTEL.OM,Omantel,Telecom,"Muscat, OM",23.59,58.41,3.0,ME,0
+POT.JO,Arab Potash,Materials,"Amman, JO",31.95,35.93,3.0,ME,0
+APN.JO,Aspen Pharmacare,Health,"Durban, ZA",-29.86,31.02,3.0,AF,0
+WHL.JO,Woolworths Holdings,Retail,"Cape Town, ZA",-33.92,18.42,3.0,AF,0
+EFIH.CA,EFG Holding,Financials,"Cairo, EG",30.04,31.24,3.0,AF,0
+ZENITHBANK.LG,Zenith Bank,Banks,"Lagos, NG",6.52,3.38,3.0,AF,0
+MEZN.KA,Meezan Bank,Banks,"Karachi, PK",24.86,67.0,3.0,IN,0
+AI,C3.ai,Software,"Redwood City, US",37.49,-122.24,3.0,US,1
+VJC.VN,Vietjet Aviation,Industrials,"Ho Chi Minh City, VN",10.82,106.63,2.5,SEA,0
+SPK.NZ,Spark New Zealand,Telecom,"Auckland, NZ",-36.85,174.76,2.5,AU,0
+BB,BlackBerry,Software,"Winnipeg, CA",49.9,-97.14,2.5,CA,1
+CCU,CCU,Consumer,"Santiago, CL",-33.45,-70.67,2.5,LATAM,1
+OQGN.OM,OQ Gas Networks,Energy,"Muscat, OM",23.59,58.41,2.5,ME,0
+ARI.JO,African Rainbow Minerals,Materials,"Johannesburg, ZA",-26.2,28.05,2.5,AF,0
+0880.HK,SJM Holdings,Consumer,"Macau, MO",22.2,113.54,2.0,CN,0
+2432.T,DeNA,Media,"Tokyo, JP",35.68,139.69,2.0,JP,0
+035900.KQ,JYP Entertainment,Media,"Seoul, KR",37.57,126.98,2.0,KR,0
+403870.KQ,HPSP,Equipment,"Hwaseong, KR",37.2,126.83,2.0,KR,0
+1818.KL,Bursa Malaysia,Financials,"Kuala Lumpur, MY",3.14,101.69,2.0,SEA,0
+SMGR.JK,Semen Indonesia,Materials,"Gresik, ID",-7.16,112.65,2.0,SEA,0
+FBU.NZ,Fletcher Building,Materials,"Auckland, NZ",-36.85,174.76,2.0,AU,0
+LSPD.TO,Lightspeed Commerce,Software,"Montreal, CA",45.5,-73.57,2.0,CA,0
+CSNA3.SA,CSN,Materials,"Rio de Janeiro, BR",-22.91,-43.17,2.0,LATAM,0
+VESTA.MX,Corporacion Inmobiliaria Vesta,Real estate,"Mexico City, MX",19.43,-99.13,2.0,LATAM,0
+2380.SR,Petro Rabigh,Energy,"Jeddah, SA",21.54,39.17,2.0,ME,0
+AGLTY.KW,Agility Public Warehousing,Industrials,"Kuwait City, KW",29.38,47.99,2.0,ME,0
+BBK.BH,BBK,Banks,"Manama, BH",26.23,50.59,2.0,ME,0
+EQTY.NR,Equity Group,Banks,"Nairobi, KE",-1.29,36.82,2.0,AF,0
+HBL.KA,Habib Bank,Banks,"Karachi, PK",24.86,67.0,2.0,IN,0
+LUCK.KA,Lucky Cement,Materials,"Karachi, PK",24.86,67.0,2.0,IN,0
+FFC.KA,Fauji Fertilizer,Materials,"Rawalpindi, PK",33.6,73.04,2.0,IN,0
+MCB.KA,MCB Bank,Banks,"Lahore, PK",31.55,74.34,2.0,IN,0
+EOSE,Eos Energy,Energy,"Newark NJ, US",40.74,-74.17,2.0,US,1
+058470.KQ,Leeno Industrial,Semis,"Pohang, KR",36.02,129.34,1.5,KR,0
+BANPU.BK,Banpu,Energy,"Bangkok, TH",13.76,100.5,1.5,SEA,0
+BLX,Banco Latinoamericano de Comercio Exterior,Banks,"Panama City, PA",8.98,-79.52,1.5,LATAM,1
+UBI.PA,Ubisoft,Media,"Paris, FR",48.86,2.35,1.5,EU,0
+FVRR,Fiverr,Internet,"Tel Aviv, IL",32.09,34.78,1.5,ME,1
+ENGROH.KA,Engro Holdings,Industrials,"Karachi, PK",24.86,67.0,1.5,IN,0
+GRAMEENPHONE.DH,Grameenphone,Telecom,"Dhaka, BD",23.81,90.41,1.5,IN,0
+TDOC,Teladoc,Health,"New York, US",40.71,-74.01,1.5,US,1
+AIR.NZ,Air New Zealand,Industrials,"Auckland, NZ",-36.85,174.76,1.2,AU,0
+GOOS,Canada Goose,Consumer,"Toronto, CA",43.65,-79.38,1.2,CA,1
+DESP,Despegar,Internet,"Buenos Aires, AR",-34.6,-58.38,1.0,LATAM,1
+CRESY,Cresud,Consumer,"Buenos Aires, AR",-34.6,-58.38,1.0,LATAM,1
+CPAC,Cementos Pacasmayo,Materials,"Lima, PE",-12.05,-77.04,1.0,LATAM,1
+ATO.PA,Eviden,Software,"Bezons, FR",48.93,2.21,1.0,EU,0
+INMD,InMode,Health,"Yokneam, IL",32.66,35.1,1.0,ME,1
+MNP.JO,Mondi Plc SA,Materials,"Johannesburg, ZA",-26.2,28.05,1.0,AF,0
+EAST.CA,Eastern Company,Consumer,"Cairo, EG",30.04,31.24,1.0,AF,0
+EABL.NR,East African Breweries,Consumer,"Nairobi, KE",-1.29,36.82,1.0,AF,0
+SQURPHARMA.DH,Square Pharmaceuticals,Health,"Dhaka, BD",23.81,90.41,1.0,IN,0
+GCB.GH,GCB Bank,Banks,"Accra, GH",5.6,-0.19,0.5,AF,0
+JKH.CM,John Keells Holdings,Industrials,"Colombo, LK",6.93,79.86,0.5,IN,0
+COMB.CM,Commercial Bank of Ceylon,Banks,"Colombo, LK",6.93,79.86,0.5,IN,0

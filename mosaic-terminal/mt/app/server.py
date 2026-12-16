@@ -583,7 +583,18 @@ def ep_company(q):
 
 def ep_globe_groups(q):
     from . import peers_table
-    return {"industries": peers_table.industries(), "hubs": peers_table.hubs(), "source": "curated lists", "as_of": None}
+    from . import company
+    return {"industries": peers_table.industries(), "hubs": peers_table.hubs(), "world": company.world_summary(), "source": "curated lists", "as_of": "seed"}
+
+
+def ep_globe_companies(q):
+    from . import company
+    rows = company.world_seed()
+    reg = q.get("region", "")
+    if reg:
+        rows = [r for r in rows if r["region"] == reg.upper()]
+    return {"companies": rows, "n": len(rows), "source": "hand-curated seed (tools/globe/build_globe.py)", "as_of": "seed",
+            "warnings": ["Market caps are rounded approximations in $B written from memory, not live; HQ is city-level."]}
 
 
 def ep_globe_batch(q):
@@ -599,7 +610,7 @@ def post_update(body):
     return updater.start()
 
 
-GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/companies": ep_globe_companies, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,

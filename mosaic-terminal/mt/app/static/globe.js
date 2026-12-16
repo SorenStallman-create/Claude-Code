@@ -1,14 +1,17 @@
 // Globe view: dependency-free canvas orthographic globe. Companies at HQ, size = market cap (log, capped), arcs = competitor / supplier / customer.
 // Encoding never relies on colour alone: competitor = dashed + "⇄", supply = solid with direction chevrons + "→"; sizes are labelled.
-import { COMPANIES, COMP, SUP, LAND, AS_OF, holdersOf } from './globe-data.js';
+import { COMPANIES, COMP, SUP, LAND, AS_OF, REGIONS, holdersOf } from './globe-data.js';
 import { esc, num, deltaPct, $, clamp } from './util.js';
 import { reduced } from './motion.js';
 import { onTheme } from './theme.js';
 
 const D2R = Math.PI / 180;
-const GROUPS = [['all', 'All', null], ['semis', 'Semis', ['Semis', 'Foundry', 'Memory']], ['equip', 'Equipment and EDA', ['Equipment', 'EDA']], ['big', 'Big tech', ['Big tech', 'Software', 'Hardware']]];
-const CAP_MIN = 20, CAP_MAX = 4000; // $B: log scale clamps here so mega-caps cannot swamp the rest
-const capR = (cap) => 3 + 11 * clamp((Math.log(cap) - Math.log(CAP_MIN)) / (Math.log(CAP_MAX) - Math.log(CAP_MIN)), 0, 1);
+const GROUPS = [['all', 'All', null], ['semis', 'Semis', ['Semis', 'Foundry', 'Memory']], ['equip', 'Equipment', ['Equipment', 'EDA']], ['big', 'Tech', ['Big tech', 'Software', 'Hardware', 'Internet']],
+  ['fin', 'Finance', ['Banks', 'Insurance', 'Financials']], ['health', 'Health', ['Health']], ['energy', 'Energy', ['Energy', 'Utilities']], ['cons', 'Consumer', ['Consumer', 'Retail', 'Autos']],
+  ['comm', 'Media', ['Media', 'Telecom']], ['ind', 'Industrial', ['Industrials', 'Aerospace', 'Materials', 'Real estate']]];
+const MINI_GROUPS = 5; // the Overview board shows only the first few filters
+const CAP_MIN = 1, CAP_MAX = 4000, ZMAX = 14; // $B: log scale clamps here so mega-caps cannot swamp the rest
+const capR = (cap) => 2 + 11 * clamp((Math.log(cap) - Math.log(CAP_MIN)) / (Math.log(CAP_MAX) - Math.log(CAP_MIN)), 0, 1);
 const capTxt = (c) => (c.capEst ? 'n/a' : '≈ ' + fmtCap(c.cap));
 const fmtCap = (b) => (b >= 1000 ? '$' + num(b / 1000, 1) + 'T' : b >= 1 ? '$' + num(b, 0) + 'B' : '$' + num(b * 1000, 0) + 'M');
 
@@ -17,16 +20,18 @@ function landCells() {
   for (let i = 0; i < LAND.w * LAND.h; i++) if ((bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1) out.push([90 - ((i / LAND.w | 0) + .5) * 2, -180 + ((i % LAND.w) + .5) * 2]);
   return out;
 }
-// Spread HQs that sit on top of each other (Silicon Valley) on a small spiral so every one stays clickable. Offsets are display-only.
+// Fan out HQs that share (nearly) the same spot, e.g. every New York company, on a small spiral so each stays clickable. Offsets are display-only
+// (a few tenths of a degree per ring). Uses a grid so 1,600 companies stay cheap.
 function spread(list) {
-  const seen = new Set();
-  for (const c of list) { c.dl = c.lat; c.dn = c.lon; }
-  for (const c of list.filter((x) => x.lat != null)) {
-    if (seen.has(c.sym)) continue;
-    const near = list.filter((o) => o.lat != null && Math.hypot(o.lat - c.lat, (o.lon - c.lon) * Math.cos(c.lat * D2R)) < 1.6);
+  const seen = new Set(), grid = new Map(), CELL = 0.6, gk = (la, lo) => Math.floor(la / CELL) + ',' + Math.floor(lo / CELL);
+  for (const c of list) { c.dl = c.lat; c.dn = c.lon; if (c.lat != null) { const k = gk(c.lat, c.lon); (grid.get(k) || grid.set(k, []).get(k)).push(c); } }
+  for (const c of list) {
+    if (c.lat == null || seen.has(c.sym)) continue;
+    const i0 = Math.floor(c.lat / CELL), j0 = Math.floor(c.lon / CELL), near = [];
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const o of grid.get(i + ',' + j) || []) if (!seen.has(o.sym) && Math.hypot(o.lat - c.lat, (o.lon - c.lon) * Math.cos(c.lat * D2R)) < CELL) near.push(o);
     if (near.length < 2) continue;
     const la = near.reduce((s, o) => s + o.lat, 0) / near.length, lo = near.reduce((s, o) => s + o.lon, 0) / near.length;
-    near.sort((a, b) => b.cap - a.cap).forEach((o, k) => { const r = k ? 2.6 * Math.sqrt(k + .4) : 0, a = k * 2.4; o.dl = la + r * Math.sin(a); o.dn = lo + r * Math.cos(a) / Math.cos(la * D2R); seen.add(o.sym); });
+    near.sort((a, b) => b.cap - a.cap).forEach((o, k) => { const r = k ? 0.34 * Math.sqrt(k + .4) : 0, a = k * 2.4; o.dl = la + r * Math.sin(a); o.dn = lo + r * Math.cos(a) / Math.cos(la * D2R); seen.add(o.sym); });
   }
 }
 
@@ -42,9 +47,9 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   spread(ALL);
   const land = landCells();
   const st = { lon: -100, lat: 22, k: 1, sel: null, hov: null, grp: 'all', q: '', auto: !reduced(), vx: 0, vy: 0, dirty: true, drag: null, anim: null };
-  const grpBar = `<div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>`;
-  const keyFull = `<div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor or similar stock</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap, log scale, capped ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span></div>`;
-  const keyMini = `<div class="gl-key" aria-label="Legend"><span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M17 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="26" height="14" aria-hidden="true"><circle cx="4" cy="9" r="3" fill="currentColor"/><circle cx="17" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> HQ, size = market cap</span>${mark ? '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="currentColor"/><rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.3" transform="rotate(45 7 7)"/></svg> Watchlist or held</span>' : ''}</div>`;
+  const grpBar = `<div class="seg" id="gl-grp" role="group" aria-label="Filter">${GROUPS.slice(0, mini ? MINI_GROUPS : GROUPS.length).map(([id, l]) => `<button type="button" data-g="${id}" aria-pressed="${id === 'all'}">${l}</button>`).join('')}</div>`;
+  const keyFull = `<div class="gl-key" aria-label="Legend"><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 3"/></svg> ⇄ Competitor or similar stock</span><span><svg width="34" height="8" aria-hidden="true"><line x1="0" y1="4" x2="34" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M22 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="30" height="16" aria-hidden="true"><circle cx="5" cy="11" r="3.5" fill="currentColor"/><circle cx="21" cy="8" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> Size = market cap (approximate), log scale, ${fmtCap(CAP_MIN)} to ${fmtCap(CAP_MAX)}</span><span><svg width="22" height="16" aria-hidden="true"><circle cx="11" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="11" y="11" text-anchor="middle" font-size="8" fill="currentColor">12</text></svg> Ring with a number = companies grouped, click or zoom to split</span></div>`;
+  const keyMini = `<div class="gl-key" aria-label="Legend"><span><svg width="28" height="8" aria-hidden="true"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--model)" stroke-width="1.8"/><path d="M17 1l5 3-5 3" fill="none" stroke="var(--model)" stroke-width="1.4"/></svg> → Supplies to</span><span><svg width="26" height="14" aria-hidden="true"><circle cx="4" cy="9" r="3" fill="currentColor"/><circle cx="17" cy="7" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> HQ, size = cap · ring = group</span>${mark ? '<span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="3" fill="currentColor"/><rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.3" transform="rotate(45 7 7)"/></svg> Watchlist or held</span>' : ''}</div>`;
   root.innerHTML = mini
     ? `<div class="gl gl-mini"><div class="gl-stage" id="gl-stage"><canvas id="gl-cv" tabindex="0" role="application" aria-label="Interactive globe of company headquarters and supply links. Arrow keys rotate, plus and minus zoom, Escape clears."></canvas>
     <div class="gl-tip" id="gl-tip" hidden></div>
@@ -73,7 +78,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   const webOf = (sym) => { const n = nbr.get(sym); return new Set([sym, ...n.c, ...n.sup, ...n.cus]); };
 
   // ---- draw
-  let nodes = []; // screen-space hit list
+  let nodes = [], ord = null, ordN = 0; // screen-space hit list; ord = companies sorted by cap (rebuilt when the set grows)
   function draw(t) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     const r = R(), cx = W / 2, cy = H / 2, web = st.sel ? webOf(st.sel) : null, focus = (c) => !web || web.has(c.sym);
@@ -84,7 +89,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 4) { const v = vec(la, lo); if (v[2] > 0) { const [x, y] = scr(v); on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
     for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 4) { const v = vec(la, lo); if (v[2] > 0) { const [x, y] = scr(v); on ? ctx.lineTo(x, y) : ctx.moveTo(x, y); on = true; } else on = false; } ctx.stroke(); }
     // land dots
-    const ds = Math.max(1.2, r / 190); ctx.fillStyle = `rgba(${col.rgb},.34)`;
+    const ds = clamp(r / 190, 1.2, 8); ctx.fillStyle = `rgba(${col.rgb},.34)`;
     for (const [la, lo] of land) { const v = vec(la, lo); if (v[2] > 0.02) { const [x, y] = scr(v); ctx.fillRect(x - ds / 2, y - ds / 2, ds, ds); } }
     // arcs
     const flow = !reduced() && web;
@@ -104,26 +109,44 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
         for (const u of marks) { const i = clamp(Math.round(u * N), 1, N - 1), a = pts[i - 1], b = pts[i + 1]; if (!pts[i].ok || !a.ok || !b.ok) continue; const ang = Math.atan2(b.p[1] - a.p[1], b.p[0] - a.p[0]), [x, y] = pts[i].p; ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.strokeStyle = `rgba(${col.mrgb},${hot ? 1 : .45})`; ctx.lineWidth = hot ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(-3.5, -3.5); ctx.lineTo(1.5, 0); ctx.lineTo(-3.5, 3.5); ctx.stroke(); ctx.restore(); }
       }
     }
-    // nodes
+    // nodes: level of detail. Zoomed out, companies that land in the same screen cell collapse into a numbered ring (region hub count);
+    // zooming splits them. The selection, hover, its web and marked (watchlist / held) companies are never grouped.
     nodes = [];
-    const order = [...ALL].sort((a, b) => a.cap - b.cap);
-    for (const c of order) {
+    if (!ord || ordN !== ALL.length) { ord = [...ALL].sort((a, b) => a.cap - b.cap); ordN = ALL.length; }
+    const kk = Math.pow(Math.min(st.k, 8), .45), cs = 34 * clamp((4 - st.k) / 3, 0, 1), cell = cs < 14 ? 0 : cs, grid = new Map(), solo = [];
+    ctx.globalAlpha = 1;
+    for (const c of ord) {
       if (c.lat == null) continue; const v = vec(c.dl, c.dn); if (v[2] <= 0.03) continue;
-      const [x, y] = scr(v), rad = capR(c.cap) * Math.sqrt(st.k), f = focus(c) && inGroup(c), isSel = c.sym === st.sel, isHov = c.sym === st.hov;
-      nodes.push({ c, x, y, r: rad, f });
-      ctx.globalAlpha = f ? 1 : .16;
-      ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = isSel ? col.model : `rgba(${col.rgb},.88)`; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = col.bg; ctx.stroke();
-      if (mark && mark.has(c.sym) && f) { const m = rad + 4; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.lineWidth = 1.4; ctx.strokeStyle = col.model; ctx.strokeRect(-m * .75, -m * .75, m * 1.5, m * 1.5); ctx.restore(); }
-      if (isSel || isHov) { ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = isSel ? col.model : col.text; ctx.stroke(); }
-      ctx.globalAlpha = 1;
+      const [x, y] = scr(v); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue;
+      const g = inGroup(c), inWeb = !!web && web.has(c.sym), f = g && focus(c);
+      if (!g && !inWeb) continue;
+      if (!f) { ctx.fillStyle = `rgba(${col.rgb},.16)`; ctx.fillRect(x - 1, y - 1, 2, 2); continue; } // out of focus: faint dot, not clickable
+      if (!cell || c.sym === st.sel || c.sym === st.hov || inWeb || (mark && mark.has(c.sym))) { solo.push({ c, x, y }); continue; }
+      const k = Math.floor(x / cell) + ',' + Math.floor(y / cell); (grid.get(k) || grid.set(k, []).get(k)).push({ c, x, y });
     }
-    // labels (priority: selected, hovered, web, then by size; skip collisions)
+    for (const m of grid.values()) {
+      if (m.length === 1) { solo.push(m[0]); continue; }
+      const x = m.reduce((s, q) => s + q.x, 0) / m.length, y = m.reduce((s, q) => s + q.y, 0) / m.length, r = clamp(5 + 2 * Math.log2(m.length), 7, 15);
+      m.sort((a, b) => b.c.cap - a.c.cap); nodes.push({ cl: m.map((q) => q.c), x, y, r, f: true });
+      ctx.globalAlpha = web ? .35 : 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = `rgba(${col.rgb},.2)`; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = `rgba(${col.rgb},.8)`; ctx.stroke();
+      ctx.fillStyle = `rgba(${col.rgb},.95)`; ctx.font = '600 10px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(m.length), x, y + .5); ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+    for (const { c, x, y } of solo) {
+      const rad = capR(c.cap) * kk, isSel = c.sym === st.sel, isHov = c.sym === st.hov;
+      nodes.push({ c, x, y, r: rad, f: true });
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = isSel ? col.model : `rgba(${col.rgb},.88)`; ctx.fill();
+      ctx.lineWidth = rad > 3 ? 2 : 1; ctx.strokeStyle = col.bg; ctx.stroke();
+      if (mark && mark.has(c.sym)) { const m = rad + 4; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.lineWidth = 1.4; ctx.strokeStyle = col.model; ctx.strokeRect(-m * .75, -m * .75, m * 1.5, m * 1.5); ctx.restore(); }
+      if (isSel || isHov) { ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.lineWidth = 1.5; ctx.strokeStyle = isSel ? col.model : col.text; ctx.stroke(); }
+    }
+    // labels: selected, hovered, its web, then the largest caps in view; skip collisions and stop at a budget so 1,600 names stay readable
     ctx.font = `600 ${mini ? 10 : 11}px "Geist Mono", ui-monospace, monospace`; ctx.textBaseline = 'middle';
     const top5 = mini ? new Set([...ALL].sort((a, b) => b.cap - a.cap).slice(0, 5).map((c) => c.sym)) : null; // mini globe: only the five largest caps carry a label
-    const boxes = [], prio = [...nodes].sort((a, b) => (b.c.sym === st.sel) - (a.c.sym === st.sel) || (b.c.sym === st.hov) - (a.c.sym === st.hov) || (web && web.has(b.c.sym)) - (web && web.has(a.c.sym)) || b.c.cap - a.c.cap);
+    const budget = mini ? 8 : Math.round(12 + 14 * Math.min(st.k, 6)), boxes = [], prio = nodes.filter((n) => !n.cl).sort((a, b) => (b.c.sym === st.sel) - (a.c.sym === st.sel) || (b.c.sym === st.hov) - (a.c.sym === st.hov) || (web && web.has(b.c.sym)) - (web && web.has(a.c.sym)) || b.c.cap - a.c.cap);
+    let tried = 0;
     for (const n of prio) {
-      if (!n.f) continue; const must = n.c.sym === st.sel || n.c.sym === st.hov || (web && web.has(n.c.sym));
+      const must = n.c.sym === st.sel || n.c.sym === st.hov || (web && web.has(n.c.sym));
+      if (!must && (boxes.length >= budget || ++tried > 300)) break;
       if (mini ? !must && !top5.has(n.c.sym) : !must && st.k < 1.25 && n.c.cap < 200) continue;
       const w = ctx.measureText(n.c.sym).width + 6, bx = { x: n.x + n.r + 5, y: n.y - 8, w, h: 16 };
       if (!must && boxes.some((q) => bx.x < q.x + q.w && bx.x + bx.w > q.x && bx.y < q.y + q.h && bx.y + bx.h > q.y)) continue;
@@ -150,8 +173,8 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     const c = st.sel && BY.get(st.sel);
     if (!c) {
       const top = [...ALL].filter(inGroup).sort((a, b) => b.cap - a.cap).slice(0, 12);
-      side.innerHTML = `<div class="ph"><span class="lbl">Companies</span><span class="meta dim">${ALL.length} in seed set</span></div><p class="gl-lead">Pick a company to light up its web: who it competes with, who supplies it and who it sells to. The idea is to read a stock the way large investors do, as a position in a supply chain.</p>
-        <ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search a company, industry (bank) or place (australia), arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ locations, links and rounded market caps are curated by hand, not live. Silicon Valley markers are fanned out so each stays clickable.</div>`;
+      side.innerHTML = `<div class="ph"><span class="lbl">Companies</span><span class="meta dim">${ALL.filter(inGroup).length} in seed set</span></div><p class="gl-lead">Pick a company to light up its web: who it competes with, who supplies it and who it sells to. The idea is to read a stock the way large investors do, as a position in a supply chain.</p>
+        <div class="gl-sub">Regions <span class="dim">click to fly there</span></div><ul class="gl-list">${REGIONS.map(([id, nm]) => [id, nm, regionOf(id)]).filter((r) => r[2].length).map(([id, nm, l]) => `<li><button type="button" class="gl-row" data-r="${id}"><span class="gl-g" aria-hidden="true"></span><b>${id}</b><span class="gl-n">${esc(nm)}</span><span class="gl-w"></span><span class="gl-c">${l.length}</span></button></li>`).join('')}</ul><div class="gl-sub">Largest</div><ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search a company, industry (bank) or place (australia), arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ cities, links and market caps are rounded approximations written from memory, not live. Companies sharing a city are fanned out slightly so each stays clickable; numbered rings group nearby ones until you zoom in.</div>`;
       return;
     }
     const n = nbr.get(c.sym), hs = holdersOf(c), rank = [...ALL].filter((x) => !x.capEst).sort((a, b) => b.cap - a.cap).findIndex((x) => x.sym === c.sym) + 1;
@@ -248,19 +271,25 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   cv.addEventListener('pointermove', (e) => {
     const [x, y] = pos(e), d = st.drag;
     if (d) { const s = 0.28 / st.k; d.moved += Math.abs(x - d.lx) + Math.abs(y - d.ly); st.vx = -(x - d.lx) * s; st.vy = (y - d.ly) * s; st.lon = d.lon - (x - d.x) * s; st.lat = clamp(d.lat + (y - d.y) * s, -80, 80); d.lx = x; d.ly = y; st.dirty = true; tip.hidden = true; return; }
-    const h = pick(x, y), s = h ? h.c.sym : null; cv.style.cursor = h ? 'pointer' : 'grab';
+    const h = pick(x, y), s = h && h.c ? h.c.sym : null; cv.style.cursor = h ? 'pointer' : 'grab';
     if (s !== st.hov) { st.hov = s; st.dirty = true; }
-    if (h) { tip.hidden = false; tip.innerHTML = `<b>${esc(h.c.sym)}</b> ${esc(h.c.name)}<br><span class="dim">${esc(h.c.city)} · ${capTxt(h.c)}</span>`; tip.style.left = Math.min(x + 14, W - 190) + 'px'; tip.style.top = (y + 14) + 'px'; } else tip.hidden = true;
+    if (h && h.cl) { tip.hidden = false; tip.innerHTML = `<b>${h.cl.length} companies</b> · click to zoom<br><span class="dim">${h.cl.slice(0, 4).map((c) => esc(c.sym)).join(', ')}${h.cl.length > 4 ? ', ...' : ''}</span>`; tip.style.left = Math.min(x + 14, W - 190) + 'px'; tip.style.top = (y + 14) + 'px'; } else if (h) { tip.hidden = false; tip.innerHTML = `<b>${esc(h.c.sym)}</b> ${esc(h.c.name)}<br><span class="dim">${esc(h.c.city)} · ${capTxt(h.c)}</span>`; tip.style.left = Math.min(x + 14, W - 190) + 'px'; tip.style.top = (y + 14) + 'px'; } else tip.hidden = true;
   });
-  cv.addEventListener('pointerup', (e) => { const d = st.drag; st.drag = null; if (d && d.moved < 5) { const [x, y] = pos(e), h = pick(x, y); if (e.shiftKey && !h) { spawnAt(x, y); return; } if (h) ensure(h.c.sym); else if (st.sel) select(null, false); st.vx = st.vy = 0; } });
+  cv.addEventListener('pointerup', (e) => { const d = st.drag; st.drag = null; if (d && d.moved < 5) { const [x, y] = pos(e), h = pick(x, y); if (e.shiftKey && !h) { spawnAt(x, y); return; } if (h && h.cl) zoomInto(h.cl); else if (h) ensure(h.c.sym); else if (st.sel) select(null, false); st.vx = st.vy = 0; } });
   cv.addEventListener('pointerleave', () => { if (st.hov) { st.hov = null; st.dirty = true; } tip.hidden = true; });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); st.k = clamp(st.k * Math.exp(-e.deltaY * .0015), .7, 6); st.dirty = true; }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); st.k = clamp(st.k * Math.exp(-e.deltaY * .0015), .7, ZMAX); st.dirty = true; }, { passive: false });
+  // click a numbered ring: fly to the middle of its companies and zoom in so the ring splits
+  function zoomInto(list, k) {
+    let X = 0, Y = 0, Z = 0; for (const c of list) { const p = c.dl * D2R, l = c.dn * D2R; X += Math.cos(p) * Math.cos(l); Y += Math.cos(p) * Math.sin(l); Z += Math.sin(p); }
+    flyTo(Math.atan2(Z, Math.hypot(X, Y)) / D2R, Math.atan2(Y, X) / D2R, k || clamp(st.k * 2.4, 1.6, ZMAX));
+  }
+  const regionOf = (id) => ALL.filter((c) => c.reg === id && c.lat != null && inGroup(c));
   const key = (e) => {
     if (mini && e.target !== cv) return;
     if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const k = e.key, s = 6 / st.k;
     if (k === 'ArrowLeft') st.lon -= s; else if (k === 'ArrowRight') st.lon += s; else if (k === 'ArrowUp') st.lat = clamp(st.lat + s, -80, 80); else if (k === 'ArrowDown') st.lat = clamp(st.lat - s, -80, 80);
-    else if (k === '+' || k === '=') st.k = clamp(st.k * 1.2, .7, 6); else if (k === '-' || k === '_') st.k = clamp(st.k / 1.2, .7, 6);
+    else if (k === '+' || k === '=') st.k = clamp(st.k * 1.2, .7, ZMAX); else if (k === '-' || k === '_') st.k = clamp(st.k / 1.2, .7, ZMAX);
     else if (k === ' ') { $('#gl-auto', root).click(); }
     else if (k === 'f' || k === 'F') { const gs = GROUPS.map((x) => x[0]), nx = gs[(gs.indexOf(st.grp) + 1) % gs.length]; $('#gl-grp button[data-g="' + nx + '"]', root).click(); }
     else if (k === 'n' || k === 'N') { cycle(1); } else if (k === 'p' || k === 'P') { cycle(-1); }
@@ -269,7 +298,7 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     e.preventDefault(); st.anim = null; st.dirty = true;
   };
   (mini ? cv : document).addEventListener('keydown', key);
-  side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (b) ensure(b.dataset.s); });
+  side.addEventListener('click', (e) => { const b = e.target.closest('.gl-row'); if (!b) return; if (b.dataset.r) { const l = regionOf(b.dataset.r); if (l.length) zoomInto(l, b.dataset.r === 'US' || b.dataset.r === 'CN' ? 1.5 : 2.2); } else ensure(b.dataset.s); });
   $('#gl-grp', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.grp = b.dataset.g; $('#gl-grp', root).querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (!st.sel) paintSide(); st.dirty = true; });
   $('#gl-auto', root).onclick = (e) => { st.auto = !st.auto; e.currentTarget.setAttribute('aria-pressed', String(st.auto)); };
   const rs = $('#gl-reset', root); if (rs) rs.onclick = () => { select(null, false); flyTo(22, -100, 1); };
