@@ -11,6 +11,18 @@ const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
 const extraModels = [];
 const RANGE_N = { '1mo': 21, '3mo': 63, '6mo': 126, '1y': 252, '5y': 1260, max: 1e9 };
 
+// Mock-only: a distinct, repeatable series per symbol built from QQQ's (beta, own noise); the last 20 days get a selloff-style tightening so the Correlation web has something to show.
+const MOCK_BETA = { QLD: [2, 0.0004], SPY: [0.85, 0.003], XLK: [0.95, 0.004], XLF: [0.55, 0.007], XLE: [0.3, 0.012], XLV: [0.3, 0.007], XLU: [0.15, 0.007], GLD: [0.0, 0.009], BIL: [0, 0.00012] };
+function mockSeries(sym, qc) {
+  const m = MOCK_BETA[sym]; if (!m) return qc.map((v) => +v.toFixed(2));
+  let s = hash(sym) || 1; const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5) * 3.46;
+  let p = 100; const out = [p];
+  for (let i = 1; i < qc.length; i++) {
+    const tail = i >= qc.length - 20, r = qc[i] / qc[i - 1] - 1;
+    p *= 1 + (tail && sym !== 'GLD' && sym !== 'BIL' ? m[0] * 1.15 : m[0]) * r + rnd() * m[1] * (tail ? 0.45 : 1); out.push(+p.toFixed(4));
+  }
+  return out;
+}
 async function mockApi(path, method, body) {
   const u = new URL(path, location.href), p = u.pathname, q = u.searchParams;
   await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40)));
@@ -34,8 +46,8 @@ async function mockApi(path, method, body) {
     }), { source: base.source, as_of: base.as_of });
   }
   if (p === '/api/bars') {
-    const b = await mj('bars'), n = Math.min(RANGE_N[q.get('range') || '1y'] || 252, b.dates.length), f = 1 + (hash(q.get('sym') || 'QQQ') % 5) * 0.0;
-    return ok({ sym: q.get('sym') || 'QQQ', dates: b.dates.slice(-n), close: b.close.slice(-n).map((v) => +(v * f).toFixed(2)) }, { source: 'mock', as_of: b.dates[b.dates.length - 1] });
+    const b = await mj('bars'), n = Math.min(RANGE_N[q.get('range') || '1y'] || 252, b.dates.length), sym = q.get('sym') || 'QQQ';
+    return ok({ sym, dates: b.dates.slice(-n), close: mockSeries(sym, b.close).slice(-n) }, { source: 'mock', as_of: b.dates[b.dates.length - 1] });
   }
   if (p === '/api/forecast') { const d = await mj('forecast'); return ok({ ...d, symbol: q.get('sym') || d.symbol, record: d.record ?? { cov90: d.track_record.coverage_90_pct, cov50: d.track_record.coverage_50_pct, n: d.track_record.n, label: 'miscalibrated', as_of: '2026-12-04' } }); }
   if (p === '/api/scout' || p === '/api/drops') { const d = await mj('scout'); return ok(p === '/api/drops' ? { rows: d.drops.map((r, i) => ({ sym: r.symbol, drop_1d: (r.chg_1d_pct || -1) / 100, drop_5d: r.drop_pct / 200, off_20d_high: r.drop_pct / 100, above_200d: true, vol_60d: 0.3, rank: i + 1 })), state: 'STRESS', breadth_panic: 0.2, universe_n: 100, tag: 'UNPROVEN', evidence: 'UNPROVEN: no edge found (mock data)', rule: d.drops_rule, as_of: d.as_of, warnings: [], source: 'mock' } : { ...d, rows: d.scout, source: 'mock' }); }

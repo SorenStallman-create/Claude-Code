@@ -12,10 +12,11 @@ import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MI
 import { fanSeries } from './fan.js';
 import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
+import { flowView, webView } from './web.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
-const HIDDEN = ['about', 'sees']; // routable and in the Ctrl-K palette, not in the rail
-const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', about: 'About', sees: 'Claude sees' };
+const HIDDEN = ['about', 'sees', 'flow', 'web']; // routable and in the Ctrl-K palette, not in the rail
+const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', flow: 'Data flow', web: 'Correlation web', about: 'About', sees: 'Claude sees' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
 const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mosaic.' + k)) ?? d; } catch { return d; } };
@@ -636,7 +637,7 @@ const SH = (() => {
     click(`#rng button[data-v="${n[1]}"]`);
   };
   const focusSym = () => { const el = $('#gsearch') || $('#symin'); if (el) { el.focus(); el.select?.(); } else openPalette(); };
-  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check' };
+  const GO = { o: 'overview', c: 'chart', f: 'forecast', u: 'scout', g: 'globe', p: 'picks', s: 'scorecard', a: 'about', k: 'sees', e: 'check', d: 'flow', w: 'web' };
   const VNAME = TITLES;
   const actions = () => [
     ...[...VIEWS, ...HIDDEN].map((v, i) => ({ l: 'Go to ' + VNAME[v], keys: `G ${Object.keys(GO).find((k) => GO[k] === v).toUpperCase()}`, run: () => goView(v) })),
@@ -659,7 +660,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const G = (t) => ['#', t];
-    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
+    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees, D Data flow, W Correlation web)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
       G('Overview board'), ['F', 'Expand the panel under the pointer to full screen (again or Esc to restore)'], ['A', 'Watchlist: add a ticker (focus the filter box)'], ['J K', 'Watchlist: move down / up'], ['↵', 'Watchlist: open the chart of the selected row'], ['X', 'Watchlist: remove the selected row'], ['⇧ ↵', 'Filter box: add the typed ticker (↵ alone opens the top match)'],
       G('Chart'), ['[  ]', 'Change range'], ['S', 'Toggle SMA'], ['D W M Q H X Y F', 'Range: 1D 5D 1M 3M 6M YTD 1Y MAX'],
       G('Globe'), ['← ↑ → ↓', 'Rotate'], ['+ / -', 'Zoom in / out'], ['0', 'Reset view'], ['Space', 'Spin on / off'], ['F', 'Cycle sector filter'], ['N / P', 'Next / previous company in the web'], ['Shift+click', 'Add companies near the clicked spot'], ['Esc', 'Clear focus']];
@@ -806,7 +807,8 @@ function renderCheck(d) {
   return summary + s1 + kv + list + warns + `<div class="sub dim" style="margin-top:8px">Account: ${esc(d.account_source || 'none')} · ${esc(d.tag || '')}. Each line is arithmetic on your inputs; you place any order by hand.</div>`;
 }
 
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView };
+const WX = { api, mount, panel, setHead, newView, go, get disposers() { return disposers; } };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: () => flowView(WX), web: () => webView(WX) };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="error">! ${esc(e.message)}</span>`); });
 renderStatus();
