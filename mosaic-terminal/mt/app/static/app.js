@@ -1,3 +1,4 @@
+import './titlebar.js';
 import { api, MOCK, meta, onMeta, peek, savedLabel } from './api.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
