@@ -1,3 +1,4 @@
+import { get as cGet, put as cPut, fresh as cFresh, bust, once, NO_CACHE } from './cache.js';
 // API client. ?mock=1 serves ./mock/*.json so the UI runs without the Python server.
 export const MOCK = new URLSearchParams(location.search).get('mock') === '1';
 export const meta = { latency: null, asOf: null, health: null };
@@ -5,8 +6,9 @@ const listeners = new Set();
 export const onMeta = (f) => listeners.add(f);
 const ping = () => listeners.forEach((f) => f());
 
+const MOCK_DELAY = +new URLSearchParams(location.search).get('delay') || 0; // ?mock=1&delay=150: simulate a slow backend (adds ms to each call, no per-file memo)
 const cache = {};
-const mj = (name) => (cache[name] ||= fetch('./mock/' + name + '.json').then((r) => { if (!r.ok) throw new Error('mock/' + name + '.json missing'); return r.json(); }));
+const mj = (name) => { if (MOCK_DELAY) delete cache[name]; return (cache[name] ||= fetch('./mock/' + name + '.json').then((r) => { if (!r.ok) throw new Error('mock/' + name + '.json missing'); return r.json(); })); };
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const extraModels = [];
 const RANGE_N = { '1mo': 21, '3mo': 63, '6mo': 126, '1y': 252, '5y': 1260, max: 1e9 };
@@ -25,7 +27,7 @@ function mockSeries(sym, qc) {
 }
 async function mockApi(path, method, body) {
   const u = new URL(path, location.href), p = u.pathname, q = u.searchParams;
-  await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40)));
+  await new Promise((r) => setTimeout(r, 25 + (hash(p) % 40) + MOCK_DELAY));
   const ok = (data, extra = {}) => ({ ok: true, data, warnings: data?.warnings && Array.isArray(data.warnings) ? data.warnings : [], source: data?.source, as_of: data?.as_of, ...extra });
   if (p === '/api/globe/groups') return ok({ industries: [{ name: 'Airlines', n: 5 }, { name: 'Banks—Diversified', n: 6 }], hubs: [{ id: 'london', name: 'London', lat: 51.5, lon: -0.12, n: 8, q: 'london uk united kingdom' }, { id: 'australia', name: 'Australia', lat: -33.9, lon: 151.2, n: 3, q: 'australia sydney' }] });
   if (p === '/api/globe/batch') { const k = q.get('key'); return ok({ companies: ['AAA', 'BBB', 'CCC'].map((s, i) => ({ sym: s + (k || '').slice(0, 1).toUpperCase(), name: s + ' Corp (mock)', sector: 'Industrials', city: 'Somewhere', lat: 40 + i * 4, lon: -75 + i * 6, cap: 20 + i * 30, us: true })), hub: k === 'london' ? { lat: 51.5, lon: -0.12 } : null, warnings: [] }); }
@@ -85,44 +87,27 @@ async function mockApi(path, method, body) {
   throw new Error('no mock for ' + p);
 }
 
-/* ---- stale-while-revalidate: last good GET envelope per path in localStorage ---- */
-const LS_P = 'mosaic.c.', LS_CAP = 3e6, LS_MAX = 3e5;
+/* ---- stale-while-revalidate: memory + localStorage copy per GET path (cache.js); fresh copies (< 10 s) skip the network, identical in-flight GETs share one request ---- */
 export const cacheStats = { offlineHits: 0 };
-const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(LS_P + path)); return v && v.env ? v : null; } catch { return null; } };
-function lsPut(path, env) {
-  try {
-    const s = JSON.stringify({ t: Date.now(), env });
-    if (s.length > LS_MAX) { localStorage.removeItem(LS_P + path); return; }
-    localStorage.setItem(LS_P + path, s);
-    const rows = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i); if (!k.startsWith(LS_P)) continue;
-      const v = localStorage.getItem(k); let t = 0; try { t = JSON.parse(v).t; } catch { /* corrupt: evict first */ }
-      rows.push({ k, t, n: v.length });
-    }
-    let tot = rows.reduce((a, r) => a + r.n, 0);
-    for (const r of rows.sort((a, b) => a.t - b.t)) { if (tot <= LS_CAP) break; localStorage.removeItem(r.k); tot -= r.n; }
-  } catch { /* quota or private mode: caching is best effort */ }
-}
+export { bust as bustCache };
 export const savedLabel = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const clone = (x) => (typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)));
 // Instant paint: runs loader(cacheApi) where cacheApi answers from the saved copy only (no network).
 // Only loaders that take that argument are peeked, so a peek never touches a real api() call
 // (an earlier global 'peek mode' made concurrent real calls fail with 'no saved copy').
-// Resolves {value, saved} or null on any miss.
+// Resolves {value, saved} (saved = ms epoch of the oldest copy used) or null on any miss.
 export async function peek(fn) {
-  if (MOCK || fn.length < 1) return null;
+  if (fn.length < 1) return null;
   let saved = null;
   const cacheApi = async (path) => {
-    const c = lsGet(path); if (!c) throw new Error('no saved copy');
-    saved = Math.min(saved ?? c.t, c.t); return c.env;
+    const c = cGet(path); if (!c) throw new Error('no saved copy');
+    saved = Math.min(saved ?? c.t, c.t); return clone(c.env);
   };
   try { const value = await fn(cacheApi); return saved ? { value, saved } : null; } catch { return null; }
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+async function net(path, { method = 'GET', body, quiet } = {}, cacheable) {
   const t0 = performance.now();
-  // never cache or replay a trade check: a stale price or position would look current
-  const cacheable = !MOCK && method === 'GET' && !path.startsWith('/api/health') && !path.startsWith('/api/tradecheck');
   let env;
   try {
     if (MOCK) env = await mockApi(path, method, body);
@@ -131,14 +116,24 @@ export async function api(path, { method = 'GET', body } = {}) {
       env = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status + ': response was not JSON' }));
     }
   } catch (e) {
-    const c = e instanceof TypeError && cacheable && lsGet(path);
-    if (c) { cacheStats.offlineHits++; meta.offline = true; meta.offlineSaved = c.t; ping(); return { ...c.env, offline: c.t }; }
+    const c = e instanceof TypeError && cacheable && cGet(path);
+    if (c) { cacheStats.offlineHits++; meta.offline = true; meta.offlineSaved = c.t; ping(); return { ...clone(c.env), offline: c.t }; }
     if (e instanceof TypeError) e = new Error('server unreachable');
     throw e;
   }
-  meta.latency = Math.round(performance.now() - t0); if (env.as_of) meta.asOf = env.as_of;
-  if (cacheable && env.ok) { meta.offline = false; meta.stale = !!env.stale; if (!env.stale) lsPut(path, env); }
+  if (!quiet) { meta.latency = Math.round(performance.now() - t0); if (env.as_of) meta.asOf = env.as_of; }
+  if (cacheable && env.ok) { if (!quiet) { meta.offline = false; meta.stale = !!env.stale; } if (!env.stale) cPut(path, clone(env)); }
   ping();
   if (!env.ok) throw new Error(env.error || 'request failed');
   return env;
+}
+
+export async function api(path, o = {}) {
+  const method = o.method || 'GET';
+  // never cache or replay a trade check / health / update poll: a stale price or position would look current
+  const cacheable = method === 'GET' && !NO_CACHE.test(path);
+  if (method !== 'GET') bust(); // a write: every saved copy stays for instant paint but is no longer 'fresh'
+  if (!cacheable) return net(path, o, false);
+  const f = cFresh(path); if (f) return clone(f.env);
+  return clone(await once(path, () => net(path, { ...o, method }, true)));
 }

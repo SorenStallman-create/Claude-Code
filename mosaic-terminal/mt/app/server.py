@@ -65,12 +65,34 @@ def _mark_stale(val, warning):
     return val
 
 
+_flight = {}   # key -> Event: concurrent callers for one key share a single computation (the page and the prewarm often ask together)
+
+
 def cached(key, fn, ttl=TTL):
     now = time.time()
     with _lock:
         hit = _cache.get(key)
         if hit and now - hit[0] < ttl:
             return hit[1]
+        ev = _flight.get(key)
+        if ev is None:
+            _flight[key] = threading.Event()
+    if ev is not None:   # another thread is computing this key: wait for it, then take its result
+        ev.wait(60)
+        with _lock:
+            hit = _cache.get(key)
+        if hit and time.time() - hit[0] < max(ttl, 5):
+            return hit[1]
+    try:
+        return _cached_compute(key, fn)
+    finally:
+        with _lock:
+            e = _flight.pop(key, None)
+        if e is not None:
+            e.set()
+
+
+def _cached_compute(key, fn):
     try:
         val = fn()
     except (MTError, OSError) as e:
@@ -618,7 +640,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Cache-Control", "no-store")
+        if "Cache-Control" not in (extra or {}):
+            self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -628,6 +651,21 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
         self._send(code, body, "application/json; charset=utf-8")
+
+    def _json_etag(self, obj):
+        """API GET: ETag + 'no-cache' so the client revalidates each time and a 304 skips the body (the data is cached in-process anyway)."""
+        import hashlib
+        body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
+        tag = '"' + hashlib.sha1(body).hexdigest()[:20] + '"'
+        hdr = {"ETag": tag, "Cache-Control": "private, no-cache"}
+        if tag in [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]:
+            self.send_response(304)
+            for k, v in hdr.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send(200, body, "application/json; charset=utf-8", hdr)
 
     def _err(self, msg, code=200):
         self._json({"ok": False, "error": str(msg)}, code)
@@ -656,7 +694,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(_msg(e))
                 if data is None:
                     return self._err("unknown endpoint", 404)
-                return self._json(envelope(data))
+                env = envelope(data)
+                if u.path in ("/api/update", "/api/health", "/api/tradecheck") or env.get("stale"):
+                    return self._json(env)
+                return self._json_etag(env)
             return self._static(u.path)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -807,6 +848,20 @@ def _autolog_loop(delay=20):
         time.sleep(AUTOLOG_EVERY)
 
 
+def prewarm():
+    """Fill the in-process cache for the Overview and sibling views, concurrently, right after start (errors ignored: the page asks again)."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [ep_s1, ep_positions, ep_macro, ep_news, ep_sectors, ep_movers, ep_flows, ep_picks, ep_scout, ep_forward, ep_next, ep_scorecard]
+
+    def run(fn):
+        try:
+            fn({})
+        except Exception:  # noqa: BLE001
+            pass
+    with ThreadPoolExecutor(max_workers=6, thread_name_prefix="mosaic-prewarm") as ex:
+        list(ex.map(run, jobs))
+
+
 def serve(port=8765, open_window=True, browser=False, dry_run=False):
     started_build()   # pin the build this process loaded before any update can rewrite BUILD on disk
     """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
@@ -846,6 +901,8 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
+    if os.environ.get("MT_NO_PREWARM") != "1":
+        threading.Thread(target=prewarm, daemon=True, name="mosaic-prewarm").start()
     if os.environ.get("MT_NO_AUTOLOG") != "1":
         threading.Thread(target=_autolog_loop, daemon=True, name="mosaic-autolog").start()
     try:
