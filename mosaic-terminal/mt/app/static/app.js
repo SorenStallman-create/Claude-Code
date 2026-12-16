@@ -1,10 +1,9 @@
 import { api, MOCK, meta, onMeta, peek, savedLabel } from './api.js';
+import { lazy, preloadModules, idle, prefetch, ago, bust, capTransitions, FRESH_MS } from './cache.js';
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
-import { mountGlobe } from './globe.js';
 import { COMPANIES as SEED } from './globe-data.js';
-import { renderTessera } from './tessera.js';
 import { opsBoard } from './ops.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
@@ -12,7 +11,6 @@ import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MI
 import { fanSeries } from './fan.js';
 import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
-import { flowView, webView } from './web.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
 const HIDDEN = ['about', 'sees', 'flow', 'web']; // routable and in the Ctrl-K palette, not in the rail
@@ -37,6 +35,10 @@ S.addWatch = (sym) => { sym = String(sym).trim().toUpperCase(); if (!symOk(sym) 
 S.removeWatch = (sym) => S.setWatch(S.watch.filter((x) => x !== sym));
 document.documentElement.dataset.density = S.density; // 'comfortable' | 'compact' (row heights and paddings in ops.css)
 S.setDensity = (d) => { S.density = d; save('density', d); document.documentElement.dataset.density = d; window.dispatchEvent(new CustomEvent('mosaic:density', { detail: d })); };
+// heavy modules load on demand (and are preloaded when the browser is idle): same call shapes as before, the returned disposer works before the module arrives
+const lazyCall = (name, fn) => (...a) => { let off = null, dead = false; lazy(name).then((m) => { if (!dead) off = m[fn](...a); }).catch((e) => console.warn('module ' + name + ' failed', e)); return () => { dead = true; if (typeof off === 'function') off(); }; };
+const mountGlobe = lazyCall('globe', 'mountGlobe'), renderTessera = lazyCall('tessera', 'renderTessera');
+capTransitions();
 let disposers = [];
 const V = $('#view');
 const MODS = navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K';
@@ -77,12 +79,12 @@ async function mount(id, loader, render) {
     // stale-while-revalidate: paint the saved copy at once (if any), then replace it with the fresh one
     if (!body.dataset.ready) {
       const pk = await peek(loader);
-      if (pk && p.isConnected) { try { paint(pk.value, 'saved ' + savedLabel(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
+      if (pk && p.isConnected) { try { paint(pk.value, Date.now() - pk.saved < FRESH_MS ? null : 'cached ' + ago(pk.saved) + ' · updating'); shown = pk; } catch { /* bad copy: wait for fresh */ } }
     }
     const env = await loader();
     if (!p.isConnected) return;
     const note = env.offline ? 'offline · showing data saved ' + savedLabel(env.offline) : env.stale ? 'offline · server is showing saved data' : null;
-    if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|offline .*)$/, ''), note); return env; }
+    if (shown && JSON.stringify(env) === JSON.stringify(shown.value)) { setPanelSrc(base.replace(/ · (saved .*|cached .*|offline .*)$/, ''), note); return env; }
     return paint(env, note);
   } catch (e) {
     if (!p.isConnected) return;
@@ -113,7 +115,7 @@ function go(view, sym) {
 let lastIn = 'pointer';
 document.addEventListener('keydown', () => { lastIn = 'key'; }, true);
 document.addEventListener('pointerdown', () => { lastIn = 'pointer'; }, true);
-let routed = false;
+let routed = false, routeSeq = 0;
 function route() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split('/');
   const view = VIEWS.includes(v) || HIDDEN.includes(v) ? v : 'overview';
@@ -123,11 +125,22 @@ function route() {
   $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
-  const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; VIEW_FN[view](); };
+  const seq = ++routeSeq;
+  const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; return VIEW_FN[view](() => seq === routeSeq); };
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
   if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
 }
 $$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast'].includes(a.dataset.view) ? S.sym : null); }));
+/* ---------------- prefetch: warm the cache for views the user is likely to open next ---------------- */
+const PF = {
+  overview: () => ['/api/s1', '/api/positions', '/api/macro', '/api/news', '/api/movers', '/api/flows', '/api/drops', '/api/sectors?w=1d'],
+  chart: () => ['/api/bars?' + qs({ sym: S.sym, range: S.range }), '/api/bars?' + qs({ sym: S.sym, range: '5y' })],
+  forecast: () => ['/api/forecast?' + qs({ sym: S.sym, h: S.hz }), '/api/bars?' + qs({ sym: S.sym, range: '3mo' }), '/api/positions', '/api/forward', '/api/next'],
+  scout: () => ['/api/scout'], picks: () => ['/api/picks'], scorecard: () => ['/api/scorecard', '/api/scorecard_bt'], globe: () => ['/api/globe/groups'],
+};
+const MOD_FOR = { globe: ['globe'], flow: ['web'], web: ['web'] };
+const warmView = (v) => { try { prefetch(PF[v]?.() || [], (p) => api(p, { quiet: true })); (MOD_FOR[v] || []).forEach((m) => lazy(m).catch(() => {})); } catch { /* best effort */ } };
+$$('#nav a').forEach((a) => { const w = () => warmView(a.dataset.view); a.addEventListener('pointerenter', w); a.addEventListener('focus', w); });
 $('#kbtn').onclick = () => openPalette();
 const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('aria-pressed', String(soundOn())); sbtn.querySelector('span').textContent = soundOn() ? 'Sound' : 'Muted'; }; sbtn.onclick = toggleSound; onSound(syncS); syncS(); }
 
@@ -180,7 +193,7 @@ const OPS = {
   api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs,
   onDispose: (f) => disposers.push(f), setMarket: (m) => { S.market = m; renderStatus(); },
 };
-function overview() { const o = opsBoard(OPS); S.ovReload = o.reload; disposers.push(o.dispose, () => { S.ovReload = null; }); }
+function overview() { const o = opsBoard(OPS); S.ovReload = () => { bust(); return o.reload(); }; disposers.push(o.dispose, () => { S.ovReload = null; }); }
 
 /* ---------------- CHART ---------------- */
 const sma = (arr, n) => arr.map((_, i) => (i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
@@ -808,7 +821,7 @@ function renderCheck(d) {
 }
 
 const WX = { api, mount, panel, setHead, newView, go, get disposers() { return disposers; } };
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: () => flowView(WX), web: () => webView(WX) };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: (ok) => lazy('web').then((m) => ok() && m.flowView(WX)), web: (ok) => lazy('web').then((m) => ok() && m.webView(WX)) };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="error">! ${esc(e.message)}</span>`); });
 renderStatus();
@@ -817,3 +830,5 @@ loadTape();
 function restartBanner(on) { const el = document.getElementById('restart'); if (el) el.hidden = !on; }
 api('/api/health').then((r) => { meta.health = r.data; renderStatus(); restartBanner(r.data.restart_required); }).catch(() => {});
 route();
+// after first paint: preload heavy modules, then warm every other view's data (two requests at a time) while the browser is idle
+setTimeout(() => idle(() => { preloadModules(); Object.keys(PF).filter((v) => v !== S.view).forEach((v, i) => setTimeout(() => warmView(v), 300 * i)); }), 600);
