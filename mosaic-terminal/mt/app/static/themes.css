@@ -15,13 +15,12 @@
 /* the original nine, described to the picker previews only (their real styling stays in app.css) */
 [data-theme="ocean"] { --page: radial-gradient(120% 90% at 78% -10%, #0F3A52 0%, transparent 60%), radial-gradient(90% 80% at 0% 100%, #1B1F5E 0%, transparent 55%), #04141F; --pn-bg: rgba(14,42,58,.7); --pn-bd: rgba(160,220,240,.22); --pn-sh: 0 6px 16px rgba(0,0,0,.28); }
 [data-theme="sunset"] { --pn-bg: #2A1222; --pn-bd: rgba(255,200,170,.2); --pn-sh: 0 4px 12px rgba(0,0,0,.3); }
-[data-theme="daylight"] { --pn-bg: #fff; --pn-bd: rgba(23,19,31,.12); --pn-sh: 0 1px 2px rgba(40,20,90,.08); }
+[data-theme="daylight"] { --pn-bg: #F5F0E6; --pn-bd: rgba(43,40,35,.16); --pn-sh: 0 1px 2px rgba(60,45,20,.08); }
 [data-theme="instrument"] { --pn-bd: #fff; }
 [data-theme="crt"] { --pn-bs: dashed; --pn-bd: rgba(255,194,74,.5); }
 
 /* contrast touch-ups for two of the original themes (colour values only; their look is unchanged) */
 [data-theme="classic"] { --dim: #918A7A; }
-[data-theme="daylight"] { --sma50: #167A60; --sma200: #6A5E82; --warn: #7E6000; --warn-soft: #7E6000; }
 
 /* ---------------------------------------------------------------------------------------------------
    1. TRADING DESK (bloomberg): dense amber terminal. Pure black, amber chrome, white numerals, square, tight, stepped motion.
@@ -69,8 +68,8 @@
 [data-theme="paper"] {
   --bg: #F4EFE4; --ink: #F4EFE4; --text: #1F1B16; --muted: #5A5246; --dim: #6C6455; --raised: #FBF8F1; --panel: #F4EFE4;
   --text-rgb: 31,27,22; --bg-rgb: 244,239,228;
-  --accent: #8C2F1B; --accent-hi: #A53B25; --on-accent: #fff; --focus: #8C2F1B; --sel: rgba(140,47,27,.2);
-  --model: #8C2F1B; --model-rgb: 140,47,27; --model-ink: #fff; --fill: #8C2F1B; --fill-rgb: 140,47,27;
+  --accent: #8C2F1B; --accent-hi: #A53B25; --on-accent: #F8F4EB; --focus: #8C2F1B; --sel: rgba(140,47,27,.2);
+  --model: #8C2F1B; --model-rgb: 140,47,27; --model-ink: #F8F4EB; --fill: #8C2F1B; --fill-rgb: 140,47,27;
   --gain: #124F94; --loss: #B04A08; --loss-rgb: 176,74,8; --warn: #7A5A00; --warn-soft: #7A5A00;
   --bench: #1F1B16; --cross: #1F1B16; --tick: #1F1B16; --sma50: #1B7A62; --sma200: #6A5F4D;
   --slab: #1F1B16; --slab-ink: #F4EFE4; --slab-ink-rgb: 244,239,228; --slab-muted: #CFC6B4; --slab-dim: #B3A993; --slab-gain: #8CC4FF; --slab-loss: #FFA566; --slab-warn: #FFD84D; --slab-model: #F2A58F;
@@ -87,41 +86,12 @@
 /* ---------------------------------------------------------------------------------------------------
    4. SWISS GRID: ultra-minimal. White, Archivo grotesk, one red accent, no boxes, a heavy black rule per block, big air.
    --------------------------------------------------------------------------------------------------- */
-[data-theme="swiss"] {
-  --bg: #FFFFFF; --ink: #FFFFFF; --text: #0A0A0A; --muted: #4A4A4A; --dim: #666666; --raised: #FFFFFF; --panel: #FFFFFF;
-  --text-rgb: 10,10,10; --bg-rgb: 255,255,255;
-  --accent: #D0021B; --accent-hi: #E8142D; --on-accent: #fff; --focus: #D0021B; --sel: rgba(208,2,27,.18);
-  --model: #0A0A0A; --model-rgb: 10,10,10; --model-ink: #fff; --fill: #0A0A0A; --fill-rgb: 10,10,10;
-  --gain: #0A4DA0; --loss: #C24E00; --loss-rgb: 194,78,0; --warn: #7A5A00; --warn-soft: #7A5A00;
-  --bench: #D0021B; --cross: #0A0A0A; --tick: #0A0A0A; --sma50: #D0021B; --sma200: #666666;
-  --slab: #0A0A0A; --slab-ink: #FFFFFF; --slab-ink-rgb: 255,255,255; --slab-muted: #D0D0D0; --slab-dim: #AFAFAF; --slab-gain: #8CC4FF; --slab-loss: #FF9A55; --slab-warn: #FFD84D; --slab-model: #FFFFFF;
-  --scrim: rgba(255,255,255,.7); --shadow: rgba(0,0,0,.15); --scroll: #C8C8C8;
-  --tile-up-lo: #BCD6F2; --tile-up-hi: #2F6FBC; --tile-dn-lo: #F5C9A3; --tile-dn-hi: #D2600F; --tile-none: #E8E8E8; --tile-ink: #0A0A0A;
-  --ui: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
-  --r: 0px; --bw: 2px; --row: 32px; --chart-w: 1.2; --enter: 200ms;
-  --d-case: none; --d-stretch: 100%; --d-wdth: 100; --d-wt: 700;
-  --pn-bg: transparent; --pn-bd: transparent; --pn-r: 0px;
-}
+/* swiss: retired, aliased to daylight in theme.js */
 
 /* ---------------------------------------------------------------------------------------------------
    5. MONO LIGHT: stark black on white, one font, 1px black rules, prompt-style titles, dotted hairlines, inverted selection.
    --------------------------------------------------------------------------------------------------- */
-[data-theme="monolight"] {
-  --bg: #FFFFFF; --ink: #FFFFFF; --text: #000000; --muted: #3D3D3D; --dim: #5C5C5C; --raised: #F2F2F2; --panel: #FFFFFF;
-  --text-rgb: 0,0,0; --bg-rgb: 255,255,255;
-  --accent: #000000; --accent-hi: #333333; --on-accent: #fff; --focus: #000000; --sel: rgba(0,0,0,.18);
-  --model: #000000; --model-rgb: 0,0,0; --model-ink: #fff; --fill: #000000; --fill-rgb: 0,0,0;
-  --gain: #0B3FA8; --loss: #B04500; --loss-rgb: 176,69,0; --warn: #6B5000; --warn-soft: #6B5000;
-  --bench: #000000; --cross: #000000; --tick: #000000; --sma50: #0B7A5C; --sma200: #666666;
-  --slab: #000000; --slab-ink: #FFFFFF; --slab-ink-rgb: 255,255,255; --slab-muted: #D6D6D6; --slab-dim: #B4B4B4; --slab-gain: #8CC4FF; --slab-loss: #FF9A55; --slab-warn: #FFD84D; --slab-model: #FFFFFF;
-  --scrim: rgba(255,255,255,.72); --shadow: rgba(0,0,0,.18); --scroll: #BEBEBE;
-  --tile-up-lo: #B8D2F2; --tile-up-hi: #2A66BC; --tile-dn-lo: #F3C6A0; --tile-dn-hi: #C85A0C; --tile-none: #E4E4E4; --tile-ink: #000;
-  --ui: "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace; --display: "Geist Mono", ui-monospace, Menlo, Consolas, monospace; --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
-  --r: 0px; --bw: 1px; --row: 24px; --chart-w: 1.3; --enter: 0ms;
-  --d-case: none; --d-stretch: 100%; --d-wdth: 100; --d-wt: 600;
-  --ease: steps(1, end);
-  --pn-bg: #fff; --pn-bd: #000;
-}
+/* monolight: retired, aliased to daylight in theme.js */
 
 /* ---------------------------------------------------------------------------------------------------
    6. NORD FROST: calm, cool, soft. Blue-grey, rounded, quiet translucent cards, slow ease-out, no hard contrast.
