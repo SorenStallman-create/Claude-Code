@@ -20,7 +20,7 @@ html[data-theme=cupertino] #home-brief .h-tabs button{
   border:none;border-radius:20px;min-height:28px;min-width:42px;padding-inline:10px;font-size:13px}
 html[data-theme=cupertino] #home-brief .h-filters button{padding-inline:15px}
 html[data-theme=cupertino] #home-brief .h-tabs button[aria-pressed=true]{
-  background:#303846;box-shadow:0 3px 7px #03060a58,inset 0 1px #ffffff18}
+  background:#303846;box-shadow:0 2px 0 #03060a58,inset 0 1px #ffffff18}
 html[data-theme=cupertino] #home-brief .h-qtop{align-items:center}
 html[data-theme=cupertino] #home-brief .h-name{letter-spacing:-.015em}
 html[data-theme=cupertino] #home-brief .h-story{letter-spacing:-.035em}
@@ -417,11 +417,12 @@ html[data-theme=cupertino] #home-brief .h-glass{
     radial-gradient(ellipse 88% 80% at 8% 116%,#659de22b,transparent 86%),
     linear-gradient(133deg,#293440,#1b222d 54%,#131921);
   border:1px solid #b4cee038;
-  box-shadow:inset 0 1px #e1eeff57,inset 1px 1px #e0ecff0a,inset 0 -1px #7398c64d,0 12px 24px #01030770}
+  box-shadow:inset 0 1px #e1eeff57,inset 1px 1px #e0ecff0a,inset 0 -1px #7398c64d}
 html[data-theme=cupertino] #home-brief .h-glass::before{
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(126deg,#e4f1ff09 0%,#cbe2ff09 47%,#dceaff10 56%,transparent 56.5%,transparent)}
-html[data-theme=cupertino] #home-brief .h-depth-base{border-radius:30px}
+/* One crisp underside instead of rasterizing two overlapping panel blurs. */
+html[data-theme=cupertino] #home-brief .h-depth-base{border-radius:30px;box-shadow:0 2px 0 #0006,0 5px 0 #0002}
 html[data-theme=cupertino] #home-brief .h-hero .h-name{color:#d3dbe5}
 html[data-theme=cupertino] #home-brief .h-day .h-hint{color:#c9d0da}
 html[data-theme=cupertino] #home-brief .h-day .h-delta{color:color-mix(in srgb,var(--h-state) 90%,white)}

@@ -51,6 +51,23 @@ const WORLD = W_ROWS.map(([sym, name, si, ci, cap, us]) => { const [city, lat, l
 export const REGIONS = [['US', 'United States'], ['CA', 'Canada'], ['LATAM', 'Latin America'], ['EU', 'Europe'], ['UK', 'UK'], ['ME', 'Middle East'], ['AF', 'Africa'], ['IN', 'India and South Asia'], ['CN', 'China and Hong Kong'], ['JP', 'Japan'], ['KR', 'Korea'], ['TW', 'Taiwan'], ['SEA', 'Southeast Asia'], ['AU', 'Australia and NZ']];
 export const COMPANIES = [...SEED, ...WORLD];
 
+// Build on first search. The public seed supplies names only, never prices.
+let directory;
+export function searchCompanies(text, limit=6) {
+  const key=text.trim().toLowerCase();
+  if (!key) return [];
+  directory ??= COMPANIES.map(c=>({sym:c.sym, name:c.name, cap:c.cap,
+    code:c.sym.toLowerCase(), label:c.name.toLowerCase()})).sort((a,b)=>b.cap-a.cap);
+  const matches=[];
+  let exact;
+  for (const row of directory) {
+    if (row.code===key) exact=row;
+    else if (matches.length<limit && (row.code.startsWith(key)||row.label.includes(key))) matches.push(row);
+  }
+  if (exact) matches.unshift(exact);
+  return matches.slice(0,limit).map(({sym,name})=>({sym,name}));
+}
+
 export const COMP = [
   ['NVDA', 'AMD'], ['NVDA', 'INTC'], ['NVDA', 'AVGO'], ['AMD', 'INTC'], ['AVGO', 'MRVL'], ['QCOM', 'MTK'], ['ADI', 'TXN'], ['TXN', 'NXPI'],
   ['TSM', 'SSNLF'], ['TSM', 'INTC'], ['TSM', 'SMIC'], ['TSM', 'GFS'], ['SSNLF', 'HYNIX'], ['MU', 'HYNIX'], ['MU', 'SSNLF'],

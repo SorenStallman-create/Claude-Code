@@ -29,7 +29,7 @@
 .mk-switch {display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;border:var(--mk-edge);padding:3px;border-radius:min(12px,var(--mk-corner));background:color-mix(in srgb,var(--bg) 75%,transparent)}
 .mk-switch button,.mk-link {border:0;padding:7px 15px;border-radius:min(9px,var(--mk-corner));background:none;color:var(--sub);font:550 13px/1.35 var(--ui);min-height:32px}
 .mk-switch button:hover,.mk-link:hover {color:var(--ink);background:var(--surface)}
-.mk-switch button[aria-pressed=true] {background:var(--raised);box-shadow:inset 0 1px #ffffff15,0 1px 4px #0002;color:var(--ink)}
+.mk-switch button[aria-pressed=true] {background:var(--raised);box-shadow:inset 0 1px #ffffff15,0 1px 0 #0002;color:var(--ink)}
 .mk .mk-link {color:var(--blue);font-weight:630}
 .mk-stage {border:var(--mk-edge);border-radius:var(--mk-corner);background:var(--mk-pane);box-shadow:var(--shadow)}
 .mk-fc {display:grid;grid-template-columns:minmax(0,2.55fr) minmax(340px,1fr)}

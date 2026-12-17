@@ -465,7 +465,7 @@ def test_forward_empty_ledger(srv):
     assert d["by_week"] == [] and d["by_symbol"] == [] and d["min_show"] == 10
 
 
-def test_forward_scored_hit_rates(isolated, srv):
+def test_forward_scored_hit_rates(isolated, srv, monkeypatch):
     d = isolated
     ents = []
     for i in range(20):  # 20 issue dates, h=5, all scorable
@@ -478,12 +478,8 @@ def test_forward_scored_hit_rates(isolated, srv):
     ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][-1]), "price": 1.0, "q_logret": q, "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
     P.ledger_path().parent.mkdir(parents=True, exist_ok=True)
     P.ledger_path().write_text("\n".join(json.dumps(e) for e in ents) + "\n")
-    monkey = server.P.load_series
-    server.P.load_series = lambda s: d
-    try:
-        st, j = jget(srv, "/api/forward")
-    finally:
-        server.P.load_series = monkey
+    monkeypatch.setattr(P, "load_series", lambda s: d)
+    st, j = jget(srv, "/api/forward")
     r = j["data"]
     assert r["n_issued"] == 21 and r["n_scored"] == 20
     assert r["hit90"]["k"] == 18 and r["hit90"]["pct"] == 90.0 and r["hit90_word"]["word"] == "calibrated"
