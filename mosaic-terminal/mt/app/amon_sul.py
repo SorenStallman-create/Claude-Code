@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import faulthandler
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 import os
@@ -284,7 +285,11 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
     window.makeKeyAndOrderFront_(None)
     app.activateIgnoringOtherApps_(True)
     probe("NATIVE_APPKIT_LOOP")
-    AppHelper.runEventLoop(installInterrupt=True)
+    # We already created NSApplication and the window, and have no nib or
+    # storyboard. Start that application's own event loop rather than calling
+    # NSApplicationMain a second time through AppHelper's nib-centric wrapper.
+    app.run()
+    probe("NATIVE_APPKIT_LOOP_RETURNED")
     if smoke and not outcome["ok"]:
         raise NativeWindowError("Native smoke did not verify the expected bundle and rendered WKWebView.")
     return outcome["ok"]
@@ -328,8 +333,12 @@ def main(argv=None):
 
     watchdog = Timer(38, timed_out)
     watchdog.daemon = True
+    crash_log = None
     if args.native_smoke:
         probe("AMON_SUL_ENTRY")
+        if args.smoke_result is not None:
+            crash_log = args.smoke_result.open("a", encoding="utf-8")
+            faulthandler.enable(file=crash_log, all_threads=True)
         watchdog.start()
     try:
         with local_server(0 if args.native_smoke else PORT, probe=probe) as origin:
@@ -355,3 +364,6 @@ def main(argv=None):
         return 1
     finally:
         watchdog.cancel()
+        if crash_log is not None:
+            faulthandler.disable()
+            crash_log.close()
