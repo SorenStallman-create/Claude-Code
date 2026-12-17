@@ -144,7 +144,7 @@ def main():
     if not 1 <= args.h <= 252:
         parser.error("h must be 1..252")
     try:
-        with args.file.open("rb") as stream:
+        with open(args.file, "rb") as stream:
             raw = stream.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise MTError("daily CSV must be at most 16 MiB")
