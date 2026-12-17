@@ -210,11 +210,16 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             # Only explicit clicks on HTTPS references leave this app; startup never does.
             NSWorkspace.sharedWorkspace().openURL_(url)
 
-    class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSApplicationDelegate"),
+    class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSWindowDelegate"),
                                                 objc.protocolNamed("WKNavigationDelegate"),
                                                 objc.protocolNamed("WKUIDelegate")]):
-        def applicationShouldTerminateAfterLastWindowClosed_(self, _app):
-            return True
+        def windowWillClose_(self, _notification):
+            # This void callback has the same Objective-C ABI on Intel and ARM.
+            if smoke and outcome["ok"]:
+                probe("NATIVE_WINDOW_CLOSED")
+                probe("AMON_SUL_NATIVE_SMOKE_OK")
+                os._exit(0)  # Smoke only; the OS releases the ephemeral listener.
+            AppHelper.callAfter(app.terminate_, None)
 
         def webView_decidePolicyForNavigationAction_decisionHandler_(self, _view, action, handler):
             url = str(action.request().URL().absoluteString())
@@ -244,11 +249,10 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
                 if result in {"content", "atlas"} and not outcome["content"]:
                     outcome["content"] = True
                     probe("NATIVE_CONTENT_OK")
-                if result == "atlas":
+                if result == "atlas" and not outcome["ok"]:
                     outcome["ok"] = True
                     probe("NATIVE_ATLAS_API_OK")
-                    probe("AMON_SUL_NATIVE_SMOKE_OK")
-                    os._exit(0)  # Smoke only; the OS releases the ephemeral listener.
+                    AppHelper.callAfter(window.performClose_, None)
 
             # The initial About mount is local. Validate the real Atlas seed
             # from that WebKit instance without touching live feed or account data.
@@ -272,7 +276,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             NSTimer.scheduledTimerWithTimeInterval_repeats_block_(.1, True, inspect)
 
     delegate = AmonSulDelegate.alloc().init()
-    app.setDelegate_(delegate)
+    window.setDelegate_(delegate)
     view.setNavigationDelegate_(delegate)
     view.setUIDelegate_(delegate)
     view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(origin + ENTRY + ("#about" if smoke else ""))))

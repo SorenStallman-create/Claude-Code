@@ -46,7 +46,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python3 packaging/macos/native_smoke.py "$RUNNER_TEMP/amon-sul/Amon Sûl.app" \
+          expanded="$(mktemp -d "$RUNNER_TEMP/amon-sul-unpacked.XXXXXXXX")"
+          ditto -x -k "$RUNNER_TEMP/amon-sul/Amon-Sul-macOS-${{ matrix.arch }}.zip" "$expanded"
+          codesign --verify --deep --strict "$expanded/Amon Sûl.app"
+          python3 packaging/macos/native_smoke.py "$expanded/Amon Sûl.app" \
             2>&1 | tee "$RUNNER_TEMP/amon-sul/native-smoke.log"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
