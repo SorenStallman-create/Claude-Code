@@ -115,6 +115,10 @@ def local_server(port=PORT, *, probe=lambda _: None):
     class LocalServer(ThreadingHTTPServer):
         daemon_threads = True
         request_queue_size = 32
+        if os.name == "nt":
+            # Match the full server. Windows can otherwise bind a second
+            # listener on the same port and send requests to the old host.
+            allow_reuse_address = False
 
         def server_bind(self):
             # HTTPServer's default also does a synchronous reverse-DNS lookup.
