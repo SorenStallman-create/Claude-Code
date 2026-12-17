@@ -599,6 +599,19 @@ def ep_globe_companies(q):
             "warnings": ["Market caps are rounded approximations in $B written from memory, not live; HQ is city-level."]}
 
 
+def ep_globe_links(q):
+    """Precomputed sourced links (tools/globe/build_links.py). Read once, cached; missing file -> empty set, never invented links."""
+    import json as _j
+    from pathlib import Path
+    f = Path(__file__).parent / "data" / "globe_links.json"
+    def load():
+        try:
+            return _j.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"supply": [], "peers": [], "named": {}, "filings": {}, "stats": {}, "note": "links file not built yet (python tools/globe/build_links.py)"}
+    return cached(("globelinks", f.stat().st_mtime_ns if f.exists() else 0), load, 3600)
+
+
 def ep_globe_batch(q):
     from . import company
     kind, key = q.get("kind", ""), q.get("key", "")
@@ -612,7 +625,7 @@ def post_update(body):
     return updater.start()
 
 
-GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/companies": ep_globe_companies, "/api/globe/batch": ep_globe_batch, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
+GET_ROUTES = {"/api/update": ep_update, "/api/search": ep_search, "/api/globe/groups": ep_globe_groups, "/api/globe/companies": ep_globe_companies, "/api/globe/batch": ep_globe_batch, "/api/globe/links": ep_globe_links, "/api/company": ep_company, "/api/health": ep_health, "/api/quote": ep_quote, "/api/bars": ep_bars, "/api/s1": ep_s1,
               "/api/positions": ep_positions, "/api/forecast": ep_forecast, "/api/scout": ep_scout, "/api/drops": ep_drops, "/api/tradecheck": ep_tradecheck, "/api/picks": ep_picks,
               "/api/models": ep_models, "/api/backtest": ep_backtest, "/api/robust": ep_robust,
               "/api/scorecard": ep_scorecard, "/api/scorecard_bt": ep_scorecard_bt, "/api/forward": ep_forward, "/api/next": ep_next,
