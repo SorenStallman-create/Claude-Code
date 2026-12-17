@@ -95,3 +95,11 @@ def test_all_down_clear_error(monkeypatch):
 def test_normalization_and_local_did_you_mean():
     n = market._norm
     assert n(" brk . b ") == "BRK-B" and n("Coca-Cola") == "KO" and n("Apple Inc") == "AAPL" and n("goldman sachs") == "GS"
+
+
+def test_equibles_fallback_before_stooq(monkeypatch):
+    monkeypatch.setenv("EQUIBLES_API_KEY", "eq_test")
+    body = '{"data":[{"date":"2026-12-16","open":1,"high":2,"low":1,"close":1.8,"adjustedClose":1.8,"volume":5},{"date":"2026-12-15","open":1,"high":2,"low":1,"close":1.7,"adjustedClose":1.7,"volume":5}],"meta":{"hasMore":false}}'
+    _script(monkeypatch, lambda u, n: _R(200, body) if "equibles" in u else _R(503))
+    r = market.chart_raw("QQQ", "1mo", ttl=0)
+    assert "Equibles" in r["meta"]["mt_source"] and r["indicators"]["quote"][0]["close"] == [1.7, 1.8]
