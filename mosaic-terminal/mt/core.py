@@ -175,43 +175,86 @@ def _fetch(url, params, h, timeout, retries, sec):
     raise last or MTError(f"failed: {_host(url)}", host=_host(url))
 
 
-def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2, fallbacks=(), stale_ok=True):
+def _timed_cache_path(p):
+    # Do not interpret a pre-upgrade file's write time as a source acquisition time.
+    return p.with_name(p.name + ".timed-v1")
+
+
+def _cache_read(p, timed=False):
+    if timed:
+        record = json.loads(paths.read_text(p))
+        stamp, txt = record["started"], record["text"]
+        if type(stamp) not in (int, float) or not 0 < stamp <= time.time() or not isinstance(txt, str):
+            raise ValueError("invalid acquisition metadata")
+        return txt, stamp
+    return paths.read_text(p), p.stat().st_mtime
+
+
+def get(url, params=None, ttl=0, sec=False, headers=None, timeout=30, retries=2, fallbacks=(), stale_ok=True,
+        *, provenance=None, refresh=False, validate=None):
     """GET -> response text. ttl = cache seconds (0 = no cache). sec=True uses the SEC UA + 8 req/s limit.
-    fallbacks: alternate URLs tried in order when `url` fails (same params). With ttl set and stale_ok, a failed
-    fetch serves the last cached copy of any age instead of raising (see served_stale / STALE)."""
+    fallbacks: alternate URLs tried in order when the primary fails. With ttl set and stale_ok, a failed
+    fetch or validation returns the last usable copy (see served_stale / STALE).
+    Optional provenance fills cache hit/miss/stale and at (request start in Unix seconds). Such callers
+    use a separate cache containing timestamp and response together. refresh bypasses the warm-cache
+    check. validate(text, stamp) may raise MTError for unusable data; it is never written to cache."""
     p = _cache_path(url, params)
-    if ttl:
+    timed = provenance is not None
+    if timed:
+        p = _timed_cache_path(p)
+    cache_errors = (OSError, ValueError, TypeError, KeyError, MTError)
+
+    def cache_read(warm):
+        # Cheap mtime pre-check for normal callers. Timed cache uses embedded acquisition time.
+        if warm and not timed and not 0 <= time.time() - p.stat().st_mtime < ttl:
+            return None
+        txt, at = _cache_read(p, timed)
+        if warm and not 0 <= time.time() - at < ttl:
+            return None
+        if validate is not None:
+            validate(txt, at)
+        if timed:
+            provenance.update(at=at, cache="hit" if warm else "stale")
+        if not warm:
+            STALE[str(p)] = at
+        return txt
+
+    if ttl and not refresh:
         try:
-            if p.exists() and time.time() - p.stat().st_mtime < ttl:
-                return paths.read_text(p)
-        except (OSError, UnicodeError):   # unreadable/locked cache file (Windows sharing violation): treat as a miss
+            cached = cache_read(warm=True)
+            if cached is not None:
+                return cached
+        except cache_errors:
             pass
     h = {"User-Agent": sec_user_agent() if sec else UA_BROWSER, "Accept": "*/*"}
     h.update(headers or {})
     err = None
     for u in (url, *fallbacks):
         try:
+            started = time.time()
             txt = _fetch(u, params, h, timeout, retries if u == url else min(retries, 1), sec)
+            if validate is not None:
+                validate(txt, started)
         except MTError as e:
             err = err or e
             continue
         if ttl:
             try:
-                paths.atomic_write_text(p, txt)
+                data = json.dumps({"started": started, "text": txt}) if timed else txt
+                paths.atomic_write_text(p, data)
             except OSError:       # a cache that cannot be written must never fail the command
                 pass
+        if timed:
+            provenance.update(at=started, cache="miss")
         STALE.pop(str(p), None)
         return txt
     if ttl and stale_ok:
         try:
-            if p.exists():
-                txt = paths.read_text(p)
-                STALE[str(p)] = p.stat().st_mtime
-                return txt
-        except (OSError, UnicodeError):
+            return cache_read(warm=False)
+        except cache_errors:
             pass
     if err is not None and not err.hint:
-        err.hint = "no cached copy to fall back on"
+        err.hint = "no usable cached copy to fall back on"
     raise err
 
 

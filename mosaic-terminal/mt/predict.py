@@ -96,10 +96,8 @@ Verdict uses only the unseen last 40%: PASS needs >= +1.0 pt/yr over the exposur
 p < 0.05 AND the same sign in the first 60% (develop). Else FAIL = no edge. Every distinct backtest is logged to
 $MT_DATA/trials.jsonl and a Bonferroni-adjusted p (p x trials) is printed beside the verdict.
 """
-import csv
 import datetime as dt
 import hashlib
-import io
 import json
 import math
 import os
@@ -110,7 +108,7 @@ from statistics import NormalDist
 import numpy as np
 
 from . import paths
-from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
+from .core import CACHE_DIR, MTError, emit, get, header, table
 from .market import SRC as YAHOO_SRC, YF, _norm, did_you_mean
 
 VERSION = "predict-v4"
@@ -164,49 +162,89 @@ def _dstr(d64):
 
 
 # ============================================================ data
+def _exchange_zone(meta):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    name = meta.get("exchangeTimezoneName")
+    if isinstance(name, str) and name:
+        try:
+            return ZoneInfo(name)
+        except (ValueError, ZoneInfoNotFoundError):
+            pass
+    try:
+        return dt.timezone(dt.timedelta(seconds=meta.get("gmtoffset", 0)))
+    except (TypeError, ValueError, OverflowError):
+        raise MTError("Yahoo returned an invalid exchange offset") from None
+
+
+def _regular_end(meta):
+    try:
+        end = meta["currentTradingPeriod"]["regular"]["end"]
+    except (TypeError, KeyError, IndexError):
+        return None
+    return end if type(end) in (int, float) and 0 < end < 253402214400 else None
+
+
 def parse_chart(j, now=None):
-    """Yahoo chart payload -> series dict. Drops None closes and the unsettled current-session bar."""
+    """Use only bars verifiably settled when the response was acquired, NOT when replayed."""
     try:
         res = j["chart"]["result"][0]
         meta = res["meta"]
         ts = res["timestamp"]
         q = res["indicators"]["quote"][0]["close"]
-    except (KeyError, IndexError, TypeError):
-        raise MTError("Yahoo returned no usable chart data")
+        adjl = ((res["indicators"].get("adjclose") or [{}])[0] or {}).get("adjclose")
+        if not isinstance(meta, dict):
+            raise TypeError
+    except (AttributeError, KeyError, IndexError, TypeError):
+        raise MTError("Yahoo returned no usable chart data") from None
     if meta.get("dataGranularity") not in (None, "1d"):
         raise MTError(f"Yahoo gave {meta.get('dataGranularity')} bars, need daily")
-    adjl = ((res["indicators"].get("adjclose") or [{}])[0] or {}).get("adjclose")
     warns = []
+    source = YAHOO_SRC + " (adjclose = dividend-adjusted)"
     if adjl is None:
         warns.append("no adjclose from Yahoo: returns EXCLUDE dividends")
+        source = YAHOO_SRC + " (unadjusted close; excludes dividends)"
         adjl = q
-    off = meta.get("gmtoffset", 0)
+    if not all(isinstance(v, list) for v in (ts, q, adjl)) or not len(ts) == len(q) == len(adjl):
+        raise MTError("Yahoo timestamps and prices must have matching lengths")
+    tz = _exchange_zone(meta)
     now = time_now() if now is None else now
+    today = dt.datetime.fromtimestamp(now, tz).date()
+    end = _regular_end(meta)
+    settled_today = (meta.get("instrumentType") != "CRYPTOCURRENCY" and end is not None
+                     and dt.datetime.fromtimestamp(end, tz).date() == today and now >= end + 600)
     rows = {}
+    missing = future = unset = 0
     for t, c, a in zip(ts, q, adjl):
-        if c is None or a is None or c <= 0 or a <= 0:
+        if type(t) not in (int, float) or not -62135424000 < t < 253402214400:
+            raise MTError("Yahoo returned an invalid bar timestamp")
+        if t > now:
+            future += 1
             continue
-        day = (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=t + off)).date()
+        day = dt.datetime.fromtimestamp(t, tz).date()
+        if day == today and not settled_today:
+            unset += 1
+            continue
+        if c is None or a is None:
+            missing += 1
+            continue
+        if not all(type(x) in (int, float) and 0 < x <= sys.float_info.max for x in (c, a)):
+            raise MTError(f"Yahoo returned a non-positive or non-finite price on {day}")
+        if day in rows:
+            raise MTError(f"Yahoo returned duplicate prices for {day}")
         rows[day] = (float(c), float(a))
+    if unset:
+        warns.append(f"dropped the unsettled {today} bar (session not confirmed final)")
+    if future:
+        warns.append(f"dropped {future} future bars beyond retrieval time")
+    if missing:
+        warns.append(f"dropped {missing} bars with missing prices; horizons count observed bars")
     days = sorted(rows)
-    if not days:
-        raise MTError("no settled bars")
-    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
-    local_today = (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=now + off)).date()
-    unsettled = False
-    if meta.get("instrumentType") == "CRYPTOCURRENCY":
-        unsettled = days[-1] >= local_today
-    elif reg.get("end") and days[-1] == local_today and now < reg["end"] + 600:
-        unsettled = True          # session still running (or just closed, not yet settled): never use that bar
-    if unsettled:
-        days.pop()
-        warns.append(f"dropped the unsettled {local_today} bar (session not final)")
     if len(days) < 30:
-        raise MTError("too little history")
+        raise MTError("too little history" if days else "no settled bars")
     return {"symbol": meta.get("symbol"), "dates": np.array(days, dtype="datetime64[D]"),
             "close": np.array([rows[x][0] for x in days]), "adj": np.array([rows[x][1] for x in days]),
             "meta": {k: meta.get(k) for k in ("symbol", "currency", "instrumentType", "exchangeName")},
-            "warnings": warns}
+            "source": source, "warnings": warns}
 
 
 def time_now():
@@ -215,36 +253,47 @@ def time_now():
 
 
 def load_series(sym, ttl=HIST_TTL):
+    from .forecast_data import check_age
     s = _norm(sym)
+    params = {"period1": HIST_START, "period2": 2000000000, "interval": "1d"}
+    origin = {}
+    d, meta = None, None
+
+    def validate(raw, at):
+        nonlocal d, meta
+        try:
+            j = json.loads(raw)
+        except (UnicodeError, json.JSONDecodeError):
+            raise MTError("invalid Yahoo chart response") from None
+        parsed = parse_chart(j, now=at)
+        parsed["symbol"] = parsed["symbol"] or s
+        if str(parsed["symbol"]).upper() != s.upper():
+            raise MTError("Yahoo returned a different symbol")
+        d, meta = parsed, j["chart"]["result"][0]["meta"]
+
     try:
-        j = get_json(YF.format(s), {"period1": HIST_START, "period2": 2000000000, "interval": "1d"}, ttl=ttl)
+        get(YF.format(s), params, ttl=ttl, provenance=origin, validate=validate)
+        # Revalidate an intraday snapshot once its own session has ended. If offline,
+        # the stale copy still gets parsed at its original acquisition time.
+        end = _regular_end(meta)
+        if origin["cache"] == "hit" and end and origin["at"] < end + 600 <= time_now():
+            get(YF.format(s), params, ttl=ttl, provenance=origin, validate=validate,
+                refresh=True, timeout=8, retries=0)
     except MTError as e:
         raise MTError(f"{sym}: no data ({e}){did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}")
-    try:
-        d = parse_chart(j)
-    except MTError as e:
-        raise MTError(f"{sym}: {e}")
-    d["symbol"] = d["symbol"] or s
-    d["retrieved_utc"] = _now()
-    age = (dt.date.today() - d["dates"][-1].astype(dt.date)).days
-    if age > 6:
-        d["warnings"].append(f"STALE: last settled bar is {age} days old")
+    now = time_now()
+    d["retrieved_utc"] = dt.datetime.fromtimestamp(origin["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if origin["cache"] == "stale":
+        d["stale"] = True
+        d["warnings"].insert(0, f"STALE: using the {_dstr(d['dates'][-1])} close. Yahoo refresh failed; snapshot from {d['retrieved_utc']}")
+    check_age(d, dt.datetime.fromtimestamp(now, _exchange_zone(meta)).date())
     return d
 
 
 def load_fred(series_id, ttl=HIST_TTL):
+    from .forecast_data import parse_fred_csv
     t = get(FRED_URL, {"id": series_id}, ttl=ttl, sec=True)
-    ds, vs = [], []
-    for row in list(csv.reader(io.StringIO(t)))[1:]:
-        if len(row) >= 2 and row[1] not in (".", ""):
-            try:
-                ds.append(row[0])
-                vs.append(float(row[1]))
-            except ValueError:
-                ds.pop()
-    if not ds:
-        raise MTError(f"FRED {series_id}: empty")
-    return np.array(ds, dtype="datetime64[D]"), np.array(vs)
+    return parse_fred_csv(t, series_id)
 
 
 def fred_asof(dates, fdates, fvals, strict=True):
@@ -1044,7 +1093,12 @@ def attach_iv(d, method=None):
         if sym:
             try:
                 x = load_series(sym)
+                if x["dates"][-1] < d["dates"][-1] - np.timedelta64(4, "D"):
+                    raise MTError(f"last IV observation {_dstr(x['dates'][-1])} too old for {_dstr(d['dates'][-1])}")
                 d["iv"] = (x["dates"], x["close"])
+                if x.get("stale"):
+                    d["stale"] = True
+                d["warnings"].extend(f"{sym}: {w}" for w in x.get("warnings", []))
             except MTError as e:
                 d["warnings"].append(f"implied-vol series {sym} unavailable ({e}); using the blend")
     return d
@@ -1097,6 +1151,7 @@ def forecast(d, h=21, track=None, method=None):
                 way = "too narrow (outcomes escaped more often than stated)" if c["actual_pct"] < c["nominal_pct"] else "too wide"
                 warns.append(f"MISCALIBRATED: walk-forward {lab} band hit {c['actual_pct']:.0f}% vs nominal {c['nominal_pct']:.0f}%: bands were {way}")
     verdict = verdict_line(tr)
+    band_record = None if "as_of_cutoff" in d.get("meta", {}) else _band_record(d["symbol"])
     out = {"symbol": d["symbol"], "horizon_days": h, "as_of": _dstr(d["dates"][t]), "price": round(px, 4),
            "vol_ann_pct": _r(f["sig_daily"] * math.sqrt(252) * 100),
            "quantiles": {k: round(v, 4) for k, v in qp.items()},
@@ -1104,13 +1159,15 @@ def forecast(d, h=21, track=None, method=None):
            "p_up_pct": _r(f["p_up"] * 100), "p_drop10_pct": _r(f["p_d10"] * 100), "p_drop20_pct": _r(f["p_d20"] * 100),
            "p_touch10_pct": _r(ps["touch10"] * 100), "p_touch20_pct": _r(ps["touch20"] * 100),
            "max_drawdown_pct": {"mean": _r(-ps["mdd_mean"]), "p50": _r(-ps["mdd_p50"]), "p75": _r(-ps["mdd_p75"]), "p95": _r(-ps["mdd_p95"])},
-           "track_record": tr, "tested_band_record": _band_record(d["symbol"]), "useful": useful, "verdict": verdict, "method": method_label(m),
+           "track_record": tr, "tested_band_record": band_record, "useful": useful, "verdict": verdict, "method": method_label(m),
            "vol_components": {"ewma_ann_pct": _r(f["ewma_ann"] * 100), "realized_1y_ann_pct": _r(f["rv_ann"] * 100)},
            "drift_ann_pct": _r(f["mu_ann"] * 100), "dividend_drag_ann_pct": _r(f["drag_ann"] * 100),
            "scale_calibration_c": _r(f["scale_c"], 3), "fan": fan, "density": dens,
            "calibration": (track or {}).get("calibration"), "shown_policy": shown_policy(track),
-           "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": YAHOO_SRC + " (adjclose = dividend-adjusted)",
+           "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": d.get("source", YAHOO_SRC + " (adjclose = dividend-adjusted)"),
            "retrieved_utc": d.get("retrieved_utc", _now()), "warnings": warns}
+    if d.get("stale"):
+        out["stale"] = True
     return out
 
 
@@ -1358,7 +1415,18 @@ def calibration_block(d, orgs, h, pit, pup, up, pd10, y, qm, in90, in50):
 
 
 def cached_eval(d, h, min_years=5, method=None):
-    key = f"{VERSION}-{d['symbol']}-{h}-{min_years}-{_dstr(d['dates'][-1])}-{len(d['dates'])}-{json.dumps(method_for(d, method), sort_keys=True)}"
+    # Corrections, dividend adjustments and IV refreshes can change every score
+    # even if the symbol, last date and row count have not changed.
+    m = method_for(d, method)
+    digest = hashlib.sha256()
+    arrays = [d["dates"], d["close"], d["adj"]]
+    if m["vol"] == "iv":
+        arrays.extend(d["iv"])
+    for data in arrays:
+        arr = np.ascontiguousarray(data)
+        digest.update(f"{arr.dtype}:{arr.shape}:".encode())
+        digest.update(arr.tobytes())
+    key = json.dumps(["forecast-inputs-v2", VERSION, d["symbol"], h, min_years, m, digest.hexdigest()], sort_keys=True)
     p = CACHE_DIR / "predict" / (hashlib.sha1(key.encode()).hexdigest() + ".json")
     try:
         if p.exists():
@@ -1381,7 +1449,7 @@ def eval_report(d, h, min_years, method=None):
     ev["verdict"] = verdict_line({"n": ev["n_origins"], "direction_edge": di["edge"], "vol_skill_pct": v["skill_pct"],
                                   "vol_skill": v["skill"]})
     ev["shown_policy"] = shown_policy(ev)
-    ev.update({"source": YAHOO_SRC + " (adjclose)", "as_of": ev["data_as_of"], "retrieved_utc": d.get("retrieved_utc", _now())})
+    ev.update({"source": d.get("source", YAHOO_SRC + " (adjclose)"), "as_of": ev["data_as_of"], "retrieved_utc": d.get("retrieved_utc", _now())})
     ev["warnings"] = list(d.get("warnings", [])) + ev["warnings"]
     return ev
 
@@ -1406,6 +1474,8 @@ def read_ledger():
 
 
 def log_forecast(d, h=21, method=None):
+    if d.get("stale") or d.get("age_days", 0) > 6 or "as_of_cutoff" in d.get("meta", {}):
+        raise MTError("cannot log a stale or replayed forecast as a live observation")
     m = method_for(d, method)
     prep = fhs_prepare(d, h, m["vol"])
     t = prep["n"] - 1
@@ -1575,7 +1645,7 @@ def render_forecast(o):
     print(f"VERDICT: {o['verdict']}")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
-    print(f"Source: Yahoo Finance chart API, adjclose (unofficial) | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
+    print(f"Source: {o['source']} | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
 
 
 def render_eval(o):
@@ -1616,7 +1686,7 @@ def render_eval(o):
     print(f"VERDICT: {o['verdict']}")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
-    print(f"Source: Yahoo Finance chart API, adjclose | data as of {o['as_of']} | retrieved {o['retrieved_utc']}")
+    print(f"Source: {o['source']} | data as of {o['as_of']} | retrieved {o['retrieved_utc']}")
 
 
 def render_backtest(o):

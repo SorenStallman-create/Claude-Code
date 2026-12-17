@@ -371,6 +371,10 @@ def test_native_dry_run_reports_fallback(monkeypatch, capsys):
 
 def test_serve_uses_native_window_and_quits_with_it(monkeypatch):
     from mt.app import native
+    # This test checks window routing, not background workers. Keep them from
+    # leaking into later tests that temporarily replace cache paths and clocks.
+    monkeypatch.setenv("MT_NO_PREWARM", "1")
+    monkeypatch.setenv("MT_NO_AUTOLOG", "1")
     seen = {}
     monkeypatch.setattr(native, "open_window", lambda url, storage_path=None: seen.setdefault("url", url))
     monkeypatch.setattr(server, "launch_window", lambda url: seen.setdefault("browser", url))
