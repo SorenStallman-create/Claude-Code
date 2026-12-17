@@ -58,11 +58,7 @@ function reveal(el,ctx) {
   a.finished.then(release,release);
 }
 function basket(symbol) {
-  if(isReplay)return {list:MARKETS,watch:[],extra:0};
-  let watch=[];
-  try {const w=JSON.parse(localStorage.getItem('mosaic.watch')); if(Array.isArray(w))watch=[...new Set(w.filter(validSym))];} catch {}
-  const list=[...new Set([validSym(symbol)?symbol:'QQQ','QQQ',...watch,...MARKETS])].slice(0,10);
-  return {list,watch,extra:watch.filter(s=>!list.includes(s)).length};
+  return {list:isReplay ? MARKETS : [...new Set([validSym(symbol)?symbol:'QQQ',...MARKETS])]};
 }
 function parseBars(env,sym) {
   const b=env?.data, n=b?.dates?.length;
@@ -138,7 +134,7 @@ function starSVG(center,list,squeeze) {
 function constellation(ctx) {
   const {container:v}=ctx;
   let focus=validSym(ctx.symbol)?ctx.symbol:'QQQ',window=60,hot='SPY',last,first=true,stamp='';
-  v.innerHTML=shell('Constellation','Daily returns · watchlist and market references','',noRows('Checking matching price histories…'),'Waiting for dated sources.','mx-const');
+  v.innerHTML=shell('Constellation','Daily returns · market references','',noRows('Checking matching price histories…'),'Waiting for dated sources.','mx-const');
   function draw(rows,bag,finished) {
     const clean=rows.filter(Boolean); last=[rows,bag,finished];
     if(clean.length<2&&!finished)return;
@@ -147,8 +143,7 @@ function constellation(ctx) {
     const updated=JSON.stringify([focus,window,rows.map(r=>r&&[r.sym,r.asOf,r.stale,r.day,r.source,[...r.ret.values()]])]);
     if(stamp===updated)return;stamp=updated;
     const down=clean.find(r=>r.sym==='QQQ'), squeezed=down?.asOf===f?.asOf&&down?.day<=-2;
-    const crew=bag.watch.filter(s=>clean.some(r=>r.sym===s));
-    const intro=isReplay?'Historical prices · market references only':crew.length?'Watchlist + market references':'Market references · no personal holdings';
+    const intro=isReplay?'Historical prices · market references only':'Market references';
     const tools=`<label>Focus <select class="mx-focus" aria-label="Center symbol">${(clean.length?clean:bag.list.map(sym=>({sym}))).map(d=>option(d.sym,d.sym,d.sym===focus)).join('')}</select></label>
       <div class="mx-seg" role="group" aria-label="Daily return pairs">${[20,60].map(n=>`<button data-win="${n}" aria-pressed="${window===n}">${n}D</button>`).join('')}</div>`;
     const absent=bag.list.filter(s=>s!==focus&&!peers.some(d=>d.sym===s));
@@ -156,8 +151,8 @@ function constellation(ctx) {
     const status=[f,...peers].some(r=>r?.stale)?'! Stale snapshot · ':'';
     const source=f?`${status}${esc(sources.join(' / '))} · ${date(f.asOf)} · ${window} matching daily returns · ${isReplay?'archived prices, not live':'prices may be delayed'}`:'No dated series received.';
     const detail=`<details><summary>Method & coverage</summary><p>Pearson correlation of matching close-to-close returns. Thicker lines mean stronger co-movement. The orbit tightens when QQQ falls at least 2% in one day; the values do not change with the layout.</p>
-      <p>${crew.length?'Watchlist: '+crew.join(', ')+'. ':''}Reference funds: ${clean.filter(r=>!crew.includes(r.sym)).map(r=>r.sym).join(', ')||'none'}.
-      ${absent.length?'Missing, flat or mismatched: '+absent.join(', ')+'.':''}${bag.extra?' '+bag.extra+' more watchlist names not shown; use search to focus them.':''}</p></details>`;
+      <p>Reference symbols: ${clean.map(r=>r.sym).join(', ')||'none'}.
+      ${absent.length?'Missing, flat or mismatched: '+absent.join(', ')+'.':''}</p></details>`;
     const body=!peers.length?noRows('No matching histories for '+focus+'. Try another symbol or window.'):`
       <div class="mx-plot"><div class="mx-plot-key"><span class="mx-tag">${squeezed?'▼ Selloff · contracted':'Return correlations'}</span><span>━ Same direction　┈ Opposite</span></div>
         <div class="mx-scene">${starSVG({...f,window},peers,squeezed)}</div>
@@ -364,44 +359,6 @@ function paintSupply(ctx,graph){
   }
   draw();
 }
-function flow(ctx) {
-  const {container:v}=ctx;
-  v.innerHTML=shell('Data flow','Each step needs dated prices.','',noRows('Inspecting the price feeds…'),'Waiting for price sources.');
-  function draw(rows,bag,done){
-    if(!done&&!rows.some(Boolean))return;
-    const ok=rows.filter(Boolean),focus=ok.find(x=>x.sym===ctx.symbol)||ok[0];
-    const links=focus?nodes(ok,focus.sym,60):[];
-    const x1=152,x2=411,x3=682,cy=236;
-    const each=bag.list.map((s,i)=>({s,r:rows[i],y:40+392*i/(bag.list.length-1)}));
-    const connected=r=>!!(r&&links.length&&(r===focus||links.some(x=>x.sym===r.sym)));
-    const svg=each.map(({s,r,y})=>`<g class="mx-path ${!r||r.stale?'mx-warn':''}" role="button" aria-label="${s} input, ${!r?'unavailable':r.stale?'stale':isReplay?'archive':'available'}" tabindex="0" data-pick="${s}">
-      ${r?`<path class="mx-arm" d="M${x1} ${y} C320 ${y} 250 ${cy} ${x2} ${cy}" ${connected(r)?'':'stroke-dasharray="4 6"'}/>`:''}
-      <text x="126" y="${y+5}" text-anchor="end">${!r||r.stale?'! ':''}${s}</text>${glyph(x1,y,7,'mx-seed')+glyph(x1,y,15,'mx-ring')}</g>`).join('');
-    const newRows=ok.filter(d=>!d.stale&&!d.cached&&!isReplay);
-    const dates=[...new Set(ok.map(r=>r.asOf))].sort();
-    const status=!links.length?'No pairs':ok.some(r=>r.stale)?'Stale':isReplay?'Archive':'Matched';
-    v.innerHTML=shell('Data flow','The inputs behind this constellation · no position or order data',
-      `<button class="mx-action">See constellation →</button>`,
-      `<div class="mx-plot"><div class="mx-plot-key"><span>Daily prices</span><span>Matching dates</span><span>Correlation</span></div>
-        <div class="mx-scene"><svg class="mx-star" viewBox="0 0 840 472" role="group" aria-label="Price series matched before correlation">${svg}
-          <path class="mx-arm" d="M411 236 H682" ${links.length?'':'stroke-dasharray="5 8"'}/>
-          <g class="mx-sun">${glyph(x2,cy,46,'mx-disc')+glyph(x3,cy,46,'mx-disc')}
-            <text x="411" y="242" text-anchor="middle">${links.length} pairs</text><text x="682" y="242" text-anchor="middle">${status}</text></g></svg></div>
-        <div class="mx-instruct">Solid: in chart · Dashed: unmatched · ! Stale or missing</div></div>
-        <aside class="mx-lens"><div class="mx-reading" aria-live="polite"></div><div class="mx-list">${each.map(({s,r})=>`<button data-pick="${s}"><b>${s}</b><span class="${!r||r.stale?'minus':''}">${!r?'! Missing':r.stale?'! Stale':connected(r)?'✓ Matched':'Not matched'}</span></button>`).join('')}</div></aside>`,
-      ok.length?`${esc([...new Set(ok.map(r=>r.source))].join(' / '))} · ${dates.map(date).join(' · ')} · 60 matching daily returns · ${isReplay?'archive only':'may be delayed'}`:'No dated prices available.','mx-flow');
-    const body=v.querySelector('.mx-body');v.querySelector('.mx').dataset.ready='true';
-    v.querySelector('.mx-action').onclick=()=>ctx.go('globe',focus?.sym||'QQQ');
-    function choose(s){
-      const r=each.find(x=>x.s===s).r;
-      body.querySelectorAll('[data-pick]').forEach(el=>el.classList.toggle('mx-active',el.dataset.pick===s));
-      body.querySelector('.mx-reading').innerHTML=`<span class="mx-tag">Input audit</span><h2>${s}</h2><p>${r?esc(r.source)+' · '+date(r.asOf):'No dated input. No calculation.'}</p><p>${r?(r.stale?'! Cached copy, not current.':isReplay?'Historical replay, not live.':r.cached?'Served from cache.':'Provider response, may be delayed.') :''}</p>`;
-    }
-    inspect(body,choose);choose(focus?.sym||bag.list[0]);if(newRows.length)reveal(body.querySelector('.mx-scene'),ctx);
-  }
-  readBasket(ctx,draw);
-}
-
 // A true orthographic projection, with the selected disclosure framed on its near side.
 // Rotation is preprojected into a bounded 5×4 filmstrip once per focus, never a render loop.
 // Only transform and opacity change during playback. The last frame is vector-sharp at device DPR.
@@ -751,6 +708,6 @@ function atlas(ctx,graph) {
   draw();open(cities.bySym.get(ctx.symbol)||cities.bySym.get('NVDA'),'',false);
 }
 export function mount(ctx) {
-  const route={globe:constellation,web:supply,graphs:atlas,flow}[ctx.route];
+  const route={globe:constellation,web:supply,graphs:atlas}[ctx.route];
   if(route)route(ctx);
 }

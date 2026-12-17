@@ -35,7 +35,7 @@
 .mx-grid,.mx-arm,.mx-arrow,.mx-aux,.mx-ring{fill:none;stroke:var(--rule);stroke-width:1}
 .mx-aux{stroke:var(--sub);stroke-width:revert-layer;opacity:.18}
 .mx-arm{stroke:var(--sub);opacity:.38;stroke-width:revert-layer;vector-effect:non-scaling-stroke}
-.mx-web .mx-arm,.mx-flow .mx-arm{stroke-width:1.5}
+.mx-web .mx-arm{stroke-width:1.5}
 .mx-arrow{stroke:var(--sub);stroke-width:1.8}
 .mx-arrow.mx-active,.mx-arm.mx-active,.mx-path.mx-active .mx-arm{opacity:1;stroke:var(--blue);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--blue),transparent 55%))}
 .mx-point,.mx-path{cursor:pointer;outline:none}
@@ -94,7 +94,7 @@
 .mx-atlas .mx-list b{flex:none}
 .mx-atlas .mx-list span{font-family:var(--ui)}
 .mx-web .mx-star text{font-size:16px}
-.mx-web .mx-reading,.mx-flow .mx-reading{min-height:155px}
+.mx-web .mx-reading{min-height:155px}
 /* Cupertino's floating paired panes use a continuous radius and neutral blue reflected light. */
 [data-theme=cupertino] .mx-body{box-shadow:inset 0 1px #ffffff0b,0 14px 52px #02060f36}
 [data-theme=cupertino] .mx-lens{background:linear-gradient(160deg,color-mix(in srgb,var(--raised),transparent 35%),var(--surface))}

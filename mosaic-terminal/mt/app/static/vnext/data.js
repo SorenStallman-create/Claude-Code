@@ -2,7 +2,7 @@
 export const isReplay = new URLSearchParams(location.search).get('replay') === '1';
 const key = 'mosaic.vnext.' + (isReplay ? 'archive.' : 'market.');
 const cache = new Map(), inflight = new Map();
-const routeAllowlist = new Set(['bars','search','forecast','forward','globe/links']);
+const routeAllowlist = new Set(['bars','search','forecast','globe/links']);
 const ttl = 10000;
 const clone = x => typeof structuredClone==='function' ? structuredClone(x) : JSON.parse(JSON.stringify(x));
 function validPath(path) {
