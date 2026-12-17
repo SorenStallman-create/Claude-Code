@@ -114,6 +114,7 @@ def local_server(port=PORT, *, probe=lambda _: None):
     """Bind atomically on loopback. A conflict never connects to another app."""
     class LocalServer(ThreadingHTTPServer):
         daemon_threads = True
+        request_queue_size = 32
 
         def server_bind(self):
             # HTTPServer's default also does a synchronous reverse-DNS lookup.

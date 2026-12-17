@@ -80,10 +80,31 @@ function setTheme(id) {
   window.dispatchEvent(new CustomEvent('vnext:theme',{detail:{theme:id}}));
 }
 
+// Keep the Home path free of Map and Markets CSS, including its parse and
+// selector cost. Warm styles with their module and wait for both before mount.
+const styles = new Map();
+function stylesheet(mod) {
+  if (!styles.has(mod)) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('./' + mod + '.css', import.meta.url).href;
+    styles.set(mod, new Promise((resolve,reject) => {
+      link.onload = () => resolve();
+      link.onerror = () => {
+        link.remove();
+        styles.delete(mod);
+        reject(new Error('Could not load ' + mod + ' styles.'));
+      };
+    }));
+    document.head.append(link);
+  }
+  return styles.get(mod);
+}
+
 function loader(mod) {
   if (modules.has(mod)) return Promise.resolve(modules.get(mod));
   if (!pending.has(mod)) {
-    pending.set(mod, loads[mod]().then(({mount}) => {
+    pending.set(mod, Promise.all([loads[mod](), stylesheet(mod)]).then(([{mount}]) => {
       if (typeof mount !== 'function') throw new Error('No view is available in this module.');
       modules.set(mod,mount); pending.delete(mod); return mount;
     }).catch((error) => { pending.delete(mod); throw error; }));
@@ -318,6 +339,18 @@ command.addEventListener('click',(e) => {
 function symbolsQuery(text) {
   return symbolOk(text.toUpperCase()) && (text === text.toUpperCase() || text.length <= 4);
 }
+// Start the bundled directory on search intent. An archived view must never
+// silently mix current symbols into an archived result.
+let lookup, directoryLoad;
+function loadDirectory() {
+  if (isReplay) return Promise.resolve();
+  return directoryLoad ??= import('../globe-data.js')
+    .then(m => { lookup=m.searchCompanies; })
+    .catch(() => { directoryLoad=null; });
+}
+q('#vnext-jump').addEventListener('pointerenter',loadDirectory);
+q('#vnext-jump').addEventListener('focus',loadDirectory);
+
 function openJump(onlySymbols = false) {
   openCommand(onlySymbols ? 'Find a company' : 'Jump to');
   cmdContent.innerHTML = `<label class="cmd-entry">${icon('jump')}<input type="search" role="combobox" aria-label="Symbol, company, or destination" aria-autocomplete="list" aria-controls="vnext-results" aria-expanded="true" spellcheck="false" autocomplete="off" id="vnext-search" maxlength="40" placeholder="${onlySymbols ? 'Company name or ticker' : 'Type a ticker, view or command'}"><button data-clear-query class="clear-query" type="button" aria-label="Clear search" hidden>Clear</button></label><ul class="cmd-results" role="listbox" aria-label="Results" id="vnext-results"></ul><p class="cmd-none" id="vnext-nohits" hidden>No matching command or symbol.</p><footer class="cmd-foot" aria-hidden="true"><span><kbd>↑ ↓</kbd> Select</span><span><kbd>Enter</kbd> Open</span><span><kbd>Esc</kbd> Close</span>${isReplay ? '<span class="console-replay">Archive fixture</span>' : ''}</footer>`;
@@ -325,7 +358,8 @@ function openJump(onlySymbols = false) {
   clear.onclick = () => { inp.value = ''; change(); focusOpen(inp); };
   let options = [], sel = 0, request = 0, timer = 0, chosen = false;
   const token = dialogSeq;
-  cmdAbort = () => clearTimeout(timer);
+  cmdAbort = () => { ++request; clearTimeout(timer); };
+  loadDirectory();
   const symbolDest = () => ['chart','forecast','scout'].includes(stage.route?.id) ? stage.route.id : 'chart';
   const symItem = (sym,name,desc = 'Symbol') => ({ key:'ticker:'+sym, title:sym, desc:name || desc, run:() => go(symbolDest(),sym) });
   const recent = () => [...new Set([stage.symbol,'QQQ','QLD','SPY'])].map((sym) => symItem(sym,sym === stage.symbol ? 'Current symbol' : 'Index fund'));
@@ -366,19 +400,32 @@ function openJump(onlySymbols = false) {
     const tick = text && symbolsQuery(text);
     const base = !text ? (onlySymbols ? recent() : navigation.slice(0,8).concat(recent())) :
       [...methods, ...(tick ? [symItem(text.toUpperCase(),'Typed ticker')] : [])];
-    paint(base);
-    if (text.length < 2) return;
+    if (text.length < 2) return paint(base);
+    let source = [];
+    const show = () => {
+      if (token !== dialogSeq || searchId !== request) return;
+      const previous = chosen ? options[sel]?.key : '';
+      const local = (lookup?.(text) || []).filter(x=>symbolOk(x.sym))
+        .map(x=>symItem(x.sym,x.name + ' · directory'));
+      const resolved = source.map(x=>symItem(x.sym,x.name));
+      // Keep typed tickers and keyboard selections stable when a response arrives.
+      const items = [...new Map([...base,...local,...resolved].map(r=>[r.key,r])).values()];
+      const exact = items.find(x=>x.key === 'ticker:'+text.toUpperCase());
+      if (exact && !tick) {
+        items.splice(items.indexOf(exact),1);
+        items.splice(methods.length,0,exact);
+      }
+      paint(items,previous);
+    };
+    show();
+    if (!lookup && !isReplay) loadDirectory().then(show);
     timer = setTimeout(async () => {
       try {
         const env = await api('/api/search?q=' + encodeURIComponent(text));
-        if (token !== dialogSeq || searchId !== request || !env?.ok || !Array.isArray(env.data?.results)) return;
-        const previous = chosen ? options[sel]?.key : '';
-        const source = env.data.results.filter((x) => symbolOk(String(x.sym))).slice(0,8);
-        const exact = source.find((x) => x.sym === text.toUpperCase());
-        const resolved = source.map((x) => symItem(x.sym,x.name));
-        const better = exact ? [...methods,symItem(exact.sym,exact.name),...resolved.filter((r)=>r.key !== 'ticker:'+exact.sym)] : [...base,...resolved];
-        paint([...new Map(better.map((r) => [r.key,r])).values()],previous);
-      } catch { /* typed symbols and view names remain usable without a search feed */ }
+        if (!env?.ok || !Array.isArray(env.data?.results)) return;
+        source = env.data.results.filter(x=>symbolOk(String(x.sym))).slice(0,8);
+        show();
+      } catch { /* Bundled matches, typed symbols and view names remain usable. */ }
     },140);
   }
   inp.addEventListener('input',change);

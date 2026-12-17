@@ -258,8 +258,8 @@ html[data-quiet=true] .mx *,html[data-quiet=true] .mx *::before,html[data-quiet=
 .mx .mx-web .mx-seed,.mx-web .mx-point .mx-seed{animation:none}
 /* Apple glass: an inset lens floats above a cold slate stage; soft lips separate controls from content. */
 [data-theme="cupertino"] .mx{--radius:24px;--mx-h:clamp(480px,68dvh,700px)}
-[data-theme="cupertino"] .mx .mx-body{border-color:#ffffff1f;border-radius:26px;background:linear-gradient(136deg,#24324877,#0d1015 57%,#101826);box-shadow:inset 0 1px 0 #ffffff15,0 24px 68px #0004}
-[data-theme="cupertino"] .mx .mx-lens{margin:16px;padding:20px;background:linear-gradient(156deg,#29384ac9,#151c26ce 46%,#111720de);border:1px solid #ffffff26;box-shadow:inset 0 1px 0 #ffffff1a,0 15px 35px #0003;border-radius:20px}
+[data-theme="cupertino"] .mx .mx-body{border-color:#ffffff1f;border-radius:26px;background:linear-gradient(136deg,#24324877,#0d1015 57%,#101826);box-shadow:inset 0 1px 0 #ffffff15,0 3px 0 #0004}
+[data-theme="cupertino"] .mx .mx-lens{margin:16px;padding:20px;background:linear-gradient(156deg,#29384ac9,#151c26ce 46%,#111720de);border:1px solid #ffffff26;box-shadow:inset 0 1px 0 #ffffff1a,0 2px 0 #0003;border-radius:20px}
 [data-theme="cupertino"] .mx .mx-plot:before{opacity:.4}
 [data-theme="cupertino"] .mx .mx-plot-key{padding:16px 24px 0}
 [data-theme="cupertino"] .mx .mx-plot .mx-surface{background:radial-gradient(ellipse at 26% 5%,#83baff66,transparent 57%),radial-gradient(ellipse at 46% 30%,#203552,#0f1621 72%);box-shadow:inset 6px 6px 24px #8fbaff4f,inset 2px 2px 5px #ebf3ff6b,0 0 42px #559dfa26}

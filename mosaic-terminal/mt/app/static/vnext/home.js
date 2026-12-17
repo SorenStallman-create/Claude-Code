@@ -153,13 +153,36 @@ function band(chart) {
   return html`<span><b>LOW</b> ${usd(Math.min(...series))}</span><span><b>HIGH</b> ${usd(Math.max(...series))}</span>`;
 }
 
-function readout({hero,rows,missing},chart,count,all,info) {
+function peerTable({hero,rows,missing},all) {
   const flags=rows.filter(r=>Math.abs(r.gap)>=GAP).length;
-  const mixed=rows.some(r=>r.source!==hero.source);
   const last=rows[0], peak=Math.max(GAP,Math.abs(last?.gap||0));
   const alert=last&&tone(last.gap)!=='flat'?relative(last,hero):null;
+  return html`<section class="h-watch" style="--h-cols:${Math.max(1,all?rows.length:flags)}" aria-labelledby="h-queue">
+      <div class="h-qtop"><div><h2 id="h-queue">What changed</h2>
+        <p class="h-summary">${alert||'Largest peer gaps to QQQ, ranked by absolute size.'}</p>
+      </div><div class="h-tabs h-filters" role="group" aria-label="Show differences between QQQ and peer ETFs">
+          <button data-mode="flags" aria-pressed="${String(!all)}" title="Absolute difference in price returns of at least 0.50 percentage points">Gaps ≥ 0.5 pp <b>(${flags})</b></button>
+          <button data-mode="all" aria-pressed="${String(all)}">All peers <b>(${rows.length})</b></button>
+      </div></div>
+      <div class="h-line h-head" aria-hidden="true"><span>ETF</span><span class="h-company">Index</span><span>Price</span><span>Day</span><span>Gap to QQQ</span><span></span></div>
+      ${rows.map(r=>rowMarkup(r,hero,peak))}
+      ${rows.length&&!flags?html`<p class="h-empty">No matched gaps at or above 0.50 percentage points.</p>`:''}
+      ${missing.length?html`<p class="h-missing" role="status">Excluded: ${missing.join(', ')}. Dates, source or prices could not be matched.</p>`:''}
+      <div class="h-foot"><span>${compactDay(hero.prev)} to ${day(hero.asOf)} · Price returns · pp = percentage points</span>
+        <span class="h-keys"><kbd>J</kbd><kbd>K</kbd> Move <kbd>Enter</kbd> Details</span>
+      </div>
+    </section>`;
+}
+
+function sourceLine({hero,rows}) {
+  const mixed=rows.some(r=>r.source!==hero.source);
+  return html`<span class="h-date">${day(hero.asOf)}</span> ${dot} <span>${hero.source}</span>${mixed?html`<span>· additional sources in details</span>`:''}`;
+}
+
+function readout(next,chart,count,all,info,waiting) {
+  const {hero}=next;
   return html`<div class="h-top"><span class="h-edition">The Market Tape</span>
-      <div class="h-source"><span class="h-date">${day(hero.asOf)}</span> ${dot} <span>${hero.source}</span>${mixed?html`<span>· additional sources in details</span>`:''}</div>
+      <div class="h-source">${sourceLine(next)}</div>
       <span class="h-state" role="status">${info}</span>
       <button type="button" data-refresh title="${isReplay?'Reload archive (R)':'Refresh prices (R)'}" aria-label="${isReplay?'Reload archive':'Refresh prices'}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M13 6A5.5 5.5 0 1 0 13 10 M13 2v4H9" stroke="currentColor" stroke-width="1.35" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg> ${isReplay?'Reload archive':'Refresh'}</button>
     </div>
@@ -170,7 +193,7 @@ function readout({hero,rows,missing},chart,count,all,info) {
         <div class="h-name"><b>QQQ</b> ${dot} <span>Nasdaq-100 ETF</span></div>
         <div class="h-main"><h1 id="home-price" aria-label="${usd(hero.price)}"><span class="h-roll" data-direction="${tone(hero.chg)}"><span class="h-currency">$</span>${num(hero.price)}</span><span aria-hidden="true" class="h-previous">${usd(hero.before)} <small>${compactDay(hero.prev)}</small></span></h1>
         <div class="h-day">${delta(hero.chg)} <span>${usd(hero.price-hero.before,2,{sign:true})}</span><span class="h-hint">vs ${compactDay(hero.prev)}</span></div>
-        <p class="h-story"><span><span>${story({hero,rows,missing})}</span></span><i class="h-caret" aria-hidden="true"></i></p><div class="h-band" aria-label="Selected period">${band(chart)}</div></div>
+        <p class="h-story"><span><span>${waiting?'Comparing peers…':story(next)}</span></span><i class="h-caret" aria-hidden="true"></i></p><div class="h-band" aria-label="Selected period">${band(chart)}</div></div>
         <button type="button" data-chart="QQQ" class="h-btn">Open chart <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M2 8h12m-5-5 5 5-5 5"/></svg></button>
       </div>
       <section class="h-plot" aria-label="QQQ price history">
@@ -184,21 +207,7 @@ function readout({hero,rows,missing},chart,count,all,info) {
         <div class="h-graphic">${chart.markup}</div><i class="h-calibrate" aria-hidden="true"></i>
       </section>
     </section>
-    <section class="h-watch" style="--h-cols:${Math.max(1,all?rows.length:flags)}" aria-labelledby="h-queue">
-      <div class="h-qtop"><div><h2 id="h-queue">What changed</h2>
-        <p class="h-summary">${alert||'Largest peer gaps to QQQ, ranked by absolute size.'}</p>
-      </div><div class="h-tabs h-filters" role="group" aria-label="Show differences between QQQ and peer ETFs">
-          <button data-mode="flags" aria-pressed="${String(!all)}" title="Absolute difference in price returns of at least 0.50 percentage points">Gaps ≥ 0.5 pp <b>(${flags})</b></button>
-          <button data-mode="all" aria-pressed="${String(all)}">All peers <b>(${rows.length})</b></button>
-      </div></div>
-      <div class="h-line h-head" aria-hidden="true"><span>ETF</span><span class="h-company">Index</span><span>Price</span><span>Day</span><span>Gap to QQQ</span><span></span></div>
-      ${rows.map(r=>rowMarkup(r,hero,peak))}
-      ${!flags?html`<p class="h-empty">No matched gaps at or above 0.50 percentage points.</p>`:''}
-      ${missing.length?html`<p class="h-missing" role="status">Excluded: ${missing.join(', ')}. Dates, source or prices could not be matched.</p>`:''}
-      <div class="h-foot"><span>${compactDay(hero.prev)} to ${day(hero.asOf)} · Price returns · pp = percentage points</span>
-        <span class="h-keys"><kbd>J</kbd><kbd>K</kbd> Move <kbd>Enter</kbd> Details</span>
-      </div>
-    </section>`;
+    ${waiting?html`<div class="h-loading" data-pending-peers>Reading peer prices…</div>`:peerTable(next,all)}`;
 }
 
 export function mount({container,api,peek,go,signal,reduced}) {
@@ -206,7 +215,7 @@ export function mount({container,api,peek,go,signal,reduced}) {
   const closed=()=>disposed||signal.aborted;
   container.innerHTML=html`<div id="home-brief" aria-busy="true"><div class="h-loading" role="status">Reading daily prices…</div></div>`;
   const root=$('#home-brief',container);
-  function paint(envs,pending=false,failed=false) {
+  function paint(envs,pending=false,failed=false,waiting=false) {
     if(closed())return;
     const next=compare(envs);
     root.setAttribute('aria-busy',String(pending));
@@ -216,8 +225,22 @@ export function mount({container,api,peek,go,signal,reduced}) {
       return;
     }
     const {hero,rows,missing}=next;
-    const status=failed?'Refresh failed · saved bars':pending?'Saved bars · checking':hero.stale||rows.some(p=>p.stale)?'Stale prices':isReplay?'':'Latest daily bars · may be provisional';
+    const status=failed?'Refresh failed · saved bars':
+      waiting?(hero.stale?'Stale QQQ · checking…':'Checking peers…'):
+      pending?'Saved bars · checking':hero.stale||rows.some(p=>p.stale)?'Stale prices':
+      isReplay?'':'Latest daily bars · may be provisional';
     const fingerprint=JSON.stringify([hero,rows,missing]);
+    // The partial and complete views share the exact same verified QQQ
+    // response. Keep the live chart, focus, cursor and selected range intact.
+    const placeholder=$('[data-pending-peers]',root);
+    if(placeholder&&!waiting&&JSON.stringify(model.hero)===JSON.stringify(hero)) {
+      model=next;saved=fingerprint;
+      $('.h-state',root).textContent=status;
+      $('.h-source',root).innerHTML=sourceLine(next);
+      $('.h-story > span > span',root).textContent=story(next);
+      placeholder.outerHTML=peerTable(next,all);
+      return;
+    }
     if(saved&&saved===fingerprint&&$('#home-price',root)) {
       $('.h-state',root).textContent=status;return;
     }
@@ -227,12 +250,13 @@ export function mount({container,api,peek,go,signal,reduced}) {
     const chart=plot(hero,count);
     root.dataset.all=String(all);
     disposeDepth?.();
-    root.innerHTML=readout(next,chart,count,all,status);
+    root.innerHTML=readout(next,chart,count,all,status,waiting);
     disposeDepth=mountDepth(root,reduced);
     cursor(root,chart.points);
     if(expanded)$('#home-peer-'+expanded,root)?.click();
     if(focus)$('#home-peer-'+focus,root)?.focus({preventScroll:true});
   }
+  let peerTimer,snapshotTimer;
   async function refresh(force=false) {
     if(closed()||loading)return;
     const seq=++rev;
@@ -244,7 +268,31 @@ export function mount({container,api,peek,go,signal,reduced}) {
     }
     if(force&&$('.h-state',root))$('.h-state',root).textContent='Refreshing…';
     loading=true;
-    const envs=await Promise.all(paths.map(p=>api(p,{force}).catch(()=>null)));
+    const active=()=>!closed()&&seq===rev&&loading;
+    const requests=paths.map(p=>api(p,{force}).catch(()=>null));
+    // The network may be unreachable at launch. A slow cold start may show an
+    // explicitly stale, validated local copy while the regular request runs.
+    // No extra call on speedy starts, replay, a manual refresh or a warm tab.
+    if(!isReplay&&!force&&!model&&!old[0]) {
+      snapshotTimer=setTimeout(async()=>{
+        if(!active()||model)return;
+        const copy=await api(paths[0]+'&saved=1').catch(()=>null);
+        if(!active()||model||!copy?.stale||!compare([copy]))return;
+        old[0]=copy;
+        paint([copy],true,false,true);
+      },200);
+    }
+    // Give quick replies one frame to coalesce. If one peer stalls the chart
+    // is still usable, with no ranks or counts until comparisons have settled.
+    if(!model)requests[0].then(primary=>{
+      if(!active()||!compare([primary]))return;
+      clearTimeout(snapshotTimer);
+      peerTimer=setTimeout(()=>{
+        if(active())paint([primary],true,false,true);
+      },24);
+    });
+    const envs=await Promise.all(requests);
+    clearTimeout(peerTimer);clearTimeout(snapshotTimer);
     loading=false;
     if(closed()||seq!==rev)return;
     lastRefresh=Date.now();
@@ -311,7 +359,7 @@ export function mount({container,api,peek,go,signal,reduced}) {
   document.addEventListener('keydown',keys);
   document.addEventListener('visibilitychange',onVisible);
   function dispose(){
-    disposed=true;rev++;clearInterval(timer);disposeDepth?.();
+    disposed=true;rev++;clearInterval(timer);clearTimeout(peerTimer);clearTimeout(snapshotTimer);disposeDepth?.();
     document.removeEventListener('keydown',keys);document.removeEventListener('visibilitychange',onVisible);
   }
   signal.addEventListener('abort',dispose,{once:true});

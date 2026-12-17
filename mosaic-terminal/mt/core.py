@@ -15,6 +15,7 @@ from pathlib import Path
 import requests
 
 from . import paths, term
+from .errors import MTError
 
 UA_BROWSER = "Mozilla/5.0 (X11; Linux x86_64) mosaic-terminal/0.1"
 CACHE_DIR = paths.cache_dir()   # MT_CACHE, else per-OS default (mt/paths.py)
@@ -64,15 +65,6 @@ def has_sec_contact():
 
 
 UA_SEC = sec_user_agent()  # import-time snapshot, kept for modules that import the name; get() recomputes per call
-
-
-class MTError(Exception):
-    """User-facing error; cli prints message and exits 1. Network errors also carry host, HTTP status and a
-    short reason (`rate limited`, `timeout`, `DNS failure` ...) plus a one-line hint, so feeds can show why they failed."""
-
-    def __init__(self, msg="", host=None, status=None, reason=None, hint=None):
-        super().__init__(msg)
-        self.host, self.status, self.reason, self.hint = host, status, reason, hint
 
 
 _REASONS = {400: "bad request", 401: "unauthorized", 403: "forbidden", 404: "not found", 429: "rate limited",

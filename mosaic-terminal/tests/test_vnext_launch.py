@@ -24,7 +24,7 @@ def launch(env, *args):
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
-@pytest.mark.parametrize("args, path, expected", [((), "/", "MOSAIC"), (("--vnext",), "/vnext/", "Observatory")])
+@pytest.mark.parametrize("args, path, expected", [((), "/", "MOSAIC"), (("--vnext",), "/vnext/", "Amon Sûl")])
 def test_launch_prints_and_serves_the_selected_entry(local_env, args, path, expected):
     proc = launch(local_env, "--no-open", "--port", "0", *args)
     try:

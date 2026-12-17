@@ -70,6 +70,9 @@ html[data-replay] .shell-label { color:var(--sub); border:none; padding:0 8px 0 
 .shell-error a { text-underline-offset:4px; }
 .about-controls { display:flex; gap:7px; margin-block:20px; }
 .command-scene { width:min(585px,calc(100vw - 32px)); max-height:min(680px,calc(100dvh - 42px)); margin:clamp(20px,12vh,116px) auto 0; padding:0; color:var(--ink); background:var(--surface); border:1px solid var(--rule); border-radius:calc(var(--radius) + 4px); box-shadow:var(--shadow); overflow:auto; }
+/* The scrim and border already separate the dialog. A large blurred shadow
+   rerasterizes whenever the first set of results changes its height. */
+html:is([data-theme=cupertino],[data-theme=aurora],[data-theme=tape]) .command-scene { box-shadow:none; }
 .command-scene::backdrop { background:var(--scrim); }
 .command-head { height:44px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 15px; border-bottom:1px solid var(--rule); }
 .command-kicker { margin:0 0 5px; color:var(--accent); font:650 9px/1 var(--mono); letter-spacing:.11em; text-transform:uppercase; }

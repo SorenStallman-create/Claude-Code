@@ -981,7 +981,7 @@
 
 /* per-theme character: panel radius, type pairing, rail width, shadow */
 [data-theme="aubergine"] { --pn-r: 12px; --pn-sh: 0 10px 24px rgba(0,0,0,.35); --display: "Iowan Old Style", "Palatino Linotype", Georgia, serif; --d-case: none; --d-stretch: 100%; --d-wdth: 100; }
-[data-theme="obsidian"] { --pn-r: 3px; --pn-sh: 0 1px 0 rgba(255,255,255,.04), 0 6px 14px rgba(0,0,0,.4); }
+[data-theme="obsidian"] { --pn-r: 3px; --pn-sh: 0 1px 0 rgba(255,255,255,.04), 0 2px 0 rgba(0,0,0,.3); }
 [data-theme="ultraviolet"] { --pn-r: 8px; --pn-sh: 0 0 0 1px rgba(150,130,255,.14), 0 8px 22px rgba(10,5,60,.5); --display: "Archivo", system-ui, sans-serif; --d-stretch: 125%; --d-wdth: 125; }
 [data-theme="classic"] { --pn-r: 0px; --display: "Geist Mono", ui-monospace, Menlo, monospace; --d-case: uppercase; --d-stretch: 100%; --d-wdth: 100; }
 [data-theme="solar"] { --pn-r: 4px; --ui: "Geist Mono", ui-monospace, Menlo, monospace; }

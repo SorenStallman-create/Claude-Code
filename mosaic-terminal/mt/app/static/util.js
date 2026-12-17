@@ -9,7 +9,15 @@ const part = (v) => (v instanceof Raw ? v.s : Array.isArray(v) ? v.map(part).joi
 export const html = (s, ...v) => raw(s.reduce((a, x, i) => a + x + (i < v.length ? part(v[i]) : ''), ''));
 
 const isNum = (x) => typeof x === 'number' && isFinite(x);
-const group = (x, d) => Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+// Price charts can format thousands of points. Share the fixed locale and
+// precision setup without caching values, signs, or user data.
+const formats = new Map();
+function group(x, d) {
+  if (!formats.has(d)) {
+    formats.set(d, new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  }
+  return formats.get(d).format(Math.abs(x));
+}
 
 /** Fixed-decimal number; "—" for null. opts: sign (force +), prefix ($), suffix (%). */
 export function num(x, d = 2, o = {}) {
