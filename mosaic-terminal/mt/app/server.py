@@ -1,4 +1,6 @@
 """Local JSON API + static file server for the Mosaic app. Binds 127.0.0.1 only."""
+import gzip
+import hashlib
 import json
 import mimetypes
 import os
@@ -637,6 +639,10 @@ def dispatch_get(path, q):
     return fn(q)
 
 
+_GZ_TYPES = {"text/html", "text/css", "application/javascript", "text/javascript", "application/json", "image/svg+xml", "text/plain"}
+_STATIC_CACHE = {}   # Path -> ((mtime_ns, size), raw bytes, gzip bytes|None, etag): static files are read and compressed once
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Mosaic"
     protocol_version = "HTTP/1.1"
@@ -646,14 +652,21 @@ class Handler(BaseHTTPRequestHandler):
             sys.stderr.write("app: " + fmt % a + "\n")
 
     # --- plumbing
-    def _send(self, code, body, ctype, extra=None):
+    def _send(self, code, body, ctype, extra=None, gz=None):
+        """gz: precompressed gzip body for the same content (static files); else JSON/text over 1 KB is compressed here."""
+        extra = dict(extra or {})
+        if (self.headers.get("Accept-Encoding") or "").find("gzip") >= 0 and ctype.split(";")[0] in _GZ_TYPES and (gz or len(body) > 1024):
+            body = gz or gzip.compress(body, 5, mtime=0)
+            extra["Content-Encoding"] = "gzip"
+        if ctype.split(";")[0] in _GZ_TYPES:
+            extra["Vary"] = "Accept-Encoding"
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        if "Cache-Control" not in (extra or {}):
+        if "Cache-Control" not in extra:
             self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
+        for k, v in extra.items():
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -665,7 +678,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json_etag(self, obj):
         """API GET: ETag + 'no-cache' so the client revalidates each time and a 304 skips the body (the data is cached in-process anyway)."""
-        import hashlib
         body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
         tag = '"' + hashlib.sha1(body).hexdigest()[:20] + '"'
         hdr = {"ETag": tag, "Cache-Control": "private, no-cache"}
@@ -757,8 +769,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._err("not found", 404)
         ext = f.suffix.lower()
         ctype = MIME.get(ext) or mimetypes.guess_type(str(f))[0] or "application/octet-stream"
+        st = f.stat()
+        ent = _STATIC_CACHE.get(f)
+        if not ent or ent[0] != (st.st_mtime_ns, st.st_size):
+            raw = f.read_bytes()
+            tag = '"' + hashlib.sha1(raw).hexdigest()[:20] + '"'
+            gz = gzip.compress(raw, 6, mtime=0) if ctype.split(";")[0] in _GZ_TYPES and len(raw) > 1024 else None
+            ent = _STATIC_CACHE[f] = ((st.st_mtime_ns, st.st_size), raw, gz, tag)
+        _, raw, gz, tag = ent
+        # fonts never change under one name: long cache. Everything else revalidates with an ETag (304, no body), so an update is seen at once.
         cc = "no-store" if ext == ".html" else ("public, max-age=86400" if ext == ".woff2" else "no-cache")
-        self._send(200, f.read_bytes(), ctype, {"Cache-Control": cc})
+        hdr = {"Cache-Control": cc, "ETag": tag}
+        if tag in [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]:
+            self.send_response(304)
+            for k, v in hdr.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self._send(200, raw, ctype, hdr, gz=gz)
 
 
 def _msg(e):

@@ -82,3 +82,6 @@ export function transitionView(swap, dir) {
   const vt = document.startViewTransition(swap);
   vt.finished.finally(() => { delete root.dataset.vdir; });
 }
+
+/* Tab hidden: pause every CSS animation (tape marquee, shimmer) so a background window costs nothing. CSS: html.bg-tab in ops.css. */
+if (typeof document.addEventListener === 'function') { const f = () => document.documentElement.classList?.toggle('bg-tab', document.hidden); document.addEventListener('visibilitychange', f); f(); }

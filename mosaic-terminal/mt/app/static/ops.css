@@ -558,3 +558,7 @@
 .cw-key { padding-top: 10px; color: var(--muted); max-width: 120ch; }
 .cw-kl { display: inline-block; width: 24px; border-top: 3px solid var(--text); vertical-align: middle; opacity: .7; }
 .cw-kl.neg { border-top-style: dashed; } .cw-kl.tight { border-top-color: var(--loss); opacity: 1; } .cw-kl.loose { border-top-color: var(--gain); opacity: 1; }
+
+/* perf: hidden tab pauses animations; off-screen panels skip layout and paint until scrolled near (size remembered once seen) */
+html.bg-tab *, html.bg-tab *::before, html.bg-tab *::after { animation-play-state: paused !important; }
+#view .panel { content-visibility: auto; contain-intrinsic-size: auto 280px; }

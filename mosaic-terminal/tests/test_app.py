@@ -717,3 +717,14 @@ def test_chart_preserves_feed_staleness_and_source(monkeypatch):
     monkeypatch.setattr(market, "bars", lambda *a, **kw: (meta, []))
     env = server.envelope(server.ep_bars({"sym": "TEST"}))
     assert env["stale"] and env["source"] == "test feed"
+
+
+def test_static_gzip_etag_304(srv):
+    import gzip
+    st, h, b = call(srv, "/app.js", headers={"Accept-Encoding": "gzip"})
+    assert st == 200 and h["Content-Encoding"] == "gzip" and h["ETag"] and h["Cache-Control"] == "no-cache"
+    assert b"import" in gzip.decompress(b)
+    st, h2, b2 = call(srv, "/app.js", headers={"If-None-Match": h["ETag"]})
+    assert st == 304 and b2 == b""
+    st, h3, b3 = call(srv, "/app.js")   # no Accept-Encoding: plain bytes
+    assert st == 200 and "Content-Encoding" not in h3 and b"import" in b3

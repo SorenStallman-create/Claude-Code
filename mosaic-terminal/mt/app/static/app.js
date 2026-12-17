@@ -5,14 +5,12 @@ import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
 import { COMPANIES as SEED } from './globe-data.js';
-import { opsBoard } from './ops.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
 import { fanSeries } from './fan.js';
 import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
-import { graphsView, renderViz } from './viz.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
 const HIDDEN = ['about', 'sees', 'flow', 'web', 'graphs']; // routable and in the Ctrl-K palette, not in the rail
@@ -98,7 +96,7 @@ async function mount(id, loader, render) {
 }
 let srcText = '';
 function setSrc(t) { srcText = t || ''; renderStatus(); }
-const embed = (pid, vid, o) => { const b = document.querySelector('#' + pid + ' [data-body]'); if (b) renderViz(vid, b, { compact: true, ...o }); };
+const embed = (pid, vid, o) => { const b = document.querySelector('#' + pid + ' [data-body]'); if (b) lazy('viz').then((m) => b.isConnected && m.renderViz(vid, b, { compact: true, ...o })).catch(() => {}); };
 function setHead(title, tools = '') { $('#vtitle').textContent = title; $('#vtools').innerHTML = tools; }
 function newView(inner) { V.innerHTML = html`<div class="view">${inner}</div>`; V.scrollTop = 0; }
 function track(c) { disposers.push(() => c.destroy()); return c; }
@@ -196,7 +194,7 @@ const OPS = {
   api: apiOnce, rawApi: api, mount, go, S, save, setHead, newView, srcLine, notes, renderTessera, mountGlobe, loadTape, onTheme, qs,
   onDispose: (f) => disposers.push(f), setMarket: (m) => { S.market = m; renderStatus(); },
 };
-function overview() { const o = opsBoard(OPS); S.ovReload = () => { bust(); return o.reload(); }; disposers.push(o.dispose, () => { S.ovReload = null; }); }
+function overview() { let o = null, dead = false; disposers.push(() => { dead = true; S.ovReload = null; if (o) o.dispose(); }); return lazy('ops').then((m) => { if (dead) return; o = m.opsBoard(OPS); S.ovReload = () => { bust(); return o.reload(); }; }); }
 
 /* ---------------- CHART ---------------- */
 const sma = (arr, n) => arr.map((_, i) => (i < n - 1 ? null : arr.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n));
@@ -827,7 +825,7 @@ function renderCheck(d) {
 }
 
 const WX = { api, mount, panel, setHead, newView, go, get disposers() { return disposers; } };
-const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: (ok) => lazy('web').then((m) => ok() && m.flowView(WX)), web: (ok) => lazy('web').then((m) => ok() && m.webView(WX)), graphs: () => graphsView(WX) };
+const VIEW_FN = { overview, chart: chartView, forecast: forecastView, scout: scoutView, about: aboutView, scorecard: scorecardView, globe: globeView, sees: seesView, picks: picksView, check: checkView, flow: (ok) => lazy('web').then((m) => ok() && m.flowView(WX)), web: (ok) => lazy('web').then((m) => ok() && m.webView(WX)), graphs: (ok) => lazy('viz').then((m) => ok() && m.graphsView(WX)) };
 window.addEventListener('hashchange', route);
 window.addEventListener('error', (e) => { const el = $('#status'); if (el) el.insertAdjacentHTML('beforeend', `<span class="error">! ${esc(e.message)}</span>`); });
 renderStatus();
