@@ -6,14 +6,12 @@ import { createDepth } from './depth.js';
 
 // One manifest: section order, sub-tabs, URL routing and keyboard hints all derive from this.
 const SECTIONS = [
-  { id:'home', name:'Home', tabs:[{id:'overview',title:'Overview',digit:'1',chord:'O'}, {id:'about',title:'About',chord:'A'}, {id:'sees',title:'Claude sees · legacy',chord:'K',legacy:true}] },
+  { id:'home', name:'Home', tabs:[{id:'overview',title:'Overview',digit:'1',chord:'O'}, {id:'about',title:'About',chord:'A'}] },
   { id:'markets', name:'Markets', mod:'markets', tabs:[{id:'chart',title:'Chart',digit:'2',chord:'C'},{id:'forecast',title:'Forecast',digit:'3',chord:'F'},{id:'scout',title:'Scout',digit:'4',chord:'U'}] },
-  { id:'map', name:'Map', mod:'map', tabs:[{id:'globe',title:'Constellation',digit:'5',chord:'G'},{id:'web',title:'Supply web',chord:'W'},{id:'graphs',title:'Atlas',chord:'V'},{id:'flow',title:'Data flow',chord:'D'}] },
-  { id:'ideas', name:'Ideas', mod:'ideas', tabs:[{id:'picks',title:'Research',digit:'6',chord:'P'},{id:'check',title:'Evidence',digit:'8',chord:'E'}] },
-  { id:'track', name:'Track', mod:'track', tabs:[{id:'scorecard',title:'Scorecard',digit:'7',chord:'S'}] },
+  { id:'map', name:'Map', mod:'map', tabs:[{id:'globe',title:'Constellation',digit:'5',chord:'G'},{id:'web',title:'Supply web',chord:'W'},{id:'graphs',title:'Atlas',chord:'V'}] },
 ];
 const ROUTES = SECTIONS.flatMap((section) => section.tabs.map((tab) => ({ ...tab, section })));
-const loads = { markets:() => import('./markets.js'), map:() => import('./map.js'), ideas:() => import('./ideas.js'), track:() => import('./track.js') };
+const loads = { markets:() => import('./markets.js'), map:() => import('./map.js') };
 const modules = new Map();
 const pending = new Map();
 const root = document.documentElement;
@@ -65,8 +63,8 @@ function setMotion() {
   }
   else delete root.dataset.quiet;
   btn.setAttribute('aria-checked', String(!quiet)); btn.setAttribute('aria-disabled', String(system));
-  btn.title = system ? 'Motion: Off in system settings' : quiet ? 'Motion: Off for Mosaic' : 'Motion: On';
-  q('#vnext-motion-note').textContent = system ? 'Off in system settings. Mosaic does not override that setting.' : quiet ? 'Off for Mosaic. Press to follow system settings.' : 'Follows system settings.';
+  btn.title = system ? 'Motion: Off in system settings' : quiet ? 'Motion: Off for Amon Sûl' : 'Motion: On';
+  q('#vnext-motion-note').textContent = system ? 'Off in system settings. The workspace does not override that setting.' : quiet ? 'Off for Amon Sûl. Press to follow system settings.' : 'Follows system settings.';
   window.dispatchEvent(new CustomEvent('vnext:motion', {detail:{reduced:quiet}}));
 }
 function toggleMotion() {
@@ -96,36 +94,36 @@ function parse() {
   const [id, part] = location.hash.slice(1).split('/');
   let symbol = stage.targetSymbol;
   if (part) { try { symbol = safeSymbol(decodeURIComponent(part),symbol); } catch { /* ignore a broken link */ } }
-  return { tab: ROUTES.find((entry) => entry.id === id) || ROUTES[0], symbol };
+  const tab = ROUTES.find((entry) => entry.id === id);
+  if (!tab && id) history.replaceState(null,'','#overview');
+  return { tab:tab || ROUTES[0], symbol };
 }
 function href(tab,symbol = stage.symbol) {
-  if (tab.legacy) return '../index.html#' + tab.id;
   return '#' + tab.id + (symbolView(tab.id) ? '/' + encodeURIComponent(symbol) : '');
 }
 export function go(id, symbol) {
   const tab = ROUTES.find((x) => x.id === id);
-  if (!tab || (isReplay && tab.legacy)) return;
+  if (!tab) return;
   const destination = href(tab, safeSymbol(symbol, stage.targetSymbol));
-  if (tab.legacy) { window.location.assign(destination); return; }
   if (location.hash !== destination) history.pushState(null,'',destination);
   render();
 }
 function about({container}) {
-  const classic = isReplay ? 'Exit replay and open the classic terminal' : 'Open the classic terminal';
-  container.innerHTML = '<article class="shell-error"><p class="command-kicker">Home / System</p><h1>About Observatory</h1><p>A separate Mosaic workspace. It reads market data and local analysis; it does not place orders.</p><p class="about-controls"><button type="button" class="utility" data-about-help>Keyboard shortcuts</button><button type="button" class="utility" data-about-theme>Choose theme</button></p><p><a href="../index.html">' + classic + '</a></p></article>';
+  container.innerHTML = '<article class="shell-error"><p class="command-kicker">Home / Workspace</p><h1>About Amon Sûl</h1><p>A read-only market research workspace. Quotes, research and model records display their source and date. It does not place orders.</p><p class="about-controls"><button type="button" class="utility" data-about-help>Keyboard shortcuts</button><button type="button" class="utility" data-about-theme>Choose theme</button><button type="button" class="utility" data-about-home>Open Home</button></p></article>';
   q('[data-about-help]',container).onclick = openHelp;
   q('[data-about-theme]',container).onclick = openThemes;
+  q('[data-about-home]',container).onclick = () => go('overview');
 }
 function syncNav(tab) {
   const sec = tab.section, index = SECTIONS.indexOf(sec) + 1;
   q('#vnext-coordinate').innerHTML = `<span>0${index}</span><i></i><span>${esc(sec.name)}</span>`;
   for (const node of all('#vnext-nav a[data-sec]')) {
     const nav = SECTIONS.find((s) => s.id === node.dataset.sec);
-    const next = lastViews.get(nav.id) || ROUTES.find((r) => r.section === nav && !r.legacy);
+    const next = lastViews.get(nav.id) || ROUTES.find((r) => r.section === nav);
     node.href = href(next);
     if (nav === sec) node.setAttribute('aria-current','page'); else node.removeAttribute('aria-current');
   }
-  q('#vnext-tabs').innerHTML = ROUTES.filter((r) => r.section === sec && (!isReplay || !r.legacy)).map((r) => `<a href="${esc(href(r))}" data-view="${r.id}"${r.id === tab.id ? ' aria-current="page"' : ''}><span>${esc(r.title)}</span>${r.digit ? '<kbd aria-hidden="true">' + r.digit + '</kbd>' : ''}${r.legacy ? icon('external',12) : ''}</a>`).join('');
+  q('#vnext-tabs').innerHTML = ROUTES.filter((r) => r.section === sec).map((r) => `<a href="${esc(href(r))}" data-view="${r.id}"${r.id === tab.id ? ' aria-current="page"' : ''}><span>${esc(r.title)}</span>${r.digit ? '<kbd aria-hidden="true">' + r.digit + '</kbd>' : ''}</a>`).join('');
   const tabStrip = q('#vnext-tabs'), home = q('[data-section-item="' + sec.id + '"]');
   home.append(tabStrip);
 
@@ -133,7 +131,6 @@ function syncNav(tab) {
 function focusOpen(el) { el?.focus({preventScroll:true}); }
 function render() {
   const {tab,symbol} = parse();
-  if (tab.legacy) { if (isReplay) go('about'); else window.location.replace(href(tab,symbol)); return; }
   const key = tab.id + '/' + (symbolView(tab.id) ? symbol : '');
   if (key === stage.targetKey) return;
   stage.targetKey = key; stage.targetSymbol = symbol;
@@ -149,7 +146,7 @@ function commit(tab,symbol,key,mount) {
   stage.key = key; stage.route = tab; stage.section = tab.section; stage.symbol = symbol;
   if (symbolView(tab.id)) save(KEYS.symbol, symbol);
   lastViews.set(tab.section.id, tab);
-  document.title = 'Mosaic · ' + tab.title;
+  document.title = 'Amon Sûl · ' + tab.title;
   syncNav(tab);
   stage.ctl?.abort();
   if (typeof stage.dispose === 'function') { try { stage.dispose(); } catch (error) { console.warn('View cleanup',error); } }
@@ -161,7 +158,9 @@ function commit(tab,symbol,key,mount) {
   const fail = (error) => {
     if (ctl.signal.aborted || seq !== stage.sequence) return;
     console.error('View could not mount',tab.id,error);
-    container.innerHTML = `<article class="shell-error"><p class="command-kicker">${esc(tab.section.name)}</p><h1>${esc(tab.title)} couldn’t open</h1><p>No data was shown. <a href="../index.html#${tab.id}">${isReplay ? 'Exit replay and open the classic terminal' : 'Open this view in the classic terminal'}</a> or choose another tab.</p></article>`;
+    container.innerHTML = `<article class="shell-error"><p class="command-kicker">${esc(tab.section.name)}</p><h1>${esc(tab.title)} couldn’t open</h1><p>No data was shown. Try this view again or return to Home.</p><p class="about-controls"><button type="button" class="utility" data-retry-view>Try again</button><button type="button" class="utility" data-home-view>Open Home</button></p></article>`;
+    q('[data-retry-view]',container).onclick = () => { stage.targetKey = stage.key = ''; render(); };
+    q('[data-home-view]',container).onclick = () => go('overview');
   };
   const enter = (mount) => {
     if (ctl.signal.aborted || seq !== stage.sequence) return;
@@ -185,8 +184,8 @@ for (const nav of all('.primary-nav')) {
   nav.addEventListener('click',(e) => {
     const el = e.target.closest('a'); if (!el || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
     const section = SECTIONS.find((s) => s.id === el.dataset.sec);
-    const tab = section ? (lastViews.get(section.id) || ROUTES.find((r)=>r.section === section && !r.legacy)) : ROUTES.find((r)=>r.id === el.dataset.view);
-    if (!tab || tab.legacy) return;
+    const tab = section ? (lastViews.get(section.id) || ROUTES.find((r)=>r.section === section)) : ROUTES.find((r)=>r.id === el.dataset.view);
+    if (!tab) return;
     e.preventDefault();
     if (nav.id === 'vnext-nav' && el.dataset.sec && !drawerOpen()) openDrawer(e.pointerType === 'touch' ? 'touch' : e.detail === 0 ? 'keyboard' : 'click',false);
     go(tab.id);
@@ -331,7 +330,7 @@ function openJump(onlySymbols = false) {
   const symItem = (sym,name,desc = 'Symbol') => ({ key:'ticker:'+sym, title:sym, desc:name || desc, run:() => go(symbolDest(),sym) });
   const recent = () => [...new Set([stage.symbol,'QQQ','QLD','SPY'])].map((sym) => symItem(sym,sym === stage.symbol ? 'Current symbol' : 'Index fund'));
   const navigation = [
-    ...ROUTES.filter((r) => !isReplay || !r.legacy).map((r) => ({key:'route:'+r.id,title:r.title,desc:r.section.name,digit:r.digit,chord:r.chord,run:() => go(r.id)})),
+    ...ROUTES.map((r) => ({key:'route:'+r.id,title:r.title,desc:r.section.name,digit:r.digit,chord:r.chord,run:() => go(r.id)})),
     {key:'theme',title:'Choose theme',desc:'Appearance',digit:'T',run:openThemes},
     {key:'motion',title:systemMotion?.matches ? 'Motion: off in system settings' : reduced() ? 'Motion: turn on' : 'Motion: turn off',desc:'Accessibility',run:toggleMotion},
     {key:'help',title:'Keyboard shortcuts',desc:'Help',digit:'?',run:openHelp},
@@ -416,7 +415,7 @@ function openThemes() {
 }
 function openHelp() {
   openCommand('Keyboard shortcuts');
-  cmdContent.innerHTML = `<div class="cmd-foot"><span>${esc(modHint)} · Jump</span><span>/ · Symbol search</span><span>M · Menu</span><span>T · Theme</span></div><ul class="cmd-results">${ROUTES.filter((r) => !isReplay || !r.legacy).map((r) => `<li><span></span><b>${esc(r.title)}</b><span class="cmd-meta">${r.section.name}</span><span class="cmd-keys">${r.digit ? '<kbd>' + r.digit + '</kbd> ' : ''}<kbd>G</kbd> <kbd>${r.chord}</kbd></span></li>`).join('')}</ul>`;
+  cmdContent.innerHTML = `<div class="cmd-foot"><span>${esc(modHint)} · Jump</span><span>/ · Symbol search</span><span>M · Menu</span><span>T · Theme</span></div><ul class="cmd-results">${ROUTES.map((r) => `<li><span></span><b>${esc(r.title)}</b><span class="cmd-meta">${r.section.name}</span><span class="cmd-keys">${r.digit ? '<kbd>' + r.digit + '</kbd> ' : ''}<kbd>G</kbd> <kbd>${r.chord}</kbd></span></li>`).join('')}</ul>`;
   focusOpen(q('[data-close-command]'));
 }
 q('#vnext-jump').onclick = () => openJump();
@@ -436,7 +435,7 @@ document.addEventListener('keydown',(e) => {
   }
   if (e.key === 'Escape' && drawerOpen()) { e.preventDefault(); closeDrawer(drawer.contains(document.activeElement),true); chordUntil = 0; return; }
   if (e.key === 'Escape' || typing || mod || e.altKey || command.open) { chordUntil = 0; return; }
-  const getRoute = (shortcut) => ROUTES.find((r) => r[shortcut] === k && (!isReplay || !r.legacy));
+  const getRoute = (shortcut) => ROUTES.find((r) => r[shortcut] === k);
   const next = Date.now() < chordUntil ? getRoute('chord') : getRoute('digit');
   chordUntil = 0;
   if (next) { e.preventDefault(); closeDrawer(false); go(next.id); focusOpen(content); return; }

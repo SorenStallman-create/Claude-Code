@@ -1,0 +1,275 @@
+"""The separate Amon Sûl native desktop host. Classic never enters this module."""
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+from http.server import ThreadingHTTPServer
+import os
+from pathlib import Path, PurePosixPath
+import sys
+from threading import Thread
+from urllib.parse import urlsplit
+
+NAME = "Amon Sûl"
+ID = "app.mosaic.amon-sul"
+PORT = 48871  # Stable origin for this app's WebKit preferences; never joins an existing server.
+ENTRY = "/vnext/"
+API = frozenset({
+    "/api/bars", "/api/quote", "/api/search", "/api/forecast",
+    "/api/globe/links", "/api/globe/groups",
+    "/api/globe/companies", "/api/globe/batch", "/api/company",
+})
+SHARED = frozenset({
+    "util.js", "fan.js", "titlebar.js", "globe.js", "globe-data.js",
+    "globe.css", "aurora-ink.svg",
+})
+
+
+class NativeWindowError(RuntimeError):
+    """The standalone app failed to open, without falling back to a browser."""
+
+
+def configure_storage(home=None):
+    """Set app-only paths before the old engine imports or reads user state."""
+    home = Path.home() if home is None else Path(home)
+    support = home / "Library" / "Application Support" / NAME
+    cache = home / "Library" / "Caches" / ID
+    logs = home / "Library" / "Logs" / NAME
+    for p in (support, cache, logs):
+        p.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.environ.update(MT_CONFIG=str(support / "Settings"), MT_DATA=str(support / "Data"),
+                      MT_CACHE=str(cache), MOSAIC_HOME=str(support / "Workspace"),
+                      MT_NO_AUTOLOG="1", MT_NO_PREWARM="1")
+    return logs / "startup.log"
+
+
+def allowed_asset(path):
+    """Only rewritten vNext assets, shared read-only rendering modules and fonts."""
+    if path == ENTRY:
+        return True
+    p = PurePosixPath(path)
+    # Reject encoded separators and dot segments before path normalization.
+    if "%" in path or "\\" in path or any(part in (".", "..", "") for part in path[1:].split("/")):
+        return False
+    if len(p.parts) == 2:
+        return p.name in SHARED
+    if len(p.parts) != 3:
+        return False
+    if p.parts[1] == "fonts":
+        return p.suffix in (".woff2", ".woff")
+    if p.parts[1] != "vnext" or p.stem in {"ideas", "track"}:
+        return False
+    return p.name == "index.html" or p.suffix in (".js", ".css", ".svg", ".png")
+
+
+def make_handler():
+    from . import server
+
+    class StandaloneHandler(server.Handler):
+        server_version = "AmonSul"
+        sys_version = ""
+
+        def end_headers(self):
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "connect-src 'self'; font-src 'self'; img-src 'self' data: blob:; "
+                "worker-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; "
+                "form-action 'none'; object-src 'none'",
+            )
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
+
+        def log_message(self, _fmt, *args):
+            # No symbols, request headers, or private paths in routine startup logs.
+            return
+
+        def do_GET(self):
+            if not self._host_ok():
+                return self._err("Unrecognized local host.", 403)
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in {"http://" + h for h in self._origins()}:
+                return self._err("Unrecognized local origin.", 403)
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                return self._err("This workspace only accepts same-origin requests.", 403)
+            path = urlsplit(self.path).path
+            if path in ("/", "/vnext"):
+                return self._send(308, b"", "text/plain", {"Location": ENTRY})
+            if path in API or allowed_asset(path):
+                return super().do_GET()
+            return self._err("Not part of this workspace.", 404)
+
+        def do_POST(self):
+            self._err("Read-only workspace.", 405)
+
+        do_PUT = do_PATCH = do_DELETE = do_OPTIONS = do_POST
+
+    return StandaloneHandler
+
+
+@contextmanager
+def local_server(port=PORT):
+    """Bind atomically on loopback. A conflict never connects to another app."""
+    class LocalServer(ThreadingHTTPServer):
+        daemon_threads = True
+
+    try:
+        listener = LocalServer(("127.0.0.1", port), make_handler())
+    except OSError as exc:
+        raise NativeWindowError("The dedicated local port is unavailable. Close any running Amon Sûl window and try again.") from exc
+    worker = Thread(target=listener.serve_forever, daemon=True, name="AmonSulLoopback")
+    worker.start()
+    try:
+        yield f"http://127.0.0.1:{listener.server_address[1]}"
+    finally:
+        listener.shutdown()
+        listener.server_close()
+        worker.join(timeout=2)
+
+
+def native_window(origin, *, smoke=False):
+    """Launch Cocoa + WKWebView directly. No Chrome, browser fallback, or JS bridge."""
+    try:
+        import objc
+        from AppKit import (
+            NSApplication, NSApplicationActivationPolicyRegular, NSBackingStoreBuffered,
+            NSColor, NSMakeRect, NSMakeSize, NSMenu, NSMenuItem, NSWindow, NSWorkspace,
+            NSWindowStyleMaskClosable, NSWindowStyleMaskMiniaturizable,
+            NSWindowStyleMaskResizable, NSWindowStyleMaskTitled,
+        )
+        from Foundation import NSBundle, NSObject, NSTimer, NSURL, NSURLRequest
+        from PyObjCTools import AppHelper
+        from WebKit import (
+            WKNavigationActionPolicyAllow, WKNavigationActionPolicyCancel,
+            WKNavigationTypeLinkActivated, WKWebView, WKWebViewConfiguration,
+        )
+    except ImportError as exc:
+        raise NativeWindowError("This build could not load macOS WebKit.") from exc
+
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyRegular)
+    menu = NSMenu.alloc().init()
+    top = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(NAME, None, "")
+    product = NSMenu.alloc().initWithTitle_(NAME)
+    for text, action, key in ((f"About {NAME}", "orderFrontStandardAboutPanel:", ""),
+                               (f"Quit {NAME}", "terminate:", "q")):
+        item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(text, action, key)
+        item.setTarget_(app)
+        product.addItem_(item)
+    top.setSubmenu_(product)
+    menu.addItem_(top)
+    for name, actions in (
+        ("Edit", (("Undo", "undo:", "z"), ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
+                  ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a"))),
+        ("Window", (("Close Window", "performClose:", "w"), ("Minimize", "performMiniaturize:", "m"))),
+    ):
+        top_item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(name, None, "")
+        submenu = NSMenu.alloc().initWithTitle_(name)
+        for title, selector, key in actions:
+            submenu.addItem_(NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, selector, key))
+        top_item.setSubmenu_(submenu)
+        menu.addItem_(top_item)
+    app.setMainMenu_(menu)
+
+    window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+        NSMakeRect(0, 0, 1440, 900),
+        NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+        NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable,
+        NSBackingStoreBuffered, False,
+    )
+    window.setReleasedWhenClosed_(False)
+    window.setTitle_(NAME)
+    window.setMinSize_(NSMakeSize(720, 540))
+    window.setBackgroundColor_(NSColor.colorWithSRGBRed_green_blue_alpha_(.043, .051, .070, 1))
+    window.center()
+    view = WKWebView.alloc().initWithFrame_configuration_(
+        window.contentView().bounds(), WKWebViewConfiguration.alloc().init()
+    )
+    window.setContentView_(view)
+    outcome = {"ok": False}
+
+    def linked_external(action):
+        url = action.request().URL()
+        if not smoke and action.navigationType() == WKNavigationTypeLinkActivated and url.scheme() == "https":
+            # Only explicit clicks on HTTPS references leave this app; startup never does.
+            NSWorkspace.sharedWorkspace().openURL_(url)
+
+    class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSApplicationDelegate"),
+                                                objc.protocolNamed("WKNavigationDelegate"),
+                                                objc.protocolNamed("WKUIDelegate")]):
+        def applicationShouldTerminateAfterLastWindowClosed_(self, _app):
+            return True
+
+        def webView_decidePolicyForNavigationAction_decisionHandler_(self, _view, action, handler):
+            url = str(action.request().URL().absoluteString())
+            target = urlsplit(url)
+            if f"{target.scheme}://{target.netloc}" == origin:
+                handler(WKNavigationActionPolicyAllow)
+            else:
+                handler(WKNavigationActionPolicyCancel)
+                linked_external(action)
+
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _view, _config, action, _features):
+            linked_external(action)
+            return None
+
+        def webView_didFinishNavigation_(self, _view, _nav):
+            if not smoke:
+                return
+
+            def ready(text, error):
+                if error is None and bool(text) and ID == str(NSBundle.mainBundle().bundleIdentifier()):
+                    outcome["ok"] = True
+                    print("AMON_SUL_NATIVE_SMOKE_OK", flush=True)
+                    AppHelper.stopEventLoop()
+
+            # At didFinish, the script may still be completing a task. Poll very briefly.
+            def inspect(_timer):
+                view.evaluateJavaScript_completionHandler_(
+                    "document.title.includes('Amon Sûl') && "
+                    "!!document.querySelector('#vnext-content h1') && location.hash === '#about'", ready)
+            NSTimer.scheduledTimerWithTimeInterval_repeats_block_(.1, True, inspect)
+
+    delegate = AmonSulDelegate.alloc().init()
+    app.setDelegate_(delegate)
+    view.setNavigationDelegate_(delegate)
+    view.setUIDelegate_(delegate)
+    view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(origin + ENTRY + ("#about" if smoke else ""))))
+    if smoke:
+        NSTimer.scheduledTimerWithTimeInterval_repeats_block_(18, False, lambda _timer: AppHelper.stopEventLoop())
+    else:
+        window.makeKeyAndOrderFront_(None)
+        app.activateIgnoringOtherApps_(True)
+    AppHelper.runEventLoop(installInterrupt=True)
+    if smoke and (not outcome["ok"] or ID != str(NSBundle.mainBundle().bundleIdentifier())):
+        raise NativeWindowError("Native smoke did not verify the expected bundle and rendered WKWebView.")
+    return outcome["ok"]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog=NAME)
+    parser.add_argument("--native-smoke", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if sys.platform != "darwin":
+        raise NativeWindowError("This standalone app requires macOS; no browser was opened.")
+    log = configure_storage()
+    try:
+        with local_server(0 if args.native_smoke else PORT) as origin:
+            native_window(origin, smoke=args.native_smoke)
+        return 0
+    except NativeWindowError as exc:
+        with log.open("a", encoding="utf-8") as f:
+            print(str(exc), file=f)
+        if not args.native_smoke:
+            try:
+                from AppKit import NSAlert, NSApplication
+                NSApplication.sharedApplication()
+                alert = NSAlert.alloc().init()
+                alert.setMessageText_(f"{NAME} could not open")
+                alert.setInformativeText_(str(exc) + " No browser was launched.")
+                alert.runModal()
+            except Exception:
+                pass
+        else:
+            print(exc, file=sys.stderr)
+        return 1

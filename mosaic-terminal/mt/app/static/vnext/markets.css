@@ -257,7 +257,6 @@ html[data-quiet=true] .mk .mk-series {clip-path:none}
 .mk [data-mk-depth][data-raised] .mk-last {opacity:.28}
 .mk [data-mk-depth][data-raised] .mk-cursor .mk-handle {opacity:1}
 .mk .mk-field:not([data-mk-depth]) .mk-handle {display:none}
-.tk [data-mk-depth][data-raised] .tk-point[data-current] .tk-orbit {opacity:.24}
 html[data-theme=cupertino] .mk [data-mk-depth]::after,html[data-theme=aurora] .mk [data-mk-depth]::after {
  background:linear-gradient(141deg,#b6d0ff12 0%,#b7d8ff04 37%,transparent 38%,transparent 71%,#9cbfff0e);
 }
@@ -352,7 +351,7 @@ html[data-theme=hud] .mk [data-mk-depth]::after {box-shadow:inset 0 0 0 2px #70d
   [data-theme=aurora] .mk .mk-fc .mk-side {border-radius:30px 9px 30px 30px;box-shadow:inset 0 1px 0 #d6edff15}
   [data-theme=aurora] .mk .mk-fc .mk-main {border-radius:9px 30px 30px 30px;box-shadow:inset 0 1px 0 #d6edff16}
   [data-theme=aurora] .mk .mk-side {gap:9px}
-  [data-theme=aurora] .mk-wide,[data-theme=aurora] .tk-strip {background:radial-gradient(ellipse at 72% 45%,#35488046,transparent 76%),var(--mk-pane);border-radius:8px 31px 31px 31px}
+  [data-theme=aurora] .mk-wide {background:radial-gradient(ellipse at 72% 45%,#35488046,transparent 76%),var(--mk-pane);border-radius:8px 31px 31px 31px}
 
   [data-theme=swiss] .mk {--mk-corner:0px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-content:start}
   [data-theme=swiss] .mk>* {grid-column:1/-1}
@@ -425,8 +424,6 @@ html[data-theme=hud] .mk [data-mk-depth]::after {box-shadow:inset 0 0 0 2px #70d
   .mk .mk-main .mk-field svg:has(#mk-orbit) text.mk-mini {font-size:18px}
   .mk .mk-main .mk-field[data-field=swarm] svg text {font-size:22px}
   .mk .mk-main .mk-field[data-field=swarm] svg text.mk-count {font-size:46px}
-  .mk .mk-main .mk-field[data-field=years] svg text {font-size:13px}
-  .mk .mk-main .mk-field[data-field=years] svg text.tk-year {font-size:14px}
   [data-theme=amber] .mk .mk-main {padding:0}
   [data-theme=amber] .mk .mk-lines {font-size:11px}
   [data-theme=amber] .mk .mk-line>span:last-child {gap:2px 8px}

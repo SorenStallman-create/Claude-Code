@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#263551"/><stop offset=".47" stop-color="#10182A"/><stop offset="1" stop-color="#05080F"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".48" cy=".43" r=".49">
+      <stop stop-color="#589FF7" stop-opacity=".38"/><stop offset=".52" stop-color="#325EAC" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#2F4D78" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="stone" cx=".34" cy=".25" r=".77">
+      <stop stop-color="#C3E6FF"/><stop offset=".24" stop-color="#83BDEF"/>
+      <stop offset=".62" stop-color="#3E79C3"/><stop offset="1" stop-color="#102947"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#DAEEFF"/><stop offset=".52" stop-color="#88B7EC"/><stop offset="1" stop-color="#31578D"/>
+    </linearGradient>
+    <linearGradient id="fin" x1="0" y1="0" x2=".83" y2="1">
+      <stop stop-color="#526994"/><stop offset=".48" stop-color="#26344D"/><stop offset="1" stop-color="#101620"/>
+    </linearGradient>
+  </defs>
+  <rect x="69" y="69" width="886" height="886" rx="208" fill="#000" opacity=".21"/>
+  <rect x="68" y="57" width="888" height="888" rx="208" fill="url(#field)" stroke="#5B6D96" stroke-opacity=".62" stroke-width="6"/>
+  <rect x="82" y="71" width="860" height="860" rx="194" fill="none" stroke="#A4BBDC" stroke-opacity=".16" stroke-width="2"/>
+  <ellipse cx="512" cy="459" rx="343" ry="319" fill="url(#light)"/>
+  <path d="M245 473L353 552l150 240-108-28-101-111z" fill="url(#fin)" stroke="#50739F" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M779 473L671 552 521 792l108-28 101-111z" fill="url(#fin)" stroke="#536D90" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M412 637l100 150 105-150-43 184H456z" fill="#263653" stroke="#536D95" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M272 508l92 103 102 135m286-238-92 103-102 135" fill="none" stroke="#8AAEDC" stroke-opacity=".47" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="512" cy="410" r="191" fill="#699FE3" opacity=".23"/>
+  <circle cx="512" cy="410" r="181" fill="url(#stone)" stroke="url(#rim)" stroke-width="6"/>
+  <path d="M371 390c17-63 61-104 122-125" fill="none" stroke="#E9F6FF" stroke-opacity=".46" stroke-width="8" stroke-linecap="round"/>
+  <path d="M431 345c13-4 22-14 24-31 3 17 12 27 25 31-13 3-22 13-25 29-2-16-11-26-24-29z" fill="#F4FAFF"/>
+  <path d="M493 571c47-2 91-21 120-51" fill="none" stroke="#79B3F3" stroke-opacity=".42" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -357,7 +357,7 @@ const visualCache=new Map();
 // Templates are reused only after the normal API freshness check, with an exact
 // input match. No ledger data is retained, and an offline response is never replayed.
 function materialize(root, route, config, replies, paint, force) {
-  const eligible=config.mode!=='forward' && replies.length && replies.every(e=>e?.ok&&!e.stale&&!e.offline&&!e.data?.stale);
+  const eligible=replies.length && replies.every(e=>e?.ok&&!e.stale&&!e.offline&&!e.data?.stale);
   const key=eligible?JSON.stringify([route,config]):null;
   const signature=eligible?JSON.stringify(replies,(k,v)=>k==='cachedAt'?undefined:v):null;
   const existing=eligible&&!force?visualCache.get(key):null;
@@ -380,15 +380,14 @@ function materialize(root, route, config, replies, paint, force) {
 const entered=new Set();
 function attachDepth(root,ctx,config) {
   const price=ctx.route==='chart'&&config.mode==='close';
-  const years=ctx.route==='scorecard'&&config.mode==='funds';
   const cone=ctx.route==='forecast';
-  if(config.theme==='amber'||(!price&&!years&&!cone))return;
+  if(config.theme==='amber'||(!price&&!cone))return;
   const scene=root.querySelector('.mk-stage'),field=scene?.querySelector('.mk-field'),svg=field?.querySelector('svg');
   if(!svg)return;
   const ctl=new AbortController(), opts={signal:ctl.signal};
   const quiet=()=>ctx.reduced()||document.documentElement.dataset.quiet==='true';
   const theme=()=>document.documentElement.dataset.theme;
-  const details=price?'price':cone?'cone':'years';
+  const details=price?'price':'cone';
   field.dataset.mkDepth=details;
   let frame=0,cleanup=0,first=null,latestX=0,latestY=0;
   const reset=()=>{
@@ -436,14 +435,7 @@ function attachDepth(root,ctx,config) {
   const sceneKey=theme()+':'+details;
   if(!entered.has(sceneKey)){
     entered.add(sceneKey);
-    if(!quiet()&&years&&theme()!=='amber'){
-      const marker=field.querySelector('.tk-point[data-current] .tk-bead');
-      if(marker?.animate){
-        first=marker.animate([{transform:'translateY(5px)',opacity:.68},{transform:'translateY(0)',opacity:1}],
-          {duration:theme()==='absolute'?250:310,easing:'cubic-bezier(.18,.72,.25,1)'});
-        first.onfinish=()=>{first=null;};
-      }
-    }else if(!quiet()&&(price||cone)){
+    if(!quiet()){
       const screen=field.querySelector('.mk-draw'), ink=field.querySelector('.mk-series');
       if(screen?.animate&&ink){
         ink.setAttribute('clip-path',cone?'url(#mk-outlook)':'url(#mk-once)');
@@ -460,7 +452,7 @@ function attachDepth(root,ctx,config) {
 export function mountStudy(ctx, state, pathsFor, paint) {
   const {container,signal,api,peek,go,route}=ctx;
   const root=document.createElement('article');
-  root.className='mk'+(route==='scorecard'?' tk':'');root.dataset.mview=route;
+  root.className='mk';root.dataset.mview=route;
   container.replaceChildren(root);
   const compact=window.matchMedia('(max-width:860px)');
   let ticket=0,lastButton=null,releaseDepth,lastReplies=null;
@@ -479,7 +471,7 @@ export function mountStudy(ctx, state, pathsFor, paint) {
         root.dataset.ready='true';
       }catch{
         root.dataset.ready='error';
-        root.innerHTML=String(html`<section class="mk-error" role="alert"><h1>${route==='scorecard'?'Record':config.symbol+' '+route} unavailable</h1>
+        root.innerHTML=String(html`<section class="mk-error" role="alert"><h1>${config.symbol+' '+route} unavailable</h1>
           <p>${isReplay?'The archive has no matching, verified data for this selection.':'The source did not return a complete, matching record.'} No estimate shown.</p>
           <button class="mk-link" data-retry>Retry</button> ${route==='forecast'||route==='chart'?html`<button class="mk-link" data-go="${route}" data-sym="QQQ">Open QQQ →</button>`:''}</section>`);
       }
@@ -607,8 +599,7 @@ export function clock(d,compact=false) {
   return {markup:field('history',compact?680:1280,compact?813:442,art,'Volatility clock, oldest month at one o’clock and most recent at twelve'),pts,data,mode:'xy'};
 }
 
-// The classic Scout service implicitly reads account balances. Its live route is
-// deliberately not used here: a dated fund watchlist comes only from public bars.
+// Scout uses only public dated fund bars.
 const funds=['QQQ','QLD','SPY','IWM','DIA','MDY','IEF','SHY'];
 export function publicCrossSection(envelopes) {
   if(envelopes.length!==funds.length)return null;

@@ -37,7 +37,7 @@ html[data-theme=absolute] .shell-chrome .mast b { font-size:28px; font-weight:80
 html[data-theme=absolute] .shell-chrome .mast small { font-size:9px; letter-spacing:.09em; }
 html[data-theme=absolute] .mast-symbol { display:none; }
 html[data-theme=absolute] .brand-glyph { display:grid; place-items:center; border:2px solid var(--ink); }
-html[data-theme=absolute] .brand-glyph::before { content:"M"; font:800 19px/1 var(--mast-font); }
+html[data-theme=absolute] .brand-glyph::before { content:"A"; font:800 19px/1 var(--mast-font); }
 html[data-theme=absolute] .deck .deck-coordinate { font-weight:700; text-transform:uppercase; letter-spacing:.13em; }
 html[data-theme=absolute] .deck-actions .utility,html[data-theme=absolute] .menu-trigger { border-width:2px; border-radius:0; box-shadow:2px 2px 0 #070707; }
 html[data-theme=absolute] .drawer[data-expanded=true] { box-shadow:6px 6px 0 #070707; border-inline-end:3px solid var(--ink); }
@@ -58,7 +58,7 @@ html[data-theme=hud] .shell-chrome .mast b { color:#c4f4ff; font-size:19px; text
 html[data-theme=hud] .mast small { font-size:8px; letter-spacing:.2em; }
 html[data-theme=hud] .mast-symbol { display:none; }
 html[data-theme=hud] .brand-glyph { display:grid; place-items:center; color:var(--accent); }
-html[data-theme=hud] .brand-glyph::before { content:"[M]"; font:600 13px var(--mast-font); }
+html[data-theme=hud] .brand-glyph::before { content:"[AS]"; font:600 13px var(--mast-font); }
 html[data-theme=hud] .drawer[data-expanded=true] { border-radius:0; border-inline-end-color:#5793a3; box-shadow:9px 0 0 #0810144a; }
 html[data-theme=hud] .drawer-head { border-bottom:1px dashed #6096a3; }
 html[data-theme=hud] .drawer-head h2 { font:650 16px/1 var(--mast-font); letter-spacing:.06em; text-transform:uppercase; }
@@ -76,7 +76,7 @@ html[data-theme=tape] .shell-chrome .mast b { font-size:31px; font-weight:700; l
 html[data-theme=tape] .mast small { font-size:10px; font-weight:400; text-transform:none; letter-spacing:.025em; }
 html[data-theme=tape] .mast-symbol { display:none; }
 html[data-theme=tape] .brand-glyph { display:grid; place-items:center; border-block:3px double var(--rule); }
-html[data-theme=tape] .brand-glyph::before { content:"M"; font:700 21px/1 var(--mast-font); }
+html[data-theme=tape] .brand-glyph::before { content:"A"; font:700 21px/1 var(--mast-font); }
 html[data-theme=tape] .deck-actions .utility { border-color:transparent; border-radius:0; }
 html[data-theme=tape] .deck .deck-coordinate { font-style:italic; text-transform:none; letter-spacing:.055em; }
 html[data-theme=tape] .drawer[data-expanded=true] { border-radius:0; background:#ede6d7; box-shadow:12px 8px 28px #4e41231f; }
@@ -111,7 +111,7 @@ html[data-theme=swiss] {
 html[data-theme=swiss] .shell-chrome { background:#f5f4ee; border-bottom:2px solid #242723; }
 html[data-theme=swiss] .mast-symbol { display:none; }
 html[data-theme=swiss] .brand-glyph { display:grid; place-items:center; background:#a44121; color:#fff6e6; }
-html[data-theme=swiss] .brand-glyph::before { content:"M"; font:700 19px/1 var(--mast-font); }
+html[data-theme=swiss] .brand-glyph::before { content:"A"; font:700 19px/1 var(--mast-font); }
 html[data-theme=swiss] .shell-chrome .mast b { font-size:25px; font-weight:750; letter-spacing:-.062em; }
 html[data-theme=swiss] .mast small { color:#5b512f; font:700 8px/1 var(--mast-font); }
 html[data-theme=swiss] .deck .deck-coordinate { color:#a44121; font-weight:700; }
