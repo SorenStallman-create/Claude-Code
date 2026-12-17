@@ -1,0 +1,87 @@
+/* Observatory shared plane. Only transform and opacity change; chrome is never captured. */
+:root {
+  --depth-ms:400ms;
+  --depth-ease:cubic-bezier(.17,1.10,.25,1);
+  --depth-alpha:.95;
+  --depth-origin:50% 18%;
+  --depth-side:1;
+  --depth-in:perspective(1200px) translate3d(calc(22px * var(--depth-side)),18px,-80px) rotateX(calc(12deg * var(--depth-side))) rotateY(calc(-4deg * var(--depth-side))) scale(.94);
+  --depth-out:perspective(1200px) translate3d(calc(-12px * var(--depth-side)),-12px,-93px) rotateX(calc(-11deg * var(--depth-side))) scale(.94);
+  --depth-light:transparent; --depth-detail:none;
+}
+[data-depth-dir=back] { --depth-side:-1; }
+/* Absolute: a two-frame plate registration, no easing or linger. */
+[data-theme=absolute] {
+  --depth-ms:34ms; --depth-ease:steps(1,jump-end); --depth-origin:50% 0; --depth-alpha:.91;
+  --depth-in:perspective(1200px) translate3d(0,8px,-24px) scale(.99);
+  --depth-out:perspective(1200px) translate3d(0,-8px,-30px) scale(.98);
+}
+/* HUD: scan from the horizon while the instrument levels. */
+[data-theme=hud] {
+  --depth-ms:370ms; --depth-ease:cubic-bezier(.18,.78,.24,1); --depth-origin:50% 4%; --depth-alpha:.91;
+  --depth-in:perspective(1200px) translate3d(0,24px,-80px) rotateX(calc(13deg * var(--depth-side))) scale(.94);
+  --depth-out:perspective(1200px) translate3d(0,-12px,-90px) rotateX(calc(-10deg * var(--depth-side))) scale(.94);
+  --depth-detail:translateY(-46%) translateY(48%);
+  --depth-light:linear-gradient(180deg,transparent 42%,#58ddf410 47%,#b3f7ff66 50%,#5ae4ff12 55%,transparent 58%);
+}
+/* Paper Tape: one hinged page fold from the binding edge. */
+[data-theme=tape] {
+  --depth-ms:410ms; --depth-ease:cubic-bezier(.24,.73,.28,1); --depth-origin:0 32%; --depth-alpha:.94;
+  --depth-in:perspective(1200px) translate3d(calc(25px * var(--depth-side)),5px,-80px) rotateY(calc(-14deg * var(--depth-side))) scale(.94);
+  --depth-out:perspective(1200px) translate3d(calc(-13px * var(--depth-side)),0,-91px) rotateY(calc(12deg * var(--depth-side))) scale(.94);
+  --depth-detail:scaleX(.68) scaleX(1);
+  --depth-light:linear-gradient(90deg,#47301e29,transparent 11%);
+}
+[data-theme=tape][data-depth-dir=back] { --depth-origin:100% 32%; }
+/* Aurora: a low-contrast spectral sweep carries the settled horizon. */
+[data-theme=aurora] {
+  --depth-ms:392ms; --depth-ease:cubic-bezier(.18,.73,.2,1); --depth-origin:63% 14%; --depth-alpha:.95;
+  --depth-in:perspective(1200px) translate3d(calc(21px * var(--depth-side)),16px,-80px) rotateX(calc(10deg * var(--depth-side))) rotateY(calc(-4deg * var(--depth-side))) scale(.94);
+  --depth-out:perspective(1200px) translate3d(calc(-12px * var(--depth-side)),-8px,-89px) rotateX(calc(-10deg * var(--depth-side))) rotateY(calc(4deg * var(--depth-side))) scale(.94);
+  --depth-detail:translateX(-42%) translateX(45%);
+  --depth-light:linear-gradient(112deg,transparent 10%,#485bd400 27%,#85a1ff18 46%,#c7b8ff22 58%,#8c74ec06 71%,transparent 81%);
+}
+/* Swiss: one restrained horizontal translation, intentionally planar. */
+[data-theme=swiss] {
+  --depth-ms:285ms; --depth-ease:cubic-bezier(.22,.76,.28,1); --depth-origin:50% 50%; --depth-alpha:.98;
+  --depth-in:perspective(1200px) translate3d(calc(36px * var(--depth-side)),0,0);
+  --depth-out:perspective(1200px) translate3d(calc(-24px * var(--depth-side)),0,0);
+}
+/* Terminal Amber: phosphor traces then vanishes. No flashing or sustained scan. */
+[data-theme=amber] {
+  --depth-ms:372ms; --depth-ease:cubic-bezier(.15,.68,.24,1); --depth-origin:48% 0; --depth-alpha:.92;
+  --depth-in:perspective(1200px) translate3d(0,15px,-80px) rotateX(calc(10deg * var(--depth-side))) scale(.94);
+  --depth-out:perspective(1200px) translate3d(0,-9px,-91px) rotateX(calc(-10deg * var(--depth-side))) scale(.94);
+  --depth-detail:translateY(-4px) translateY(3px);
+  --depth-light:repeating-linear-gradient(180deg,#e5b84c21 0 1px,transparent 1px 4px);
+}
+/* Symbol changes anchor nearer to the quote, without also tilting its hovered controls. */
+[data-depth-kind=symbol] { --depth-origin:28% 12%; }
+
+.depth-outlet, .depth-mark { display:none; }
+[data-depth]:not([data-quiet]) #vnext-content {
+  position:relative; z-index:1; isolation:isolate; overflow-x:hidden;
+}
+[data-depth]:not([data-quiet]) #vnext-content > .view-stage { background:var(--bg); }
+[data-depth]:not([data-quiet]) .depth-outlet {
+  display:block; grid-column:2; grid-row:2; position:absolute; inset:0; z-index:0;
+  overflow:hidden; pointer-events:none; contain:layout paint style;
+}
+.depth-outlet > .view-stage { position:relative; pointer-events:none; }
+[data-depth-detail]:not([data-quiet]) .depth-mark {
+  display:block; grid-column:2; grid-row:2; position:absolute; inset:0; z-index:1;
+  pointer-events:none; background:var(--depth-light); transform-origin:left; opacity:0;
+}
+
+/* A compact glow layer and a frozen outgoing ledge avoid redrawing the full
+   Aurora scene while its foreground quote comes into view. */
+[data-theme=aurora][data-depth]:not([data-quiet]) .depth-outlet {
+  max-block-size:208px;
+}
+[data-theme=aurora][data-depth] .depth-outlet * {
+  animation-play-state:paused!important;
+  transition:none!important;
+}
+[data-theme=aurora][data-depth-detail]:not([data-quiet]) .depth-mark {
+  inset-block-start:18px; max-block-size:162px; inset-inline-start:auto; inline-size:min(66%,960px);
+}
