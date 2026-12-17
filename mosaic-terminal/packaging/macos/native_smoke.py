@@ -20,7 +20,7 @@ def main():
         try:
             result = subprocess.run(
                 ["/usr/bin/open", "-n", "-W", str(app), "--args", "--native-smoke", "--smoke-result", str(evidence)],
-                capture_output=True, text=True, timeout=33, check=False,
+                capture_output=True, text=True, timeout=48, check=False,
             )
         except subprocess.TimeoutExpired:
             timed_out = True

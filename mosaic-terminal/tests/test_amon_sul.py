@@ -1,4 +1,6 @@
 from http.client import HTTPConnection
+import json
+import socket
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,7 +20,11 @@ def request(url, method, path, headers=None):
         conn.close()
 
 
-def test_standalone_starts_read_only_loopback_and_loads_the_real_entry():
+def test_standalone_starts_read_only_loopback_and_loads_the_real_entry(monkeypatch):
+    def no_dns(*_args):
+        pytest.fail("Loopback startup unexpectedly tries reverse DNS.")
+
+    monkeypatch.setattr(socket, "getfqdn", no_dns)
     with amon.local_server(0) as origin:
         assert urlsplit(origin).hostname == "127.0.0.1"
         code, headers, _ = request(origin, "GET", "/")
@@ -30,6 +36,10 @@ def test_standalone_starts_read_only_loopback_and_loads_the_real_entry():
         assert b'<script src="boot.js"></script>' in body
         assert request(origin, "GET", "/vnext/boot.js")[0] == 200
         assert request(origin, "GET", "/globe-data.js")[0] == 200
+        status, _, raw = request(origin, "GET", "/api/globe/companies")
+        atlas = json.loads(raw)
+        assert status == 200 and atlas["ok"] is True
+        assert len(atlas["data"]["companies"]) >= 1000 and atlas["source"]
         for forbidden in ("/index.html", "/api/positions", "/api/tradecheck", "/api/update",
                           "/api/claude_sees", "/api/forward", "/vnext/ideas.js", "/vnext/track.js", "/vnext/%2e%2e/index.html", "/../../etc/passwd"):
             assert request(origin, "GET", forbidden)[0] == 404, forbidden

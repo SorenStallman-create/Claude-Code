@@ -6,8 +6,9 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path, PurePosixPath
+from socketserver import TCPServer
 import sys
-from threading import Thread, Timer
+from threading import Thread, Timer, main_thread
 from urllib.parse import urlsplit
 
 NAME = "Amon Sûl"
@@ -108,15 +109,25 @@ def make_handler():
 
 
 @contextmanager
-def local_server(port=PORT):
+def local_server(port=PORT, *, probe=lambda _: None):
     """Bind atomically on loopback. A conflict never connects to another app."""
     class LocalServer(ThreadingHTTPServer):
         daemon_threads = True
 
+        def server_bind(self):
+            # HTTPServer's default also does a synchronous reverse-DNS lookup.
+            # The app has a numeric loopback origin and needs no network name.
+            TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address
+
+    probe("BEFORE_READ_ONLY_HOST_IMPORT")
+    handler = make_handler()
+    probe("READ_ONLY_HOST_IMPORTED")
     try:
-        listener = LocalServer(("127.0.0.1", port), make_handler())
+        listener = LocalServer(("127.0.0.1", port), handler)
     except OSError as exc:
         raise NativeWindowError("The dedicated local port is unavailable. Close any running Amon Sûl window and try again.") from exc
+    probe("NUMERIC_LOOPBACK_BOUND")
     worker = Thread(target=listener.serve_forever, daemon=True, name="AmonSulLoopback")
     worker.start()
     try:
@@ -191,7 +202,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
     )
     window.setContentView_(view)
     probe("WKWEBVIEW_CREATED")
-    outcome = {"ok": False}
+    outcome = {"ok": False, "content": False}
 
     def linked_external(action):
         url = action.request().URL()
@@ -227,17 +238,37 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
                 return
             probe("NATIVE_NAVIGATION_FINISHED")
 
-            def ready(text, error):
-                if error is None and bool(text) and ID == str(NSBundle.mainBundle().bundleIdentifier()):
+            def ready(result, error):
+                if error is not None or ID != str(NSBundle.mainBundle().bundleIdentifier()):
+                    return
+                if result in {"content", "atlas"} and not outcome["content"]:
+                    outcome["content"] = True
+                    probe("NATIVE_CONTENT_OK")
+                if result == "atlas":
                     outcome["ok"] = True
+                    probe("NATIVE_ATLAS_API_OK")
                     probe("AMON_SUL_NATIVE_SMOKE_OK")
                     os._exit(0)  # Smoke only; the OS releases the ephemeral listener.
 
-            # At didFinish, the script may still be completing a task. Poll very briefly.
+            # The initial About mount is local. Validate the real Atlas seed
+            # from that WebKit instance without touching live feed or account data.
             def inspect(_timer):
                 view.evaluateJavaScript_completionHandler_(
-                    "document.title.includes('Amon Sûl') && "
-                    "!!document.querySelector('#vnext-content h1') && location.hash === '#about'", ready)
+                    """(() => {
+                        if (!document.title.includes("Amon Sûl") ||
+                            !document.querySelector("#vnext-content h1") ||
+                            location.hash !== "#about") return "waiting";
+                        const state = document.documentElement.dataset;
+                        if (!state.nativeAtlas) {
+                            state.nativeAtlas = "loading";
+                            fetch("/api/globe/companies").then(r => r.json()).then(env => {
+                                const data = env.data;
+                                state.nativeAtlas = env.ok === true && data?.source &&
+                                    data?.companies?.length >= 1000 ? "atlas" : "invalid";
+                            }).catch(() => { state.nativeAtlas = "failed"; });
+                        }
+                        return state.nativeAtlas === "atlas" ? "atlas" : "content";
+                    })()""", ready)
             NSTimer.scheduledTimerWithTimeInterval_repeats_block_(.1, True, inspect)
 
     delegate = AmonSulDelegate.alloc().init()
@@ -282,15 +313,22 @@ def main(argv=None):
 
     def timed_out():
         probe("NATIVE_SMOKE_TIMEOUT")
+        frame = sys._current_frames().get(main_thread().ident)
+        for _ in range(12):
+            if frame is None:
+                break
+            probe(f"NATIVE_BLOCKED_AT {frame.f_globals.get('__name__', '?')}"
+                  f".{frame.f_code.co_name}:{frame.f_lineno}")
+            frame = frame.f_back
         os._exit(1)  # Bound even a stuck Cocoa event loop without killing another process.
 
-    watchdog = Timer(24, timed_out)
+    watchdog = Timer(38, timed_out)
     watchdog.daemon = True
     if args.native_smoke:
         probe("AMON_SUL_ENTRY")
         watchdog.start()
     try:
-        with local_server(0 if args.native_smoke else PORT) as origin:
+        with local_server(0 if args.native_smoke else PORT, probe=probe) as origin:
             probe("LOOPBACK_READY")
             native_window(origin, smoke=args.native_smoke, probe=probe)
         return 0
