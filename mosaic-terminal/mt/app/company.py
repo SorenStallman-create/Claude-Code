@@ -296,7 +296,11 @@ def company(sym, with_peers=True):
         keep = [r for r in got if not (r.get("sector") and main.get("sector") and r["sector"] != main["sector"])]
         if len(keep) < len(got):
             out["warnings"].append("dropped peers from a different sector: " + ", ".join(r["sym"] for r in got if r not in keep))
-        out["peers"] = keep
+        # every link is flagged: a peer is an industry-group neighbour (verified=False, basis 'industry-group'), never a confirmed rival,
+        # and no supplier/customer link is ever produced here (Equibles GetSupplyChain hides names on the paid tier; nothing is guessed)
+        out["peers"] = [{**r, "verified": False, "basis": "industry-group"} for r in keep]
+        out["supply"] = []
+        out["supply_note"] = "No supplier or customer links are known for %s outside the hand-curated seed set; none are guessed." % sym
         if not out["peers"]:
             out["warnings"].append("no industry peer group on file for this company, so no competitors are drawn")
         else:

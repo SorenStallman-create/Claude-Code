@@ -106,3 +106,33 @@ def test_globe_routes_expose_seed_honestly():
     d = server.ep_globe_companies({"region": "jp"})
     assert d["as_of"] == "seed" and d["n"] > 30 and all(c["region"] == "JP" for c in d["companies"]) and d["warnings"]
     assert server.ep_globe_groups({})["world"]["n"] >= 600
+
+
+def _static(name):
+    return open(os.path.join(os.path.dirname(company.__file__), "static", name), encoding="utf-8").read()
+
+
+def test_seed_links_are_flagged_curated_and_unverified():
+    js = _static("globe-data.js")
+    assert "export const LINKS" in js and "verified: false, basis: 'curated'" in js
+    assert "Equibles GetSupplyChain is not used" in js and "never inferred or guessed" in js   # the rule is written next to the data
+
+
+def test_peer_links_carry_a_verified_flag_and_no_invented_supply(monkeypatch):
+    monkeypatch.setattr(company, "profile", lambda s: {"sym": s, "name": s, "sector": "Tech", "industry": "X", "lat": 1.0, "lon": 1.0})
+    monkeypatch.setattr(company, "peers", lambda sym, industry=None, n=5: ["AAA", "BBB"])
+    d = company.company("ZZZ")
+    assert d["peers"] and all(p["verified"] is False and p["basis"] == "industry-group" for p in d["peers"])
+    assert d["supply"] == [] and "none are guessed" in d["supply_note"]
+
+
+def test_globe_ui_contract_progressive_capped_colourblind_safe():
+    js = _static("globe.js")
+    assert "CAP_LINKS" in js and "gl-more" in js and "requestIdleCallback" in js and "WAVE_MS" in js
+    assert "curated, check before relying" in js and "No known links" in js
+    assert "70,140,230" in js and "240,150,40" in js                 # blue supply, orange competitor
+    import re
+    assert not re.search(r"rgb\((2[0-9]{2}|1[5-9][0-9]),\s*(0|[1-9][0-9]?),\s*[0-9]{1,2}\)|#(f00|ff0000|0f0|00ff00)\b", js.lower())   # no pure red/green literals
+    assert "rgba(${col.mrgb}" not in js                              # edges no longer use the purple model colour
+    viz, web = _static("viz.js"), _static("web.js")
+    assert "NB_CAP" in viz and "netFocus" in viz and "CW_CAP" in web and "wireFocus" in web
