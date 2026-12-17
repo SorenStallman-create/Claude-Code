@@ -224,7 +224,7 @@ def build(symbols=None, h=H, loader=None, method=None, progress=None):
             skipped[s] = "fewer than 12 walk-forward origins (history too short)"
             continue
         recs[s] = rec
-        tickers[s] = ticker_summary(rec)
+        tickers[s] = {**ticker_summary(rec), **P.series_provenance(d)}
         last.append(str(d["dates"][-1]))
     if not recs:
         raise MTError("no ticker produced a walk-forward track record: " + "; ".join(f"{k}: {v}" for k, v in list(skipped.items())[:3]))
@@ -336,7 +336,8 @@ def render(res):
     table(regime_rows(res), RCOLS, right=set(RCOLS) - {"regime", "verdict"})
     for s, why in res["skipped"].items():
         print(f"WARNING: {s} skipped: {why}")
-    print(f"Source: Yahoo Finance daily bars via mt.predict walk-forward | data as of {res['data_as_of']}")
+    sources = sorted({v.get("source", "unspecified (legacy record)") for v in res["tickers"].values()})
+    print(f"Source: {', '.join(sources)} via mt.predict walk-forward | data as of {res['data_as_of']}")
 
 
 def _md_table(rows, cols):

@@ -110,11 +110,11 @@ from statistics import NormalDist
 import numpy as np
 
 from . import paths
-from .core import CACHE_DIR, MTError, emit, get, get_json, header, table
-from .market import SRC as YAHOO_SRC, YF, _norm, did_you_mean
+from .core import CACHE_DIR, MTError, emit, get, header, table
+from .market import SRC as YAHOO_SRC, _norm
 
 VERSION = "predict-v4"
-HIST_START = 315532800            # 1980-01-01 UTC; period1/period2 daily bars (range=max would silently give monthly)
+FORECAST_INPUT_VERSION = 2  # provider/basis provenance and snapshot settlement policy
 HIST_TTL = 12 * 3600
 LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
 QN = ("p05", "p25", "p50", "p75", "p95")
@@ -164,49 +164,12 @@ def _dstr(d64):
 
 
 # ============================================================ data
-def parse_chart(j, now=None):
-    """Yahoo chart payload -> series dict. Drops None closes and the unsettled current-session bar."""
-    try:
-        res = j["chart"]["result"][0]
-        meta = res["meta"]
-        ts = res["timestamp"]
-        q = res["indicators"]["quote"][0]["close"]
-    except (KeyError, IndexError, TypeError):
-        raise MTError("Yahoo returned no usable chart data")
-    if meta.get("dataGranularity") not in (None, "1d"):
-        raise MTError(f"Yahoo gave {meta.get('dataGranularity')} bars, need daily")
-    adjl = ((res["indicators"].get("adjclose") or [{}])[0] or {}).get("adjclose")
-    warns = []
-    if adjl is None:
-        warns.append("no adjclose from Yahoo: returns EXCLUDE dividends")
-        adjl = q
-    off = meta.get("gmtoffset", 0)
-    now = time_now() if now is None else now
-    rows = {}
-    for t, c, a in zip(ts, q, adjl):
-        if c is None or a is None or c <= 0 or a <= 0:
-            continue
-        day = (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=t + off)).date()
-        rows[day] = (float(c), float(a))
-    days = sorted(rows)
-    if not days:
-        raise MTError("no settled bars")
-    reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
-    local_today = (dt.datetime(1970, 1, 1) + dt.timedelta(seconds=now + off)).date()
-    unsettled = False
-    if meta.get("instrumentType") == "CRYPTOCURRENCY":
-        unsettled = days[-1] >= local_today
-    elif reg.get("end") and days[-1] == local_today and now < reg["end"] + 600:
-        unsettled = True          # session still running (or just closed, not yet settled): never use that bar
-    if unsettled:
-        days.pop()
-        warns.append(f"dropped the unsettled {local_today} bar (session not final)")
-    if len(days) < 30:
-        raise MTError("too little history")
-    return {"symbol": meta.get("symbol"), "dates": np.array(days, dtype="datetime64[D]"),
-            "close": np.array([rows[x][0] for x in days]), "adj": np.array([rows[x][1] for x in days]),
-            "meta": {k: meta.get(k) for k in ("symbol", "currency", "instrumentType", "exchangeName")},
-            "warnings": warns}
+def parse_chart(j, now=None, *, close_only=False):
+    """Parse Yahoo at the supplied acquisition time (compatibility for raw-data callers)."""
+    from .forecast_history import parse_yahoo
+    d = parse_yahoo(j, time_now() if now is None else now, close_only=close_only)
+    return {**d, "dates": np.array(d["dates"], dtype="datetime64[D]"),
+            "close": np.array(d["close"]), "adj": None if close_only else np.array(d["adj"])}
 
 
 def time_now():
@@ -214,22 +177,9 @@ def time_now():
     return time.time()
 
 
-def load_series(sym, ttl=HIST_TTL):
-    s = _norm(sym)
-    try:
-        j = get_json(YF.format(s), {"period1": HIST_START, "period2": 2000000000, "interval": "1d"}, ttl=ttl)
-    except MTError as e:
-        raise MTError(f"{sym}: no data ({e}){did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}")
-    try:
-        d = parse_chart(j)
-    except MTError as e:
-        raise MTError(f"{sym}: {e}")
-    d["symbol"] = d["symbol"] or s
-    d["retrieved_utc"] = _now()
-    age = (dt.date.today() - d["dates"][-1].astype(dt.date)).days
-    if age > 6:
-        d["warnings"].append(f"STALE: last settled bar is {age} days old")
-    return d
+def load_series(sym, ttl=HIST_TTL, *, provider=None):
+    from .forecast_history import load
+    return load(sym, ttl, cache=CACHE_DIR, clock=time_now, provider=provider)
 
 
 def load_fred(series_id, ttl=HIST_TTL):
@@ -265,7 +215,31 @@ def slice_series(d, stop):
     out = dict(d)
     for k in ("dates", "close", "adj"):
         out[k] = d[k][:stop]
+    if len(out["dates"]) != len(d["dates"]) and "provider" in d:
+        out["log_eligible"] = False
     return out
+
+
+def series_provenance(d):
+    """Stable output metadata for forecast data; never label supplied prices as Yahoo."""
+    info = {"source": d.get("source", "Supplied daily series"), "retrieved_utc": d.get("retrieved_utc", _now()),
+            "stale": bool(d.get("stale")), "input_version": FORECAST_INPUT_VERSION,
+            "history_coverage": {"first": _dstr(d["dates"][0]), "last": _dstr(d["dates"][-1]), "bars": len(d["dates"])}}
+    for k in ("provider", "basis", "fresh_until_epoch", "iv_source"):
+        if k in d:
+            info[k] = d[k]
+    return info
+
+
+def _series_signature(d):
+    h = hashlib.sha256(json.dumps([FORECAST_INPUT_VERSION, d.get("provider"), d.get("basis")],
+                                  separators=(",", ":")).encode("ascii"))
+    for values in (d["dates"], d["close"], d["adj"], *d.get("iv", ())):
+        a = np.asarray(values)
+        h.update(str((a.dtype.str, a.shape)).encode("ascii"))
+        h.update(a.tobytes(order="C"))
+    return h.hexdigest()
+
 
 
 # ============================================================ numeric helpers
@@ -737,9 +711,11 @@ def backtest(sym, signal, start=None, cost_bps=5.0, cash_mode=None, n_boot=2000,
     dsr = deflated_sharpe(res["dsr_inputs"], max(n_tr, 1))
     out = _clean_result(res)
     out.update({"symbol": d["symbol"], "start": start, "cash": cash_mode or "zero (0%)", "multiple_testing": mult,
-                "deflated_sharpe": dsr, "warnings": warns, "source": YAHOO_SRC + " (adjclose) " + ("+ " + FRED_SRC + " T10Y2Y" if signal == "curve" else ""),
-                "as_of": _dstr(d["dates"][-1]), "retrieved_utc": d.get("retrieved_utc", _now()),
+                "deflated_sharpe": dsr, "warnings": warns, **series_provenance(d),
+                "as_of": _dstr(d["dates"][-1]),
                 "bonferroni_pass": bool(res["verdict"] == "PASS" and mult["p_bonferroni"] < ALPHA)})
+    if signal == "curve":
+        out["source"] += " + " + FRED_SRC + " T10Y2Y"
     return out
 
 
@@ -1044,7 +1020,10 @@ def attach_iv(d, method=None):
         if sym:
             try:
                 x = load_series(sym)
+                if x.get("stale"):
+                    raise MTError("stale volatility index history")
                 d["iv"] = (x["dates"], x["close"])
+                d["iv_source"] = x.get("source", "Supplied volatility-index history")
             except MTError as e:
                 d["warnings"].append(f"implied-vol series {sym} unavailable ({e}); using the blend")
     return d
@@ -1104,13 +1083,15 @@ def forecast(d, h=21, track=None, method=None):
            "p_up_pct": _r(f["p_up"] * 100), "p_drop10_pct": _r(f["p_d10"] * 100), "p_drop20_pct": _r(f["p_d20"] * 100),
            "p_touch10_pct": _r(ps["touch10"] * 100), "p_touch20_pct": _r(ps["touch20"] * 100),
            "max_drawdown_pct": {"mean": _r(-ps["mdd_mean"]), "p50": _r(-ps["mdd_p50"]), "p75": _r(-ps["mdd_p75"]), "p95": _r(-ps["mdd_p95"])},
-           "track_record": tr, "tested_band_record": _band_record(d["symbol"]), "useful": useful, "verdict": verdict, "method": method_label(m),
+           "track_record": tr, "tested_band_record": None if d.get("provider") else _band_record(d["symbol"]),
+           "useful": useful, "verdict": verdict, "method": method_label(m),
            "vol_components": {"ewma_ann_pct": _r(f["ewma_ann"] * 100), "realized_1y_ann_pct": _r(f["rv_ann"] * 100)},
            "drift_ann_pct": _r(f["mu_ann"] * 100), "dividend_drag_ann_pct": _r(f["drag_ann"] * 100),
            "scale_calibration_c": _r(f["scale_c"], 3), "fan": fan, "density": dens,
            "calibration": (track or {}).get("calibration"), "shown_policy": shown_policy(track),
-           "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), "source": YAHOO_SRC + " (adjclose = dividend-adjusted)",
-           "retrieved_utc": d.get("retrieved_utc", _now()), "warnings": warns}
+           "history": {"dates": [_dstr(x) for x in d["dates"][-max(16, round(h * 1.2) + 1):]],
+                       "close": d["close"][-max(16, round(h * 1.2) + 1):].tolist()},
+           "n_history_windows": f["n_hist"], "base_rate_up_pct": _r(pb * 100), **series_provenance(d), "warnings": warns}
     return out
 
 
@@ -1130,12 +1111,14 @@ def shown_policy(track):
     v, q, di = track["vol"], track["quantiles"], track["direction"]
     c90, c50 = q["coverage_90"]["actual_pct"], q["coverage_50"]["actual_pct"]
     ci = v["skill_ci_pct"]
-    vol_ok = bool(ci[0] > 0)
+    measured = (isinstance(ci, (list, tuple, np.ndarray)) and len(ci) == 2
+                and all(x is not None and math.isfinite(x) for x in (*ci, v.get("skill_pct"))))
+    vol_ok = bool(measured and ci[0] > 0)
     tails_ok = abs(c90 - 90) <= 3 and abs(c50 - 50) <= 5
     return {"vol": "show" if vol_ok else "dim", "tails": "show" if tails_ok else "dim",
             "direction": "dim" if di["edge"] else "hide",
-            "reasons": {"vol": f"QLIKE skill {v['skill_pct']:+.1f}% vs the stronger naive baseline, 95% CI {ci[0]:+.1f}..{ci[1]:+.1f} "
-                               + ("excludes 0" if vol_ok else "includes 0"),
+            "reasons": {"vol": (f"QLIKE skill {v['skill_pct']:+.1f}% vs the stronger naive baseline, 95% CI {ci[0]:+.1f}..{ci[1]:+.1f} "
+                               + ("excludes 0" if vol_ok else "includes 0") if measured else "volatility skill unavailable for this horizon"),
                         "tails": f"walk-forward 90% band hit {c90:.1f}% (needs 87-93), 50% band hit {c50:.1f}% (needs 45-55)"
                                  + ("" if tails_ok else ": bands not reliable, treat as indicative"),
                         "direction": ("edge indicated in walk-forward but unconfirmed until the forward ledger agrees" if di["edge"]
@@ -1358,7 +1341,7 @@ def calibration_block(d, orgs, h, pit, pup, up, pd10, y, qm, in90, in50):
 
 
 def cached_eval(d, h, min_years=5, method=None):
-    key = f"{VERSION}-{d['symbol']}-{h}-{min_years}-{_dstr(d['dates'][-1])}-{len(d['dates'])}-{json.dumps(method_for(d, method), sort_keys=True)}"
+    key = f"{VERSION}-{d['symbol']}-{h}-{min_years}-{_series_signature(d)}-{json.dumps(method_for(d, method), sort_keys=True)}"
     p = CACHE_DIR / "predict" / (hashlib.sha1(key.encode()).hexdigest() + ".json")
     try:
         if p.exists():
@@ -1381,7 +1364,7 @@ def eval_report(d, h, min_years, method=None):
     ev["verdict"] = verdict_line({"n": ev["n_origins"], "direction_edge": di["edge"], "vol_skill_pct": v["skill_pct"],
                                   "vol_skill": v["skill"]})
     ev["shown_policy"] = shown_policy(ev)
-    ev.update({"source": YAHOO_SRC + " (adjclose)", "as_of": ev["data_as_of"], "retrieved_utc": d.get("retrieved_utc", _now())})
+    ev.update({**series_provenance(d), "as_of": ev["data_as_of"]})
     ev["warnings"] = list(d.get("warnings", [])) + ev["warnings"]
     return ev
 
@@ -1399,13 +1382,66 @@ def read_ledger():
     if p.exists():
         for line in p.read_text(encoding="utf-8-sig").splitlines():
             try:
-                out.append(json.loads(line))
+                e = json.loads(line)
+                if isinstance(e, dict) and {"symbol", "as_of", "h"} <= e.keys():
+                    out.append(e)
             except ValueError:
                 pass
     return out
 
 
+def _log_window(day, provider):
+    """Earliest safe data availability through the next regular US session open."""
+    from . import mosaic
+    from .tz import eastern
+    if not mosaic.is_session(day):
+        raise MTError("forecast origin was not a scheduled US trading session")
+    eastern_zone = eastern()
+    nxt = dt.datetime.combine(mosaic.next_session(day), dt.time(9, 30), eastern_zone)
+    if provider == "Stooq":
+        # This CSV never qualifies a same-day close.
+        start = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), eastern_zone)
+    else:
+        close = dt.datetime.combine(day, dt.time(13 if mosaic.early_close(day) else 16), eastern_zone)
+        start = close + (dt.timedelta(hours=4) if provider == "Equibles" else dt.timedelta(minutes=10))
+    return start.timestamp(), nxt.timestamp()
+
+
+def _valid_ledger_time(e):
+    try:
+        day = dt.date.fromisoformat(e["as_of"])
+        first, end = _log_window(day, e["provider"])
+        stamp = dt.datetime.strptime(e["logged_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        return first <= stamp.timestamp() < end
+    except (MTError, KeyError, TypeError, ValueError, OverflowError, OSError):
+        return False
+
+
+def _horizon_continuous(dates, start, h):
+    from . import mosaic
+    expected = dates[start].astype(dt.date)
+    for day in dates[start + 1:start + h + 1]:
+        expected = mosaic.next_session(expected)
+        if day.astype(dt.date) != expected:
+            return False
+    return True
+
+
+def _require_live_origin(d, now):
+    if d.get("stale"):
+        raise MTError("cannot log a new forecast from stale prices")
+    if d.get("log_eligible") is False or ("provider" in d and not d.get("log_eligible")):
+        raise MTError("cannot log a new forecast outside the validated window for its settled close")
+    if d.get("log_until_epoch") is not None and now >= d["log_until_epoch"]:
+        raise MTError("cannot log a new forecast after the next session has opened")
+    if d.get("provider"):
+        first, end = _log_window(d["dates"][-1].astype(dt.date), d["provider"])
+        if not first <= now < end:
+            raise MTError("cannot log a new forecast outside the settled-close forward window")
+
+
 def log_forecast(d, h=21, method=None):
+    _require_live_origin(d, time_now())
     m = method_for(d, method)
     prep = fhs_prepare(d, h, m["vol"])
     t = prep["n"] - 1
@@ -1415,21 +1451,47 @@ def log_forecast(d, h=21, method=None):
              "vol_ann_pct": f["sig_daily"] * math.sqrt(252) * 100,
              "q_logret": dict(zip(QN, map(float, f["qlog"]))), "q_price": dict(zip(QN, (float(d["close"][t] * math.exp(v)) for v in f["qlog"]))),
              "p_up": f["p_up"], "base_q_logret": dict(zip(QN, map(float, bq))), "base_p_up": pb,
-             "method": method_label(m), "logged_utc": _now()}
+             "method": method_label(m), **series_provenance(d)}
+    entry.pop("fresh_until_epoch", None)
+    entry.pop("history_coverage", None)
     for e in read_ledger():
         if (e["symbol"], e["as_of"], e["h"]) == (entry["symbol"], entry["as_of"], h):
-            return entry, False
+            return e, False
+    now = time_now()
+    _require_live_origin(d, now)
+    entry["logged_utc"] = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     paths.append_text(ledger_path(), json.dumps(_py(entry)) + "\n")
     return entry, True
+
+
+def load_ledger_series(entries):
+    """Request the same feed as the original forecast, independent of current provider priority."""
+    series = {}
+    keys = {(e["symbol"], e.get("provider")) for e in entries}
+    for sym, provider in sorted(keys, key=lambda k: (k[0], k[1] or "")):
+        try:
+            series[sym, provider] = load_series(sym, provider=provider) if provider else load_series(sym)
+        except MTError:
+            pass
+    return series
 
 
 def score_ledger(entries, series_by_sym):
     """Score matured entries (h trading bars elapsed after as_of) against realized settled closes."""
     rows, pending = [], []
     for e in entries:
-        d = series_by_sym.get(e["symbol"])
+        d = series_by_sym.get((e["symbol"], e.get("provider")), series_by_sym.get(e["symbol"]))
         if d is None:
-            pending.append({**_head(e), "reason": "no price data"})
+            pending.append({**_head(e), "reason": "no matching price history"})
+            continue
+        if (e.get("provider"), e.get("basis")) != (d.get("provider"), d.get("basis")):
+            pending.append({**_head(e), "reason": "original provider or price basis unavailable"})
+            continue
+        if d.get("provider") and e.get("input_version") != FORECAST_INPUT_VERSION:
+            pending.append({**_head(e), "reason": "original forecast lacks verified price provenance"})
+            continue
+        if d.get("provider") and not _valid_ledger_time(e):
+            pending.append({**_head(e), "reason": "forecast was not logged in the verified forward window"})
             continue
         i = np.searchsorted(d["dates"], np.datetime64(e["as_of"]))
         if i >= len(d["dates"]) or d["dates"][i] != np.datetime64(e["as_of"]):
@@ -1437,6 +1499,9 @@ def score_ledger(entries, series_by_sym):
             continue
         if i + e["h"] > len(d["dates"]) - 1:
             pending.append({**_head(e), "bars_elapsed": int(len(d["dates"]) - 1 - i), "reason": f"{len(d['dates']) - 1 - i}/{e['h']} bars elapsed"})
+            continue
+        if d.get("provider") and not _horizon_continuous(d["dates"], i, e["h"]):
+            pending.append({**_head(e), "reason": "missing or unexpected session within forecast horizon"})
             continue
         y = math.log(d["close"][i + e["h"]] / d["close"][i])
         qm = np.array([e["q_logret"][k] for k in QN])
@@ -1473,7 +1538,8 @@ DEFAULT_SYMBOLS = ["SPY", "QQQ", "IWM", "TLT", "GLD", "XLK", "XLE", "AAPL", "MSF
 
 def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed=11, use_cache=True, record=True):
     signals = signals or CANDIDATES
-    key = json.dumps([symbols, signals, start, cost_bps, n_boot, seed, VERSION, str(dt.date.today())])
+    key = json.dumps([symbols, signals, start, cost_bps, n_boot, seed, VERSION, FORECAST_INPUT_VERSION,
+                      os.environ.get("MT_PRICE_SOURCE"), str(dt.date.today())])
     cp = CACHE_DIR / "predict" / ("scorecard-" + hashlib.sha1(key.encode()).hexdigest() + ".json")
     if use_cache and cp.exists():
         try:
@@ -1482,7 +1548,8 @@ def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed
             return out
         except (OSError, ValueError):
             pass
-    rows, errors, warns, as_ofs = [], [], [], []
+    rows, errors, warns, as_ofs, sources = [], [], [], [], set()
+    stale = False
     for sym in symbols:
         try:
             base = load_series(sym)
@@ -1490,6 +1557,10 @@ def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed
             errors.append(str(e))
             continue
         as_ofs.append(_dstr(base["dates"][-1]))
+        sources.add(series_provenance(base)["source"])
+        stale |= bool(base.get("stale"))
+        if base.get("stale"):
+            warns.extend(f"{sym}: {w}" for w in base.get("warnings", ()))
         for sg in signals:
             try:
                 d = dict(base)
@@ -1525,13 +1596,16 @@ def scorecard(symbols, signals=None, start=None, cost_bps=5.0, n_boot=2000, seed
         warns.append("the noise control (random) passed: the pass rate is partly false positives")
     out = {"rows": rows, "n_trials": N, "n_pass": npass, "expected_by_chance": exp, "passed": passed,
            "passed_bonferroni": bonf, "ledger_trials": n_tr, "bottom_line": bottom, "errors": errors, "warnings": warns,
-           "cost_bps": cost_bps, "start": start, "source": YAHOO_SRC + " (adjclose) + " + FRED_SRC + " T10Y2Y",
-           "as_of": max(as_ofs) if as_ofs else None, "retrieved_utc": _now(), "cached": False}
-    try:
-        cp.parent.mkdir(parents=True, exist_ok=True)
-        paths.atomic_write_text(cp, json.dumps(_py(out)))
-    except OSError:
-        pass
+           "cost_bps": cost_bps, "start": start, "source": " + ".join(sorted(sources)) or "No validated price history",
+           "as_of": max(as_ofs) if as_ofs else None, "retrieved_utc": _now(), "cached": False, "stale": stale}
+    if sources and "curve" in signals:
+        out["source"] += " + " + FRED_SRC + " T10Y2Y"
+    if N and not errors and not stale:
+        try:
+            cp.parent.mkdir(parents=True, exist_ok=True)
+            paths.atomic_write_text(cp, json.dumps(_py(out)))
+        except OSError:
+            pass
     return out
 
 
@@ -1575,7 +1649,7 @@ def render_forecast(o):
     print(f"VERDICT: {o['verdict']}")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
-    print(f"Source: Yahoo Finance chart API, adjclose (unofficial) | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
+    print(f"Source: {o['source']} | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
 
 
 def render_eval(o):
@@ -1616,7 +1690,7 @@ def render_eval(o):
     print(f"VERDICT: {o['verdict']}")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
-    print(f"Source: Yahoo Finance chart API, adjclose | data as of {o['as_of']} | retrieved {o['retrieved_utc']}")
+    print(f"Source: {o['source']} | data as of {o['as_of']} | retrieved {o['retrieved_utc']}")
 
 
 def render_backtest(o):
@@ -1687,7 +1761,7 @@ def render_score(o):
         print(f"pending: {p['symbol']} {p['as_of']} h={p['h']} ({p.get('reason')})")
     for w in o["warnings"]:
         print(f"WARNING: {w}")
-    print(f"Source: forecast ledger + Yahoo Finance settled closes | as of {o.get('as_of')} | retrieved {o['retrieved_utc']}")
+    print(f"Source: {o['source']} | as of {o.get('as_of')} | retrieved {o['retrieved_utc']}")
 
 
 def arg_method(a):
@@ -1713,7 +1787,9 @@ def cmd_forecast(a):
             e, new = log_forecast(d, a.h, arg_method(a))
             res.append({**e, "new": new})
             warns += [f"{e['symbol']}: {w}" for w in d["warnings"]]
-        out = {"entries": res, "ledger": str(ledger_path()), "source": YAHOO_SRC, "as_of": max(r["as_of"] for r in res),
+        out = {"entries": res, "ledger": str(ledger_path()),
+               "source": " + ".join(sorted({r.get("source", "Legacy forecast (source unverified)") for r in res})),
+               "as_of": max(r["as_of"] for r in res),
                "retrieved_utc": _now(), "warnings": warns}
         def render(o):
             table([{"symbol": r["symbol"], "as_of": r["as_of"], "h": r["h"], "price": f"{r['price']:,.2f}", "vol%": f"{r['vol_ann_pct']:.1f}",
@@ -1723,19 +1799,15 @@ def cmd_forecast(a):
             for w in o["warnings"]:
                 print(f"WARNING: {w}")
             print(f"Ledger: {o['ledger']} (idempotent per symbol/as_of/h). Score later with `mt forecast score`.")
-            print(f"Source: Yahoo Finance chart API | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
+            print(f"Source: {o['source']} | as of {o['as_of']} close | retrieved {o['retrieved_utc']}")
         emit(a, _py(out), render)
         return
     if act == "score":
         ents = read_ledger()
-        series = {}
-        for s in sorted({e["symbol"] for e in ents}):
-            try:
-                series[s] = load_series(s)
-            except MTError:
-                pass
+        series = load_ledger_series(ents)
         out = score_ledger(ents, series)
-        out.update({"source": "forecast ledger + " + YAHOO_SRC, "as_of": max((d_["dates"][-1] for d_ in series.values()), default=None),
+        out.update({"source": "Forecast ledger and matching settled price histories",
+                    "as_of": max((d_["dates"][-1] for d_ in series.values()), default=None),
                     "retrieved_utc": _now()})
         out["as_of"] = _dstr(out["as_of"]) if out["as_of"] is not None else None
         emit(a, _py(out), render_score)

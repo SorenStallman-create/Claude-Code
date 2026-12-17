@@ -61,7 +61,7 @@ def _disk_load(key):
 
 def _mark_stale(val, warning):
     if isinstance(val, dict):
-        return {**val, "warnings": [*(val.get("warnings") or []), warning]}
+        return {**val, "stale": True, "warnings": [*(val.get("warnings") or []), warning]}
     if isinstance(val, list):
         return [{**r, "stale": True, "stale_warning": warning} if isinstance(r, dict) else r for r in val]
     return val
@@ -70,11 +70,21 @@ def _mark_stale(val, warning):
 _flight = {}   # key -> Event: concurrent callers for one key share a single computation (the page and the prewarm often ask together)
 
 
+def _cache_hit(key, hit, now, ttl):
+    if not hit or now - hit[0] >= ttl:
+        return False
+    if key[0] == "fc":
+        value = hit[1]
+        boundary = value.get("fresh_until_epoch")
+        return not value.get("stale") and (boundary is None or now < boundary)
+    return True
+
+
 def cached(key, fn, ttl=TTL):
     now = time.time()
     with _lock:
         hit = _cache.get(key)
-        if hit and now - hit[0] < ttl:
+        if _cache_hit(key, hit, now, ttl):
             return hit[1]
         ev = _flight.get(key)
         if ev is None:
@@ -83,7 +93,7 @@ def cached(key, fn, ttl=TTL):
         ev.wait(60)
         with _lock:
             hit = _cache.get(key)
-        if hit and time.time() - hit[0] < max(ttl, 5):
+        if _cache_hit(key, hit, time.time(), max(ttl, 5)):
             return hit[1]
     try:
         return _cached_compute(key, fn)
@@ -104,7 +114,15 @@ def _cached_compute(key, fn):
         if saved is None:
             raise
         _tl.stale = True
+        if key[0] == "fc":
+            origin = saved[1].get("retrieved_utc") or "unavailable"
+            return _mark_stale(saved[1], f"STALE: forecast history unavailable; prices captured {origin} ({e})")
         return _mark_stale(saved[1], f"stale: Yahoo unreachable, data saved {saved[0]} ({e})")
+    if key[0] == "fc" and val.get("fresh_until_epoch") is not None and (time.time() >= val["fresh_until_epoch"]
+            and not val.get("stale")):
+        val = _mark_stale(val, "STALE: forecast crossed its session boundary during computation")
+    if key[0] in {"fc", "fwd"} and val.get("stale"):
+        return val  # an outage cannot advance the latest known-good snapshot
     if key[0] in _PERSIST:
         _disk_save(key, val)
     with _lock:
@@ -259,17 +277,21 @@ def ep_scorecard_bt(q):
 def ep_forward(q):
     def go():
         entries = P.read_ledger()
-        series = {}
-        for s in sorted({e["symbol"] for e in entries}):
-            try:
-                series[s] = P.load_series(s)
-            except MTError:
-                pass
+        series = P.load_ledger_series(entries)
         out = tracker.forward_record(entries, series)
-        out["source"] = f"forecast ledger {P.ledger_path()} scored against settled Yahoo closes"
+        out["source"] = "Forecast ledger and matching settled price histories"
+        missing = set()
+        for e in entries:
+            if e.get("provider") and e.get("input_version") == P.FORECAST_INPUT_VERSION:
+                d = series.get((e["symbol"], e["provider"]))
+                if d is None or d.get("basis") != e.get("basis") or d.get("stale"):
+                    missing.add(f"{e['symbol']} ({e['provider']})")
+        out["stale"] = bool(missing)
+        if missing:
+            out["warnings"].append("STALE: matching current histories unavailable for " + ", ".join(sorted(missing)))
         out["as_of"] = out.get("last_as_of")
         return out
-    return cached(("fwd",), go, 300)
+    return cached(("fwd", P.FORECAST_INPUT_VERSION), go, 300)
 
 
 NEXT_TARGET = 60          # scored days before the measured verdict replaces the UNPROVEN tag
@@ -408,9 +430,9 @@ def ep_forecast(q):
             tr = None
             d["warnings"].append(f"track record unavailable: {e}")
         out = P._py(P.forecast(d, h, tr, mth))
-        out["record"] = track.lookup(sym)
+        out["record"] = None if d.get("provider") else track.lookup(sym)
         return out
-    return cached(("fc", sym, h), go)
+    return cached(("fc", P.FORECAST_INPUT_VERSION, sym, h), go)
 
 
 def _account(d=None):
