@@ -20,17 +20,11 @@
   <nav class="rail" aria-label="Views">
     <div class="wordmark">MOSAIC</div>
     <ul id="nav">
-      <li><a href="#overview" data-view="overview"><kbd>1</kbd>Overview</a></li>
-      <li><a href="#chart" data-view="chart"><kbd>2</kbd>Chart</a></li>
-      <li><a href="#forecast" data-view="forecast"><kbd>3</kbd>Forecast</a></li>
-      <li><a href="#scout" data-view="scout"><kbd>4</kbd>Scout</a></li>
-      <li><a href="#globe" data-view="globe"><kbd>5</kbd>Globe</a></li>
-      <li><a href="#picks" data-view="picks"><kbd>6</kbd>Picks</a></li>
-      <li><a href="#scorecard" data-view="scorecard"><kbd>7</kbd>Scorecard</a></li>
-      <li><a href="#check" data-view="check"><kbd>8</kbd>Trade check</a></li>
-      <li class="navsep"><a href="#flow" data-view="flow" title="Data flow (G D)"><span class="kk">G D</span>Data flow</a></li>
-      <li><a href="#web" data-view="web" title="Correlation web (G W)"><span class="kk">G W</span>Corr. web</a></li>
-      <li><a href="#graphs" data-view="graphs" title="Graphs (G V)"><span class="kk">G V</span>Graphs</a></li>
+      <li><a href="#overview" data-sec="home" data-view="overview">Home</a></li>
+      <li><a href="#chart" data-sec="markets" data-view="chart">Markets</a></li>
+      <li><a href="#globe" data-sec="map" data-view="globe">Map</a></li>
+      <li><a href="#picks" data-sec="ideas" data-view="picks">Ideas</a></li>
+      <li><a href="#scorecard" data-sec="track" data-view="scorecard">Track</a></li>
     </ul>
     <button id="sbtn" class="kbtn sbtn" type="button" aria-pressed="true" aria-label="Sound"><span>Sound</span></button>
     <button id="thbtn" class="kbtn thbtn" type="button" aria-label="Choose theme" aria-haspopup="dialog" aria-expanded="false"><i class="thdot" aria-hidden="true"><i></i><i></i><i></i><i></i></i><span>Theme</span><kbd>T</kbd></button>
@@ -38,6 +32,7 @@
   </nav>
   <main>
     <header class="vhead"><h1 id="vtitle"></h1><div class="gs" id="gs"><input id="gsearch" class="in" type="search" placeholder="Search company or ticker" aria-label="Search company by name or ticker" aria-controls="gres" aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="40"><kbd class="gs-k" aria-hidden="true">/</kbd><ul id="gres" class="gs-res" role="listbox" hidden></ul></div><div id="vtools" class="tools"></div></header>
+    <nav id="subtabs" class="subtabs" aria-label="Views in this section" hidden></nav>
     <div id="restart" class="note warn" role="status" hidden>Restart Mosaic to finish updating: quit it (tray icon or Task Manager) and open it again.</div>
     <div id="tape" class="tape" aria-label="Watchlist quotes" hidden></div>
     <div id="view" tabindex="-1"></div>

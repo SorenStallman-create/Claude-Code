@@ -13,7 +13,12 @@ import { calibrationView } from './calibration.js';
 import { getQuotes } from './quotes.js';
 
 const VIEWS = ['overview', 'chart', 'forecast', 'scout', 'globe', 'picks', 'scorecard', 'check']; // rail + keys 1-8
-const HIDDEN = ['about', 'sees', 'flow', 'web', 'graphs']; // routable and in the Ctrl-K palette, not in the rail
+const HIDDEN = ['about', 'sees', 'flow', 'web', 'graphs']; // routable and in the Ctrl-K palette; reached in the UI through sub-tabs, not digit keys
+// rail = main sections, slim pill bar under the header = that section's views (a one-view section shows no bar)
+const SECTIONS = [{ id: 'home', views: ['overview', 'sees', 'about'] }, { id: 'markets', views: ['chart', 'forecast', 'scout'] }, { id: 'map', views: ['globe', 'web', 'graphs', 'flow'] }, { id: 'ideas', views: ['picks', 'check'] }, { id: 'track', views: ['scorecard'] }];
+const ORDER = SECTIONS.flatMap((s) => s.views);
+const secOf = (v) => SECTIONS.find((s) => s.views.includes(v));
+const SUB = { overview: 'Overview', sees: 'Claude sees', about: 'About', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', web: 'Corr. web', graphs: 'Graphs', flow: 'Data flow', picks: 'Picks', check: 'Trade check', scorecard: 'Scorecard' };
 const TITLES = { overview: 'Overview', chart: 'Chart', forecast: 'Forecast', scout: 'Scout', globe: 'Globe', picks: 'Picks', scorecard: 'Scorecard', check: 'Trade check', flow: 'Data flow', web: 'Correlation web', graphs: 'Graphs', about: 'About', sees: 'Claude sees' };
 const RANGES = [['1D', '1d'], ['5D', '5d'], ['1M', '1mo'], ['3M', '3mo'], ['6M', '6mo'], ['YTD', 'ytd'], ['1Y', '1y'], ['5Y', '5y'], ['MAX', 'max']];
 const RKEY = { d: '1d', w: '5d', m: '1mo', q: '3mo', h: '6mo', x: 'ytd', y: '1y', f: 'max' }; // chart range hotkeys (D W M Q H X Y F; 5Y via ] )
@@ -117,21 +122,43 @@ let lastIn = 'pointer';
 document.addEventListener('keydown', () => { lastIn = 'key'; }, true);
 document.addEventListener('pointerdown', () => { lastIn = 'pointer'; }, true);
 let routed = false, routeSeq = 0;
+const lastSub = store('lastsub', {});
+const withSym = (v) => (['chart', 'forecast'].includes(v) ? S.sym : null);
+let tabsFor = '';
+function renderTabs(sec, view) {
+  const bar = $('#subtabs'); if (!bar) return;
+  if (sec.views.length < 2) { bar.hidden = true; bar.innerHTML = ''; tabsFor = ''; return; }
+  bar.hidden = false;
+  const fresh = tabsFor !== sec.id;
+  if (fresh) {
+    tabsFor = sec.id;
+    bar.innerHTML = '<i class="pill" aria-hidden="true"></i>' + sec.views.map((v) => { const d = VIEWS.indexOf(v) + 1; return `<a href="#${v}" data-v="${v}">${esc(SUB[v])}${d ? `<kbd>${d}</kbd>` : ''}</a>`; }).join('');
+    bar.classList.remove('go');
+    $$('a', bar).forEach((a) => { a.onclick = (e) => { e.preventDefault(); play('tab'); go(a.dataset.v, withSym(a.dataset.v)); }; a.onpointerenter = () => warmView(a.dataset.v); });
+  }
+  $$('a', bar).forEach((a) => (a.dataset.v === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const place = () => { const a = $('a[aria-current]', bar), p = $('.pill', bar); if (!a || !p) return; p.style.transform = `translateX(${a.offsetLeft}px)`; p.style.width = a.offsetWidth + 'px'; };
+  place();
+  if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => bar.classList.add('go')));
+  document.fonts?.ready.then(place);
+}
 function route() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split('/');
   const view = VIEWS.includes(v) || HIDDEN.includes(v) ? v : 'overview';
   if (s && ['chart', 'forecast'].includes(view)) { S.sym = s.toUpperCase(); save('sym', S.sym); }
   const prev = S.view, changed = routed && prev !== view;
   S.view = view; routed = true;
-  $$('#nav a').forEach((a) => (a.dataset.view === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  const sec = secOf(view); lastSub[sec.id] = view; save('lastsub', lastSub);
+  $$('#nav a').forEach((a) => (a.dataset.sec === sec.id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  renderTabs(sec, view);
   document.title = 'Mosaic · ' + TITLES[view];
   closeLayer();
   const seq = ++routeSeq;
   const swap = () => { disposers.forEach((d) => d()); disposers = []; srcText = ''; return VIEW_FN[view](() => seq === routeSeq); };
   // pointer navigation slides 16 px with the nav order; keyboard navigation (1-8, G x) only fades, 100 ms (repeated actions stay fast)
-  if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(VIEWS.indexOf(view) - VIEWS.indexOf(prev))); else swap();
+  if (changed) transitionView(swap, lastIn === 'key' ? 0 : Math.sign(ORDER.indexOf(view) - ORDER.indexOf(prev))); else swap();
 }
-$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); go(a.dataset.view, ['chart', 'forecast'].includes(a.dataset.view) ? S.sym : null); }));
+$$('#nav a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); play('tab'); const v = lastSub[a.dataset.sec]; const t = v && secOf(v)?.id === a.dataset.sec ? v : a.dataset.view; go(t, withSym(t)); }));
 /* ---------------- prefetch: warm the cache for views the user is likely to open next ---------------- */
 const PF = {
   overview: () => ['/api/s1', '/api/positions', '/api/macro', '/api/news', '/api/movers', '/api/flows', '/api/drops', '/api/sectors?w=1d'],
@@ -141,7 +168,7 @@ const PF = {
 };
 const MOD_FOR = { globe: ['globe'], flow: ['web'], web: ['web'] };
 const warmView = (v) => { try { prefetch(PF[v]?.() || [], (p) => api(p, { quiet: true })); (MOD_FOR[v] || []).forEach((m) => lazy(m).catch(() => {})); } catch { /* best effort */ } };
-$$('#nav a').forEach((a) => { const w = () => warmView(a.dataset.view); a.addEventListener('pointerenter', w); a.addEventListener('focus', w); });
+$$('#nav a').forEach((a) => { const w = () => warmView(lastSub[a.dataset.sec] || a.dataset.view); a.addEventListener('pointerenter', w); a.addEventListener('focus', w); });
 $('#kbtn').onclick = () => openPalette();
 const sbtn = $('#sbtn'); if (sbtn) { const syncS = () => { sbtn.setAttribute('aria-pressed', String(soundOn())); sbtn.querySelector('span').textContent = soundOn() ? 'Sound' : 'Muted'; }; sbtn.onclick = toggleSound; onSound(syncS); syncS(); }
 
@@ -595,7 +622,7 @@ function openPalette() {
   const inp = $('#pin', n), list = $('#plist', n), bar = $('.hbar', n); let items = [], sel = 0, first = true;
   const items_for = (q) => {
     const t = q.trim(), up = t.toUpperCase(), low = t.toLowerCase(), out = [];
-    [...VIEWS, ...HIDDEN].forEach((v, i) => out.push({ k: i < VIEWS.length ? 'View ' + (i + 1) : 'View', pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast'].includes(v) ? S.sym : null) }));
+    [...VIEWS, ...HIDDEN].forEach((v, i) => out.push({ k: secOf(v).id[0].toUpperCase() + secOf(v).id.slice(1), pre: 'Go to', nm: TITLES[v], run: () => go(v, ['chart', 'forecast'].includes(v) ? S.sym : null) }));
     if (/^[A-Z^][A-Z0-9.\-=^]{0,11}$/.test(up) && t) {
       out.push({ k: 'Symbol', pre: 'Chart', nm: up, fixed: 1, run: () => go('chart', up) }, { k: 'Symbol', pre: 'Forecast', nm: up, fixed: 1, run: () => go('forecast', up) });
       if (!S.watch.includes(up)) out.push({ k: 'Watchlist', pre: 'Add', nm: up + ' to watchlist', fixed: 1, run: () => { S.addWatch(up); toast(up + ' added to the watchlist'); } });
@@ -677,7 +704,7 @@ const SH = (() => {
   const noteRecent = (sym) => { if (sym) save(recentKey, [sym, ...recent().filter((x) => x !== sym)].slice(0, 6)); };
   function help() {
     const G = (t) => ['#', t];
-    const rows = [G('Navigate'), ['1 – 8', 'Switch view (5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees, D Data flow, W Correlation web, V Graphs)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
+    const rows = [G('Navigate'), ['1 – 8', 'Switch view (digits are shown on the sub-tabs: 5 Globe, 6 Picks, 7 Scorecard, 8 Trade check)'], ['G then O C F U G P S E', 'Go to Overview, Chart, Forecast, Scout, Globe, Picks, Scorecard, Trade check (A About, K Claude sees, D Data flow, W Correlation web, V Graphs)'], ['/', 'Focus symbol search'], [MOD + ' K', 'Command palette'], ['R', 'Refresh'], ['T', 'Theme picker'], ['⇧ D', 'Row density: comfortable / compact'], ['⇧ M', 'Sound on/off'], ['?', 'This sheet'], ['Esc', 'Close sheet or palette, restore an expanded panel'],
       G('Overview board'), ['F', 'Expand the panel under the pointer to full screen (again or Esc to restore)'], ['A', 'Watchlist: add a ticker (focus the filter box)'], ['J K', 'Watchlist: move down / up'], ['↵', 'Watchlist: open the chart of the selected row'], ['X', 'Watchlist: remove the selected row'], ['⇧ ↵', 'Filter box: add the typed ticker (↵ alone opens the top match)'],
       G('Chart'), ['[  ]', 'Change range'], ['S', 'Toggle SMA'], ['D W M Q H X Y F', 'Range: 1D 5D 1M 3M 6M YTD 1Y MAX'],
       G('Globe'), ['← ↑ → ↓', 'Rotate'], ['+ / -', 'Zoom in / out'], ['0', 'Reset view'], ['Space', 'Spin on / off'], ['F', 'Cycle sector filter'], ['N / P', 'Next / previous company in the web'], ['Shift+click', 'Add companies near the clicked spot'], ['Esc', 'Clear focus']];
