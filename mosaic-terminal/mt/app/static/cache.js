@@ -9,12 +9,15 @@ const mem = new Map();         // path -> { t, env, fresh: bool }
 const flying = new Map();      // path -> Promise (concurrent identical GETs share one request)
 export const NO_CACHE = /^\/api\/(health|tradecheck|update|search)/;
 
-const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(LS_P + path)); return v && v.env ? v : null; } catch { return null; } };
+// Earlier forecasts could misstate when prices were captured or settled. Do not replay them
+// as fresh or offline. Other endpoints and mock/real separation keep their existing keys.
+const lsKey = (path) => LS_P + (/^\/api\/forecast(?:\?|$)/.test(path) ? 'forecast.v2.' : '') + path;
+const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(lsKey(path))); return v && v.env ? v : null; } catch { return null; } };
 function lsPut(path, t, env) {
   try {
     const s = JSON.stringify({ t, env });
-    if (s.length > LS_MAX) { localStorage.removeItem(LS_P + path); return; }
-    localStorage.setItem(LS_P + path, s);
+    if (s.length > LS_MAX) { localStorage.removeItem(lsKey(path)); return; }
+    localStorage.setItem(lsKey(path), s);
     if (Math.random() > 0.15) return; // eviction scan is O(n): run on a sample of writes
     const rows = [];
     for (let i = 0; i < localStorage.length; i++) {

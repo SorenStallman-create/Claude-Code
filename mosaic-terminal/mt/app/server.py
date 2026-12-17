@@ -37,7 +37,9 @@ _tl = threading.local()
 
 def _disk_file(key):
     import hashlib
-    return P.data_dir() / "app_cache" / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json")
+    # Old forecast results may have promoted an intraday quote using the cache mtime.
+    version = ":forecast-provenance-v1" if key[0] == "fc" else ""
+    return P.data_dir() / "app_cache" / (hashlib.sha1((repr(key) + version).encode()).hexdigest()[:24] + ".json")
 
 
 def _disk_save(key, val):
