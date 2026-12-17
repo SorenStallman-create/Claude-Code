@@ -195,10 +195,18 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             # Only explicit clicks on HTTPS references leave this app; startup never does.
             NSWorkspace.sharedWorkspace().openURL_(url)
 
+    # Keep the selector's block ABI deterministic in the frozen app. WebKit
+    # dispatches to the delegate's implemented selectors dynamically.
+    objc.registerMetaDataForSelector(
+        b"NSObject", b"webView:decidePolicyForNavigationAction:decisionHandler:",
+        {"retval": {"type": b"v"}, "arguments": {4: {
+            "type": b"@?", "callable": {"retval": {"type": b"v"},
+                                      "arguments": {0: {"type": b"^v"}, 1: {"type": b"q"}}},
+        }}},
+    )
+
     class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSApplicationDelegate"),
-                                                objc.protocolNamed("NSWindowDelegate"),
-                                                objc.protocolNamed("WKNavigationDelegate"),
-                                                objc.protocolNamed("WKUIDelegate")]):
+                                                objc.protocolNamed("NSWindowDelegate")]):
         def applicationDidFinishLaunching_(self, _notification):
             nonlocal window, view
             probe("NATIVE_APPLICATION_LAUNCHED")
@@ -237,14 +245,26 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
                 os._exit(0)  # Smoke only; the OS releases the ephemeral listener.
             AppHelper.callAfter(app.terminate_, None)
 
+        @objc.typedSelector(b"v@:@@@?")
         def webView_decidePolicyForNavigationAction_decisionHandler_(self, _view, action, handler):
-            url = str(action.request().URL().absoluteString())
-            target = urlsplit(url)
-            if f"{target.scheme}://{target.netloc}" == origin:
-                handler(WKNavigationActionPolicyAllow)
-            else:
-                handler(WKNavigationActionPolicyCancel)
-                linked_external(action)
+            allowed = False
+            try:
+                url = str(action.request().URL().absoluteString())
+                target = urlsplit(url)
+                allowed = f"{target.scheme}://{target.netloc}" == origin
+            except Exception as exc:
+                probe("NATIVE_POLICY_URL_ERROR " + type(exc).__name__)
+            try:
+                handler(int(WKNavigationActionPolicyAllow if allowed else WKNavigationActionPolicyCancel))
+            except Exception as exc:
+                probe("NATIVE_POLICY_HANDLER_ERROR " + type(exc).__name__ + " " + str(exc)[:160])
+                raise
+            probe("NATIVE_POLICY_ALLOWED" if allowed else "NATIVE_POLICY_CANCELLED")
+            if not allowed:
+                try:
+                    linked_external(action)
+                except Exception as exc:
+                    probe("NATIVE_EXTERNAL_LINK_ERROR " + type(exc).__name__)
 
         def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _view, _config, action, _features):
             linked_external(action)

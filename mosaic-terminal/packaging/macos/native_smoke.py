@@ -39,7 +39,8 @@ def main():
             for name in ("native-output.txt", "native-error.txt"):
                 captured = Path(tmp) / name
                 if captured.exists():
-                    print(captured.read_text(encoding="utf-8", errors="replace")[-3600:])
+                    log = captured.read_text(encoding="utf-8", errors="replace")
+                    print(log if len(log) <= 9600 else log[:4800] + "\n[…]" + log[-4800:])
             # Collect only the named CI preview's fresh crash reason and frames.
             # This is not a broad crash report or a read of unrelated app logs.
             reports = Path.home() / "Library" / "Logs" / "DiagnosticReports"
