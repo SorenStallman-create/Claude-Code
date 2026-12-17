@@ -36,6 +36,8 @@ def test_standalone_starts_read_only_loopback_and_loads_the_real_entry(monkeypat
         assert b'<script src="boot.js"></script>' in body
         assert request(origin, "GET", "/vnext/boot.js")[0] == 200
         assert request(origin, "GET", "/globe-data.js")[0] == 200
+        assert request(origin, "GET", "/globe-world.js")[0] == 200
+        assert request(origin, "GET", "/vnext/atlas.js")[0] == 200
         status, _, raw = request(origin, "GET", "/api/globe/companies")
         atlas = json.loads(raw)
         assert status == 200 and atlas["ok"] is True

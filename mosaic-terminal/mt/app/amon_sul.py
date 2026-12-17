@@ -23,7 +23,7 @@ API = frozenset({
 })
 SHARED = frozenset({
     "util.js", "fan.js", "titlebar.js", "globe.js", "globe-data.js",
-    "globe.css", "aurora-ink.svg",
+    "globe.css", "globe-world.js", "aurora-ink.svg",
 })
 
 
@@ -186,23 +186,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
         menu.addItem_(top_item)
     app.setMainMenu_(menu)
 
-    window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
-        NSMakeRect(0, 0, 1440, 900),
-        NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-        NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable,
-        NSBackingStoreBuffered, False,
-    )
-    probe("WINDOW_CREATED")
-    window.setReleasedWhenClosed_(False)
-    window.setTitle_(NAME)
-    window.setMinSize_(NSMakeSize(720, 540))
-    window.setBackgroundColor_(NSColor.colorWithSRGBRed_green_blue_alpha_(.043, .051, .070, 1))
-    window.center()
-    view = WKWebView.alloc().initWithFrame_configuration_(
-        window.contentView().bounds(), WKWebViewConfiguration.alloc().init()
-    )
-    window.setContentView_(view)
-    probe("WKWEBVIEW_CREATED")
+    window = view = None
     outcome = {"ok": False, "content": False}
 
     def linked_external(action):
@@ -211,9 +195,40 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             # Only explicit clicks on HTTPS references leave this app; startup never does.
             NSWorkspace.sharedWorkspace().openURL_(url)
 
-    class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSWindowDelegate"),
+    class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSApplicationDelegate"),
+                                                objc.protocolNamed("NSWindowDelegate"),
                                                 objc.protocolNamed("WKNavigationDelegate"),
                                                 objc.protocolNamed("WKUIDelegate")]):
+        def applicationDidFinishLaunching_(self, _notification):
+            nonlocal window, view
+            probe("NATIVE_APPLICATION_LAUNCHED")
+            window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                NSMakeRect(0, 0, 1440, 900),
+                NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable,
+                NSBackingStoreBuffered, False,
+            )
+            probe("WINDOW_CREATED")
+            window.setReleasedWhenClosed_(False)
+            window.setTitle_(NAME)
+            window.setMinSize_(NSMakeSize(720, 540))
+            window.setBackgroundColor_(NSColor.colorWithSRGBRed_green_blue_alpha_(.043, .051, .070, 1))
+            window.center()
+            view = WKWebView.alloc().initWithFrame_configuration_(
+                window.contentView().bounds(), WKWebViewConfiguration.alloc().init()
+            )
+            window.setContentView_(view)
+            probe("WKWEBVIEW_CREATED")
+            window.setDelegate_(self)
+            view.setNavigationDelegate_(self)
+            view.setUIDelegate_(self)
+            destination = origin + ENTRY + ("#about" if smoke else "")
+            view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(destination)))
+            probe("NATIVE_LOAD_REQUESTED")
+            window.makeKeyAndOrderFront_(None)
+            if not smoke:
+                app.activateIgnoringOtherApps_(True)
+
         def windowWillClose_(self, _notification):
             # This void callback has the same Objective-C ABI on Intel and ARM.
             if smoke and outcome["ok"]:
@@ -247,47 +262,42 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             def ready(result, error):
                 if error is not None or ID != str(NSBundle.mainBundle().bundleIdentifier()):
                     return
-                if result in {"content", "atlas"} and not outcome["content"]:
+                if result == "content" and not outcome["content"]:
                     outcome["content"] = True
                     probe("NATIVE_CONTENT_OK")
                 if result == "atlas" and not outcome["ok"]:
                     outcome["ok"] = True
-                    probe("NATIVE_ATLAS_API_OK")
+                    probe("NATIVE_ATLAS_RENDER_OK")
                     AppHelper.callAfter(window.performClose_, None)
 
-            # The initial About mount is local. Validate the real Atlas seed
-            # from that WebKit instance without touching live feed or account data.
+            # Exercise the real frontend and its packaged world module before
+            # closing. No market feed or user data is needed for this route.
             def inspect(_timer):
+                phase = "atlas" if outcome["content"] else "content"
                 view.evaluateJavaScript_completionHandler_(
-                    """(() => {
+                    """((phase) => {
                         if (!document.title.includes("Amon Sûl") ||
-                            !document.querySelector("#vnext-content h1") ||
-                            location.hash !== "#about") return "waiting";
-                        const state = document.documentElement.dataset;
-                        if (!state.nativeAtlas) {
-                            state.nativeAtlas = "loading";
-                            fetch("/api/globe/companies").then(r => r.json()).then(env => {
-                                const data = env.data;
-                                state.nativeAtlas = env.ok === true && data?.source &&
-                                    data?.companies?.length >= 1000 ? "atlas" : "invalid";
-                            }).catch(() => { state.nativeAtlas = "failed"; });
+                            !document.querySelector("#vnext-content h1")) return "waiting";
+                        if (phase === "content") return location.hash === "#about" ? "content" : "waiting";
+                        if (location.hash === "#about") location.hash = "#graphs";
+                        const atlas = document.querySelector("#vnext-content .a-atlas[data-ready=true]");
+                        const world = atlas?.querySelector(".a-earth");
+                        const summary = atlas?.querySelector(".a-totals")?.textContent;
+                        const size = atlas?.querySelector(".a-volume")?.textContent;
+                        if (world?.width > 200 && size?.includes("1,605") &&
+                            summary?.includes("74") && summary?.includes("2,900")) {
+                            const g = world.getContext("2d");
+                            if (g.getImageData(world.width >> 1, world.height >> 1, 1, 1).data[3]) return "atlas";
                         }
-                        return state.nativeAtlas === "atlas" ? "atlas" : "content";
-                    })()""", ready)
+                        return "waiting";
+                    })(""" + repr(phase) + ")", ready)
             NSTimer.scheduledTimerWithTimeInterval_repeats_block_(.1, True, inspect)
 
     delegate = AmonSulDelegate.alloc().init()
-    window.setDelegate_(delegate)
-    view.setNavigationDelegate_(delegate)
-    view.setUIDelegate_(delegate)
-    view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(origin + ENTRY + ("#about" if smoke else ""))))
-    probe("NATIVE_LOAD_REQUESTED")
-    window.makeKeyAndOrderFront_(None)
-    app.activateIgnoringOtherApps_(True)
+    app.setDelegate_(delegate)
     probe("NATIVE_APPKIT_LOOP")
-    # We already created NSApplication and the window, and have no nib or
-    # storyboard. Start that application's own event loop rather than calling
-    # NSApplicationMain a second time through AppHelper's nib-centric wrapper.
+    # The NSApplication owns its event loop. Create and activate WebKit only
+    # after AppKit's applicationDidFinishLaunching delegate callback.
     app.run()
     probe("NATIVE_APPKIT_LOOP_RETURNED")
     if smoke and not outcome["ok"]:

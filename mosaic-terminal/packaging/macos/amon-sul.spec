@@ -8,7 +8,7 @@ assets = []
 for p in sorted((static / "vnext").iterdir()):
     if p.is_file() and p.stem not in {"ideas", "track"} and (p.name == "index.html" or p.suffix in {".js", ".css", ".svg", ".png"}):
         assets.append((str(p), "mt/app/static/vnext"))
-for name in ("util.js", "fan.js", "titlebar.js", "globe.js", "globe-data.js", "globe.css"):
+for name in ("util.js", "fan.js", "titlebar.js", "globe.js", "globe-data.js", "globe-world.js", "globe.css"):
     p = static / name
     if p.is_file():
         assets.append((str(p), "mt/app/static"))

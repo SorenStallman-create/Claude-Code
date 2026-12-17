@@ -488,3 +488,124 @@ html[data-quiet=true] .mx *,html[data-quiet=true] .mx *::before,html[data-quiet=
 [data-theme="amber"] .mx .plus{color:#95c8ff}
 [data-theme="amber"] .mx .minus{color:#ffb65d}
 @keyframes mx-letters{from{opacity:0}to{opacity:1}}
+/* Atlas: one continuous interactive hemisphere and an evidence inspector. */
+html[data-theme] .a-atlas {--side:clamp(280px,24vw,348px);padding-block:16px 4px}
+html[data-theme] .a-atlas .mx-head{display:flex;justify-content:space-between;align-items:center;min-height:56px;margin:0 0 14px;padding-block:0}
+html[data-theme] .a-atlas .mx-head>div:first-child{display:flex;align-items:center;gap:20px;width:auto}
+html[data-theme] .a-atlas .mx-head h1{font-size:clamp(24px,2.6vw,37px);white-space:nowrap}
+html[data-theme] .a-atlas .mx-head p{font-size:13px;margin:0;max-width:none;letter-spacing:0;text-transform:none;line-height:1.35}
+html[data-theme] .a-atlas .mx-tools{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:end;gap:8px;margin:0}
+html[data-theme] .a-atlas .mx-find input{max-width:none;width:172px}
+html[data-theme] .a-atlas .mx-find,html[data-theme] .a-atlas .mx-tools select{height:34px;min-width:0;font-size:13px;}
+html[data-theme] .a-atlas .mx-body{display:grid;grid-template-columns:minmax(0,1fr) var(--side);height:clamp(520px,calc(100dvh - var(--shell-height,56px) - 155px),950px);border:1px solid var(--rule);overflow:hidden;gap:0;padding:0;background:var(--bg)}
+.a-stage,.a-field{position:relative;isolation:isolate;min-width:0;min-height:0}
+.a-field{display:grid;grid-template-rows:44px minmax(0,1fr) 40px}
+.a-stage{grid-row:2;overflow:hidden}
+.a-stage canvas{position:absolute;display:block;inset:0;width:100%;height:100%;touch-action:none}
+.a-earth{cursor:grab}.a-glint{pointer-events:none}
+.a-hover{position:absolute;z-index:2;padding:7px 9px;border:1px solid var(--rule);background:var(--raised);font:500 12px/1.4 var(--mono);pointer-events:none;max-width:calc(100% - 8px)}
+.a-top,.a-key,.a-controls,.a-actions,.a-layers,.a-zoom,.a-index button,.a-sub{display:flex;align-items:center}
+.a-top,.a-key{justify-content:space-between;gap:14px;font:400 12px/1.5 var(--ui);padding-inline:16px;color:var(--sub)}
+.a-top{grid-row:1;border-bottom:var(--edge)}
+.a-key{grid-row:3;border-top:var(--edge)}
+.a-controls,.a-actions,.a-layers{gap:8px}
+.a-controls button,.a-actions button,.a-layers button,.a-zoom button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-height:30px;padding:0 11px;border:1px solid var(--rule);font:520 12px/1 var(--ui);border-radius:min(var(--radius),6px);color:var(--ink);background:var(--surface)}
+.a-controls button{min-height:34px}
+.a-layers button{border-color:transparent;background:transparent;color:var(--sub)}
+.a-atlas button[aria-pressed=true]{background:color-mix(in srgb,var(--blue),var(--bg) 89%);color:var(--ink)}
+.a-layers button[aria-pressed=true]{border-color:color-mix(in srgb,var(--blue),var(--rule) 76%)}
+.a-layers button i{display:inline-block;width:22px;flex-shrink:0;border-top:2px solid var(--blue)}
+.a-layers button[data-layer=peers] i{border-top:2px dashed var(--orange)}
+.a-layers button[aria-pressed=false] i{border-color:var(--sub)}
+.a-atlas button[disabled]{opacity:.55;cursor:not-allowed}
+.a-atlas button:enabled:hover,.a-index button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.a-zoom,.a-coordinates{position:absolute;bottom:16px;color:var(--sub);font:500 11px/1 var(--mono)}
+.a-coordinates{left:16px;white-space:pre-wrap}
+.a-zoom{right:16px;background:var(--bg);border:var(--edge);border-radius:min(var(--radius),6px);gap:4px;overflow:hidden}
+.a-zoom output{min-width:45px;text-align:center}
+.a-zoom button{min-width:32px;font-size:18px;border:0;padding:0;border-radius:0}
+.a-inspector{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-left:var(--edge);background:color-mix(in srgb,var(--surface),var(--bg) 30%);padding:0 17px}
+.a-read{padding-block:15px}
+.a-sub{justify-content:space-between;color:var(--sub);text-transform:uppercase;font:520 11px/1.4 var(--mono);letter-spacing:.06em}
+.a-sub button{font:520 12px/1.2 var(--ui);color:var(--blue);padding:4px 0}
+.a-read h2{font:600 clamp(21px,1.9vw,30px)/1.15 var(--display);letter-spacing:-.035em;margin:9px 0 6px;overflow-wrap:anywhere}
+.a-read p,.a-index p,.a-read a{color:var(--sub);font:400 13px/1.46 var(--ui);margin-top:8px}
+.a-read a{display:inline-block;color:var(--blue);text-underline-offset:3px}
+.a-read .a-caption{color:var(--ink)}
+.a-notice{margin-top:15px;padding:13px 0 0;border-top:var(--edge)}
+.a-notice b{font:600 14px/1.4 var(--mono)}
+.a-notice p{margin-top:4px}
+.a-actions{margin-top:13px;flex-wrap:wrap}
+.a-index{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.a-index .a-sub{padding:12px 4px;border-top:1.5px solid var(--rule)}
+.a-index button{width:100%;justify-content:space-between;min-height:34px;padding:5px 5px;border-top:var(--edge);text-align:left;font:400 13px/1.3 var(--ui);gap:10px}
+.a-index button b{font-weight:520}
+.a-index button span{font:400 12px/1.2 var(--mono);color:var(--sub);text-align:end}
+.a-index button:focus-visible,.a-stage .a-earth:focus-visible{outline-offset:-3px}
+.a-atlas .mx-foot{padding-top:10px}
+html[data-theme=absolute] .a-atlas .mx-body{border:3px solid var(--ink)}
+html[data-theme=absolute] .a-atlas .a-inspector{border-left:3px solid var(--ink)}
+html[data-theme=absolute] .a-atlas .a-sub{font-weight:750;color:var(--ink)}
+html[data-theme=absolute] .a-atlas .a-top{border-bottom:2px solid var(--ink)}
+html[data-theme=tape] .a-atlas .a-read h2,html[data-theme=tape] .a-atlas .a-index b{font-family:var(--serif)}
+html[data-theme=amber] .a-atlas .a-stage::after{position:absolute;content:"";inset:0;background:repeating-linear-gradient(#ffb93d09 0 1px,transparent 1px 4px);pointer-events:none}
+html[data-theme=hud] .a-atlas .a-sub{color:var(--accent)}
+html[data-theme=hud] .a-atlas .a-stage{background:repeating-linear-gradient(90deg,transparent 0 47px,#558baf15 47px 48px),repeating-linear-gradient(0deg,transparent 0 47px,#558baf15 47px 48px)}
+html[data-theme=aurora] .a-atlas .a-stage{background:radial-gradient(ellipse at 50% 60%,#24397677,transparent 72%)}
+@media(max-width:1150px){html[data-theme] .a-atlas .mx-head p,.a-atlas .a-volume{display:none}.a-key span:last-child{display:none}.a-key{justify-content:center}}
+@media(max-width:960px){
+html[data-theme] .a-atlas .mx-head{flex-wrap:wrap;gap:12px;justify-content:start}
+html[data-theme] .a-atlas .mx-body{display:flex;flex-direction:column;height:auto}
+.a-field{height:clamp(410px,70svh,650px)}
+.a-inspector{border-left:0;border-top:var(--edge);display:grid;grid-template-columns:1fr 1fr;gap:16px;max-height:410px}
+.a-index{max-height:376px}.a-top{justify-content:center}.a-atlas .a-key span:last-child{display:inline}
+}
+@media(max-width:655px){
+html[data-theme] .a-atlas .mx-tools{display:grid;grid-template-columns:1fr auto;justify-content:start;width:100%;gap:7px}
+html[data-theme] .a-atlas .mx-tools .mx-find{grid-column:1/-1;display:flex;width:100%;min-width:0}
+html[data-theme] .a-atlas .mx-find input{width:100%;flex:1;min-width:0}.a-atlas .mx-tools select{width:100%;padding:0 8px}
+.a-field{height:clamp(368px,51svh,480px);grid-template-rows:44px minmax(0,1fr) 38px}
+.a-top,.a-key{font-size:11px;gap:5px;padding-inline:5px;text-align:center}
+.a-key span:last-child,.a-atlas .a-key span:last-child{display:none}
+.a-coordinates{left:7px;bottom:8px;font-size:10px}
+.a-zoom{right:6px;bottom:5px}
+.a-layers{gap:3px}
+.a-layers button{gap:4px;font-size:11px;padding-inline:5px}
+.a-layers button i{width:11px}
+.a-inspector{display:block;max-height:none;padding-inline:12px}
+.a-index{max-height:330px}
+html[data-theme=absolute] .a-atlas .a-inspector{border-left:0}
+}
+@media(max-width:380px){.a-layers button i,.a-coordinates{display:none}.a-layers button{font-size:10px;padding-inline:3px}}
+
+html[data-theme] .a-atlas .a-stage,.a-atlas .a-field{max-width:100%}
+.a-field{grid-template-columns:minmax(0,1fr)}
+@media(max-width:655px){
+  .a-atlas .a-top{min-width:0;overflow:hidden}
+  .a-atlas .a-layers{display:grid;grid-template-columns:auto auto auto;min-width:0;width:100%}
+  .a-atlas .a-layers button{font-size:11px;letter-spacing:-.03em;padding-inline:2px;min-width:0}
+  .a-atlas .a-key{font-size:10px}
+  .a-atlas .a-coordinates{font-size:9px}
+  .a-atlas .a-zoom button{min-width:27px}
+}
+@media(max-width:400px){.a-atlas .a-layers button{font-size:10px}.a-atlas .a-layers button i{width:8px}}
+
+.a-atlas [data-a=spin]{min-width:68px}
+.a-atlas .a-totals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.a-atlas .a-totals>div{display:flex;flex-direction:column;border-top:2px solid var(--blue);padding-block:8px 4px}
+.a-atlas .a-totals>div+div{border-top:2px dashed var(--orange)}
+.a-atlas .a-totals b{font:600 22px/1.1 var(--mono);letter-spacing:-.05em}
+.a-atlas .a-totals span{font-size:12px;color:var(--sub)}
+@media(min-width:961px){.a-atlas .a-read{height:284px;overflow:auto;flex-shrink:0;scrollbar-width:thin}}
+html[data-theme=hud] .a-atlas{--ink:#ebf1f7;--sub:#aab9c9;--surface:#121923;--bg:#0c1015;--raised:#222f40;--accent:#8ab4e0;--blue:#80bdff;--orange:#ffb376;--rule:#2c3948;--ui:"Mosaic UI",system-ui,sans-serif;--display:var(--ui);font:400 13px/1.4 var(--ui);font-variant-numeric:tabular-nums}
+html[data-theme=hud] .a-atlas .mx-head{min-height:40px;margin:0 0 12px;border-bottom:0}
+html[data-theme=hud] .a-atlas .mx-head h1{font:600 23px/1.1 var(--display);letter-spacing:-.04em;text-transform:none;margin:0}
+html[data-theme=hud] .a-atlas .mx-head h1::before,html[data-theme=hud] .a-atlas .mx-head h1::after{display:none}
+html[data-theme=hud] .a-atlas .mx-body{height:clamp(536px,calc(100dvh - 180px),950px)}
+html[data-theme=hud] .a-atlas .a-stage{background-color:var(--bg)}
+html[data-theme=hud] .a-atlas .a-inspector,html[data-theme=hud] .a-atlas .a-key,html[data-theme=hud] .a-atlas .a-top{background:var(--surface)}
+html[data-theme=hud] .a-atlas .a-inspector{padding-inline:16px}
+html[data-theme=hud] .a-atlas .a-read{height:264px}
+html[data-theme=hud] .a-atlas .a-layers button{border-radius:3px}
+@media(max-width:960px){html[data-theme=hud] .a-atlas .mx-body,html[data-theme=hud] .a-atlas .a-read{height:auto}}
+
