@@ -1,0 +1,458 @@
+/* Observatory markets. Chart ink is independent of navigation accents. */
+.mk {
+  --mk-pane:color-mix(in srgb,var(--surface) 72%,var(--bg));
+  --mk-pad:clamp(18px,2vw,32px);
+  --mk-edge:1px solid var(--rule);
+  --mk-corner:var(--radius);
+  --mk-grid:color-mix(in srgb,var(--sub) 8%,transparent);
+  width:100%;max-width:var(--stage-width,1440px);padding:clamp(20px,4vh,50px) var(--gutter) 40px;
+  margin:0 auto; color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.mk :is(h1,h2,p,figure){margin:0}
+.mk :is(button,summary){cursor:pointer}
+.mk .gain {color:var(--blue)}
+.mk .loss,.mk-caution {color:var(--orange)}
+.mk .flat {color:var(--sub)}
+.mk-head,.mk-row,.mk-label,.mk-kicker,.mk-legend,.mk-est,.mk-foot {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mk-head {margin:0 0 clamp(22px,3vh,38px);gap:24px;align-items:flex-end}
+.mk-kicker,.mk-label {justify-content:flex-start;color:var(--sub)}
+.mk-kicker {font:500 12px/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.mk-kicker b {color:var(--ink);font-weight:650}
+.mk-kicker i,.mk-label i {width:3px;height:3px;background:var(--sub);border-radius:50%}
+.mk h1 {font:530 clamp(40px,4.7vw,74px)/1.12 var(--display);letter-spacing:-.064em;margin:.12em 0 .16em}
+.mk h1>span:not(.loss,.gain,.flat){font-weight:300;color:var(--sub)}
+.mk h2 {font:610 18px/1.3 var(--display);letter-spacing:-.02em}
+.mk-label {font-size:15px;line-height:1.55}
+.mk-controls {display:flex;align-items:flex-end;flex-direction:column;gap:15px}
+.mk .mk-src {font:450 11px/1.5 var(--mono);color:var(--sub);overflow-wrap:anywhere}
+.mk-src strong {font-weight:600;color:var(--orange)}
+.mk-switch {display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;border:var(--mk-edge);padding:3px;border-radius:min(12px,var(--mk-corner));background:color-mix(in srgb,var(--bg) 75%,transparent)}
+.mk-switch button,.mk-link {border:0;padding:7px 15px;border-radius:min(9px,var(--mk-corner));background:none;color:var(--sub);font:550 13px/1.35 var(--ui);min-height:32px}
+.mk-switch button:hover,.mk-link:hover {color:var(--ink);background:var(--surface)}
+.mk-switch button[aria-pressed=true] {background:var(--raised);box-shadow:inset 0 1px #ffffff15,0 1px 4px #0002;color:var(--ink)}
+.mk .mk-link {color:var(--blue);font-weight:630}
+.mk-stage {border:var(--mk-edge);border-radius:var(--mk-corner);background:var(--mk-pane);box-shadow:var(--shadow)}
+.mk-fc {display:grid;grid-template-columns:minmax(0,2.55fr) minmax(340px,1fr)}
+.mk-main,.mk-side {min-width:0;padding:var(--mk-pad)}
+.mk-main {display:flex;flex-direction:column;justify-content:space-between;gap:16px}
+.mk-fc .mk-main {background:radial-gradient(ellipse at 62% 55%, color-mix(in srgb,var(--blue) 6%,transparent), transparent 64%)}
+.mk-side {border-inline-start:var(--mk-edge);display:flex;flex-direction:column;gap:10px;justify-content:center}
+.mk-side .mk-switch {align-self:stretch;margin-bottom:7px}
+.mk-side .mk-switch button {flex:1;padding:6px 7px}
+.mk-note,.mk-legend,.mk-foot,.mk-caution {font-size:13px;line-height:1.55;color:var(--sub)}
+.mk-legend {font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.035em}
+.mk-legend span:first-child {color:var(--blue)}
+.mk-axis {font:500 11px/1.4 var(--mono);color:var(--sub);margin-top:5px}
+.mk-est {padding-top:12px;border-top:1px solid var(--rule);font-size:12px;color:var(--sub);align-items:flex-start}
+.mk-est b {display:block;margin-top:3px;font:540 21px/1.2 var(--display);color:var(--ink)}
+.mk .mk-caution {color:var(--orange);font-size:12px;font-weight:540}
+.mk-field {width:100%;max-width:100%;min-width:0;position:relative}
+.mk-field svg {display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair;overflow:visible}
+.mk-main .mk-field svg {background:radial-gradient(circle,var(--mk-grid) .72px,transparent .92px) 0 0/15px 15px}
+.mk-field svg text {font:490 13px var(--mono);fill:var(--sub);letter-spacing:-.02em}
+.mk-field svg .mk-mini {font-size:11px;letter-spacing:.11em}
+.mk-field svg .mk-em {font-weight:630;fill:var(--ink)}
+.mk-field svg .mk-price {fill:var(--blue)}
+.mk-field svg .mk-threshold {font-weight:680;fill:var(--orange);stroke:var(--mk-pane);stroke-width:4px;paint-order:stroke}
+.mk-field svg path {stroke-linejoin:round;stroke-linecap:round}
+.mk-field svg .mk-dash {stroke-dasharray:4 5}
+.mk-field svg .mk-dotline {stroke-dasharray:1 5}
+.mk-field svg .mk-halo {opacity:.08}
+.mk-field svg .mk-halo2 {opacity:.2}
+.mk-field svg .mk-node {stroke:var(--mk-pane);stroke-width:1.7px}
+.mk-field svg .mk-rib {opacity:.19}
+.mk-field figcaption {font:500 12px/1.6 var(--mono);color:var(--ink);min-height:20px;padding-top:12px}
+.mk-side .mk-field figcaption {font-size:11px;min-height:43px;padding-top:6px;color:var(--sub)}
+.mk-details {font-size:14px;max-width:100%;line-height:1.65}
+.mk-details summary {color:var(--sub);padding:17px 0;width:max-content;max-width:100%}
+.mk-details summary:hover {color:var(--ink)}
+.mk-details p {max-width:94ch;margin-bottom:12px}
+.mk-table-wrap {overflow:auto}
+.mk table {border-collapse:collapse;width:100%;font:450 13px/1.5 var(--mono);text-align:right}
+.mk :is(td,th){padding:12px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.mk tr>:first-child,.mk table caption {text-align:start}
+.mk thead,.mk caption {font-size:12px;color:var(--sub)}
+.mk-opening,.mk-error {min-height:360px;padding-top:20px;color:var(--sub)}
+.mk .mk-error h1 {font-size:34px;color:var(--ink)}
+.mk-error p {margin:12px 0}
+.mk-opening {font:500 13px var(--mono)}
+.mk-empty {min-height:128px;max-width:32ch;color:var(--sub)}
+.mk-row.mk-foot{border-top:1px solid var(--rule);padding-top:10px}
+
+/* The soft Cupertino stage holds one bevelled optical plane. Keep typography flat and only
+   raise the data surface at entry; panning and control changes never rescale the numbers. */
+[data-theme=cupertino] .mk-side {background:linear-gradient(110deg,#97bcff06,#d6e2ff04)}
+/* Absolute exposes every join. The header and a reversed, square-edged proof column
+   are pinned to thick rules like a trading ticket set in one oversized mono face. */
+[data-theme=absolute] .mk {--mk-edge:3px solid var(--rule);--mk-pad:20px;padding-top:18px}
+[data-theme=absolute] .mk h1 {font-weight:800;font-size:clamp(39px,5.4vw,84px);letter-spacing:-.085em}
+[data-theme=absolute] .mk-head {border-bottom:var(--mk-edge);padding-bottom:19px;margin-bottom:16px}
+[data-theme=absolute] .mk-switch {gap:0;padding:0}
+[data-theme=absolute] .mk-switch button {border-left:1px solid var(--rule);box-shadow:none}
+[data-theme=absolute] .mk-switch button[aria-pressed=true] {color:var(--bg);background:var(--ink)}
+[data-theme=absolute] .mk-fc {grid-template-columns:minmax(350px,1fr) minmax(0,2.35fr)}
+[data-theme=absolute] .mk-fc .mk-side {grid-column:1;grid-row:1;border-inline:0 var(--mk-edge);border-right:var(--mk-edge)}
+/* HUD Node turns the soft lens into a cyan engineering reticle: short bracket labels,
+   tight parallel controls and a central grid, never a green/red trading display. */
+[data-theme=hud] .mk {--mk-pane:var(--bg);--mk-pad:21px;--mk-grid:#70cde62d;padding-top:24px}
+[data-theme=hud] .mk h1 {font-family:var(--mono);font-size:clamp(36px,4.3vw,70px)}
+[data-theme=hud] .mk-kicker::before,[data-theme=hud] .mk h2::before {content:"[ ";color:var(--accent)}
+[data-theme=hud] .mk-kicker::after,[data-theme=hud] .mk h2::after {content:" ]";color:var(--accent)}
+[data-theme=hud] .mk h2 {font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.06em}
+[data-theme=hud] .mk-fc {grid-template-columns:minmax(0,2.85fr) minmax(334px,1fr);border-inline-color:var(--accent)}
+[data-theme=hud] .mk-switch {border:0;padding:0;gap:6px}
+[data-theme=hud] .mk-switch button {border:1px solid var(--rule);box-shadow:none}
+[data-theme=hud] .mk-switch button[aria-pressed=true] {border-color:var(--accent);color:var(--accent)}
+/* Tape is a financial broadsheet. The lead price and byline precede a full-bleed
+   graph, with a hairline between newsprint columns rather than decorative panels. */
+[data-theme=tape] .mk {--mk-pane:var(--bg);--mk-pad:24px;--mk-grid:transparent}
+[data-theme=tape] .mk h1 {font-size:clamp(42px,5.3vw,84px);letter-spacing:-.045em}
+[data-theme=tape] .mk h2 {font-size:22px}
+[data-theme=tape] .mk-stage {box-shadow:none;border-width:3px 0 1px;border-radius:0;border-top-style:double}
+[data-theme=tape] .mk-main {padding-left:0}
+[data-theme=tape] .mk-side {padding-right:0}
+[data-theme=tape] .mk-label {font-style:italic;font-size:17px}
+[data-theme=tape] .mk-switch button {font-size:15px;box-shadow:none}
+[data-theme=tape] .mk-details[open] {column-count:2;column-gap:30px}
+[data-theme=tape] .mk-details :is(summary,.mk-table-wrap) {column-span:all}
+/* Aurora separates the two instruments with a luminous channel. A low-intensity
+   blue lens and orange horizon give the data a distant sky without tinting labels. */
+[data-theme=aurora] .mk-fc {gap:19px;border:0;background:none;box-shadow:none;grid-template-columns:minmax(0,2.3fr) minmax(365px,1fr)}
+[data-theme=aurora] .mk-fc>* {border:1px solid var(--rule);border-radius:var(--radius);background:radial-gradient(ellipse at 65% 55%,#32446d65,transparent 75%),linear-gradient(145deg,#1b2852a0,#121934);box-shadow:var(--shadow)}
+[data-theme=aurora] .mk-fc .mk-main {background:radial-gradient(ellipse at 83% 118%,#fd893323,transparent 48%),radial-gradient(ellipse at 67% 51%,#4a5dad40,transparent 83%),#141c37}
+[data-theme=aurora] .mk-head {align-items:center}
+[data-theme=aurora] .mk-node {stroke-width:2px}
+/* Swiss uses an exposed 12-column rhythm. The proof on the left has four
+   columns, the plot takes eight. Orange registers section titles, not trade direction. */
+[data-theme=swiss] .mk {--mk-pane:var(--bg);--mk-grid:transparent;--mk-pad:23px}
+[data-theme=swiss] .mk h1 {font-weight:760}
+[data-theme=swiss] .mk-kicker {border-left:7px solid var(--accent);padding-left:12px}
+[data-theme=swiss] .mk-stage {border-width:2px 0 1px;border-top-color:var(--ink)}
+[data-theme=swiss] .mk-fc {grid-template-columns:repeat(12,minmax(0,1fr))}
+[data-theme=swiss] .mk-fc .mk-main {grid-column:5/-1;padding-right:0}
+[data-theme=swiss] .mk-fc .mk-side {grid-column:1/5;grid-row:1;border:0;border-right:1px solid var(--rule);padding-left:0}
+/* Terminal Amber has flush character-grid control strips and bracketed readouts.
+   Phosphor applies only to labels. No number is animated or typed character by character. */
+[data-theme=amber] .mk {--mk-pane:var(--bg);--mk-pad:18px;padding-top:19px}
+[data-theme=amber] .mk-head {align-items:center;margin-bottom:17px}
+[data-theme=amber] .mk h1 {font-size:clamp(35px,4vw,64px)}
+[data-theme=amber] .mk-kicker {color:var(--accent);text-shadow:0 0 9px #edbc6844}
+[data-theme=amber] .mk-kicker::before {content:">"}
+[data-theme=amber] .mk-switch {gap:0;box-shadow:none;border-style:dashed}
+[data-theme=amber] .mk-switch button {box-shadow:none;text-transform:uppercase;font-size:12px}
+[data-theme=amber] .mk-switch button[aria-pressed=true] {background:var(--accent);color:var(--bg)}
+[data-theme=amber] .mk-side {border-inline-start-style:dashed}
+[data-theme=amber] .mk h2 {font:600 13px var(--mono);text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:1050px) {
+  .mk {--mk-pad:18px}
+  .mk-head {align-items:start}
+  .mk-controls {align-items:flex-start}
+  .mk .mk-label {font-size:13px}
+  .mk-field figcaption {font-size:11px}
+  .mk-main .mk-field svg text {font-size:16px}
+}
+@media(max-width:890px) {
+  html[data-theme] .mk-fc {display:block}
+  html[data-theme] .mk-fc .mk-side {border-inline:0;border-top:var(--mk-edge);padding:var(--mk-pad)}
+  html[data-theme] .mk-fc .mk-main {padding:var(--mk-pad)}
+  html[data-theme] .mk-fc .mk-side .mk-field {max-width:370px;margin-inline:auto}
+  html[data-theme] .mk-head {gap:13px}
+  html[data-theme=tape] .mk-details[open]{column-count:1}
+}
+@media(max-width:600px) {
+  html[data-theme] .mk {--mk-pad:13px;padding-top:20px}
+  html[data-theme] .mk h1 {font-size:clamp(28px,7vw,42px);letter-spacing:-.073em}
+  .mk .mk-kicker {font-size:10px;gap:8px}
+  .mk-switch button,.mk-link {font-size:12px;padding:6px 9px}
+  .mk .mk-label,.mk .mk-src {font-size:11px;gap:6px}
+  .mk .mk-controls {gap:10px}
+  .mk .mk-main {gap:10px}
+  .mk-field figcaption {min-height:48px}
+  .mk-field svg {min-height:125px}
+}
+
+.mk-field svg .mk-count {font:630 40px var(--display);fill:var(--ink)}
+.mk-field svg .mk-symbol {font:630 17px var(--mono);fill:var(--ink);stroke:var(--mk-pane);stroke-width:6px;paint-order:stroke}
+
+/* Prioritize the data: only the instrument view uses a continuous dotted reticle. */
+.mk {--mk-pad:clamp(16px,1.75vw,26px);padding-top:clamp(20px,3vh,32px)}
+.mk .mk-head {margin-bottom:clamp(18px,2.6vh,24px)}
+.mk h1 {letter-spacing:-.046em}
+.mk-fc h2 small {color:var(--sub);font:450 12px var(--ui);display:inline-block;padding-inline-start:8px}
+.mk .mk-side .mk-field figcaption {white-space:pre-line;line-height:1.55;min-height:45px}
+html:not([data-theme=hud]) .mk-wide .mk-field svg {background:none}
+html:not([data-theme=hud]) .mk-fc svg {background-size:20px 20px}
+.mk .mk-stage {box-shadow:none}
+[data-theme=cupertino] .mk-stage {background:#101318;box-shadow:none}
+.mk-field svg .mk-focus-ring {opacity:0}
+.mk-field svg .mk-focus-ring[data-focus] {opacity:.27;stroke:var(--ink);stroke-width:1.5}
+.mk-field svg .mk-count {paint-order:stroke;stroke:var(--mk-pane);stroke-width:7}
+.mk summary {font-weight:530}
+.mk .mk-table-wrap {border-block-start:1px solid var(--rule);padding-top:10px}
+.mk :is(td,th) {padding:8px 12px;height:39px;border-bottom:1px solid color-mix(in srgb,var(--rule) 68%,transparent);font-variant-numeric:tabular-nums}
+.mk tbody th {font:620 13px var(--ui)}
+.mk table caption {font:450 12px var(--ui);padding:4px 12px 9px}
+.mk table thead th {font:620 11px var(--ui);text-transform:uppercase;letter-spacing:.064em;white-space:nowrap;background:var(--mk-pane)}
+.mk tbody tr:is(:hover,:focus-within){background:color-mix(in srgb,var(--blue) 7%,transparent)}
+.mk table .mk-link {padding:2px 0;min-height:24px;color:var(--ink)}
+.mk table .mk-link:hover {text-decoration:underline;text-underline-offset:3px}
+@media(min-width:900px) and (max-height:790px) {
+  .mk {padding-top:17px;--mk-pad:17px}
+  .mk .mk-head {gap:14px;margin-bottom:14px}
+  .mk h1 {font-size:clamp(34px,4vw,55px)}
+  .mk .mk-main {gap:10px}
+  .mk .mk-side {gap:6px}
+  .mk .mk-side .mk-field svg {max-height:155px}
+  .mk .mk-field svg {max-height:42vh}
+}
+
+/* Depth is an optical cue about the focused plot, not a value. The glow is a
+   separate layer; all visible labels, axes and uncertainty data remain sharp. */
+.mk [data-mk-depth] {isolation:isolate;--mk-motion:310ms;--mk-base:#101318;--mk-rim:color-mix(in srgb,var(--blue) 32%,transparent)}
+.mk [data-mk-depth] svg {position:relative;z-index:1}
+.mk [data-mk-depth] figcaption {position:relative;z-index:3}
+.mk [data-mk-depth]::before,.mk [data-mk-depth]::after {content:"";pointer-events:none;position:absolute;inset:0 0 32px;border-radius:var(--mk-corner);opacity:0;z-index:0}
+.mk [data-mk-depth]::before {background:radial-gradient(ellipse at 62% 47%,color-mix(in srgb,var(--blue) 27%,transparent),transparent 67%)}
+.mk [data-mk-depth]::after {border:1px solid var(--mk-rim);box-shadow:inset 0 1px 0 #ffffff20,0 2px 0 #68799926,0 8px 0 #070a0f33}
+.mk .mk-draw {transform-origin:0 50%}
+html:not([data-theme=cupertino]) .mk [data-mk-depth] {--mk-base:var(--mk-pane)}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-quiet=true]) .mk [data-mk-depth] :is(svg,figcaption),
+  html:not([data-quiet=true]) .mk [data-mk-depth]::before,
+  html:not([data-quiet=true]) .mk [data-mk-depth]::after {
+    transition:transform var(--mk-motion) var(--ease),opacity var(--mk-motion) ease-out;
+  }
+  .mk [data-mk-depth][data-moving] svg {will-change:transform}
+  .mk [data-mk-depth][data-moving]::before,.mk [data-mk-depth][data-moving]::after {will-change:transform,opacity}
+  .mk [data-mk-depth][data-raised] svg {transform:translate3d(var(--tx),var(--ty),0)}
+  .mk [data-mk-depth][data-raised]::after {
+    transform:perspective(1200px) translate3d(var(--tx),var(--ty),8px) rotateX(var(--rx)) rotateY(var(--ry));
+  }
+  .mk [data-mk-depth][data-raised]::after {opacity:1}
+  .mk [data-mk-depth][data-raised]::before {opacity:1;transform:translate3d(var(--mx),var(--my),0)}
+  [data-theme=hud] .mk [data-mk-depth] {--mk-motion:250ms}
+  [data-theme=hud] .mk [data-mk-depth]::before {background:linear-gradient(90deg,transparent 33%,#78d9ff0d 62%,transparent 75%)}
+  [data-theme=absolute] .mk [data-mk-depth] {--mk-motion:250ms}
+  [data-theme=absolute] .mk [data-mk-depth]::after {box-shadow:5px 5px 0 var(--rule);border:2px solid var(--ink)}
+  [data-theme=absolute] .mk [data-mk-depth][data-raised] svg,[data-theme=absolute] .mk [data-mk-depth][data-raised]::after {transform:translate(-3px,-3px)}
+  [data-theme=absolute] .mk [data-mk-depth][data-raised]::before {opacity:0}
+  [data-theme=tape] .mk [data-mk-depth] {--mk-motion:335ms}
+  [data-theme=tape] .mk [data-mk-depth]::before {background:linear-gradient(82deg,#8867370a 73%,#fff8eb99 97%,#7a644466)}
+  [data-theme=tape] .mk [data-mk-depth][data-raised]::after {transform-origin:10% 40%;transform:perspective(1200px) translate3d(0,-2px,4px) rotateY(-.46deg)}
+  [data-theme=aurora] .mk [data-mk-depth] {--mk-motion:400ms}
+  [data-theme=aurora] .mk [data-mk-depth]::before {background:radial-gradient(ellipse at 66% 38%,#4681fa38,transparent 62%)}
+  [data-theme=swiss] .mk [data-mk-depth][data-raised]::before {opacity:0}
+  [data-theme=swiss] .mk [data-mk-depth]::after {border:0;border-inline-start:4px solid var(--accent);box-shadow:none}
+  [data-theme=swiss] .mk [data-mk-depth][data-raised] svg {transform:translateX(5px)}
+  [data-theme=swiss] .mk [data-mk-depth][data-raised]::after {transform:translateX(-5px)}
+  [data-theme=amber] .mk [data-mk-depth][data-raised] svg,[data-theme=amber] .mk [data-mk-depth][data-raised]::after {transform:none}
+  [data-theme=amber] .mk [data-mk-depth]::before {background:radial-gradient(ellipse at 45% 51%,#f6ba5d1b,transparent 70%)}
+  [data-theme=amber] .mk [data-mk-depth]::after {box-shadow:inset 0 0 10px #fcce8b1a;border:1px dashed var(--accent)}
+}
+html[data-quiet=true] .mk [data-mk-depth] :is(svg,figcaption),html[data-quiet=true] .mk [data-mk-depth]::before,html[data-quiet=true] .mk [data-mk-depth]::after {transform:none!important;transition:none!important;will-change:auto!important}
+html[data-quiet=true] .mk [data-mk-depth]::before,html[data-quiet=true] .mk [data-mk-depth]::after {opacity:0!important}
+html[data-quiet=true] .mk .mk-series {clip-path:none}
+
+.mk [data-mk-depth] .mk-handle {stroke:var(--blue);opacity:.6}
+.mk [data-mk-depth][data-raised] .mk-last {opacity:.28}
+.mk [data-mk-depth][data-raised] .mk-cursor .mk-handle {opacity:1}
+.mk .mk-field:not([data-mk-depth]) .mk-handle {display:none}
+.tk [data-mk-depth][data-raised] .tk-point[data-current] .tk-orbit {opacity:.24}
+html[data-theme=cupertino] .mk [data-mk-depth]::after,html[data-theme=aurora] .mk [data-mk-depth]::after {
+ background:linear-gradient(141deg,#b6d0ff12 0%,#b7d8ff04 37%,transparent 38%,transparent 71%,#9cbfff0e);
+}
+html[data-theme=tape] .mk [data-mk-depth]::after {box-shadow:0 5px 0 #88764e21,0 9px 13px #3423101c}
+html[data-theme=hud] .mk [data-mk-depth]::after {box-shadow:inset 0 0 0 2px #70d6ff10,0 4px 0 #41728f22}
+@media (prefers-reduced-motion:reduce) {.mk .mk-series {clip-path:none}}
+
+/* Seven compositions share public values and controls, not a universal card. */
+@media(min-width:891px){
+  [data-theme=cupertino] .mk-stage {
+    border-color:#3a424e;border-radius:24px;
+    box-shadow:inset 0 1px #ffffff08,inset 0 -1px #090c10;
+  }
+  [data-theme=cupertino] .mk-switch {border-radius:15px}
+  [data-theme=cupertino] .mk-switch button {border-radius:11px}
+  [data-theme=cupertino] .mk-side {border-radius:0 24px 24px 0}
+  [data-theme=cupertino] .mk-side .mk-switch {padding:4px;background:#0c1016}
+
+  [data-theme=absolute] .mk {--mk-pane:var(--bg);--mk-edge:3px solid var(--ink)}
+  [data-theme=absolute] .mk .mk-head {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(365px,34%);
+    border-block:var(--mk-edge);padding:0;gap:0;align-items:stretch;margin-bottom:11px;
+  }
+  [data-theme=absolute] .mk-head>div:first-child {padding:14px 10px 14px 0}
+  [data-theme=absolute] .mk-controls {padding:0 0 12px;border-left:var(--mk-edge);justify-content:space-between}
+  [data-theme=absolute] .mk-controls .mk-switch {width:100%;border:0;border-bottom:var(--mk-edge)}
+  [data-theme=absolute] .mk-controls .mk-switch button {flex:1;padding:11px 5px;text-transform:uppercase}
+  [data-theme=absolute] .mk-controls .mk-switch button:first-child {border:0}
+  [data-theme=absolute] .mk-controls :is(.mk-src,.mk-note) {padding:13px 13px 0;text-align:right}
+  [data-theme=absolute] .mk-kicker {font-weight:760;color:var(--ink);letter-spacing:.02em}
+  [data-theme=absolute] .mk h1 {font-size:clamp(39px,4.6vw,73px);line-height:1.05}
+  [data-theme=absolute] .mk h2 {text-transform:uppercase;font-weight:780;letter-spacing:-.035em}
+  [data-theme=absolute] .mk :is(.mk-main,.mk-side) {padding:16px 19px}
+  [data-theme=absolute] .mk-fc .mk-main {background:transparent}
+  [data-theme=absolute] .mk-main>.mk-row:first-child {border-bottom:2px solid var(--ink);padding-bottom:12px}
+  [data-theme=absolute] .mk .mk-field figcaption {border-top:1px solid var(--ink);padding-top:9px}
+  [data-theme=absolute] .mk .mk-foot {border-top:2px solid var(--ink);padding-top:8px}
+  [data-theme=absolute] .mk-wide .mk-field svg {max-height:42vh}
+
+  [data-theme=hud] .mk {--mk-edge:1px solid var(--rule);--mk-corner:0px}
+  [data-theme=hud] .mk .mk-head {padding-bottom:15px;border-bottom:1px dashed var(--rule);align-items:center}
+  [data-theme=hud] .mk-kicker,[data-theme=hud] .mk-field svg .mk-mini {color:var(--accent);fill:var(--accent)}
+  [data-theme=hud] .mk-stage {position:relative;border-style:solid;border-color:var(--rule)}
+  [data-theme=hud] .mk-stage::before,[data-theme=hud] .mk-stage::after {
+    content:"";pointer-events:none;position:absolute;top:-1px;bottom:-1px;width:19px;
+    border-block:2px solid var(--accent);
+  }
+  [data-theme=hud] .mk-stage::before {left:-1px;border-left:2px solid var(--accent)}
+  [data-theme=hud] .mk-stage::after {right:-1px;border-right:2px solid var(--accent)}
+  [data-theme=hud] .mk .mk-side {border-left:1px dashed var(--accent);padding-inline:18px}
+  [data-theme=hud] .mk-main>.mk-row:first-child {height:auto;min-height:35px}
+  [data-theme=hud] .mk :is(.mk-switch button,.mk-field figcaption) {color:var(--accent)}
+  [data-theme=hud] .mk .mk-legend {letter-spacing:.08em}
+  [data-theme=hud] .mk .mk-main .mk-field svg {background-size:17px 17px}
+  [data-theme=hud] .mk .mk-field .mk-cursor circle {stroke:var(--accent)}
+  [data-theme=hud] .mk-switch button[aria-pressed=true]::before {content:"["}
+  [data-theme=hud] .mk-switch button[aria-pressed=true]::after {content:"]"}
+
+  /* A broadsheet: the masthead is centered, switches and sources are the outer columns. */
+  [data-theme=tape] .mk {padding-top:20px}
+  [data-theme=tape] .mk .mk-head {
+    display:grid;grid-template-columns:minmax(210px,1fr) minmax(320px,2.3fr) minmax(210px,1fr);
+    gap:20px;align-items:center;border-top:1px solid var(--rule);padding-top:15px;margin-bottom:18px
+  }
+  [data-theme=tape] .mk .mk-controls {display:contents}
+  [data-theme=tape] .mk-head>div:first-child {grid-column:2;grid-row:1;text-align:center}
+  [data-theme=tape] .mk-head :is(.mk-kicker,.mk-label) {justify-content:center}
+  [data-theme=tape] .mk-head .mk-kicker {font:600 13px var(--serif);letter-spacing:.12em}
+  [data-theme=tape] .mk-head h1 {font-size:clamp(37px,4.55vw,72px);font-family:var(--serif)}
+  [data-theme=tape] .mk-head .mk-src {grid-row:1;grid-column:3;text-align:right;font:italic 15px/1.4 var(--serif);border-left:1px solid var(--rule);padding-left:18px}
+  [data-theme=tape] .mk-head :is(.mk-switch,.mk-note,.mk-link) {grid-column:1;grid-row:1}
+  [data-theme=tape] .mk .mk-switch {border:0;background:none;gap:9px;padding:0}
+  [data-theme=tape] .mk-switch button {padding:4px 3px;line-height:1.5;border-radius:0;border-bottom:2px solid transparent}
+  [data-theme=tape] .mk-switch button[aria-pressed=true] {border-bottom-color:var(--ink);background:none;box-shadow:none;font-weight:700}
+  [data-theme=tape] .mk :is(.mk-note,.mk-label,.mk-foot) {font-size:16px}
+  [data-theme=tape] .mk .mk-side {gap:7px}
+  [data-theme=tape] .mk .mk-main {padding-top:16px;padding-bottom:16px;gap:11px}
+  [data-theme=tape] .mk .mk-main .mk-field figcaption {font:italic 16px/1.4 var(--serif);text-align:center}
+  [data-theme=tape] .mk .mk-main .mk-field svg text {font:500 15px var(--serif)}
+  [data-theme=tape] .mk .mk-main .mk-field svg .mk-mini {font:600 11px var(--serif)}
+  [data-theme=tape] .mk .mk-main .mk-field svg .mk-count {font-size:36px}
+  [data-theme=tape] .mk .mk-main .mk-field svg .mk-symbol {font-size:18px}
+  [data-theme=tape] .mk .mk-main .mk-field svg .mk-price {font-weight:650}
+
+  [data-theme=aurora] .mk {padding-top:25px;--mk-corner:29px}
+  [data-theme=aurora] .mk-head h1 {font-weight:450;font-size:clamp(46px,5.4vw,82px)}
+  [data-theme=aurora] .mk .mk-kicker {color:var(--accent);letter-spacing:.13em}
+  [data-theme=aurora] .mk .mk-head {align-items:center;padding-inline:9px}
+  [data-theme=aurora] .mk .mk-switch {border-radius:27px;background:#141c37;gap:2px;padding:4px}
+  [data-theme=aurora] .mk .mk-switch button {border-radius:22px}
+  [data-theme=aurora] .mk .mk-switch button[aria-pressed=true] {box-shadow:inset 0 0 0 1px #c1caff35;background:#29395c}
+  [data-theme=aurora] .mk .mk-fc .mk-side {border-radius:30px 9px 30px 30px;box-shadow:inset 0 1px 0 #d6edff15}
+  [data-theme=aurora] .mk .mk-fc .mk-main {border-radius:9px 30px 30px 30px;box-shadow:inset 0 1px 0 #d6edff16}
+  [data-theme=aurora] .mk .mk-side {gap:9px}
+  [data-theme=aurora] .mk-wide,[data-theme=aurora] .tk-strip {background:radial-gradient(ellipse at 72% 45%,#35488046,transparent 76%),var(--mk-pane);border-radius:8px 31px 31px 31px}
+
+  [data-theme=swiss] .mk {--mk-corner:0px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-content:start}
+  [data-theme=swiss] .mk>* {grid-column:1/-1}
+  [data-theme=swiss] .mk .mk-head {margin:0;display:grid;grid-template-columns:subgrid;align-items:end}
+  [data-theme=swiss] .mk-head>div:first-child {grid-column:1/9}
+  [data-theme=swiss] .mk-head>.mk-controls {grid-column:9/13;gap:20px}
+  [data-theme=swiss] .mk h1 {letter-spacing:-.069em}
+  [data-theme=swiss] .mk :is(.mk-switch,.mk-switch button) {border:0;border-radius:0;box-shadow:none;background:none;gap:9px;padding:0}
+  [data-theme=swiss] .mk .mk-switch button {font-size:14px;font-weight:600;padding:4px 5px;border-bottom:3px solid transparent}
+  [data-theme=swiss] .mk .mk-switch button[aria-pressed=true] {border-color:var(--accent);color:var(--ink)}
+  [data-theme=swiss] .mk-fc {gap:16px}
+  [data-theme=swiss] .mk-fc .mk-main {padding-left:0;background:none}
+  [data-theme=swiss] .mk-fc .mk-side {border:0;padding-right:12px}
+  [data-theme=swiss] .mk .mk-details summary {border-top:1px solid var(--rule);padding-top:12px}
+  [data-theme=swiss] .mk .mk-field figcaption {font-family:var(--ui);font-size:15px;font-weight:650}
+  [data-theme=swiss] .mk .mk-side .mk-field figcaption {font-size:13px}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-head {grid-column:1/5;display:flex;align-items:start;flex-direction:column;justify-content:start;border-top:3px solid var(--ink);padding-top:16px}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-head .mk-controls {align-items:start}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-head h1 {font-size:clamp(35px,4.1vw,68px)}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-stage {grid-column:5/13;border-top:3px solid var(--ink);padding:17px 0;align-self:start}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-details {grid-column:5/13}
+}
+
+/* Character grid. Header cursor types the label once, never a quote or a balance. */
+[data-theme=amber] .mk {--mk-pane:var(--bg);--mk-edge:1px dashed var(--rule);--mk-corner:0px}
+[data-theme=amber] .mk .mk-head {align-items:flex-end;border-bottom:1px dashed var(--rule);padding-bottom:16px}
+[data-theme=amber] .mk .mk-kicker {position:relative;width:max-content;max-width:100%}
+[data-theme=amber] .mk .mk-kicker::after {content:"";position:absolute;pointer-events:none;inset:0;background:var(--bg);opacity:0;transform-origin:right center}
+@media(prefers-reduced-motion:no-preference) {
+  html[data-theme=amber]:not([data-quiet=true]) .mk .mk-kicker::after {animation:mk-type 275ms steps(18,end) both}
+}
+@keyframes mk-type {0%{transform:scaleX(1);opacity:1}99%{transform:scaleX(.01);opacity:1}100%{transform:scaleX(0);opacity:0}}
+[data-theme=amber] .mk .mk-field {padding:0}
+[data-theme=amber] .mk .mk-fc {grid-template-columns:minmax(0,1.68fr) minmax(360px,1fr)}
+[data-theme=amber] .mk .mk-stage {border-top:0;box-shadow:none;border-inline:0}
+[data-theme=amber] .mk .mk-main {padding-left:0;padding-top:4px;background:none}
+[data-theme=amber] .mk .mk-side {padding-right:0;padding-top:4px;justify-content:flex-start}
+[data-theme=amber] .mk .mk-main:not(.mk-fc .mk-main) {padding-right:0}
+[data-theme=amber] .mk :is(.mk-switch,.mk-switch button) {background:none;border:none;color:var(--sub);padding:0}
+[data-theme=amber] .mk .mk-switch button {padding:4px 8px;box-shadow:none}
+[data-theme=amber] .mk .mk-switch button::before {content:"[ "}
+[data-theme=amber] .mk .mk-switch button::after {content:" ]"}
+[data-theme=amber] .mk .mk-switch button[aria-pressed=true] {background:var(--accent);color:var(--bg)}
+[data-theme=amber] .mk .mk-lines {font:460 13px/1.45 var(--mono);margin:0;border-block:1px solid var(--rule);padding-block:4px}
+[data-theme=amber] .mk .mk-line {display:grid;grid-template-columns:1ch 4ch 1fr;gap:1ch;padding:7px 0;cursor:pointer}
+[data-theme=amber] .mk .mk-line>span:nth-child(2) {color:var(--sub)}
+[data-theme=amber] .mk .mk-line>span:last-child {display:flex;gap:1ch;flex-wrap:wrap;justify-content:space-between;padding-inline-end:1ch;white-space:normal}
+[data-theme=amber] .mk .mk-line>span:last-child>span {white-space:nowrap}
+[data-theme=amber] .mk .mk-line:hover {background:#fff5cb09}
+[data-theme=amber] .mk .mk-line[aria-selected=true] {background:#f3d39512;color:var(--accent)}
+[data-theme=amber] .mk .mk-lines:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+[data-theme=amber] .mk .mk-lines+figcaption {padding-top:4px;min-height:0;gap:4px}
+[data-theme=amber] .mk .mk-lines+figcaption button {font-size:12px;padding:3px 0;color:var(--accent)}
+[data-theme=amber] .mk .mk-lines+figcaption button:disabled {opacity:.55;cursor:default}
+[data-theme=amber] .mk .mk-side .mk-lines {font-size:12px}
+[data-theme=amber] .mk .mk-side .mk-line>span:last-child {gap:1px}
+[data-theme=amber] .mk .mk-side .mk-line>span:last-child>span {width:100%}
+[data-theme=amber] .mk .mk-side .mk-line>span:last-child>span+span {color:var(--sub);font-size:11px}
+[data-theme=amber] .mk h2 {color:var(--accent)}
+[data-theme=amber] .mk .mk-switch button:hover {color:var(--ink);text-decoration:underline}
+[data-theme=amber] .mk .mk-switch button[aria-pressed=true]:hover {color:var(--bg)}
+
+/* Compact points use their own measured coordinates rather than reducing a
+   1,280-unit desktop graphic until the tick labels become unreadable. */
+@media(max-width:860px){
+  .mk .mk-main .mk-field svg {max-height:450px}
+  .mk .mk-main .mk-field svg text {font-size:14px}
+  .mk .mk-main .mk-field svg .mk-mini {font-size:12px}
+  .mk .mk-main .mk-field svg:has(#mk-orbit) text {font-size:24px}
+  .mk .mk-main .mk-field svg:has(#mk-orbit) text.mk-mini {font-size:18px}
+  .mk .mk-main .mk-field[data-field=swarm] svg text {font-size:22px}
+  .mk .mk-main .mk-field[data-field=swarm] svg text.mk-count {font-size:46px}
+  .mk .mk-main .mk-field[data-field=years] svg text {font-size:13px}
+  .mk .mk-main .mk-field[data-field=years] svg text.tk-year {font-size:14px}
+  [data-theme=amber] .mk .mk-main {padding:0}
+  [data-theme=amber] .mk .mk-lines {font-size:11px}
+  [data-theme=amber] .mk .mk-line>span:last-child {gap:2px 8px}
+}
+
+.mk .mk-src time {white-space:nowrap}
+@media(min-width:891px){
+  [data-theme=aurora] .mk .mk-head {flex-direction:row-reverse}
+  [data-theme=aurora] .mk .mk-head>div:first-child{text-align:right}
+  [data-theme=aurora] .mk .mk-head :is(.mk-label,.mk-kicker){justify-content:flex-end}
+  [data-theme=aurora] .mk .mk-head .mk-controls {align-items:flex-start}
+  [data-theme=aurora] .mk .mk-head .mk-src{max-width:43ch}
+  [data-theme=swiss] .mk .mk-src {max-width:50ch}
+  [data-theme=swiss] .mk:not([data-mview=forecast]) .mk-head .mk-src {max-width:37ch}
+  [data-theme=hud] .mk .mk-main .mk-field:not([data-mk-depth]) svg {background-size:20px 20px}
+  [data-theme=hud] .mk .mk-main [data-mk-depth] svg {background:none}
+  [data-theme=hud] .mk .mk-main [data-mk-depth] {background:radial-gradient(circle,#70cde622 .75px,transparent .9px) 0 0/18px 18px}
+  [data-theme=tape] .mk .mk-head .mk-src {max-width:28ch;justify-self:end}
+  [data-theme=absolute] .mk .mk-head .mk-src {max-width:40ch}
+}
+[data-theme=amber] .mk .mk-line>span:last-child {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1ch}
+[data-theme=amber] .mk .mk-side .mk-line>span:last-child {display:block}
+[data-theme=amber] .mk .mk-side .mk-line>span:last-child>span {display:block}
+[data-theme=amber] .mk .mk-fc .mk-main .mk-line>span:last-child {display:flex}
+[data-theme=amber] .mk .mk-fc .mk-main .mk-line>span:last-child>span:first-child {min-width:10ch}
+[data-theme=amber] .mk .mk-lines+figcaption:has(button:disabled+span+button:disabled) button {display:none}
+@media (max-width:1050px) {
+  [data-theme=amber] .mk .mk-line>span:last-child {display:flex}
+}

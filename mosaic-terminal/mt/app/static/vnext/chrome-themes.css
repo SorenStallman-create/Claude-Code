@@ -1,0 +1,155 @@
+/* The rail and view start on the same grid in every art direction. Geometry
+   and type below are applied before first paint. Only surface style differs. */
+:root {
+  --shell-height:56px; --glyph-box:32px; --rail-y:4px;
+  --mast-font:-apple-system,BlinkMacSystemFont,"Mosaic UI",system-ui,sans-serif;
+  --shell-note-font:var(--mast-font);
+}
+.observatory { grid-template-rows:var(--shell-height) minmax(0,1fr); }
+.deck,.drawer-head { height:var(--shell-height); }
+.menu-trigger { top:calc((var(--shell-height) - 32px) / 2); }
+.drawer .primary-nav { margin-block-start:calc(var(--shell-height) + var(--rail-y)); }
+.drawer[data-expanded=true] .primary-nav { margin-block-start:var(--rail-y); }
+.mast { gap:8px; font-family:var(--mast-font); }
+.mast b,.mast small { font-family:var(--mast-font); }
+.mast-symbol,.brand-glyph { inline-size:var(--glyph-box); block-size:var(--glyph-box); flex:none; }
+.brand-glyph { display:none; align-items:center; justify-content:center; position:relative; }
+.deck-actions { gap:8px; }
+.deck .shell-label { font-family:var(--shell-note-font); }
+
+/* Cupertino: graphite glass, floating rounded controls, generous contrast. */
+html[data-theme=cupertino] .deck .mast b { font-weight:600; font-size:23px; }
+html[data-theme=cupertino] .deck-actions .utility { border-radius:10px; }
+html[data-theme=cupertino] .drawer[data-expanded=true] {
+  background:linear-gradient(165deg,#202833,#101319 62%);
+  box-shadow:12px 16px 44px #03080b6b;
+}
+html[data-theme=cupertino] .drawer[data-expanded=true] .primary-nav a[data-sec] { border-radius:10px; }
+
+/* Absolute: a chalk-on-carbon technical plate. Raw near-white stock, thick black rules, hard shadows. */
+html[data-theme=absolute] {
+  --shell-height:64px; --rail-y:8px; --menu-width:328px;
+  --mast-font:"Mosaic Mono",ui-monospace,monospace; --chrome:#f3f1ea;
+}
+html[data-theme=absolute] .shell-chrome { border-bottom:3px solid #070707; }
+html[data-theme=absolute] .drawer { border-inline-end:2px solid #070707; }
+html[data-theme=absolute] .shell-chrome .mast b { font-size:28px; font-weight:800; letter-spacing:-.08em; text-transform:uppercase; }
+html[data-theme=absolute] .shell-chrome .mast small { font-size:9px; letter-spacing:.09em; }
+html[data-theme=absolute] .mast-symbol { display:none; }
+html[data-theme=absolute] .brand-glyph { display:grid; place-items:center; border:2px solid var(--ink); }
+html[data-theme=absolute] .brand-glyph::before { content:"M"; font:800 19px/1 var(--mast-font); }
+html[data-theme=absolute] .deck .deck-coordinate { font-weight:700; text-transform:uppercase; letter-spacing:.13em; }
+html[data-theme=absolute] .deck-actions .utility,html[data-theme=absolute] .menu-trigger { border-width:2px; border-radius:0; box-shadow:2px 2px 0 #070707; }
+html[data-theme=absolute] .drawer[data-expanded=true] { box-shadow:6px 6px 0 #070707; border-inline-end:3px solid var(--ink); }
+html[data-theme=absolute] .drawer[data-expanded=true] .section-item { border:1px solid var(--rule); margin:2px 5px; }
+html[data-theme=absolute] .drawer[data-expanded=true] a[data-sec] { font:650 17px/1 var(--mast-font); min-height:40px; border-radius:0; }
+html[data-theme=absolute] .drawer-head { border-bottom:2px solid var(--rule); }
+
+/* HUD: cyan bracket logic and thin grid references rather than glow everywhere. */
+html[data-theme=hud] {
+  --shell-height:48px; --rail-y:8px; --menu-width:280px;
+  --mast-font:"Mosaic Mono",ui-monospace,monospace;
+}
+html[data-theme=hud] .shell-chrome {
+  background:repeating-linear-gradient(90deg,transparent 0 23px,#50bad20d 23px 24px),var(--chrome);
+  border-bottom:1px solid #467b86;
+}
+html[data-theme=hud] .shell-chrome .mast b { color:#c4f4ff; font-size:19px; text-transform:uppercase; font-weight:650; letter-spacing:.03em; }
+html[data-theme=hud] .mast small { font-size:8px; letter-spacing:.2em; }
+html[data-theme=hud] .mast-symbol { display:none; }
+html[data-theme=hud] .brand-glyph { display:grid; place-items:center; color:var(--accent); }
+html[data-theme=hud] .brand-glyph::before { content:"[M]"; font:600 13px var(--mast-font); }
+html[data-theme=hud] .drawer[data-expanded=true] { border-radius:0; border-inline-end-color:#5793a3; box-shadow:9px 0 0 #0810144a; }
+html[data-theme=hud] .drawer-head { border-bottom:1px dashed #6096a3; }
+html[data-theme=hud] .drawer-head h2 { font:650 16px/1 var(--mast-font); letter-spacing:.06em; text-transform:uppercase; }
+html[data-theme=hud] .drawer .primary-nav a[data-sec][aria-current=page] { box-shadow:none; border-inline-start:2px solid var(--accent); }
+html[data-theme=hud] .deck-coordinate i { height:4px; border-block:1px solid currentColor; background:none; }
+
+/* Paper Tape: warm typeset newspaper, unboxed controls, double ledger rules. */
+html[data-theme=tape] {
+  --shell-height:72px; --rail-y:12px; --menu-width:320px;
+  --mast-font:Georgia,"Times New Roman",serif;
+}
+html[data-theme=tape] .shell-chrome,.drawer-head { box-sizing:border-box; }
+html[data-theme=tape] .shell-chrome { border-bottom:3px double #998a72; background:#e7decc; }
+html[data-theme=tape] .shell-chrome .mast b { font-size:31px; font-weight:700; letter-spacing:-.09em; }
+html[data-theme=tape] .mast small { font-size:10px; font-weight:400; text-transform:none; letter-spacing:.025em; }
+html[data-theme=tape] .mast-symbol { display:none; }
+html[data-theme=tape] .brand-glyph { display:grid; place-items:center; border-block:3px double var(--rule); }
+html[data-theme=tape] .brand-glyph::before { content:"M"; font:700 21px/1 var(--mast-font); }
+html[data-theme=tape] .deck-actions .utility { border-color:transparent; border-radius:0; }
+html[data-theme=tape] .deck .deck-coordinate { font-style:italic; text-transform:none; letter-spacing:.055em; }
+html[data-theme=tape] .drawer[data-expanded=true] { border-radius:0; background:#ede6d7; box-shadow:12px 8px 28px #4e41231f; }
+html[data-theme=tape] .drawer[data-expanded=true] .section-item { border-bottom:1px solid #b4a58d; margin-inline:6px; }
+html[data-theme=tape] .drawer[data-expanded=true] a[data-sec] { font-size:17px; min-height:42px; border-radius:0; }
+html[data-theme=tape] .drawer .primary-nav a[data-sec][aria-current=page] { box-shadow:inset 3px 0 var(--accent); }
+
+/* Aurora: midnight blue, a low luminous arch, soft independent capsule. */
+html[data-theme=aurora] {
+  --shell-height:64px; --rail-y:12px; --menu-width:320px;
+  --mast-font:"Mosaic Display","Mosaic UI",system-ui,sans-serif;
+}
+html[data-theme=aurora] .shell-chrome { background:linear-gradient(112deg,#151c36,#222847 68%,#221f42); }
+html[data-theme=aurora] .mast-symbol { display:none; }
+html[data-theme=aurora] .brand-glyph {
+  display:grid; border-radius:50%; border:1px solid #c0c4ff82;
+  background:radial-gradient(ellipse at 64% 35%,#e0d8ff 0%,#8087ee70 30%,transparent 56%),#253560;
+}
+html[data-theme=aurora] .brand-glyph::before { content:""; inline-size:10px; block-size:2px; background:#f0e5ff; transform:rotate(-32deg); }
+html[data-theme=aurora] .shell-chrome .mast b { font-size:24px; font-weight:550; letter-spacing:.01em; }
+html[data-theme=aurora] .mast small { font-size:8px; letter-spacing:.19em; }
+html[data-theme=aurora] .deck-actions { padding:4px; border:1px solid #555781; border-radius:22px; background:#151a30ad; }
+html[data-theme=aurora] .deck-actions .utility { border-radius:50%; border-color:transparent; }
+html[data-theme=aurora] .drawer[data-expanded=true] { border-start-end-radius:24px; border-end-end-radius:16px; background:linear-gradient(165deg,#292850,#10192a 66%); box-shadow:12px 12px 35px #10172d9c; }
+html[data-theme=aurora] .drawer[data-expanded=true] .primary-nav a[data-sec] { border-radius:16px; min-height:40px; }
+
+/* Swiss: flat, strong black Swiss rule with one orange editorial anchor. */
+html[data-theme=swiss] {
+  --shell-height:56px; --rail-y:8px; --menu-width:296px;
+  --mast-font:Arial,Helvetica,sans-serif;
+}
+html[data-theme=swiss] .shell-chrome { background:#f5f4ee; border-bottom:2px solid #242723; }
+html[data-theme=swiss] .mast-symbol { display:none; }
+html[data-theme=swiss] .brand-glyph { display:grid; place-items:center; background:#a44121; color:#fff6e6; }
+html[data-theme=swiss] .brand-glyph::before { content:"M"; font:700 19px/1 var(--mast-font); }
+html[data-theme=swiss] .shell-chrome .mast b { font-size:25px; font-weight:750; letter-spacing:-.062em; }
+html[data-theme=swiss] .mast small { color:#5b512f; font:700 8px/1 var(--mast-font); }
+html[data-theme=swiss] .deck .deck-coordinate { color:#a44121; font-weight:700; }
+html[data-theme=swiss] .deck-actions .utility { border-color:transparent; border-radius:0; }
+html[data-theme=swiss] .drawer[data-expanded=true] { background:#efeee7; border-radius:0; border-inline-end:2px solid #252723; box-shadow:none; }
+html[data-theme=swiss] .drawer[data-expanded=true] .primary-nav a[data-sec] { border-radius:0; border-block-end:1px solid #9ca397; }
+html[data-theme=swiss] .drawer .primary-nav a[data-sec][aria-current=page] { box-shadow:inset 3px 0 #a44121; }
+html[data-theme=swiss] .drawer-head h2 { font:750 21px/1 var(--mast-font); }
+
+/* Terminal Amber: unmistakably a character cell. No simulated screen flashing. */
+html[data-theme=amber] {
+  --shell-height:48px; --rail-y:12px; --menu-width:304px;
+  --mast-font:"Mosaic Mono",ui-monospace,monospace;
+}
+html[data-theme=amber] .shell-chrome { background:#17140d; border-bottom:1px dashed #a18a55; }
+html[data-theme=amber] .mast-symbol { display:none; }
+html[data-theme=amber] .brand-glyph { display:grid; place-items:center; color:var(--accent); }
+html[data-theme=amber] .brand-glyph::before { content:">_"; font:650 17px var(--mast-font); }
+html[data-theme=amber] .shell-chrome .mast b { color:#f2cf85; font-size:18px; line-height:1; letter-spacing:.15em; text-transform:uppercase; }
+html[data-theme=amber] .mast small { font-size:8px; line-height:1; letter-spacing:.14em; }
+html[data-theme=amber] .deck .deck-coordinate { color:var(--accent); text-transform:uppercase; }
+html[data-theme=amber] .drawer[data-expanded=true] { background:#19170e; border-radius:0; border-inline-end:1px dashed #a18a55; box-shadow:none; }
+html[data-theme=amber] .drawer[data-expanded=true] .primary-nav a[data-sec] { letter-spacing:.08em; border-radius:0; }
+html[data-theme=amber] .drawer-head { border-bottom:1px dashed #a18a55; }
+html[data-theme=amber] .drawer .primary-nav a[data-sec][aria-current=page] { box-shadow:inset 2px 0 var(--accent); }
+
+@media(max-width:600px) {
+  :root { --glyph-box:24px; }
+  .mast { gap:6px; }
+  :is(html[data-theme=absolute],html[data-theme=tape],html[data-theme=aurora],html[data-theme=swiss]) .shell-chrome .mast b { font-size:20px; }
+  :is(html[data-theme=hud],html[data-theme=amber]) .shell-chrome .mast b { font-size:15px; }
+  html[data-theme=aurora] .deck-actions { padding:2px; }
+}
+@media(max-width:520px) {
+  .deck-actions .shell-label { position:fixed; z-index:3; inset:calc(var(--shell-height) + 2px) 6px auto auto; padding:4px; background:var(--chrome); }
+  html:not([data-replay]) .deck-actions .shell-label { display:none; }
+}
+
+/* Secondary links fill the opened drawer and cannot inherit collapsed pill widths. */
+.drawer[data-expanded=true] #vnext-tabs a { inline-size:100%; min-inline-size:0; border-inline-end:0; }
+.drawer #vnext-tabs a::before { content:none; }

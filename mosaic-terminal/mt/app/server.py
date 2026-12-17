@@ -863,6 +863,21 @@ def _running_health(port):
         return None
 
 
+def _running_observatory(port):
+    """Confirm the existing local server has the actual Observatory document."""
+    from http.client import HTTPConnection, HTTPException
+
+    conn = HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.request("GET", "/vnext/")
+        response = conn.getresponse()
+        return response.status == 200 and b'id="vnext-content"' in response.read(32768)
+    except (HTTPException, OSError):
+        return False
+    finally:
+        conn.close()
+
+
 def _already_running(port):
     """True when a Mosaic app server already answers /api/health on this port."""
     return _running_health(port) is not None
@@ -915,11 +930,16 @@ def prewarm():
         list(ex.map(run, jobs))
 
 
-def serve(port=8765, open_window=True, browser=False, dry_run=False):
+def serve(port=8765, open_window=True, browser=False, dry_run=False, vnext=False):
+    """Open a local native window, falling back to a browser; Observatory remains opt-in."""
     started_build()   # pin the build this process loaded before any update can rewrite BUILD on disk
-    """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
     from . import native
+    entry = "/vnext/" if vnext else "/"
+    if vnext and not (STATIC / "vnext" / "index.html").is_file():
+        raise MTError("Observatory is not installed in this checkout. Use mt app for the classic terminal.")
     if dry_run:
+        if vnext:
+            print("dry-run: Observatory preview (/vnext/); classic remains the default")
         try:
             name, detail = native.backend()
             print(f"dry-run: native window via pywebview/{name} ({detail}); no browser would be used")
@@ -939,7 +959,9 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
             else:
                 raise SystemExit(3)
         if other is not None:
-            url = f"http://127.0.0.1:{port}/"
+            if vnext and not _running_observatory(port):
+                raise MTError(f"The Mosaic server on port {port} has no Observatory preview. Quit that app or choose --port.")
+            url = f"http://127.0.0.1:{port}{entry}"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
             if open_window:
                 if not browser:
@@ -951,12 +973,12 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
                 launch_window(url)
             return
         raise MTError(f"cannot bind 127.0.0.1:{port}: {e} (try --port)")
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = f"http://127.0.0.1:{srv.server_address[1]}{entry}"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-    if os.environ.get("MT_NO_PREWARM") != "1":
+    if not vnext and os.environ.get("MT_NO_PREWARM") != "1":
         threading.Thread(target=prewarm, daemon=True, name="mosaic-prewarm").start()
-    if os.environ.get("MT_NO_AUTOLOG") != "1":
+    if not vnext and os.environ.get("MT_NO_AUTOLOG") != "1":
         threading.Thread(target=_autolog_loop, daemon=True, name="mosaic-autolog").start()
     try:
         if open_window and not browser:
