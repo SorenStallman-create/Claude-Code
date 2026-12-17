@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 import os
 from pathlib import Path, PurePosixPath
 import sys
-from threading import Thread
+from threading import Thread, Timer
 from urllib.parse import urlsplit
 
 NAME = "Amon Sûl"
@@ -127,8 +127,9 @@ def local_server(port=PORT):
         worker.join(timeout=2)
 
 
-def native_window(origin, *, smoke=False):
+def native_window(origin, *, smoke=False, probe=lambda _: None):
     """Launch Cocoa + WKWebView directly. No Chrome, browser fallback, or JS bridge."""
+    probe("IMPORT_COCOA")
     try:
         import objc
         from AppKit import (
@@ -146,7 +147,9 @@ def native_window(origin, *, smoke=False):
     except ImportError as exc:
         raise NativeWindowError("This build could not load macOS WebKit.") from exc
 
+    probe("COCOA_IMPORTED")
     app = NSApplication.sharedApplication()
+    probe("APPLICATION_READY")
     app.setActivationPolicy_(NSApplicationActivationPolicyRegular)
     menu = NSMenu.alloc().init()
     top = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(NAME, None, "")
@@ -177,6 +180,7 @@ def native_window(origin, *, smoke=False):
         NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable,
         NSBackingStoreBuffered, False,
     )
+    probe("WINDOW_CREATED")
     window.setReleasedWhenClosed_(False)
     window.setTitle_(NAME)
     window.setMinSize_(NSMakeSize(720, 540))
@@ -186,6 +190,7 @@ def native_window(origin, *, smoke=False):
         window.contentView().bounds(), WKWebViewConfiguration.alloc().init()
     )
     window.setContentView_(view)
+    probe("WKWEBVIEW_CREATED")
     outcome = {"ok": False}
 
     def linked_external(action):
@@ -213,15 +218,20 @@ def native_window(origin, *, smoke=False):
             linked_external(action)
             return None
 
+        def webView_didFailProvisionalNavigation_withError_(self, _view, _nav, error):
+            if smoke:
+                probe("NATIVE_LOAD_ERROR " + str(error.code()))
+
         def webView_didFinishNavigation_(self, _view, _nav):
             if not smoke:
                 return
+            probe("NATIVE_NAVIGATION_FINISHED")
 
             def ready(text, error):
                 if error is None and bool(text) and ID == str(NSBundle.mainBundle().bundleIdentifier()):
                     outcome["ok"] = True
-                    print("AMON_SUL_NATIVE_SMOKE_OK", flush=True)
-                    AppHelper.stopEventLoop()
+                    probe("AMON_SUL_NATIVE_SMOKE_OK")
+                    os._exit(0)  # Smoke only; the OS releases the ephemeral listener.
 
             # At didFinish, the script may still be completing a task. Poll very briefly.
             def inspect(_timer):
@@ -235,13 +245,12 @@ def native_window(origin, *, smoke=False):
     view.setNavigationDelegate_(delegate)
     view.setUIDelegate_(delegate)
     view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(origin + ENTRY + ("#about" if smoke else ""))))
-    if smoke:
-        NSTimer.scheduledTimerWithTimeInterval_repeats_block_(18, False, lambda _timer: AppHelper.stopEventLoop())
-    else:
-        window.makeKeyAndOrderFront_(None)
-        app.activateIgnoringOtherApps_(True)
+    probe("NATIVE_LOAD_REQUESTED")
+    window.makeKeyAndOrderFront_(None)
+    app.activateIgnoringOtherApps_(True)
+    probe("NATIVE_APPKIT_LOOP")
     AppHelper.runEventLoop(installInterrupt=True)
-    if smoke and (not outcome["ok"] or ID != str(NSBundle.mainBundle().bundleIdentifier())):
+    if smoke and not outcome["ok"]:
         raise NativeWindowError("Native smoke did not verify the expected bundle and rendered WKWebView.")
     return outcome["ok"]
 
@@ -249,27 +258,58 @@ def native_window(origin, *, smoke=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog=NAME)
     parser.add_argument("--native-smoke", action="store_true", help=argparse.SUPPRESS)
-    args = parser.parse_args(argv)
+    parser.add_argument("--smoke-result", type=Path, help=argparse.SUPPRESS)
+    supplied = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args([arg for arg in supplied if not arg.startswith("-psn_")])
     if sys.platform != "darwin":
         raise NativeWindowError("This standalone app requires macOS; no browser was opened.")
     log = configure_storage()
+    if args.smoke_result is not None and not args.native_smoke:
+        parser.error("--smoke-result is for the native smoke only")
+    if args.smoke_result is not None:
+        args.smoke_result.touch(mode=0o600, exist_ok=False)
+
+    def probe(mark):
+        if not args.native_smoke:
+            return
+        if args.smoke_result is not None:
+            with args.smoke_result.open("a", encoding="utf-8") as f:
+                print(mark, file=f)
+        try:
+            os.write(1, (mark + "\n").encode())
+        except OSError:
+            pass
+
+    def timed_out():
+        probe("NATIVE_SMOKE_TIMEOUT")
+        os._exit(1)  # Bound even a stuck Cocoa event loop without killing another process.
+
+    watchdog = Timer(24, timed_out)
+    watchdog.daemon = True
+    if args.native_smoke:
+        probe("AMON_SUL_ENTRY")
+        watchdog.start()
     try:
         with local_server(0 if args.native_smoke else PORT) as origin:
-            native_window(origin, smoke=args.native_smoke)
+            probe("LOOPBACK_READY")
+            native_window(origin, smoke=args.native_smoke, probe=probe)
         return 0
-    except NativeWindowError as exc:
+    except Exception as exc:
+        reason = str(exc) if isinstance(exc, NativeWindowError) else f"Native startup failed ({type(exc).__name__})."
+        if args.native_smoke:
+            probe("NATIVE_EXCEPTION " + type(exc).__name__ + " " + str(exc)[:240])
         with log.open("a", encoding="utf-8") as f:
-            print(str(exc), file=f)
+            print(reason, file=f)
         if not args.native_smoke:
             try:
                 from AppKit import NSAlert, NSApplication
                 NSApplication.sharedApplication()
                 alert = NSAlert.alloc().init()
                 alert.setMessageText_(f"{NAME} could not open")
-                alert.setInformativeText_(str(exc) + " No browser was launched.")
+                alert.setInformativeText_(reason + " No browser was launched.")
                 alert.runModal()
             except Exception:
                 pass
-        else:
-            print(exc, file=sys.stderr)
         return 1
+    finally:
+        watchdog.cancel()

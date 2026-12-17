@@ -34,7 +34,7 @@ executable = EXE(
     pyz, analysis.scripts, [],
     exclude_binaries=True, name="AmonSul",
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
-    console=False, target_arch=platform.machine(),
+    console=False, disable_windowed_traceback=True, target_arch=platform.machine(),
     # PyInstaller's default ad hoc signing is for loader compatibility, not notarization.
     codesign_identity=None,
 )
