@@ -1012,14 +1012,17 @@ html[data-dens="compact"] .vhead { height: 36px; }
 html[data-dens="airy"] .vhead { height: 56px; }
 
 /* ---- rail: slim (icon width) ---- */
-html[data-rail="slim"] #app { grid-template-columns: 48px minmax(0,1fr); }
+html[data-rail="slim"] #app { grid-template-columns: 64px minmax(0,1fr); }
 html[data-rail="slim"] .rail { padding: 12px 0 8px; }
-html[data-rail="slim"] .wordmark { font-size: 13px; margin-bottom: 14px; letter-spacing: .1em; }
-html[data-rail="slim"] #nav a { padding: 8px 0; font-size: 11px; justify-content: center; }
+html[data-rail="slim"] .wordmark { font-size: 12px; margin-bottom: 14px; letter-spacing: .04em; }
+html[data-rail="slim"] #nav { padding: 0 4px; gap: 4px; }
+html[data-rail="slim"] #nav .nav-ind { left: 4px; right: 4px; border-radius: 8px; }
+/* one fixed weight and size for every state, so a selected label never grows past the 56px of text room (colour + accent bar mark selection) */
+html[data-rail="slim"] #nav a, html[data-rail="slim"] #nav a:hover, html[data-rail="slim"] #nav a[aria-current="page"] { padding: 12px 0; font: 600 11px/1 var(--ui); letter-spacing: 0; justify-content: center; border-radius: 8px; min-width: 0; overflow: hidden; }
 html[data-rail="slim"] #nav a kbd, html[data-rail="slim"] #nav a .kk { display: none; }
 html[data-rail="slim"] .kbtn { margin: 0 6px 6px; padding: 7px 0; }
 html[data-rail="slim"] .kbtn span, html[data-rail="slim"] .kbtn kbd { display: none; }
-html[data-rail="slim"] .thpop { left: 56px; }
+html[data-rail="slim"] .thpop { left: 72px; }
 
 /* ---- rail: wide left (brutal) ---- */
 html[data-theme="brutal"] #app { grid-template-columns: var(--rail-w) minmax(0,1fr); }
