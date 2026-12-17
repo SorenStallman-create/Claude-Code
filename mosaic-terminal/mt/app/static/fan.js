@@ -1,8 +1,9 @@
 // Day zero belongs to the forecast. Only a close on that date can share its x coordinate.
 export function fanSeries(d, bars) {
   const closes = new Map();
-  for (const [i, date] of (bars?.dates || []).entries()) {
-    const price = bars.close?.[i];
+  const history = d.history || bars;  // real forecasts include same-provider, settled input closes
+  for (const [i, date] of (history?.dates || []).entries()) {
+    const price = history.close?.[i];
     if (/^\d{4}-\d\d-\d\d$/.test(date) && date <= d.as_of && Number.isFinite(price)) closes.set(date, price);
   }
   const origin = closes.get(d.as_of);

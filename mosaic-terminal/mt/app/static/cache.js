@@ -9,12 +9,21 @@ const mem = new Map();         // path -> { t, env, fresh: bool }
 const flying = new Map();      // path -> Promise (concurrent identical GETs share one request)
 export const NO_CACHE = /^\/api\/(health|tradecheck|update|search)/;
 
-const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(LS_P + path)); return v && v.env ? v : null; } catch { return null; } };
+// This namespace excludes forecasts and ledger results predating input provenance.
+const versioned = (path) => /^\/api\/(forecast|forward)(?:\?|$)/.test(path);
+const lsKey = (path) => LS_P + (versioned(path) ? 'forecast-input-v2.' : '') + path;
+const lsGet = (path) => { try { const v = JSON.parse(localStorage.getItem(lsKey(path))); return v && v.env ? v : null; } catch { return null; } };
+const expired = (e) => {
+  const until = e?.env?.data?.fresh_until_epoch;
+  return Number.isFinite(until) && Date.now() >= until * 1000;
+};
+const withExpiry = (e) => expired(e) && !e.env.stale
+  ? { ...e, env: { ...e.env, stale: true } } : e;
 function lsPut(path, t, env) {
   try {
     const s = JSON.stringify({ t, env });
-    if (s.length > LS_MAX) { localStorage.removeItem(LS_P + path); return; }
-    localStorage.setItem(LS_P + path, s);
+    if (s.length > LS_MAX) { localStorage.removeItem(lsKey(path)); return; }
+    localStorage.setItem(lsKey(path), s);
     if (Math.random() > 0.15) return; // eviction scan is O(n): run on a sample of writes
     const rows = [];
     for (let i = 0; i < localStorage.length; i++) {
@@ -29,8 +38,8 @@ function lsPut(path, t, env) {
 
 /** Saved copy {t, env} or null: memory first, then localStorage. */
 export function get(path) {
-  const m = mem.get(path); if (m) return m;
-  const c = lsGet(path); if (c) { const e = { t: c.t, env: c.env }; mem.set(path, e); return e; }
+  const m = mem.get(path); if (m) return withExpiry(m);
+  const c = lsGet(path); if (c) { const e = { t: c.t, env: c.env }; mem.set(path, e); return withExpiry(e); }
   return null;
 }
 export function put(path, env) {
@@ -39,7 +48,7 @@ export function put(path, env) {
   lsPut(path, t, env); return t;
 }
 /** A copy younger than FRESH_MS (never a stale/offline envelope), else null. */
-export function fresh(path) { const m = mem.get(path); return m && Date.now() - m.t < FRESH_MS && !m.env.stale && !m.env.offline ? m : null; }
+export function fresh(path) { const m = mem.get(path); return m && Date.now() - m.t < FRESH_MS && !m.env.stale && !m.env.offline && !expired(m) ? m : null; }
 /** After a write or a manual reload: keep copies for instant paint but make the next read go to the network. */
 export function bust() { for (const m of mem.values()) m.t = 0; }
 /** Share one in-flight promise per key. */
