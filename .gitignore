@@ -38,3 +38,4 @@ yarn-error.log*
 .cache/
 __pycache__/
 *.egg-info/
+mosaic-terminal/tools/globe/.links_cache/

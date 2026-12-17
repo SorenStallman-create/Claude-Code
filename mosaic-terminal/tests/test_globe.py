@@ -129,10 +129,29 @@ def test_peer_links_carry_a_verified_flag_and_no_invented_supply(monkeypatch):
 def test_globe_ui_contract_progressive_capped_colourblind_safe():
     js = _static("globe.js")
     assert "CAP_LINKS" in js and "gl-more" in js and "requestIdleCallback" in js and "WAVE_MS" in js
-    assert "curated, check before relying" in js and "No known links" in js
+    assert "No supply links on file" in js and "Nothing is guessed" in js and "fetchLinks" in js
     assert "70,140,230" in js and "240,150,40" in js                 # blue supply, orange competitor
     import re
     assert not re.search(r"rgb\((2[0-9]{2}|1[5-9][0-9]),\s*(0|[1-9][0-9]?),\s*[0-9]{1,2}\)|#(f00|ff0000|0f0|00ff00)\b", js.lower())   # no pure red/green literals
     assert "rgba(${col.mrgb}" not in js                              # edges no longer use the purple model colour
     viz, web = _static("viz.js"), _static("web.js")
     assert "NB_CAP" in viz and "netFocus" in viz and "CW_CAP" in web and "wireFocus" in web
+
+
+def test_globe_links_file_is_sourced_and_honest():
+    """Every supply link in the precomputed file carries a filing, a quote and a known company on both ends; peers never claim supply."""
+    import csv, json, re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "mt" / "app"
+    f = root / "data" / "globe_links.json"
+    if not f.exists():
+        return
+    d = json.loads(f.read_text(encoding="utf-8"))
+    syms = {r["sym"] for r in csv.DictReader(open(root / "data" / "globe_companies.csv", encoding="utf-8"))}
+    syms |= set(re.findall(r"^\s*\['([A-Z0-9.\-]+)', '", (root / "static" / "globe-data.js").read_text(encoding="utf-8"), re.M))
+    for l in d["supply"]:
+        assert l["a"] in syms and l["b"] in syms and l["a"] != l["b"]
+        assert l["disclosed_by"] and l["src"] and l["url"].startswith("https://www.sec.gov/Archives/") and len(l["q"]) > 30
+    for l in d["peers"]:
+        assert l["a"] in syms and l["b"] in syms and l["t"] == "c" and l["tier"] == "peer" and l["src"]
+    assert d["stats"]["companies"] == len(syms)

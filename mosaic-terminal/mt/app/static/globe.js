@@ -1,6 +1,6 @@
 // Globe view: dependency-free canvas orthographic globe. Companies at HQ, size = market cap (log, capped), arcs = competitor / supplier / customer.
 // Encoding never relies on colour alone: competitor = dashed + "⇄", supply = solid with direction chevrons + "→"; sizes are labelled.
-import { COMPANIES, LINKS, LAND, AS_OF, REGIONS, holdersOf } from './globe-data.js';
+import { COMPANIES, LAND, AS_OF, REGIONS, holdersOf } from './globe-data.js';
 import { esc, num, deltaPct, $, clamp } from './util.js';
 import { reduced } from './motion.js';
 import { onTheme } from './theme.js';
@@ -47,7 +47,7 @@ function spread(list) {
 
 // mini: compact variant for the Overview board. Supply links only (competitor arcs appear for the selected company), details float over the globe,
 // no history writes, keys only act while the canvas has focus, mark = Set of symbols to ring (watchlist / holdings).
-export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroups, fetchBatch, initial, mini = false, mark = null }) {
+export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroups, fetchBatch, fetchLinks, initial, mini = false, mark = null }) {
   // Progressive load: the copy is made once and fan-out offsets are computed once, then companies join ALL in chunks (hand-curated seed first, then by
   // market cap) from idle time / rAF, so the first paint draws the important names and the globe fills in without blocking.
   const FULL = COMPANIES.map((c) => ({ ...c })); spread(FULL);
@@ -62,11 +62,11 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
     LV.set(lk(L.t, L.a, L.b), L);
     if (L.t === 'c') { nbr.get(L.a).c.push(L.b); nbr.get(L.b).c.push(L.a); edges.push({ a: L.a, b: L.b, t: 'c' }); } else { nbr.get(L.a).cus.push(L.b); nbr.get(L.b).sup.push(L.a); edges.push({ a: L.a, b: L.b, t: 's' }); }
   };
-  LINKS.forEach(link);
+  const LK = [], DATA = { filings: {}, named: {}, stats: null, built: '' }; // LK: sourced links only, filled when the precomputed file arrives
   const linkOf = (t, a, b) => LV.get(lk(t, a, b));
   let pumpId = 0, pumpIdle = false;
-  const flush = () => { while (pending.length) { const c = pending.shift(); admit(c); } LINKS.forEach(link); ord = null; };
-  const pumpOnce = () => { pumpId = 0; if (!alive || !pending.length) return; for (const c of pending.splice(0, CHUNK)) admit(c); LINKS.forEach(link); st.dirty = true; if (!st.sel) { const m = $('#gl-count', side); if (m) m.textContent = ALL.length + (pending.length ? ' of ' + (ALL.length + pending.length) + ' loaded' : ' companies'); } root.dataset.glLoaded = String(ALL.length); schedPump(); };
+  const flush = () => { while (pending.length) { const c = pending.shift(); admit(c); } LK.forEach(link); ord = null; };
+  const pumpOnce = () => { pumpId = 0; if (!alive || !pending.length) return; for (const c of pending.splice(0, CHUNK)) admit(c); LK.forEach(link); st.dirty = true; if (!st.sel) { const m = $('#gl-count', side); if (m) m.textContent = ALL.length + (pending.length ? ' of ' + (ALL.length + pending.length) + ' loaded' : ' companies'); } root.dataset.glLoaded = String(ALL.length); schedPump(); };
   const schedPump = () => { if (!pending.length || pumpId) return; if (window.requestIdleCallback) { pumpIdle = true; pumpId = requestIdleCallback(pumpOnce, { timeout: 120 }); } else { pumpIdle = false; pumpId = requestAnimationFrame(pumpOnce); } };
   const respread = () => { flush(); spread(ALL); };
   root.dataset.glLoaded = String(ALL.length); root.dataset.glTotal = String(FULL.length);
@@ -215,30 +215,35 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
 
   // ---- side panel
   // t = link type ('c' | 's'), from = the other end for the link record; wave/j drive the staggered fade of the list rows (CSS animation, so a re-paint cancels it)
-  const row = (sym, glyph, word, rec, delay) => { const c = BY.get(sym), sm = word === 'competes' && st.sel && sim.has(ek(sym, st.sel)), tag = sm ? 'similar' : rec && rec.verified === false ? 'curated' : '', why = sm ? 'Same industry group, not a verified rival' : rec ? 'verified: no. ' + CURATED : '';
-    return `<li><button type="button" class="gl-row${delay != null ? ' gl-in' : ''}" data-s="${sym}"${delay != null && !reduced() ? ` style="animation-delay:${delay}ms"` : ''}><span class="gl-g" aria-hidden="true">${glyph}</span><b>${esc(sym)}</b><span class="gl-n">${esc(c.name)}</span><span class="gl-w">${sm ? 'similar' : word}${tag && !sm ? `<span class="gl-v" title="${esc(why)}">${tag}</span>` : ''}</span><span class="gl-c">${c.capEst ? 'n/a' : fmtCap(c.cap)}</span></button></li>`; };
+  const tierOf = (r) => (!r || r.tier === 'peer' ? '' : ((r.by || []).includes(st.sel) ? 'filing' : 'derived') + (r.conf === 'list' ? ' (list)' : ''));
+  const whyOf = (r) => (!r ? '' : r.tier === 'peer' ? 'Peer, weaker: ' + r.src + '. No supply claim.' : r.conf === 'list' ? 'Named in a list in the filing (lower confidence, read the quote). ' + whyOf2(r) : whyOf2(r));
+  const whyOf2 = (r) => (!r ? '' : r.tier === 'peer' ? 'Peer, weaker: ' + r.src + '. No supply claim.' : ((r.by || []).includes(st.sel) ? 'Disclosed in own filing: ' : 'Reported by ' + (r.by || []).join(', ') + ' (' ) + r.src + (((r.by || []).includes(st.sel)) ? '' : ')') + '. "' + (r.q || '') + '"');
+  const row = (sym, glyph, word, rec, delay) => { const c = BY.get(sym), sm = word === 'competes' && st.sel && sim.has(ek(sym, st.sel)), tag = sm ? 'similar' : tierOf(rec), why = sm ? 'Same industry group, not a verified rival' : whyOf(rec);
+    return `<li><button type="button" class="gl-row${delay != null ? ' gl-in' : ''}" data-s="${sym}"${delay != null && !reduced() ? ` style="animation-delay:${delay}ms"` : ''}><span class="gl-g" aria-hidden="true">${glyph}</span><b>${esc(sym)}</b><span class="gl-n">${esc(c.name)}</span><span class="gl-w">${sm ? 'similar' : word === 'competes' && rec && rec.tier === 'peer' ? 'peer' : word}${tag && !sm ? `<span class="gl-v" title="${esc(why)}">${tag}</span>` : ''}</span><span class="gl-c">${c.capEst ? 'n/a' : fmtCap(c.cap)}</span></button></li>`; };
   function paintSide() {
     const c = st.sel && BY.get(st.sel);
     if (!c) {
       const top = [...ALL].filter(inGroup).sort((a, b) => b.cap - a.cap).slice(0, 12);
       side.innerHTML = `<div class="ph"><span class="lbl">Companies</span><span class="meta dim" id="gl-count">${ALL.filter(inGroup).length}${pending.length ? ' of ' + (ALL.length + pending.length) + ' loaded' : ' companies'}</span></div><p class="gl-lead">Pick a company to light up its web: who it competes with, who supplies it and who it sells to. The idea is to read a stock the way large investors do, as a position in a supply chain.</p>
-        <div class="gl-sub">Regions <span class="dim">click to fly there</span></div><ul class="gl-list">${REGIONS.map(([id, nm]) => [id, nm, regionOf(id)]).filter((r) => r[2].length).map(([id, nm, l]) => `<li><button type="button" class="gl-row" data-r="${id}"><span class="gl-g" aria-hidden="true"></span><b>${id}</b><span class="gl-n">${esc(nm)}</span><span class="gl-w"></span><span class="gl-c">${l.length}</span></button></li>`).join('')}</ul><div class="gl-sub">Largest</div><ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search a company, industry (bank) or place (australia), arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ cities, links and market caps are rounded approximations written from memory, not live. Companies sharing a city are fanned out slightly so each stays clickable; numbered rings group nearby ones until you zoom in.</div>`;
+        <div class="gl-sub">Regions <span class="dim">click to fly there</span></div><ul class="gl-list">${REGIONS.map(([id, nm]) => [id, nm, regionOf(id)]).filter((r) => r[2].length).map(([id, nm, l]) => `<li><button type="button" class="gl-row" data-r="${id}"><span class="gl-g" aria-hidden="true"></span><b>${id}</b><span class="gl-n">${esc(nm)}</span><span class="gl-w"></span><span class="gl-c">${l.length}</span></button></li>`).join('')}</ul><div class="gl-sub">Largest</div><ul class="gl-list">${top.map((x) => row(x.sym, '', '')).join('')}</ul><div class="gl-foot dim">Drag to rotate, wheel to zoom, click a company. <kbd>/</kbd> search a company, industry (bank) or place (australia), arrows rotate, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>Esc</kbd> clear.<br>Seed data (${AS_OF}): HQ cities and market caps are rounded approximations, not live. Links shown are only those found in SEC filings or same-industry peers, each with its source on hover. Companies sharing a city are fanned out slightly so each stays clickable; numbered rings group nearby ones until you zoom in.</div>`;
       return;
     }
     const hs = holdersOf(c), rank = [...ALL].filter((x) => !x.capEst).sort((a, b) => b.cap - a.cap).findIndex((x) => x.sym === c.sym) + 1;
     const all = rels(c.sym), shown = shownRels(c.sym), W0 = { sup: 1, cus: 1, c: 2 }, hasLinks = all.sup.length + all.cus.length + all.c.length > 0;
     const grp = (k, title, glyph, word, t) => { const full = all[k]; if (!full.length) return ''; const list = shown[k], hid = full.length - list.length;
-      const rec = (o) => (k === 'sup' ? linkOf('s', o, c.sym) : k === 'cus' ? linkOf('s', c.sym, o) : linkOf('c', o, c.sym)), cur = list.some((o) => rec(o) && rec(o).verified === false), sm = list.some((o) => sim.has(ek(o, c.sym)));
-      const flag = cur ? `<span class="gl-vflag">${CURATED}</span>` : sm ? '<span class="gl-vflag">similar stocks, not verified rivals</span>' : '';
+      const rec = (o) => (k === 'sup' ? linkOf('s', o, c.sym) : k === 'cus' ? linkOf('s', c.sym, o) : linkOf('c', o, c.sym)), cur = k !== 'c' && list.some((o) => rec(o)), sm = list.some((o) => sim.has(ek(o, c.sym)));
+      const flag = cur ? '<span class="gl-vflag">from SEC filings (hover a row for the quote)</span>' : k === 'c' && list.some((o) => rec(o) && rec(o).tier === 'peer') ? '<span class="gl-vflag">peers: same industry class, weaker, no supply claim</span>' : sm ? '<span class="gl-vflag">similar stocks, not verified rivals</span>' : '';
       return `<div class="gl-sub">${title} <span class="dim">${full.length}</span>${flag}</div><ul class="gl-list">${list.map((o, j) => row(o, glyph, word, rec(o), (W0[k] * WAVE_MS) + Math.min(j, 6) * STEP_MS)).join('')}${hid > 0 ? `<li><button type="button" class="btn sm gl-more" data-more="${k}" aria-expanded="false">+${hid} more</button></li>` : st.more.has(k) && full.length > CAP_LINKS ? `<li><button type="button" class="btn sm ghost gl-more" data-more="${k}" aria-expanded="true">Show fewer</button></li>` : ''}</ul>`; };
-    const none = hasLinks ? (all.sup.length + all.cus.length ? '' : `<div class="gl-foot dim">No supplier or customer links are known for ${esc(c.sym)}. Nothing is guessed: supply links exist only where they were curated by hand.</div>`) : `<div class="gl-foot dim"><b>No known links.</b> No competitor, supplier or customer link is on file for ${esc(c.sym)}. Nothing is guessed or inferred; shown on the globe by HQ only.</div>`;
+    const fl = DATA.filings[c.sym], nm = DATA.named[c.sym] || [], noSup = !(all.sup.length + all.cus.length);
+    const why0 = !DATA.stats ? 'Links are still loading.' : !fl ? 'No SEC annual report is mapped to this ticker (typically a non-US listing), so no filing-based links exist.' : fl.s !== 'ok' ? 'No annual report (10-K, 20-F, 40-F) was readable for this ticker.' : 'Read ' + esc(fl.f) + ' filed ' + esc(fl.d) + ': it names no other globe company as a customer or supplier.';
+    const none = (noSup ? `<div class="gl-foot dim"><b>No supply links on file for ${esc(c.sym)}.</b> ${why0} Nothing is guessed.${nm.length ? ' Names the filing lists are below.' : ''}</div>` : '') + (nm.length ? `<div class="gl-sub">Named in filing <span class="dim">${nm.length}</span><span class="gl-vflag">${esc(fl ? fl.f + ' filed ' + fl.d : '')}, not on the globe</span></div><ul class="gl-chips">${nm.map((x) => `<li title="${esc(x.rel === 'cus' ? 'customer / tenant' : 'supplier')}: ${esc(x.q)}">${esc(x.name)} <span class="dim">${x.rel === 'cus' ? 'customer' : 'supplier'}</span></li>`).join('')}</ul>` : '') + (all.c.length ? '' : `<div class="gl-foot dim">No industry peers on file either.</div>`);
     side.innerHTML = `<div class="ph"><span class="lbl">${esc(c.sector)}</span><button class="btn sm ghost" id="gl-clear" type="button">Clear <kbd>Esc</kbd></button></div>
       <h2 class="gl-h">${esc(c.name)} <span class="gl-t">${esc(c.sym)}</span></h2><p class="gl-lead">${esc(c.role)}</p>
       <dl class="gl-kv"><dt>HQ</dt><dd>${esc(c.city)}${c.hqSrc ? ` <span class="dim">${esc(c.hqSrc)}</span>` : ''}</dd><dt>Market cap</dt><dd>${capTxt(c)} <span class="dim">${c.capSrc ? esc(c.capSrc) + ' ' : ''}${c.capEst ? '' : '#' + rank + ' of ' + ALL.filter((x) => !x.capEst).length}</span></dd><dt>Price</dt><dd id="gl-px" class="dim">${c.us ? 'loading' : 'not tracked (non-US listing)'}</dd></dl>
       <div class="gl-act"><button class="btn sm" id="gl-chart" type="button" ${c.us ? '' : 'disabled'}>Open chart</button><button class="btn sm" id="gl-fc" type="button" ${c.us ? '' : 'disabled'}>Forecast</button></div>
-      ${grp('sup', 'Suppliers', '←', 'supplies')}${grp('cus', 'Customers', '→', 'buys from')}${grp('c', 'Competitors', '⇄', 'competes')}${none}${c.dyn ? '<div class="gl-foot dim">Suppliers and customers are only mapped for the seed companies. Similar stocks come from the curated industry groups and are not verified competitors.</div>' : ''}
-      <div class="gl-sub">Institutions (13F) ${hs ? '' : ''}</div>${hs ? `<ul class="gl-chips">${hs.map((h) => `<li>${esc(h)}</li>`).join('')}</ul><div class="gl-foot dim">Typical largest holders, no percentages yet. Live 13F weights are not wired in this build.</div>` : `<div class="gl-foot dim">Not applicable: shares trade outside the US, so 13F filings cover little or none of it.</div>`}
-      <div class="gl-foot dim">Seed data (${AS_OF}). Every supplier, customer and competitor link here is hand-curated (verified: no): ${CURATED}. Paid supply-chain feeds are not used.</div>`;
+      ${grp('sup', 'Suppliers', '←', 'supplies')}${grp('cus', 'Customers', '→', 'buys from')}${grp('c', 'Competitors', '⇄', 'competes')}${none}
+      <div class="gl-sub">Institutions (13F) ${hs ? '' : ''}</div>${hs ? `<div class="gl-foot dim">Top holders are not loaded for ${esc(c.sym)}: a real 13F pull is not wired in this build, so none are guessed.</div>` : `<div class="gl-foot dim">Not applicable: shares trade outside the US, so 13F filings cover little or none of it.</div>`}
+      <div class="gl-foot dim">HQ and market caps are approximate seed values (${AS_OF}). Supply links come only from SEC annual reports${DATA.built ? ' (built ' + esc(DATA.built) + ')' : ''}: a sentence naming the other company, quoted on hover. Peers are same-industry, weaker. Nothing is guessed.${fl && fl.u ? ` <a href="${esc(fl.u)}" target="_blank" rel="noopener">Open filing</a>` : ''}</div>`;
     $('#gl-clear', side).onclick = () => select(null);
     $('#gl-chart', side).onclick = () => onChart(c.sym, 'chart'); $('#gl-fc', side).onclick = () => onChart(c.sym, 'forecast');
     if (c.us && fetchQuote) fetchQuote(c.sym).then((q) => { const el = $('#gl-px', side); if (!el || st.sel !== c.sym) return; if (!q || q.price == null) { el.textContent = 'unavailable'; return; } el.className = ''; el.innerHTML = `${num(q.price, 2, { prefix: '$' })} ${deltaPct(q.change_pct, 2)}`; }).catch(() => { const el = $('#gl-px', side); if (el) el.textContent = 'unavailable'; });
@@ -361,6 +366,15 @@ export function mountGlobe(root, { onChart, fetchQuote, fetchCompany, fetchGroup
   const ro = new ResizeObserver(resize); ro.observe(stage);
   const offTheme = onTheme(readCol);
   readCol(); resize(); paintSide();
+  const applyLinks = (d) => {
+    if (!alive || !d || !d.stats) return;
+    DATA.filings = d.filings || {}; DATA.named = d.named || {}; DATA.stats = d.stats; DATA.built = d.built || '';
+    for (const l of d.supply || []) LK.push({ a: l.a, b: l.b, t: 's', tier: 'disclosed', by: l.disclosed_by, src: l.src, url: l.url, q: l.q, conf: l.conf });
+    for (const l of d.peers || []) LK.push({ a: l.a, b: l.b, t: 'c', tier: 'peer', src: l.src });
+    LK.forEach(link); ord = null; st.dirty = true;
+    if (st.sel) { replan(st.sel, false); paintSide(); }
+  };
+  if (fetchLinks) fetchLinks().then(applyLinks).catch(() => {});
   if (initial && initial.spawn) spawn(initial.spawn.kind, initial.spawn.key, initial.spawn.label); else if (initial) ensure(initial);
   raf = requestAnimationFrame(frame); schedPump();
   return () => { alive = false; cancelAnimationFrame(raf); if (pumpId) { pumpIdle && window.cancelIdleCallback ? cancelIdleCallback(pumpId) : cancelAnimationFrame(pumpId); } ro.disconnect(); offTheme && offTheme(); (mini ? cv : document).removeEventListener('keydown', key); window.removeEventListener('mosaic:globe', onFocusEvt); window.removeEventListener('mosaic:spawn', onSpawnEvt); };

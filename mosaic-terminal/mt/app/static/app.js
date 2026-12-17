@@ -542,6 +542,7 @@ function globeView() {
     onChart: (sym, v) => go(v, sym),
     fetchGroups: () => api('/api/globe/groups').then((r) => r.data),
     fetchBatch: (kind, key) => api('/api/globe/batch?' + qs({ kind, key })).then((r) => r.data),
+    fetchLinks: () => api('/api/globe/links').then((r) => r.data),
     fetchCompany: (sym) => api('/api/company?' + qs({ sym })).then((r) => r.data),
     fetchQuote: (sym) => api('/api/quote?' + qs({ syms: sym })).then((r) => (Array.isArray(r.data) ? r.data[0] : r.data?.rows?.[0] || null)),
   });
