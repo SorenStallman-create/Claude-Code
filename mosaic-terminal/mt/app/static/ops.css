@@ -558,3 +558,30 @@
 .cw-key { padding-top: 10px; color: var(--muted); max-width: 120ch; }
 .cw-kl { display: inline-block; width: 24px; border-top: 3px solid var(--text); vertical-align: middle; opacity: .7; }
 .cw-kl.neg { border-top-style: dashed; } .cw-kl.tight { border-top-color: var(--loss); opacity: 1; } .cw-kl.loose { border-top-color: var(--gain); opacity: 1; }
+
+/* ---------------- shell: main sections in the rail, a slim pill bar of sub-views under the header ---------------- */
+#app { grid-template-columns: 112px minmax(0,1fr); }
+.rail { padding-top: 22px; }
+.wordmark { writing-mode: horizontal-tb; transform: none; font-size: 15px; letter-spacing: .14em; margin: 4px 0 28px; text-align: center; }
+#nav { gap: 6px; padding: 0 10px; }
+#nav a, #nav a:hover { writing-mode: horizontal-tb; transform: none; justify-content: center; padding: 16px 0; border-radius: 14px; font: 600 15px/1 var(--ui); letter-spacing: .01em; color: var(--muted); }
+#nav a:hover:not([aria-current="page"]) { color: var(--text); background: var(--wash); }
+#nav a[aria-current="page"] { color: var(--ink); }
+.nav-ind { border-radius: 14px; }
+#nav { padding: 0 10px; } #nav .nav-ind { left: 10px; right: 10px; }
+.subtabs { position: relative; flex: none; display: flex; gap: 2px; align-self: flex-start; margin: 12px 24px 0; padding: 4px; border-radius: 999px; background: var(--wash); border: 1px solid var(--hair); }
+.subtabs[hidden] { display: none; }
+.subtabs a { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; font: 600 13px/1 var(--ui); color: var(--muted); text-decoration: none; white-space: nowrap; transition: color 200ms var(--ease); }
+.subtabs a:hover { color: var(--text); }
+.subtabs a[aria-current="page"] { color: var(--ink); }
+.subtabs a kbd { font-size: 10px; opacity: .55; border: 0; padding: 0; min-width: 0; }
+.subtabs .pill { position: absolute; z-index: 0; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 999px; background: var(--text); pointer-events: none; will-change: transform, width; }
+.subtabs.go .pill { transition: transform 280ms cubic-bezier(.2,.8,.2,1), width 280ms cubic-bezier(.2,.8,.2,1); }
+.subtabs a:focus-visible, #nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.subtabs:not([hidden]) { animation: tabsin 240ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes tabsin { from { opacity: 0; transform: translateY(-4px); } }
+.view { animation-duration: 260ms; }
+@media (max-width: 900px) { #app { grid-template-columns: 84px minmax(0,1fr); } #nav a { font-size: 13px; } .subtabs { margin: 10px 12px 0; max-width: calc(100% - 24px); overflow-x: auto; } }
+@media (prefers-reduced-motion: reduce) { .subtabs, .subtabs .pill, .subtabs a, .view { animation: none !important; transition: none !important; } }
+#nav a[aria-current="page"] { color: var(--text); font-weight: 700; }
+#nav .nav-ind { background: var(--wash); box-shadow: inset 3px 0 0 var(--accent); }
