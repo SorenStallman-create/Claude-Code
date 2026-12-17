@@ -184,9 +184,39 @@ function webSvg(d, W, ref, opt, label) {
   links.sort((x, y) => Math.abs(x.r) - Math.abs(y.r));
   const tip = (l) => `${l.a}–${l.b}: ${sg(l.r)}${l.dl != null ? ` (${l.dl >= 0 ? '▲' : '▼'} ${sg(l.dl)} vs long window)` : ''}`;
   return `<svg class="cw-svg" viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(label)} correlation web: ${links.length} links at or above ${show}">
-    ${links.map((l) => `<line class="cw-l${l.tone}${l.r < 0 ? ' neg' : ''}" x1="${pos[l.a][0].toFixed(1)}" y1="${pos[l.a][1].toFixed(1)}" x2="${pos[l.b][0].toFixed(1)}" y2="${pos[l.b][1].toFixed(1)}" stroke-width="${l.w.toFixed(2)}"><title>${esc(tip(l))}</title></line>`).join('')}
-    ${syms.map((s) => { const [x, y] = pos[s], h = d.held.includes(s); return `<g class="cw-n${h ? ' held' : ''}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(s + ' · ' + (NAMES[s] || s) + (h ? ' · you hold this' : ''))}</title>${h ? '<rect x="-9" y="-9" width="18" height="18"/>' : '<circle r="8"/>'}<text y="${h ? 26 : -14}" text-anchor="middle">${esc(s)}${h ? ' ■' : ''}</text></g>`; }).join('')}
+    ${links.map((l) => `<line class="cw-l${l.tone}${l.r < 0 ? ' neg' : ''}" data-a="${esc(l.a)}" data-b="${esc(l.b)}" x1="${pos[l.a][0].toFixed(1)}" y1="${pos[l.a][1].toFixed(1)}" x2="${pos[l.b][0].toFixed(1)}" y2="${pos[l.b][1].toFixed(1)}" stroke-width="${l.w.toFixed(2)}"><title>${esc(tip(l))}</title></line>`).join('')}
+    ${syms.map((s) => { const [x, y] = pos[s], h = d.held.includes(s); return `<g class="cw-n${h ? ' held' : ''}" data-s="${esc(s)}" tabindex="0" role="button" aria-label="Focus ${esc(s)}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(s + ' · ' + (NAMES[s] || s) + (h ? ' · you hold this' : ''))}</title>${h ? '<rect x="-9" y="-9" width="18" height="18"/>' : '<circle r="8"/>'}<text y="${h ? 26 : -14}" text-anchor="middle">${esc(s)}${h ? ' ■' : ''}</text></g>`; }).join('')}
   </svg>`;
+}
+
+
+// Focus: click (or Enter on) a name and its direct links appear first, in waves ~200 ms apart with an eased fade, while every other link stays dim.
+// At most CW_CAP links are shown per focus (strongest first) with a "+N more" button. Timers are dropped on re-render or a new focus.
+const CW_CAP = 8, CW_WAVE = 200;
+let cwTimers = [];
+function wireFocus(body) {
+  if (!body) return;
+  cwTimers.forEach(clearTimeout); cwTimers = [];
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const note = document.createElement('div'); note.className = 'cw-key sub cw-focus'; note.setAttribute('role', 'status'); note.textContent = 'Click a name to focus it: its strongest links appear first, the rest dims.'; body.appendChild(note);
+  const setO = (els, o) => els.forEach((e) => { e.style.transition = reduce ? '' : 'opacity 280ms cubic-bezier(.2,.7,.2,1)'; e.style.opacity = o; });
+  const clear = () => { cwTimers.forEach(clearTimeout); cwTimers = []; setO($$('.cw-l, .cw-n', body), ''); note.textContent = 'Click a name to focus it: its strongest links appear first, the rest dims.'; };
+  const focus = (sym, all) => {
+    cwTimers.forEach(clearTimeout); cwTimers = [];
+    $$('.cw-svg', body).forEach((svg) => {
+      const lines = $$('.cw-l', svg), inc = lines.filter((l) => l.dataset.a === sym || l.dataset.b === sym).sort((a, b) => parseFloat(b.getAttribute('stroke-width')) - parseFloat(a.getAttribute('stroke-width'))), keep = all ? inc : inc.slice(0, CW_CAP);
+      const names = new Set([sym, ...keep.flatMap((l) => [l.dataset.a, l.dataset.b])]), nodes = $$('.cw-n', svg), by = (n) => nodes.filter((g) => g.dataset.s === n);
+      setO([...lines, ...nodes], '0.1');
+      const at = (list, w) => { const go = () => { if (body.isConnected) setO(list, ''); }; if (reduce || !w) go(); else cwTimers.push(setTimeout(go, w * CW_WAVE)); };
+      at(by(sym), 0); at(keep, 1); at([...names].filter((n) => n !== sym).flatMap(by), 2);
+    });
+    const total = Math.max(...$$('.cw-svg', body).map((svg) => $$('.cw-l', svg).filter((l) => l.dataset.a === sym || l.dataset.b === sym).length), 0), hid = all ? 0 : Math.max(0, total - CW_CAP);
+    note.innerHTML = `Focus <b>${esc(sym)}</b>: ${Math.min(total, all ? total : CW_CAP)} of ${total} links shown. ${hid ? `<button type="button" class="btn sm" data-more>+${hid} more</button> ` : ''}<button type="button" class="btn sm ghost" data-clear>Clear</button>`;
+    const m = note.querySelector('[data-more]'); if (m) m.onclick = () => focus(sym, true); note.querySelector('[data-clear]').onclick = clear;
+  };
+  const host = $('.cw-pair', body) || body; // re-created on every render, so listeners never stack
+  host.addEventListener('click', (e) => { const n = e.target.closest('.cw-n'); if (n) focus(n.dataset.s); });
+  host.addEventListener('keydown', (e) => { const n = e.target.closest && e.target.closest('.cw-n'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); focus(n.dataset.s); } else if (e.key === 'Escape') clear(); });
 }
 
 export function webView(X) {
@@ -224,6 +254,7 @@ export function webView(X) {
     if (tb) tb.innerHTML = `<div class="tblwrap"><table class="tbl"><caption class="sr">Pairs whose correlation changed most</caption><thead><tr><th class="l">Pair</th><th>Long ${L.n}d</th><th>Short ${Sw.n}d</th><th>Change</th><th class="l">Read</th></tr></thead><tbody>${rows.map((r) => `<tr><td class="l sym">${esc(r.k.replace('|', ' – '))}</td><td class="num">${sg(r.l)}</td><td class="num">${sg(r.s)}</td><td class="num ${r.dl > 0 ? 'loss' : 'gain'}">${r.dl >= 0 ? '▲' : '▼'} ${sg(r.dl)}</td><td class="l rs">${r.dl >= opt.tight ? 'tighter: diversifies less' : r.dl <= -opt.tight ? 'looser: diversifies more' : 'about the same'}</td></tr>`).join('')}</tbody></table></div>`;
     const set = (id, key) => { $$('#' + id + ' button').forEach((b) => { b.onclick = () => { st[key] = +b.dataset.v; try { localStorage.setItem('mosaic.cw.' + key, JSON.stringify(st[key])); } catch { /* private mode */ } render(); }; }); };
     set('cw-short', 'short'); set('cw-long', 'long'); set('cw-min', 'min');
+    wireFocus($('#p-web [data-body]'));
     return html1;
   };
   const run = () => mount('p-web', () => loadWeb(api), (env) => { data = env.data; return { html: '', after: render, src: 'Yahoo Finance daily closes · ' + st.long + 'd and ' + st.short + 'd windows · as of ' + (env.as_of || '—') }; });

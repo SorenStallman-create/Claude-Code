@@ -58,9 +58,9 @@ export const idle = (f, timeout = 1500) => (window.requestIdleCallback ? request
 
 /* ---- lazy modules: one dynamic import each, cached; preloaded when the browser is idle ---- */
 const mods = {};
-const SRC = { globe: './globe.js', tessera: './tessera.js', web: './web.js', calibration: './calibration.js', fan: './fan.js' };
+const SRC = { globe: './globe.js', tessera: './tessera.js', web: './web.js', calibration: './calibration.js', fan: './fan.js', ops: './ops.js', viz: './viz.js' };
 export const lazy = (name) => (mods[name] ||= import(SRC[name]));
-export const preloadModules = (names = ['tessera', 'web', 'globe']) => names.forEach((n, i) => idle(() => lazy(n).catch(() => { delete mods[n]; }), 3000 + i * 400));
+export const preloadModules = (names = ['viz', 'tessera', 'web', 'globe']) => names.forEach((n, i) => idle(() => lazy(n).catch(() => { delete mods[n]; }), 3000 + i * 400));
 
 /* ---- prefetch: warm memory + localStorage for other views; low priority, at most 2 requests at a time, skipped when hidden ---- */
 const asked = new Map(); // path -> time asked

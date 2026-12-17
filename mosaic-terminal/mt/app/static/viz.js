@@ -4,6 +4,7 @@
 import { api } from './api.js';
 import { esc, num, MINUS, raw, $, $$ } from './util.js';
 import { niceTicks } from './charts.js';
+import { reduced } from './motion.js';
 
 const W = 640, H = 340, M = { l: 50, r: 22, t: 20, b: 30 };
 const R = (x) => (Math.round(x * 10) / 10);
@@ -43,7 +44,7 @@ const svg = (label, inner, h = H) => `<svg class="vz-svg" viewBox="0 0 ${W} ${h}
 const dot = (x, y, r, k, tip, o = '') => `<circle class="dot k-${k}${o}" cx="${R(x)}" cy="${R(y)}" r="${r}" data-tip="${esc(tip)}"/>`;
 const sq = (x, y, r, k, tip) => `<rect class="dot k-${k}" x="${R(x - r)}" y="${R(y - r)}" width="${2 * r}" height="${2 * r}" data-tip="${esc(tip)}"/>`;
 const line = (pts, k, o = '') => `<polyline class="ln k-${k}${o}" points="${pts.filter((p) => p && p[1] != null).map((p) => R(p[0]) + ',' + R(p[1])).join(' ')}"/>`;
-const seg = (x1, y1, x2, y2, k = 'dim', o = '', tip = '') => `<line class="ln k-${k}${o}" x1="${R(x1)}" y1="${R(y1)}" x2="${R(x2)}" y2="${R(y2)}"${tip ? ` data-tip="${esc(tip)}"` : ''}/>`;
+const seg = (x1, y1, x2, y2, k = 'dim', o = '', tip = '', ed = '') => `<line class="ln k-${k}${o}"${ed ? ` data-e="${esc(ed)}"` : ''} x1="${R(x1)}" y1="${R(y1)}" x2="${R(x2)}" y2="${R(y2)}"${tip ? ` data-tip="${esc(tip)}"` : ''}/>`;
 const txt = (x, y, s, o = '', cls = 'tk') => `<text class="${cls}" x="${R(x)}" y="${R(y)}"${o ? ' ' + o : ''}>${esc(s)}</text>`;
 const gridY = (sy, lo, hi, fmt, n = 5) => niceTicks(lo, hi, n).map((v) => `<line class="grd" x1="${M.l}" x2="${W - M.r}" y1="${R(sy(v))}" y2="${R(sy(v))}"/>${txt(M.l - 6, sy(v) + 3, fmt(v), 'text-anchor="end"')}`).join('');
 const gridX = (sx, lo, hi, fmt, n = 6, y0 = M.t, y1 = H - M.b) => niceTicks(lo, hi, n).map((v) => `<line class="grd" x1="${R(sx(v))}" x2="${R(sx(v))}" y1="${y0}" y2="${y1}"/>${txt(sx(v), y1 + 14, fmt(v), 'text-anchor="middle"')}`).join('');
@@ -127,7 +128,7 @@ add({ id: 'constellation', title: 'Correlation constellation', kind: 'Force layo
   draw(d) {
     const dist = d.c.map((row) => row.map((r) => Math.sqrt(Math.max(0, 2 * (1 - r))))), p = force(dist, { x: 60, y: 28, w: W - 130, h: H - 56 });
     let o = '';
-    d.ok.forEach((a, i) => d.ok.forEach((b, j) => { if (j <= i || Math.abs(d.c[i][j]) < 0.5) return; const r = d.c[i][j]; o += `<line class="ln k-${r > 0 ? 'model' : 'loss'}${r < 0 ? ' dash' : ''}" style="stroke-width:${R(0.6 + 3.4 * Math.abs(r))}px" x1="${R(p[i][0])}" y1="${R(p[i][1])}" x2="${R(p[j][0])}" y2="${R(p[j][1])}" data-tip="${esc(a + ' and ' + b + '\ncorrelation ' + (r > 0 ? '+' : MINUS) + Math.abs(r).toFixed(2))}"/>`; }));
+    d.ok.forEach((a, i) => d.ok.forEach((b, j) => { if (j <= i || Math.abs(d.c[i][j]) < 0.5) return; const r = d.c[i][j]; o += `<line class="ln k-${r > 0 ? 'model' : 'loss'}${r < 0 ? ' dash' : ''}" data-e="${esc(a + '|' + b)}" style="stroke-width:${R(0.6 + 3.4 * Math.abs(r))}px" x1="${R(p[i][0])}" y1="${R(p[i][1])}" x2="${R(p[j][0])}" y2="${R(p[j][1])}" data-tip="${esc(a + ' and ' + b + '\ncorrelation ' + (r > 0 ? '+' : MINUS) + Math.abs(r).toFixed(2))}"/>`; }));
     d.ok.forEach((s, i) => {
       const top = d.ok.map((t, j) => [t, d.c[i][j]]).filter(([t]) => t !== s).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map(([t, r]) => t + ' ' + (r > 0 ? '+' : MINUS) + Math.abs(r).toFixed(2));
       const h = d.held.includes(s); o += (h ? sq : dot)(p[i][0], p[i][1], h ? 6 : 5, h ? 'model' : 'dim', s + (h ? ' (you hold this)' : '') + '\nclosest: ' + top.join(', ')) + txt(p[i][0] + 9, p[i][1] + 4, s, '', 'lb');
@@ -258,7 +259,7 @@ add({ id: 'leadlag', title: 'Lead / lag network', kind: 'Directed network', desc
     let o = '';
     for (const e of E) {
       const [x1, y1] = P[e.a], [x2, y2] = P[e.b], d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d, mx = (x1 + x2) / 2 - uy * 14, my = (y1 + y2) / 2 + ux * 14;
-      o += `<path class="ln arrow k-${e.r > 0 ? 'model' : 'loss'}${e.r < 0 ? ' dash' : ''}" style="stroke-width:${R(0.8 + 14 * Math.abs(e.r))}px" d="M${R(x1 + ux * 9)} ${R(y1 + uy * 9)} Q${R(mx)} ${R(my)} ${R(x2 - ux * 11)} ${R(y2 - uy * 11)}" marker-end="url(#vzarr)" data-tip="${esc(e.a + ' leads ' + e.b + ' by ' + e.k + ' day' + (e.k > 1 ? 's' : '') + '\ncorrelation ' + (e.r > 0 ? '+' : MINUS) + Math.abs(e.r).toFixed(2) + (e.r < 0 ? ' (opposite direction)' : ''))}"/>`;
+      o += `<path class="ln arrow k-${e.r > 0 ? 'model' : 'loss'}${e.r < 0 ? ' dash' : ''}" data-e="${esc(e.a + '|' + e.b)}" style="stroke-width:${R(0.8 + 14 * Math.abs(e.r))}px" d="M${R(x1 + ux * 9)} ${R(y1 + uy * 9)} Q${R(mx)} ${R(my)} ${R(x2 - ux * 11)} ${R(y2 - uy * 11)}" marker-end="url(#vzarr)" data-tip="${esc(e.a + ' leads ' + e.b + ' by ' + e.k + ' day' + (e.k > 1 ? 's' : '') + '\ncorrelation ' + (e.r > 0 ? '+' : MINUS) + Math.abs(e.r).toFixed(2) + (e.r < 0 ? ' (opposite direction)' : ''))}"/>`;
     }
     const lead = Object.fromEntries(ok.map((s) => [s, E.filter((e) => e.a === s).length - E.filter((e) => e.b === s).length]));
     for (const s of ok) { const [x, y, c] = P[s]; o += dot(x, y, 6, lead[s] > 0 ? 'gain' : lead[s] < 0 ? 'loss' : 'dim', s + '\n' + (lead[s] > 0 ? '▲ mostly leads' : lead[s] < 0 ? '▼ mostly follows' : '• neutral') + ' (' + E.filter((e) => e.a === s).length + ' out, ' + E.filter((e) => e.b === s).length + ' in)') + txt(x + (c > 0.3 ? 10 : c < -0.3 ? -10 : 0), y + (Math.abs(c) <= 0.3 ? (y < cy ? -11 : 17) : 4), s, `text-anchor="${c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle'}"`, 'lb'); }
@@ -277,7 +278,7 @@ add({ id: 'peers', title: 'Peer network', kind: 'Node-link', sym: 'NVDA', desc: 
     const cx = W / 2, cy = H / 2, n = peers.length, caps = peers.map((p) => p.cap || 0), mx = Math.max(1, ...caps, c.cap || 0), rad = (p) => 6 + 9 * Math.sqrt((p.cap || mx * 0.1) / mx);
     const P = peers.map((p, i) => { const t = -Math.PI / 2 + 2 * Math.PI * i / n; return [cx + 235 * Math.cos(t), cy + 125 * Math.sin(t), Math.cos(t)]; });
     let o = '';
-    peers.forEach((p, i) => { o += seg(cx, cy, P[i][0], P[i][1], 'dim', ' thin'); peers.forEach((q, j) => { if (j > i && p.sector && p.sector === q.sector) o += seg(P[i][0], P[i][1], P[j][0], P[j][1], 'model', ' thin dash', p.sym + ' and ' + q.sym + ': same sector (' + p.sector + ')'); }); });
+    peers.forEach((p, i) => { o += seg(cx, cy, P[i][0], P[i][1], 'dim', ' thin', '', c.sym + '|' + p.sym); peers.forEach((q, j) => { if (j > i && p.sector && p.sector === q.sector) o += seg(P[i][0], P[i][1], P[j][0], P[j][1], 'model', ' thin dash', p.sym + ' and ' + q.sym + ': same sector (' + p.sector + ')', p.sym + '|' + q.sym); }); });
     const node = (s, name, sec, x, y, r, big) => { const v = ch[s]; return dot(x, y, r, v == null ? 'dim' : tone(v), `${s} ${name || ''}\n${sec || ''}\ntoday ${sp(v)}`, big ? ' big' : '') + (big ? '' : ''); };
     peers.forEach((p, i) => { const [x, y, co] = P[i]; o += node(p.sym, p.name, p.sector, x, y, rad(p)) + txt(x + (co > 0.3 ? rad(p) + 4 : co < -0.3 ? -rad(p) - 4 : 0), y + (Math.abs(co) <= 0.3 ? (y < cy ? -rad(p) - 4 : rad(p) + 12) : 4), p.sym + (ch[p.sym] != null ? ' ' + (ch[p.sym] > 0 ? '▲' : ch[p.sym] < 0 ? '▼' : '•') : ''), `text-anchor="${co > 0.3 ? 'start' : co < -0.3 ? 'end' : 'middle'}"`, 'lb'); });
     o += node(c.sym, c.name, c.sector, cx, cy, 15, true) + txt(cx, cy + 4, c.sym, 'text-anchor="middle"', 'lb on');
@@ -384,16 +385,57 @@ function wireTips(root) {
   root.addEventListener('mousemove', (e) => { if (t.hidden) return; const w = t.offsetWidth, x = e.clientX + 14 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 14; t.style.transform = `translate(${Math.max(4, x)}px,${Math.min(innerHeight - t.offsetHeight - 4, e.clientY + 14)}px)`; });
   root.addEventListener('mouseleave', () => { t.hidden = true; });
 }
+
+/* ============================ staged reveal + focus ============================ */
+// Every graph fades its marks in over a few waves (~200 ms apart, eased) so a dense figure never lands all at once. The three networks (peers,
+// constellation, lead/lag) also take a focus: click a node and its direct links and neighbours appear first, in waves, while the rest stays dim;
+// at most NB_CAP neighbours are shown, with a "+N more" button. All timers belong to the element and are cleared on re-render or a new focus.
+const WAVE = 200, FADE = 280, NB_CAP = 8, NETS = new Set(['peers', 'constellation', 'leadlag']);
+const setO = (els, o, ms = FADE) => els.forEach((e) => { e.style.transition = `opacity ${ms}ms cubic-bezier(.2,.7,.2,1)`; e.style.opacity = String(o); });
+const clearT = (el) => { (el._vzT || []).forEach(clearTimeout); el._vzT = []; };
+const later = (el, fn, ms) => { (el._vzT ||= []).push(setTimeout(fn, ms)); };
+function reveal(el, tok, svgEl) {
+  const marks = [...svgEl.querySelectorAll('.ln:not(.grd), .dot, text.lb')];
+  if (reduced() || marks.length < 6 || marks.length > 600) return;
+  const waves = Math.min(5, Math.ceil(marks.length / 12)), per = Math.ceil(marks.length / waves);
+  marks.forEach((m) => { m.style.opacity = '0'; });
+  for (let w = 0; w < waves; w++) later(el, () => { if (el._vz !== tok) return; const part = marks.slice(w * per, (w + 1) * per); setO(part, ''); later(el, () => part.forEach((m) => { m.style.transition = ''; }), FADE + 30); }, 30 + w * WAVE);
+}
+function netFocus(el, tok, svgEl) {
+  const nodes = new Map(), labels = new Map(), edges = [...svgEl.querySelectorAll('[data-e]')];
+  svgEl.querySelectorAll('.dot[data-tip]').forEach((d) => { const n = d.dataset.tip.split(/[\s\n]/)[0]; nodes.set(n, d); const nx = d.nextElementSibling; if (nx && nx.classList.contains('lb')) labels.set(n, nx); d.setAttribute('tabindex', '0'); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Focus ' + n); });
+  const ends = (e) => e.dataset.e.split('|'), all = [...nodes.values(), ...labels.values(), ...edges];
+  let cur = null;
+  const note = el.querySelector('.vz-focus') || el.insertAdjacentElement('beforeend', Object.assign(document.createElement('div'), { className: 'vz-src sub vz-focus' }));
+  const clear = () => { clearT(el); cur = null; setO(all, ''); note.innerHTML = 'Click a node to focus it: its direct links appear first, everything else dims.'; };
+  const focus = (n, expanded) => {
+    clearT(el); cur = n;
+    const inc = edges.filter((e) => ends(e).includes(n)).sort((a, b) => Math.abs(parseFloat(b.style.strokeWidth) || 0) - Math.abs(parseFloat(a.style.strokeWidth) || 0));
+    const nb = inc.map((e) => ends(e).find((x) => x !== n)), shown = expanded ? inc.length : Math.min(NB_CAP, inc.length), keepE = inc.slice(0, shown), keepN = new Set([n, ...nb.slice(0, shown)]);
+    setO(all, 0.1, reduced() ? 0 : 160);
+    const step = (list, w) => later(el, () => { if (el._vz === tok && cur === n) setO(list, ''); }, reduced() ? 0 : w * WAVE);
+    step([nodes.get(n), labels.get(n)].filter(Boolean), 0);
+    step(keepE, 1);
+    step([...keepN].filter((x) => x !== n).flatMap((x) => [nodes.get(x), labels.get(x)]).filter(Boolean), 2);
+    const hid = inc.length - shown;
+    note.innerHTML = `Focus <b>${esc(n)}</b>: ${shown} of ${inc.length} link${inc.length === 1 ? '' : 's'} shown. ` + (inc.length === 0 ? 'No links at this threshold.' : '') + (hid > 0 ? `<button type="button" class="btn sm" data-more>+${hid} more</button> ` : '') + '<button type="button" class="btn sm ghost" data-clear>Clear</button>';
+    const more = note.querySelector('[data-more]'); if (more) more.onclick = () => focus(n, true); note.querySelector('[data-clear]').onclick = clear;
+  };
+  svgEl.addEventListener('click', (e) => { const d = e.target.closest('.dot[data-tip]'); if (d) focus(d.dataset.tip.split(/[\s\n]/)[0]); else if (cur) clear(); });
+  svgEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dot')) { e.preventDefault(); focus(e.target.dataset.tip.split(/[\s\n]/)[0]); } else if (e.key === 'Escape' && cur) clear(); });
+  note.innerHTML = 'Click a node to focus it: its direct links appear first, everything else dims.';
+}
 const LEG = '<span class="vz-leg"><i class="k-gain">▲</i> up / good · <i class="k-loss">▼</i> down / bad · <i class="k-model">●</i> model · <i class="k-dim">•</i> neutral</span>';
 /** Render one graph into el: loading text, then the svg, source line, warnings. opt: {sym, compact} */
 export async function renderViz(id, el, opt = {}) {
   const g = GRAPHS.find((x) => x.id === id); if (!g) return;
   const sym = (opt.sym || g.sym || '').toUpperCase(), tok = (el._vz = (el._vz || 0) + 1);
-  el.classList.add('vz-box'); wireTips(el);
+  clearT(el); el.classList.add('vz-box'); wireTips(el);
   el.innerHTML = '<p class="vz-empty" role="status">Loading ' + esc(g.title.toLowerCase()) + '…</p>';
   try {
     const r = await g.load({ api }, sym); if (tok !== el._vz || !el.isConnected) return;
     el.innerHTML = '<div class="vz-fig">' + g.draw(r.data) + '</div>' + '<div class="vz-src sub">' + esc((r.src || '') + (r.as_of ? ' · as of ' + r.as_of : '')) + '</div>' + (opt.compact ? '' : '<div class="vz-src sub">' + LEG + '</div>') + (r.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join('');
+    const sv = el.querySelector('.vz-svg'); if (sv) { if (NETS.has(id)) netFocus(el, tok, sv); reveal(el, tok, sv); }
   } catch (e) {
     if (tok !== el._vz) return;
     el.innerHTML = `<div class="err"><span>${esc(e.message || 'failed')}</span><button class="btn sm" type="button" data-retry>Retry</button></div>`;

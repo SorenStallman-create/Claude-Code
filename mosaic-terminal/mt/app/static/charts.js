@@ -65,7 +65,7 @@ export class Chart {
     this.tip = document.createElement('div'); this.tip.className = 'tip'; this.tip.hidden = true; host.appendChild(this.tip);
     this.ctx = this.cv.getContext('2d');
     this.data = null; this.hover = null; this.ext = null;
-    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
+    this.ro = new ResizeObserver(() => { if (this._rz) return; this._rz = requestAnimationFrame(() => { this._rz = 0; if (this.host?.isConnected !== false) this.resize(); }); }); this.ro.observe(host); // resize bursts coalesce to one redraw per frame
     this.rd = document.createElement('div'); this.rd.className = 'readout'; this.rd.hidden = true; this.rd.setAttribute('aria-live', 'off'); host.appendChild(this.rd);
     this.zb = document.createElement('button'); this.zb.type = 'button'; this.zb.className = 'btn sm zreset'; this.zb.hidden = true; this.zb.onclick = () => this.resetZoom(true); host.appendChild(this.zb);
     this.cv.tabIndex = 0; this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', this.o.label || 'Chart. Left and right arrows move the crosshair; drag to zoom; Escape or double-click resets.');

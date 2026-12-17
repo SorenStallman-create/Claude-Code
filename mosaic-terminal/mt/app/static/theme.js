@@ -27,6 +27,31 @@ export const THEMES = [
   ['paper', 'Paper', 'Editorial serif, hairline rules', 'light', 'serif newspaper warm minimal editorial'],
   ['brutal', 'Neo-Brutal', 'Thick borders, hard shadows', 'light', 'brutalist bold flat bright'],
 ];
+// Layout personality per theme: [rail ('left' full | 'slim' icon-width | 'top' horizontal bar), density ('compact' | 'cozy' | 'airy'),
+// motion ('snap' stepped/instant | 'spring' overshoot | 'slow' long fades)]. Written to <html data-rail data-dens data-motion>; themes.css reads them.
+export const LAYOUT = {
+  aubergine: ['left', 'cozy', 'slow'], obsidian: ['left', 'cozy', 'snap'], ultraviolet: ['slim', 'cozy', 'spring'], classic: ['left', 'cozy', 'snap'],
+  crt: ['slim', 'compact', 'snap'], phosphor: ['slim', 'compact', 'snap'], bloomberg: ['slim', 'compact', 'snap'], instrument: ['slim', 'compact', 'snap'],
+  solar: ['left', 'cozy', 'slow'], nord: ['top', 'airy', 'slow'], ocean: ['top', 'airy', 'slow'], aurora: ['left', 'airy', 'spring'],
+  vapor: ['top', 'cozy', 'spring'], blueprint: ['slim', 'cozy', 'snap'], sunset: ['left', 'airy', 'slow'], 'amber-dense': ['slim', 'compact', 'snap'],
+  'matrix-cyan': ['top', 'cozy', 'spring'], 'paper-tape': ['top', 'compact', 'snap'], 'hud-node': ['slim', 'compact', 'snap'], liquid: ['top', 'airy', 'spring'],
+  daylight: ['left', 'airy', 'slow'], paper: ['top', 'airy', 'slow'], brutal: ['left', 'cozy', 'spring'],
+};
+export const layoutOf = (id) => LAYOUT[id] || ['left', 'cozy', 'snap'];
+function applyLayout(id) {
+  const [rail, dens, motion] = layoutOf(id), d = document.documentElement.dataset;
+  d.rail = rail; d.dens = dens; d.motion = motion;
+}
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Theme-switch cross-fade: a fixed veil in the old ground colour fades out over the new theme (opacity only, cheap). */
+function veil(from) {
+  if (reduced() || !document.body) return;
+  const v = document.createElement('div');
+  v.className = 'th-veil'; v.style.background = from; v.setAttribute('aria-hidden', 'true');
+  document.body.append(v);
+  v.addEventListener('animationend', () => v.remove(), { once: true });
+  setTimeout(() => v.remove(), 900);
+}
 const KEY = 'mosaic.theme';
 const ALIAS = { swiss: 'daylight', monolight: 'daylight' }; // retired light themes keep working from saved settings
 const listeners = new Set();
@@ -34,15 +59,17 @@ let cache = {};
 let cur = DEFAULT_THEME;
 try { let v = JSON.parse(localStorage.getItem(KEY)); v = ALIAS[v] || v; if (THEMES.some((t) => t[0] === v)) cur = v; } catch { /* ignore */ }
 document.documentElement.dataset.theme = cur;
+applyLayout(cur);
 
 export const theme = () => cur;
 export const onTheme = (f) => { listeners.add(f); return () => listeners.delete(f); };
 export function setTheme(t) {
   t = ALIAS[t] || t;
   if (!THEMES.some((x) => x[0] === t) || t === cur) return;
-  cur = t; cache = {};
   const root = document.documentElement;
-  root.dataset.theme = t;
+  const from = getComputedStyle(root).getPropertyValue('--bg').trim();
+  cur = t; cache = {};
+  root.dataset.theme = t; applyLayout(t); veil(from);
   root.style.colorScheme = (THEMES.find((x) => x[0] === t) || [])[3] === 'light' ? 'light' : 'dark';
   try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* private mode */ }
   listeners.forEach((f) => f(t)); // canvases and SVG re-read colours through css() (getComputedStyle resolves synchronously)

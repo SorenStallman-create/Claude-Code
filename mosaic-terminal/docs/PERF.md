@@ -1,5 +1,42 @@
 # App load performance
 
+## Pass 2: `tools/bench_ui.py` (static path, lazy modules, gzip/ETag)
+
+Benchmark: `python tools/bench_ui.py --runs 3 [--views a,b] [--json out.json]` (Python Playwright + the preinstalled Chromium; needs `pip install playwright`). It starts the real app server (prewarm off) and loads `/index.html?mock=1#VIEW`, so API data is mock (no Yahoo/SEC latency) but every static file goes through `server.py`. Per view, cold (empty profile) and warm (same profile, reload), median of 3: time to first content, time to fresh (no skeleton/in flight), DOM nodes, JS heap after forced GC, long tasks (>50 ms), API calls, static requests, bytes over the wire. Machine: sandbox container, headless Chromium, 1440x900, loopback network, so byte savings do not show as time on cold loads here.
+
+Before = commit before this pass (pass 1 caching already in). After = this pass. Cells read "before → after".
+
+| view | cold first ms | cold fresh ms | warm first ms | warm fresh ms | warm KB over wire | cold KB over wire | nodes | heap KB (warm) | long-task ms (warm) |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | 278 → 286 | 526 → 482 | 264 → 100 | 387 → 179 | 811 → 9 | 933 → 396 | 1682 | 3798 → 4067 | 95 → 0 |
+| chart | 198 → 181 | 245 → 192 | 206 → 52 | 275 → 53 | 792 → 13 | 928 → 366 | 293 | 2351 → 2322 | 0 → 0 |
+| forecast | 314 → 250 | 459 → 371 | 206 → 61 | 261 → 98 | 795 → 11 | 979 → 379 | 615 | 2516 → 2528 | 51 → 0 |
+| scout | 274 → 291 | 275 → 294 | 202 → 76 | 234 → 93 | 658 → 11 | 799 → 337 | 358 | 1781 → 1782 | 0 → 0 |
+| globe | 206 → 180 | 239 → 215 | 190 → 55 | 251 → 116 | 660 → 13 | 795 → 335 | 481 | 3046 → 3275 | 0 → 0 |
+| picks | 248 → 222 | 268 → 232 | 205 → 62 | 244 → 76 | 656 → 12 | 807 → 337 | 346 | 1785 → 1783 | 0 → 0 |
+| scorecard | 261 → 282 | 261 → 282 | 197 → 54 | 250 → 112 | 659 → 11 | 802 → 338 | 309 | 1767 → 1781 | 0 → 0 |
+| check | 196 → 177 | 221 → 178 | 187 → 51 | 211 → 51 | 654 → 12 | 793 → 334 | 294 | 1691 → 1691 | 0 → 0 |
+| about | 238 → 217 | 240 → 217 | 219 → 94 | 221 → 96 | 659 → 12 | 795 → 336 | 1234 | 1731 → 1723 | 0 → 0 |
+| sees | 214 → 206 | 214 → 210 | 218 → 82 | 223 → 91 | 653 → 13 | 795 → 335 | 278 | 1698 → 1739 | 0 → 0 |
+| flow | 348 → 333 | 352 → 334 | 351 → 121 | 352 → 122 | 836 → 11 | 976 → 377 | 375 | 2227 → 1903 | 0 → 0 |
+| web | 449 → 415 | 456 → 415 | 436 → 195 | 436 → 195 | 798 → 11 | 938 → 371 | 546 | 2589 → 2803 | 51 → 0 |
+| graphs | 214 → 231 | 233 → 232 | 205 → 55 | 244 → 58 | 794 → 12 | 928 → 369 | 469 | 2335 → 2313 | 0 → 0 |
+
+Median speedup over the 13 views: warm first content **3.3x**, warm fresh **2.5x**; cold first content **1.08x** (within noise, loopback has no bandwidth cost); bytes over the wire warm **59x less** (811 KB → 9-13 KB, all 304s), cold **2.4x less** (930 → 370 KB gzip). Not 100x, and cold start is essentially unchanged on loopback. DOM nodes unchanged (no view was virtualized in this pass; the watchlist already was). Heap differences are within run noise (a few hundred KB). API call counts unchanged (~8-14 per view; dedupe and prefetch were already in pass 1; count includes idle prefetch within 0.7 s of settling).
+
+Changes:
+* `server.py`: static files read and gzip-compressed once (kept in memory by mtime), `ETag` + `Cache-Control: no-cache` (304 with no body on reload), `Vary: Accept-Encoding`; JSON/text responses over 1 KB are gzipped when the client accepts it; index.html stays `no-store`, fonts `max-age=86400`. Test: `test_static_gzip_etag_304`.
+* `app.js` (tiny edits, 5 lines): `ops.js` (63 KB, Overview only) and `viz.js` (47 KB, charts embedded in Forecast/Scout/Picks and Graphs) are no longer static imports; they load by dynamic `import()` through `lazy()` in `cache.js` (`SRC` gained `ops`, `viz`; `viz` is also idle-preloaded). Edited spots: the two `import` lines (`opsBoard`, `graphsView/renderViz`), `embed()`, `overview()`, and the `graphs` entry of `VIEW_FN`.
+* `charts.js`: resize bursts from ResizeObserver coalesce to one redraw per frame.
+* `motion.js` + `ops.css`: `html.bg-tab` while the tab is hidden pauses all CSS animations (tape marquee, shimmer); `#view .panel` gets `content-visibility: auto` with `contain-intrinsic-size: auto 280px`.
+* Already present from pass 1 and verified, not redone: stale-while-revalidate cache, request de-dup, hidden-tab pause for polling timers, debounced chart resize in `ops.js`, virtualized watchlist, API ETag/304.
+
+What did not move: cold first content on loopback (module graph still ~27 requests; a bundler or `modulepreload` hints in index.html would be the next step, index.html belongs to another worker), long tasks (already 0-100 ms), heap.
+
+---
+
+## Pass 1: `tools/perf_app.mjs` (cache.js, prefetch)
+
 Measured with `node tools/perf_app.mjs --runs 3 --delay N` (Playwright, headless Chromium, `?mock=1`, static files from `python -m http.server`).
 Medians of 3 runs, milliseconds. Mock mode only: the numbers show the client (render, cache, prefetch, module loading), not Yahoo or SEC latency.
 `--delay N` adds N ms to every mock API call (`?mock=1&delay=N`) to stand in for a slow backend; 0 is the fastest case, 150 is typical for a warm local server.

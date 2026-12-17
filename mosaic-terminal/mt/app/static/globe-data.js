@@ -77,3 +77,11 @@ export const SUP = [ // [supplier, customer]
 const BASE = ['Vanguard', 'BlackRock', 'State Street', 'Fidelity (FMR)', 'Geode Capital'];
 export const HOLDERS = { AAPL: ['Vanguard', 'BlackRock', 'Berkshire Hathaway', 'State Street', 'Geode Capital'], TSM: ['Capital Group', 'Vanguard', 'BlackRock'], ASML: ['Capital Group', 'BlackRock', 'Vanguard'], ARM: ['SoftBank (parent, not 13F)', 'Vanguard', 'BlackRock'], NXPI: BASE };
 export const holdersOf = (c) => (c.us ? (HOLDERS[c.sym] || BASE) : null);
+
+// Per-link records. Every link here is a hand-curated seed link: verified=false, basis='curated' (written from public filings and news by hand,
+// NOT checked against a data feed). Equibles GetSupplyChain is not used (the paid tier hides names), and a link is never inferred or guessed.
+// A company that appears in no record has no known links; the UI says so instead of filling the gap.
+export const LINKS = [
+  ...COMP.map(([a, b]) => ({ a, b, t: 'c', verified: false, basis: 'curated' })),
+  ...SUP.map(([a, b]) => ({ a, b, t: 's', verified: false, basis: 'curated' })),
+];

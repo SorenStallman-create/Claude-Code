@@ -596,13 +596,18 @@ def test_web_nav_rail_keys_chords_and_help_agree():
     static = Path(server.STATIC)
     page = (static / "index.html").read_text(encoding="utf-8")
     js = (static / "app.js").read_text(encoding="utf-8")
-    rail = re.findall(r'data-view="(\w+)"><kbd>(\d)</kbd>', page)                       # the rail, in order, with its digit
+    rail = re.findall(r'data-sec="(\w+)" data-view="(\w+)">', page)                   # the rail: main sections only, in order, with their default view
+    secs = re.findall(r"\{ id: '(\w+)', views: \[(.*?)\] \}", re.search(r"const SECTIONS = \[(.*?)\];", js).group(1))
+    secs = [(i, re.findall(r"'(\w+)'", v)) for i, v in secs]
     views = re.findall(r"'(\w+)'", re.search(r"const VIEWS = \[(.*?)\];", js).group(1))
     hidden = re.findall(r"'(\w+)'", re.search(r"const HIDDEN = \[(.*?)\];", js).group(1))
     go = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const GO = \{(.*?)\};", js).group(1)))  # chord letter -> view
     fn = re.search(r"const VIEW_FN = \{(.*?)\};", js).group(1)
     n = len(views)
-    assert [v for v, _ in rail] == views and [int(k) for _, k in rail] == list(range(1, n + 1))   # rail = VIEWS, keys 1..N, no gaps
+    assert [s for s, _ in rail] == [i for i, _ in secs] and [d for _, d in rail] == [v[0] for _, v in secs]   # rail = SECTIONS, each opens its first view
+    flat = [v for _, vs in secs for v in vs]
+    assert sorted(flat) == sorted(views + hidden) and len(set(flat)) == len(flat)              # every view lives in exactly one section (sub-tab)
+    assert "id=\"subtabs\"" in page and "prefers-reduced-motion" in (static / "app.css").read_text(encoding="utf-8")
     digits = "".join(str(i) for i in range(1, n + 1))
     assert f"'{digits}'.includes(k)" in js and f"VIEWS['{digits}'.indexOf(k)]" in js             # digit keys switch views
     assert "1234567890" not in js                                                              # 0 stays free: the Globe resets its view on 0
@@ -717,3 +722,14 @@ def test_chart_preserves_feed_staleness_and_source(monkeypatch):
     monkeypatch.setattr(market, "bars", lambda *a, **kw: (meta, []))
     env = server.envelope(server.ep_bars({"sym": "TEST"}))
     assert env["stale"] and env["source"] == "test feed"
+
+
+def test_static_gzip_etag_304(srv):
+    import gzip
+    st, h, b = call(srv, "/app.js", headers={"Accept-Encoding": "gzip"})
+    assert st == 200 and h["Content-Encoding"] == "gzip" and h["ETag"] and h["Cache-Control"] == "no-cache"
+    assert b"import" in gzip.decompress(b)
+    st, h2, b2 = call(srv, "/app.js", headers={"If-None-Match": h["ETag"]})
+    assert st == 304 and b2 == b""
+    st, h3, b3 = call(srv, "/app.js")   # no Accept-Encoding: plain bytes
+    assert st == 200 and "Content-Encoding" not in h3 and b"import" in b3

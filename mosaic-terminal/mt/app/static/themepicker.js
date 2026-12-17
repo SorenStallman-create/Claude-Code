@@ -1,14 +1,16 @@
 // Theme picker: a popover anchored to the rail button (key T), plus an inline grid for the About view.
 // Every card carries data-theme="<id>", so its miniature layout is painted by that theme's own custom properties.
-import { THEMES, theme, setTheme, onTheme } from './theme.js';
+import { THEMES, theme, setTheme, onTheme, layoutOf } from './theme.js';
+const RAIL = { left: 'Left rail', slim: 'Slim rail', top: 'Top bar' }, DENS = { compact: 'Compact', cozy: 'Cozy', airy: 'Airy' }, MOT = { snap: 'Snappy', spring: 'Springy', slow: 'Slow fade' };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The miniature layout: rail, title, tape, a chart panel, a value slab and a heatmap, all in the card's theme. */
-const preview = (id) => `<div class="thp" data-theme="${id}" aria-hidden="true"><div class="pv-rail"><b></b><i></i><i></i><i></i><i></i></div><div class="pv-main"><div class="pv-head"><span class="pv-h">Overview</span><span class="pv-q"></span></div><div class="pv-tape"><span class="g">▲ 1.2</span><span class="l">▼ 0.8</span><span class="g">▲ 0.4</span><span class="l">▼ 2.1</span></div><div class="pv-grid"><div class="pv-p pv-chart"><em>Equity</em><svg viewBox="0 0 60 20" preserveAspectRatio="none"><path class="a" d="M0 16 L8 13 L14 14 L22 9 L30 11 L38 6 L48 8 L60 3 L60 20 L0 20Z"/><path class="ln" d="M0 16 L8 13 L14 14 L22 9 L30 11 L38 6 L48 8 L60 3"/></svg></div><div class="pv-p pv-big"><em>Value</em><strong>4,650</strong><span class="g">▲ 2.6%</span></div><div class="pv-p pv-heat"><u class="a"></u><u class="b"></u><u class="c"></u><u class="d"></u><u class="e"></u><u class="f"></u></div></div></div></div>`;
+const preview = (id) => { const [r, d, m] = layoutOf(id); return `<div class="thp" data-theme="${id}" data-rail="${r}" data-dens="${d}" data-motion="${m}" aria-hidden="true"><div class="pv-rail"><b></b><i></i><i></i><i></i><i></i></div><div class="pv-main"><div class="pv-head"><span class="pv-h">Overview</span><span class="pv-q"></span></div><div class="pv-tape"><span class="g">▲ 1.2</span><span class="l">▼ 0.8</span><span class="g">▲ 0.4</span><span class="l">▼ 2.1</span></div><div class="pv-grid"><div class="pv-p pv-chart"><em>Equity</em><svg viewBox="0 0 60 20" preserveAspectRatio="none"><path class="a" d="M0 16 L8 13 L14 14 L22 9 L30 11 L38 6 L48 8 L60 3 L60 20 L0 20Z"/><path class="ln" d="M0 16 L8 13 L14 14 L22 9 L30 11 L38 6 L48 8 L60 3"/></svg></div><div class="pv-p pv-big"><em>Value</em><strong>4,650</strong><span class="g">▲ 2.6%</span></div><div class="pv-p pv-heat"><u class="a"></u><u class="b"></u><u class="c"></u><u class="d"></u><u class="e"></u><u class="f"></u></div></div></div></div>`; };
 
-const card = ([id, name, style, mode]) => `<button class="thc" type="button" data-t="${id}" aria-pressed="${theme() === id}" aria-label="${esc(name)}, ${esc(style)}, ${mode}">${preview(id)}<span class="thn"><span class="r1"><b>${esc(name)}</b><em class="thm">${mode === 'light' ? 'Light' : 'Dark'}</em></span><small>${esc(style)}</small></span></button>`;
+const lay = (id) => { const [r, d, m] = layoutOf(id); return `${RAIL[r]} · ${DENS[d]} · ${MOT[m]}`; };
+const card = ([id, name, style, mode]) => `<button class="thc" type="button" data-t="${id}" aria-pressed="${theme() === id}" aria-label="${esc(name)}, ${esc(style)}, ${mode}, ${lay(id)}">${preview(id)}<span class="thn"><span class="r1"><b>${esc(name)}</b><em class="thm">${mode === 'light' ? 'Light' : 'Dark'}</em></span><small>${esc(style)}</small><small class="lay">${lay(id)}</small></span></button>`;
 
 /** Fill `host` with the card grid; returns { filter(q, mode), dispose }. */
 export function mountThemeGrid(host, { onPick } = {}) {
