@@ -499,7 +499,7 @@ def test_cached_serves_last_good_with_warning_when_fn_raises():
     got = server.cached(key, boom, 0)
     assert got[0]["price"] == 1.5 and got[0]["stale"] and "stale: Yahoo unreachable, data saved" in got[0]["stale_warning"]
     assert server.envelope(got)["stale"] is True
-    k2 = ("s1",)
+    k2 = ("s1", "offline-test")     # its own slot: a background thread from another test may fill ("s1",)
     server.cached(k2, lambda: {"v": 1, "warnings": []}, 0)
     d = server.cached(k2, boom, 0)
     assert d["v"] == 1 and d["warnings"][0].startswith("stale: Yahoo unreachable, data saved")
