@@ -1,6 +1,6 @@
 # mt: market terminal for Claude Code
 
-`mt` is a command-line Bloomberg-style terminal. Run it with Bash; add `--json` to any command for stable machine output. Keyless sources only (Yahoo, SEC EDGAR, FRED, CFTC, BLS/Fed, FINRA, House Clerk, CoinGecko). Read-only: never place orders, never store credentials.
+`mt` is a command-line Bloomberg-style terminal. Run it with Bash; add `--json` to any command for stable machine output. Keyless sources by default (Yahoo, SEC EDGAR, FRED, CFTC, BLS/Fed, FINRA, House Clerk, CoinGecko). Read-only: never place orders, never store credentials. Optional Equibles daily closes (fallback when Yahoo fails, or first with `MT_PRICE_SOURCE=equibles`): key in env `EQUIBLES_API_KEY` or `equibles_key` in your local config.json, never in the repo.
 
 Install: `cd mosaic-terminal && pip install -e .` (installs every dependency: requests, numpy, textual, rich, pypdf; then `mt doctor` imports every module and shows real errors). Optional: `MT_CONTACT=you@example.com` (SEC user-agent), `MOSAIC_HOME` (Mosaic project folder; default /mnt/project-files on macOS/Linux, none on Windows; or `mosaic_home` in config.json), `MT_CONFIG`, `MT_DATA`, `MT_CACHE` (Windows defaults: %APPDATA% and %LOCALAPPDATA%\mosaic-terminal), `MT_GLYPHS=full|blocks|ascii`, `MT_BIN` (plugin: full path to mt).
 

@@ -7,7 +7,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import chartkit, core, paths, term
+from . import chartkit, core, equibles, paths, term
 from .core import MTError, color_enabled, emit, fmt_num, fmt_pct, get_json, header, table
 
 YF = "https://query1.finance.yahoo.com/v8/finance/chart/{}"
@@ -110,15 +110,21 @@ def chart_raw(sym, rng="1y", interval="1d", ttl=60, prepost=False):
         p["includePrePost"] = "true"
     ysym = _norm(sym)
     url = YF.format(ysym)
+    if os.environ.get("MT_PRICE_SOURCE", "").lower() == "equibles":   # opt in: Equibles first (e.g. Yahoo blocked)
+        try:
+            return equibles.equibles_chart(ysym, rng, interval)
+        except MTError:
+            pass
     try:
         j = get_json(url, p, ttl=ttl, fallbacks=(YF2.format(ysym),))
         stale = core.served_stale(url, p)
     except MTError as e:
         if getattr(e, "status", None) != 404:
-            try:
-                return stooq_chart(ysym, rng, interval)
-            except MTError:
-                pass
+            for alt in (equibles.equibles_chart, stooq_chart):   # keyed Equibles (if a key is set) before keyless Stooq
+                try:
+                    return alt(ysym, rng, interval)
+                except MTError:
+                    pass
         hint = f" [{e.hint}]" if getattr(e, "hint", None) else ""
         raise MTError(f"{sym}: no data (Yahoo Finance: {e}){hint}{did_you_mean(sym) if getattr(e, 'status', None) == 404 else ''}",
                       host=e.host, status=e.status, reason=e.reason, hint=e.hint)
