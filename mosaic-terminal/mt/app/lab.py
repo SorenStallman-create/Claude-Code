@@ -516,7 +516,7 @@ def run(model_id, sym=None, start=2000, cost_bps=5.0, cash="tbill", margin_rate=
            "power": {"unseen_decisions": unseen_dec, "min_needed": MIN_UNSEEN_DECISIONS},
            "trials": {"n": ntr, "p_bonferroni": mult["p_bonferroni"]},
            "leak_check": leak, "yearly": yearly, "warnings": warns,
-           "source": "Yahoo Finance (adjclose)" + (" + FRED DGS3MO" if cash == "tbill" else ""), "as_of": P._dstr(d["dates"][-1])}
+           **P.series_provenance(d), "source": P.series_provenance(d)["source"] + (" + FRED DGS3MO" if cash == "tbill" else ""), "as_of": P._dstr(d["dates"][-1])}
     return P._py(res)
 
 

@@ -306,7 +306,7 @@ function forecastView() {
   const load = (a) => (a ? a(fpath) : (env0 ||= api(fpath)));
   mount('p-fan', async (a) => {
     const env = await load(a), g = a || api;
-    const [bars, pos] = await Promise.all([g('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), g('/api/positions').catch(() => null)]);
+    const [bars, pos] = await Promise.all([env.data?.history ? null : g('/api/bars?' + qs({ sym: S.sym, range: '3mo' })).catch(() => null), g('/api/positions').catch(() => null)]);
     return { ...env, bars: bars?.data, pos: pos?.data,
       offline: env.offline || bars?.offline || pos?.offline, stale: env.stale || bars?.stale || pos?.stale };
   }, (env) => {
@@ -360,7 +360,7 @@ function forecastView() {
         };
         ch.set({ x: xs, series: hasHistory ? [real, med] : [med], bands: [band('p05', 'p95', 0.08, '90%'), band('p10', 'p90', 0.12, '80%'), band('p25', 'p75', 0.2, '50%')] }, { tooltip: tip });
       },
-      src: '' + (d.method || '').slice(0, 130) + ' · as of ' + d.as_of,
+      src: srcLine(env, d.retrieved_utc ? 'captured ' + d.retrieved_utc : ''),
     };
   });
   const sec = (id, fn) => mount(id, load, fn);
