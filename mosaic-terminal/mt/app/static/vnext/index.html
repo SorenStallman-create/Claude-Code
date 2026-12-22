@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="cupertino">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d10">
+<title>Amon Sûl · Market intelligence</title>
+<link rel="icon" href="data:,">
+<script src="boot.js"></script>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="chrome-themes.css">
+<link rel="stylesheet" href="depth.css">
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="home-art.css">
+<link rel="modulepreload" href="shell.js">
+<link rel="modulepreload" href="data.js">
+<link rel="modulepreload" href="home.js">
+<link rel="modulepreload" href="../util.js">
+<link rel="modulepreload" href="icons.js">
+<link rel="modulepreload" href="home-depth.js">
+<link rel="modulepreload" href="depth.js">
+<link rel="modulepreload" href="../titlebar.js">
+<link rel="preload" as="font" href="../fonts/geist-latin-wght-normal.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="../fonts/geist-mono-latin-wght-normal.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" href="../fonts/archivo-latin-wdth-normal.woff2" type="font/woff2" crossorigin>
+</head>
+<body>
+<a class="skip" href="#vnext-content">Skip to view</a>
+<div id="tbar" class="native-bar" hidden>
+  <span class="pywebview-drag-region">AMON SÛL / MARKET INTELLIGENCE</span><i class="pywebview-drag-region"></i>
+  <button type="button" data-w="min" aria-label="Minimize">−</button>
+  <button type="button" data-w="max" aria-label="Maximize or restore">□</button>
+  <button type="button" data-w="close" aria-label="Close">×</button>
+</div>
+<div class="observatory">
+  <header class="shell-chrome" id="shell-chrome">
+    <div class="deck">
+      <div class="deck-start">
+      <a class="mast" href="#overview" aria-label="Amon Sûl home">
+        <svg class="mast-symbol" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+          <path d="M4 10l9 10 4 12L9 28z" fill="#29384E" stroke="#526580"/>
+          <path d="M30 10l-9 10-4 12 8-4z" fill="#202C40" stroke="#455671"/>
+          <circle cx="17" cy="13.5" r="8.5" fill="#4B8BCE" stroke="#ACD5F7"/>
+          <path d="M13 10a5 5 0 0 1 5-2" stroke="#E1F4FF" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-glyph" aria-hidden="true"></span>
+        <span><b>Amon Sûl</b><small>Market intelligence</small></span>
+      </a>
+
+      </div>
+      <span class="deck-coordinate" id="vnext-coordinate" aria-hidden="true"><span>01</span><i></i><span>Home</span></span>
+      <div class="deck-actions">
+        <span class="shell-label" title="Mosaic never submits orders"><span class="mode-live">Read only</span><span class="mode-replay"><span class="replay-full">Archive fixture · Not live</span><span class="replay-compact">Archive · Not live</span></span></span>
+        <button class="utility jump-trigger" id="vnext-jump" type="button" aria-label="Search symbols or jump to a view" aria-haspopup="dialog" aria-controls="vnext-command"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="6.8" cy="6.8" r="3.7"/><path d="m9.5 9.5 3.4 3.4"/></svg><span>Jump</span><kbd>Ctrl K</kbd></button>
+        <button class="utility icon-utility" type="button" id="vnext-theme" aria-label="Choose theme" aria-haspopup="dialog" aria-controls="vnext-command"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><path d="M3 3h10v10H3zM3 8h10M8 3v5m2.5 0V13"/></svg><span>Theme</span></button>
+        <button class="utility motion-control" type="button" role="switch" aria-label="Interface motion" id="vnext-motion" aria-checked="true" aria-describedby="vnext-motion-note"><span class="switch-shape" aria-hidden="true"><i></i></span><span class="motion-word">Motion <b><span class="state-on">On</span><span class="state-off">Off</span></b></span></button>
+        <span id="vnext-motion-note" hidden>Follows system settings.</span>
+      </div>
+    </div>
+  </header>
+<aside id="vnext-menu" class="drawer" aria-label="Section navigation">
+  <button type="button" class="utility menu-trigger" id="vnext-menu-trigger" title="Section menu (M)" aria-label="Open navigation menu" aria-expanded="false" aria-controls="vnext-menu"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" aria-hidden="true"><path d="M3 4.7h10M3 8h8M3 11.3h10"/><path d="M1.3 3.7v8.6"/></svg><span>Menu</span><kbd>M</kbd></button>
+  <div class="drawer-head"><div><p class="drawer-caption">Amon Sûl</p><h2>Navigate</h2></div><button class="utility drawer-close" type="button" aria-label="Close navigation menu" data-close-menu>×</button></div>
+      <nav id="vnext-nav" class="primary-nav" aria-label="Main sections">
+        <div class="section-item" data-section-item="home"><a data-sec="home" href="#overview" aria-current="page"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 8.4 8 3.8l5.2 4.6v4.5a.9.9 0 0 1-.9.9H3.7a.9.9 0 0 1-.9-.9Z"/><path d="M6.4 13.8v-3.6h3.2v3.6"/></svg><span>Home</span></a></div>
+        <div class="section-item" data-section-item="markets"><a data-sec="markets" href="#chart"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3v10.5H14"/><path d="m4.2 10 3-3 2.1 1.7 3.7-4.5"/><circle cx="13" cy="4.2" r=".85" fill="currentColor" stroke="none"/></svg><span>Markets</span></a></div>
+        <div class="section-item" data-section-item="map"><a data-sec="map" href="#globe"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="M2.3 8h11.4M8 2.3C4.9 5.3 4.9 10.7 8 13.7c3.1-3 3.1-8.4 0-11.4Z"/></svg><span>Map</span></a></div>
+      </nav>
+  <nav class="secondary-nav" id="vnext-tabs" aria-label="Views in this section"></nav>
+  <div class="drawer-foot"><span><kbd>↑ ↓</kbd> Move</span><span><kbd>Enter</kbd> Open</span></div>
+</aside>
+  <main id="vnext-content" tabindex="-1" aria-label="Amon Sûl workspace"><div class="boot-note" aria-live="polite">Opening workspace…</div></main>
+  <div class="depth-outlet" inert aria-hidden="true"></div>
+  <div class="depth-mark" inert aria-hidden="true"></div>
+</div>
+<dialog id="vnext-command" class="command-scene" aria-labelledby="vnext-command-title">
+  <header class="command-head"><h2 id="vnext-command-title">Jump to</h2><button class="utility command-close" type="button" aria-label="Close" data-close-command>Esc</button></header>
+  <div id="vnext-command-content"></div>
+</dialog>
+<div id="vnext-announcer" class="sr-only" aria-live="polite"></div>
+<script type="module" src="shell.js"></script>
+</body>
+</html>
+

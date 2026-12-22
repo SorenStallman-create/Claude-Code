@@ -1,0 +1,450 @@
+/* Observatory · same data, seven reading orders. Layout, color and type follow the
+   shell. A disabled animation must never hide a datum, control or warning. */
+#home-brief :is(.h-edition,.h-band,.h-caret,.h-calibrate){display:none}
+#home-brief .h-band{gap:16px}
+#home-brief .h-band b{color:var(--sub);font-weight:400}
+#home-brief .h-line.activity{border:none}
+#home-brief .h-previous{pointer-events:none}
+@media(min-width:1050px) and (min-height:800px){
+#home-brief .h-top{min-height:24px}
+}
+/* 01 · Apple: a raised optical lens in an uninterrupted matte instrument. */
+html[data-theme=cupertino] #home-brief{--ui:-apple-system,BlinkMacSystemFont,"Mosaic UI",sans-serif;--h-price:76px}
+html[data-theme=cupertino] #home-brief .h-glass{border-radius:24px;
+  background:linear-gradient(131deg,#2b323e,#1e242e 52%,#171b23 94%);border-color:#dbe7ff38;
+  box-shadow:inset 0 1px #ffffff2b,inset 0 -2px #ffffff08,0 12px 24px #0003}
+html[data-theme=cupertino] #home-brief .h-depth-base{border-radius:24px}
+html[data-theme=cupertino] #home-brief .h-tabs{
+  border-radius:24px;padding:3px;background:#181c23;box-shadow:inset 0 0 0 1px #ffffff0c;gap:0}
+html[data-theme=cupertino] #home-brief .h-tabs button{
+  border:none;border-radius:20px;min-height:28px;min-width:42px;padding-inline:10px;font-size:13px}
+html[data-theme=cupertino] #home-brief .h-filters button{padding-inline:15px}
+html[data-theme=cupertino] #home-brief .h-tabs button[aria-pressed=true]{
+  background:#303846;box-shadow:0 2px 0 #03060a58,inset 0 1px #ffffff18}
+html[data-theme=cupertino] #home-brief .h-qtop{align-items:center}
+html[data-theme=cupertino] #home-brief .h-name{letter-spacing:-.015em}
+html[data-theme=cupertino] #home-brief .h-story{letter-spacing:-.035em}
+html[data-theme=cupertino] #home-brief .h-evidence{border-radius:16px}
+html[data-theme=cupertino] #home-brief .h-plot-controls{margin-block:-1px}
+@media(max-width:570px){
+  html[data-theme=cupertino] #home-brief .h-tabs button{min-width:27px;padding-inline:7px;font-size:12px}
+}
+/* 02 · Brutalism: exposed intersections, paper and dense black ink, no rounding. */
+html[data-theme=absolute] #home-brief{
+ --ui:var(--mono);--display:var(--mono);--h-lead:39%;--h-price:clamp(68px,6.45vw,104px);
+ --h-muted:var(--ink);--h-row:48px;--h-height:212px;--h-spacing:0px;
+ --bg:#f3f1ea;--ink:#080808;--rule:#080808;--sub:#333;--blue:#0344b0;--orange:#a33b00;
+ --surface:#e4e2dc;--raised:#fff;--radius:0;--shadow:none;
+ padding-block:14px 24px;background:var(--bg);color:var(--ink)}
+html[data-theme=absolute] #home-brief *{border-radius:0!important;transition:none!important}
+html[data-theme=absolute] #home-brief .h-top{font-size:12px;text-transform:uppercase;color:var(--ink);font-weight:700}
+html[data-theme=absolute] #home-brief .h-hero{gap:0;margin-block:10px 20px;border:4px solid var(--ink);padding:0;box-shadow:7px 7px var(--ink)}
+html[data-theme=absolute] #home-brief .h-lead{border-right:4px solid var(--ink);align-content:start;row-gap:0;padding:0;grid-template-rows:auto 1fr 45px}
+html[data-theme=absolute] #home-brief .h-glass,html[data-theme=absolute] #home-brief .h-depth-base{display:none}
+html[data-theme=absolute] #home-brief .h-name{width:100%;background:var(--ink);color:var(--bg);padding:5px 16px;gap:14px;font:600 13px/1.15 var(--mono);text-transform:uppercase;letter-spacing:-.025em}
+html[data-theme=absolute] #home-brief .h-name b{font:800 clamp(52px,5.1vw,88px)/1 var(--mono);letter-spacing:-.04em;color:var(--bg)}
+html[data-theme=absolute] #home-brief .h-main{padding:10px 16px;gap:6px}
+html[data-theme=absolute] #home-brief #home-price{font:850 var(--h-price)/1 var(--mono);letter-spacing:-.035em}
+html[data-theme=absolute] #home-brief .h-day{font:600 17px/1.2 var(--mono)}
+html[data-theme=absolute] #home-brief .h-day .h-delta{font:800 23px/1.2 var(--mono)}
+html[data-theme=absolute] #home-brief .h-story{margin:10px 0 0;max-width:95%;font:650 16px/1.2 var(--mono);letter-spacing:-.035em}
+html[data-theme=absolute] #home-brief .h-lead .h-btn{width:100%;justify-content:space-between;padding:6px 16px;align-self:stretch;border-top:4px solid var(--ink);text-transform:uppercase;font:800 17px/1 var(--mono)}
+html[data-theme=absolute] #home-brief .h-lead .h-btn svg{width:30px;height:30px;color:var(--ink)}
+html[data-theme=absolute] #home-brief .h-plot{grid-template-rows:auto 1fr}
+html[data-theme=absolute] #home-brief .h-plot-controls{border-bottom:4px solid var(--ink);padding-left:16px}
+html[data-theme=absolute] #home-brief .h-period{font:bold 12px/1 var(--mono)}
+html[data-theme=absolute] #home-brief .h-tabs{gap:0}
+html[data-theme=absolute] #home-brief .h-tabs button{font:700 15px/1 var(--mono);padding:9px 16px;color:var(--ink);border-left:3px solid var(--ink);border-bottom:0;min-height:42px}
+html[data-theme=absolute] #home-brief .h-tabs button b{color:inherit}
+html[data-theme=absolute] #home-brief .h-tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+html[data-theme=absolute] #home-brief .h-graphic{padding:0 24px 0 10px}
+html[data-theme=absolute] #home-brief .h-trace{stroke-width:4}
+html[data-theme=absolute] #home-brief .h-point{width:6px;height:6px}
+html[data-theme=absolute] #home-brief .h-watch{border:4px solid var(--ink);padding:0}
+html[data-theme=absolute] #home-brief .h-qtop{padding:12px 12px 12px 16px;align-items:center}
+html[data-theme=absolute] #home-brief .h-qtop h2{font:900 clamp(29px,3.1vw,48px)/1 var(--mono);letter-spacing:-.045em}
+html[data-theme=absolute] #home-brief .h-summary{font:500 13px/1.1 var(--mono)}
+html[data-theme=absolute] #home-brief .h-filters{border:3px solid var(--ink);border-left:none;align-self:center}
+html[data-theme=absolute] #home-brief .h-line{border-bottom:3px solid var(--ink);gap:0;grid-template-columns:95px minmax(150px,1fr) 145px 145px 230px 120px}
+html[data-theme=absolute] #home-brief .h-line>*{height:100%;align-content:center;border-right:3px solid var(--ink);padding-inline:14px}
+html[data-theme=absolute] #home-brief .h-line>*:last-child{border-right:none}
+html[data-theme=absolute] #home-brief .h-line>strong{font:800 20px/1 var(--mono)}
+html[data-theme=absolute] #home-brief .h-head{box-shadow:none;margin-top:0;min-height:35px;background:var(--ink);color:var(--bg)}
+html[data-theme=absolute] #home-brief button .h-company::after{display:none}
+html[data-theme=absolute] #home-brief .h-foot{padding:9px 16px}
+html[data-theme=absolute] #home-brief button.h-line:hover,html[data-theme=absolute] #home-brief button.h-line[aria-expanded=true]{box-shadow:none}
+html[data-theme=absolute] #home-brief[data-lifted] .h-lead{background:var(--bg);box-shadow:7px 7px var(--ink)}
+html[data-theme=absolute] #home-brief[data-lifted] .h-watch{opacity:1}
+/* 03 · Instrumentation: an orthogonal field, side-mounted numerical console and datum ticks. */
+html[data-theme=hud] #home-brief{
+  --ui:var(--mono);--h-height:248px;--h-register:32px;--h-row:42px;--h-spacing:20px;
+  --h-price:clamp(50px,4.55vw,74px);--h-grid:#153e4c;--h-muted:#12343e;
+  --bg:#010405;--accent:#72dbff;--blue:#83ceff;--rule:#245369;--sub:#92b5c5;--ink:#d6f1fa;
+  --surface:#061820;--raised:#071b24;--shadow:none;--radius:0;--h-lead:28%;
+  padding-block:14px 20px;color:var(--ink)}
+html[data-theme=hud] #home-brief .h-top{font:500 11px/1.2 var(--mono);letter-spacing:.04em;text-transform:uppercase}
+html[data-theme=hud] #home-brief .h-source:before{content:"[ FEED ]";color:var(--accent);margin-right:12px}
+html[data-theme=hud] #home-brief .h-hero{
+  margin-top:10px;grid-template-columns:1fr minmax(320px,var(--h-lead));gap:16px;padding-block:12px;
+  border-block:1px solid var(--rule)}
+html[data-theme=hud] #home-brief .h-lead,html[data-theme=hud] #home-brief .h-plot{
+  padding:14px 18px;box-shadow:inset 0 0 0 1px var(--rule);gap:10px;
+  background:
+    linear-gradient(var(--accent) 0 0) top left/28px 2px,
+    linear-gradient(var(--accent) 0 0) top left/2px 28px,
+    linear-gradient(var(--accent) 0 0) bottom left/28px 2px,
+    linear-gradient(var(--accent) 0 0) bottom left/2px 28px,
+    linear-gradient(var(--accent) 0 0) bottom right/28px 2px,
+    linear-gradient(var(--accent) 0 0) bottom right/2px 28px,
+    linear-gradient(var(--accent) 0 0) top right/28px 2px,
+    linear-gradient(var(--accent) 0 0) top right/2px 28px;
+  background-repeat:no-repeat}
+html[data-theme=hud] #home-brief .h-plot{grid-column:1;grid-row:1}
+html[data-theme=hud] #home-brief .h-lead{grid-column:2;grid-row:1}
+html[data-theme=hud] #home-brief .h-glass{inset:1px;opacity:.65;border:0;background:linear-gradient(128deg,#081d26,#020607 84%)}
+html[data-theme=hud] #home-brief .h-sheen{inset:0;background:linear-gradient(transparent 47%,#77ccff24 49%,#a3eaff 50%,transparent 50.5%)}
+html[data-theme=hud] #home-brief .h-name{font:450 11px/1 var(--mono);color:var(--accent)}
+html[data-theme=hud] #home-brief .h-name b{font-size:18px;letter-spacing:.03em}
+html[data-theme=hud] #home-brief .h-main{padding:0;width:100%;gap:10px}
+html[data-theme=hud] #home-brief #home-price{font:500 var(--h-price)/1 var(--mono);letter-spacing:-.075em}
+html[data-theme=hud] #home-brief .h-day{font:400 13px/1.1 var(--mono)}
+html[data-theme=hud] #home-brief .h-day .h-delta{font-size:17px}
+html[data-theme=hud] #home-brief .h-story{margin-top:12px;font:500 14px/1.5 var(--mono);color:var(--ink);max-width:none;text-wrap:pretty;padding-left:12px}
+html[data-theme=hud] #home-brief .h-band{display:flex;width:100%;justify-content:space-between;margin-top:auto;padding-block:12px;border-block:1px solid var(--rule);font:400 13px/1 var(--mono)}
+html[data-theme=hud] #home-brief .h-band b{font-size:11px;color:var(--accent)}
+html[data-theme=hud] #home-brief .h-btn{font:500 12px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--accent)}
+html[data-theme=hud] #home-brief .h-plot-controls{align-items:start}
+html[data-theme=hud] #home-brief .h-period{font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+html[data-theme=hud] #home-brief .h-period:before{content:"[ QQQ / DAILY ]";color:var(--accent);margin-right:16px}
+html[data-theme=hud] #home-brief .h-tabs{gap:8px;min-height:24px}
+html[data-theme=hud] #home-brief .h-tabs button{font:500 11px/1.2 var(--mono);text-transform:uppercase;min-height:24px;min-width:39px;padding:5px 10px;border:1px solid var(--rule)}
+html[data-theme=hud] #home-brief .h-tabs button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#082638}
+html[data-theme=hud] #home-brief .h-field{
+  background:linear-gradient(90deg,#12364355 1px,transparent 1px) 0 0/5% 100%,
+   linear-gradient(0deg,#12364355 1px,transparent 1px) 0 0/100% 10%;
+  border:1px solid #183a47}
+html[data-theme=hud] #home-brief .h-field:before{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,#3a758a 0 1px,transparent 1px 2%) 0 100%/100% 4px,
+  repeating-linear-gradient(0deg,#3a758a 0 1px,transparent 1px 5%) 0 0/5px 100%;background-repeat:no-repeat;pointer-events:none}
+html[data-theme=hud] #home-brief .h-point[data-last=yes]{border-radius:0;box-shadow:0 0 0 3px #000,0 0 0 4px var(--accent);width:5px;height:5px}
+html[data-theme=hud] #home-brief .h-point[data-last=yes]:before,
+html[data-theme=hud] #home-brief .h-point[data-last=yes]:after{content:"";position:absolute;inset:2px -11px;height:1px;background:var(--accent)}
+html[data-theme=hud] #home-brief .h-point[data-last=yes]:after{transform:rotate(90deg)}
+html[data-theme=hud] #home-brief .h-axis,html[data-theme=hud] #home-brief .h-gridline span{font:400 11px/20px var(--mono);text-transform:uppercase}
+html[data-theme=hud] #home-brief .h-gridline{background:#295a6d66}
+html[data-theme=hud] #home-brief .h-watch{border-top:0;padding-top:16px}
+html[data-theme=hud] #home-brief .h-watch .h-qtop>div:first-child{display:flex;align-items:center;gap:24px}
+html[data-theme=hud] #home-brief .h-qtop h2{font:500 14px/1.4 var(--mono);color:var(--accent);letter-spacing:.07em}
+html[data-theme=hud] #home-brief .h-summary{font-size:12px;margin:0}
+html[data-theme=hud] #home-brief .h-line{font:400 13px var(--mono);min-height:42px;grid-template-columns:64px minmax(145px,1fr) 96px 96px 200px 94px;gap:20px}
+html[data-theme=hud] #home-brief .h-head{font:450 10px var(--mono);color:var(--accent);letter-spacing:.1em;margin-top:12px;min-height:30px;background:#071d25}
+html[data-theme=hud] #home-brief .h-line>*{padding-inline:10px;border-left:1px solid var(--rule)}
+html[data-theme=hud] #home-brief .h-head>*{border-color:transparent}
+html[data-theme=hud] #home-brief .h-foot{font-size:11px}
+/* 04 · Broadsheet: headline, market figure, engraved line and columnar print notes. */
+html[data-theme=tape] #home-brief{
+  --ui:var(--serif);--display:var(--serif);--h-price:clamp(58px,5vw,84px);--h-height:192px;--h-row:44px;--h-lead:36%;
+  --h-spacing:24px;--h-gap:12px;--radius:0;--shadow:none;--h-muted:var(--rule);
+  position:relative;padding-block:12px 18px}
+html[data-theme=tape] #home-brief::before{
+  content:"";position:absolute;pointer-events:none;inset:0;opacity:.22;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='31'%3E%3Cpath d='M2 4h1m6 11h1m5-7h1m12 13h2M4 26h2m11 2h1m15-26h1m-11 19h1M3 17h1M24 2h1M17 16h1' stroke='%23948467' stroke-opacity='.6'/%3E%3C/svg%3E")}
+html[data-theme=tape] #home-brief .h-edition{display:block;order:1;text-align:center;white-space:nowrap;font:700 clamp(36px,4.2vw,64px)/1 var(--serif);letter-spacing:-.065em;color:var(--ink)}
+html[data-theme=tape] #home-brief .h-top{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--ink);font:400 14px/1.2 var(--serif)}
+html[data-theme=tape] #home-brief .h-source{order:0;display:grid;gap:4px;font-style:italic}
+html[data-theme=tape] #home-brief .h-source .h-sep{display:none}
+html[data-theme=tape] #home-brief .h-date{font-style:normal;text-transform:uppercase;letter-spacing:.07em;font-size:13px}
+html[data-theme=tape] #home-brief .h-top .h-state{order:3;grid-column:1/-1;justify-self:center;margin:0}
+html[data-theme=tape] #home-brief .h-top .h-state:empty{display:none}
+html[data-theme=tape] #home-brief [data-refresh]{order:2;justify-self:end;font:italic 15px/1.1 var(--serif)}
+html[data-theme=tape] #home-brief .h-depth-base{display:none}
+html[data-theme=tape] #home-brief .h-lead{border-right:1px solid var(--ink);padding-right:24px;gap:8px}
+html[data-theme=tape] #home-brief .h-glass{inset:0 0 0 -8px;border:0;box-shadow:none;background:linear-gradient(90deg,transparent 89%,#907a5112 99%,#5e46210e);opacity:.38}
+html[data-theme=tape] #home-brief .h-sheen{display:none}
+html[data-theme=tape] #home-brief .h-hero{gap:24px;padding-block:16px}
+html[data-theme=tape] #home-brief .h-name{text-transform:uppercase;font:500 12px/1 var(--serif);letter-spacing:.1em}
+html[data-theme=tape] #home-brief .h-name b{font:700 17px/1 var(--serif);letter-spacing:.02em}
+html[data-theme=tape] #home-brief .h-main{gap:6px;padding:0}
+html[data-theme=tape] #home-brief .h-story{font:700 clamp(26px,2.45vw,40px)/1.02 var(--serif);letter-spacing:-.04em;max-width:95%;margin:0 0 6px;text-wrap:balance}
+html[data-theme=tape] #home-brief #home-price{font:400 var(--h-price)/1.05 var(--serif);letter-spacing:-.055em}
+html[data-theme=tape] #home-brief .h-day,html[data-theme=tape] #home-brief .h-period{font:400 16px var(--serif)}
+html[data-theme=tape] #home-brief .h-btn{font:italic 600 16px var(--serif);color:var(--ink)}
+html[data-theme=tape] #home-brief .h-trace{stroke-dasharray:none;stroke-width:1.85}
+html[data-theme=tape] #home-brief .h-fill,html[data-theme=tape] #home-brief .h-light{display:none}
+html[data-theme=tape] #home-brief .h-point:not([data-last=yes]):not(.h-active){width:3.5px;height:3.5px}
+html[data-theme=tape] #home-brief .h-axis,html[data-theme=tape] #home-brief .h-gridline span{font-family:var(--serif);font-style:italic;font-size:14px}
+html[data-theme=tape] #home-brief .h-tabs button{font-size:16px;font-style:italic;border-color:transparent}
+html[data-theme=tape] #home-brief .h-tabs button[aria-pressed=true]{border-bottom-color:var(--ink)}
+html[data-theme=tape] #home-brief .h-watch{border-bottom:none;padding-top:10px}
+html[data-theme=tape] #home-brief .h-qtop h2{font:700 28px/1.1 var(--serif)}
+html[data-theme=tape] #home-brief .h-summary{font:italic 16px/1.2 var(--serif);margin-top:3px}
+html[data-theme=tape] #home-brief .h-foot{border-top:1px solid var(--ink);padding-top:12px;font:400 14px/1 var(--serif)}
+@media(min-width:1080px){
+  html[data-theme=tape] #home-brief .h-watch{display:grid;grid-template-columns:repeat(var(--h-cols,3),minmax(0,1fr));gap:12px 0}
+  html[data-theme=tape] #home-brief .h-qtop,html[data-theme=tape] #home-brief .h-foot,
+  html[data-theme=tape] #home-brief .h-missing,html[data-theme=tape] #home-brief .h-empty{grid-column:1/-1}
+  html[data-theme=tape] #home-brief .h-qtop{border-bottom:1px solid var(--ink);padding-bottom:10px}
+  html[data-theme=tape] #home-brief .h-head{display:none}
+  html[data-theme=tape] #home-brief .h-item{border-left:1px solid var(--rule);padding:0 20px}
+  html[data-theme=tape] #home-brief .h-item:nth-child(3){border:none;padding-left:0}
+  html[data-theme=tape] #home-brief button.h-line{grid-template-columns:auto auto;gap:8px 0;border:none;padding:5px 0;background:none;box-shadow:none;font-size:18px}
+  html[data-theme=tape] #home-brief .h-line>strong{font:700 23px/1.1 var(--serif)}
+  html[data-theme=tape] #home-brief .h-company{justify-content:end;font:italic 16px/1.1 var(--serif)}
+  html[data-theme=tape] #home-brief .h-company:after,html[data-theme=tape] #home-brief .h-scale{display:none}
+  html[data-theme=tape] #home-brief .h-line .h-price{text-align:left;font-size:26px;letter-spacing:-.03em}
+  html[data-theme=tape] #home-brief .h-line .h-gap{justify-content:start;font-size:15px;gap:4px}
+  html[data-theme=tape] #home-brief .h-line .h-gap:before{content:"vs QQQ";font-style:italic;color:var(--sub)}
+  html[data-theme=tape] #home-brief .h-line .h-gap>span:last-child{min-width:0}
+  html[data-theme=tape] #home-brief .h-line .h-review{font:italic 15px/1.1 var(--serif)}
+  html[data-theme=tape] #home-brief .h-evidence{display:block;padding:12px 0;border-top:1px dashed var(--rule)}
+  html[data-theme=tape] #home-brief .h-evidence[hidden]{display:none}
+  html[data-theme=tape] #home-brief .h-eqs{margin:6px 0}
+  html[data-theme=tape] #home-brief .h-eqs>div{display:flex;flex-wrap:wrap;gap:4px 8px;border-top:1px solid var(--rule);padding:5px 0}
+}
+/* 05 · Atmospheric color: independent light, a wide uninterrupted horizon. */
+html[data-theme=aurora] #home-brief{--ui:"Mosaic UI",sans-serif;--display:"Mosaic Display",sans-serif;--h-gap:10px;
+  --h-height:184px;--h-price:74px;--h-row:46px;--h-grid:#9dbaff20;--h-muted:#92acfb24;--radius:24px;
+  padding-block:16px 24px;background:none}
+html[data-theme=aurora] #home-brief .h-top{font-size:12px}
+html[data-theme=aurora] #home-brief .h-hero{display:flex;flex-direction:column;gap:15px;padding:18px 0 14px;margin:10px 0 16px}
+html[data-theme=aurora] #home-brief .h-hero:before{
+  inset:0;
+  background:radial-gradient(ellipse 53% 48% at 52% 56%,#174cbd32,transparent 95%)}
+html[data-theme=aurora] #home-brief .h-lead{
+  display:flex;align-items:center;gap:24px;min-height:92px;border-radius:22px}
+html[data-theme=aurora] #home-brief .h-depth-base,html[data-theme=aurora] #home-brief .h-glass{display:none}
+html[data-theme=aurora] #home-brief .h-main{display:flex;flex-direction:row;align-items:center;gap:32px;padding:0;flex:1}
+html[data-theme=aurora] #home-brief .h-name{display:grid;justify-items:start;gap:5px;font:400 13px/1.2 var(--ui)}
+html[data-theme=aurora] #home-brief .h-name b{font:520 28px/1.1 var(--display);letter-spacing:.005em}
+html[data-theme=aurora] #home-brief .h-name .h-sep{display:none}
+html[data-theme=aurora] #home-brief #home-price{font:400 var(--h-price)/1.14 var(--ui);letter-spacing:-.06em}
+html[data-theme=aurora] #home-brief .h-day{display:grid;grid-template-columns:auto auto;gap:4px 10px;justify-items:start;font-size:14px}
+html[data-theme=aurora] #home-brief .h-day .h-delta{grid-column:1/-1;font-size:21px}
+html[data-theme=aurora] #home-brief .h-story{font:400 clamp(17px,1.52vw,24px)/1.35 var(--ui);letter-spacing:-.025em;color:#d7e3ff;margin:0 0 0 auto;max-width:335px}
+html[data-theme=aurora] #home-brief .h-lead .h-btn{font-size:13px;min-height:40px;padding-inline:18px;border-radius:24px;box-shadow:inset 0 0 0 1px #becaff30;background:#c6d9ff0c}
+html[data-theme=aurora] #home-brief .h-plot{min-height:0;position:relative}
+html[data-theme=aurora] #home-brief .h-light{inset:0;opacity:.88;
+  background:radial-gradient(ellipse 33% 46% at 68% 53%,#4991ff69,transparent 94%),
+    radial-gradient(ellipse 37% 44% at 36% 44%,#6882ff46,transparent 95%)}
+html[data-theme=aurora] #home-brief .h-tabs button[aria-pressed=true]{color:#c4dbff;border-color:#a7c3ff}
+html[data-theme=aurora] #home-brief .h-trace{stroke-width:2.1}
+html[data-theme=aurora] #home-brief .h-curve .h-fill{opacity:1}
+html[data-theme=aurora] #home-brief .h-point:not([data-last=yes]):not(.h-active){
+  width:4px;height:4px;background:#dcf1ff;opacity:1;box-shadow:0 0 0 3px #ace0ff0c,0 0 7px 1px #70c6ffb0}
+html[data-theme=aurora] #home-brief .h-point[data-last=yes]{background:#e9f5ff;box-shadow:0 0 0 5px #bfdcff45,0 0 0 11px #b2ddff20,0 0 15px 5px #68b5ff60}
+html[data-theme=aurora] #home-brief .h-watch{border:0;padding:18px 24px 16px;background:#9ebcff0b;box-shadow:inset 0 1px #b4c5ff28;border-radius:24px;margin-inline:-16px}
+html[data-theme=aurora] #home-brief .h-qtop h2{font:500 22px/1.15 var(--display)}
+html[data-theme=aurora] #home-brief .h-summary{margin-top:4px;font-size:13px}
+html[data-theme=aurora] #home-brief .h-head{margin-top:8px;min-height:32px}
+html[data-theme=aurora] #home-brief .h-line{font-size:14px}
+html[data-theme=aurora] #home-brief .h-foot{padding-top:12px}
+html[data-theme=aurora] #home-brief .h-line>strong{font-family:var(--ui);letter-spacing:.015em}
+/* 06 · Zürich: use the grid as the entire graphic vocabulary. */
+html[data-theme=swiss] #home-brief{--ui:"Helvetica Neue",Helvetica,Arial,sans-serif;--display:var(--ui);--radius:0;
+  --h-price:65px;--h-gap:8px;--h-height:227px;--h-row:58px;--h-spacing:24px;--shadow:none;
+  --ink:#111;--rule:#161616;--h-muted:#a3a39f;--h-grid:#cececa;--accent:#e95b1b;--orange:#a33800;--blue:#125297;
+  padding-block:16px 24px}
+html[data-theme=swiss] #home-brief .h-top{font-weight:600;letter-spacing:-.01em}
+html[data-theme=swiss] #home-brief .h-glass,html[data-theme=swiss] #home-brief .h-fill{display:none}
+html[data-theme=swiss] #home-brief .h-legend{padding:0}
+html[data-theme=swiss] #home-brief :is(.h-tabs,.h-btn,.h-key,.h-line,.h-keys kbd){border-radius:0;box-shadow:none}
+html[data-theme=swiss] #home-brief .h-hero{margin-top:12px;padding-block:22px 20px;border-top:2px solid var(--ink)}
+html[data-theme=swiss] #home-brief .h-qtop h2{font-size:clamp(44px,4.55vw,72px);line-height:.91;letter-spacing:-.075em;font-weight:700}
+html[data-theme=swiss] #home-brief .h-qtop h2::after{content:"";display:inline-block;width:.165em;height:.165em;margin-left:.06em;background:var(--accent)}
+html[data-theme=swiss] #home-brief .h-tabs button{font-family:var(--ui);font-weight:600;color:var(--sub)}
+html[data-theme=swiss] #home-brief .h-tabs button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+html[data-theme=swiss] #home-brief .h-line>strong{font:700 17px/1.1 var(--ui);letter-spacing:-.035em}
+html[data-theme=swiss] #home-brief .h-company:after{display:none}
+html[data-theme=swiss] #home-brief .h-trace{stroke-width:2.2}
+html[data-theme=swiss] #home-brief .h-point:not([data-last=yes]):not(.h-active){width:3px;height:3px}
+html[data-theme=swiss] #home-brief .h-point[data-last=yes]{box-shadow:none;border-radius:0}
+@media(min-width:1080px){
+  html[data-theme=swiss] #home-brief .h-hero,html[data-theme=swiss] #home-brief .h-watch{
+    display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:16px}
+  html[data-theme=swiss] #home-brief .h-lead{grid-column:1/5;grid-template-rows:auto 1fr 24px}
+  html[data-theme=swiss] #home-brief .h-name{display:block;letter-spacing:-.02em;color:var(--ink);font:600 16px/1.15 var(--ui)}
+  html[data-theme=swiss] #home-brief .h-name b{display:block;font:700 clamp(76px,8.1vw,128px)/.88 var(--ui);letter-spacing:-.05em;margin-left:-.045em;margin-bottom:12px}
+  html[data-theme=swiss] #home-brief .h-name .h-sep{display:none}
+  html[data-theme=swiss] #home-brief .h-main{gap:1px;padding-top:1px}
+  html[data-theme=swiss] #home-brief #home-price{font:500 clamp(54px,4.4vw,68px)/1.05 var(--ui);letter-spacing:-.065em}
+  html[data-theme=swiss] #home-brief .h-story{font:600 18px/1.2 var(--ui);letter-spacing:-.025em;margin:11px 0}
+  html[data-theme=swiss] #home-brief .h-plot{grid-column:5/-1;align-self:end}
+  html[data-theme=swiss] #home-brief .h-watch{border-top:2px solid var(--ink);padding-top:16px}
+  html[data-theme=swiss] #home-brief .h-qtop{display:block;grid-column:1/5;grid-row:1/span 5;padding-right:20px}
+  html[data-theme=swiss] #home-brief .h-qtop h2{max-width:4.5em}
+  html[data-theme=swiss] #home-brief .h-summary{margin:14px 0;max-width:295px;line-height:1.3;color:var(--ink)}
+  html[data-theme=swiss] #home-brief .h-head,html[data-theme=swiss] #home-brief .h-item,
+  html[data-theme=swiss] #home-brief .h-missing,html[data-theme=swiss] #home-brief .h-empty,
+  html[data-theme=swiss] #home-brief .h-foot{grid-column:5/-1}
+  html[data-theme=swiss] #home-brief .h-line{grid-template-columns:60px minmax(130px,1fr) 74px 80px 145px 75px;gap:12px}
+  html[data-theme=swiss] #home-brief .h-head{margin:0;min-height:31px;color:var(--ink);font-weight:600}
+  html[data-theme=swiss] #home-brief .h-filters{gap:14px}
+  html[data-theme=swiss] #home-brief .h-evidence{grid-template-columns:1fr 1.65fr;gap:12px}
+  html[data-theme=swiss] #home-brief .h-eqs>div{display:flex;flex-wrap:wrap}
+}
+/* 07 · Text console: bounded phosphor glow and a prompt, never a fake live tick. */
+html[data-theme=amber] #home-brief{
+  --ui:var(--mono);--display:var(--mono);--bg:#080703;--ink:#ffc361;--sub:#d3a965;--rule:#785426;--surface:#241a0c;--raised:#181006;
+  --blue:#8fcaff;--orange:#ff9c51;--h-muted:#775324;--h-grid:#593a19;
+  --h-height:244px;--h-row:52px;--h-gap:10px;--h-price:68px;--radius:0;--shadow:none;
+  position:relative;padding-block:14px 24px;color:var(--ink);font:400 14px/1.45 var(--mono);
+  text-shadow:0 0 6px #ff990538;font-variant-numeric:tabular-nums}
+html[data-theme=amber] #home-brief::after{
+  content:"";pointer-events:none;position:absolute;z-index:4;inset:0;
+  background:repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 4px)}
+html[data-theme=amber] #home-brief .h-top{display:flex;align-items:center;gap:12px;text-transform:uppercase;letter-spacing:.045em;
+  border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding-block:9px;color:var(--ink);font:500 13px/1.25 var(--mono)}
+html[data-theme=amber] #home-brief .h-source:before{content:"MKT>";color:var(--ink);margin-right:1ch;font-weight:bold}
+html[data-theme=amber] #home-brief .h-date{color:var(--ink)}
+html[data-theme=amber] #home-brief .h-glass,html[data-theme=amber] #home-brief .h-depth-base,html[data-theme=amber] #home-brief .h-light{display:none}
+html[data-theme=amber] #home-brief .h-lead{border-block:1px dashed var(--rule);padding:20px 0}
+html[data-theme=amber] #home-brief .h-name{font:500 12px/1.3 var(--mono);color:var(--sub);gap:8px}
+html[data-theme=amber] #home-brief .h-name b{display:block;background:#ffc361;color:#0c0803;text-shadow:none;font:750 34px/1 var(--mono);letter-spacing:.02em;padding:4px 8px}
+html[data-theme=amber] #home-brief #home-price{font:500 var(--h-price)/1.1 var(--mono);letter-spacing:-.06em;text-shadow:0 0 6px #fb9d003d,0 0 12px #ffb62726}
+html[data-theme=amber] #home-brief .h-story{font:400 15px/1.55 var(--mono);text-transform:uppercase;letter-spacing:0;white-space:normal}
+html[data-theme=amber] #home-brief .h-story::before{content:"> ";color:var(--sub)}
+html[data-theme=amber] #home-brief .h-caret{display:inline-block;width:.62em;height:1.05em;vertical-align:-.12em;margin-left:.6ch;background:var(--ink);box-shadow:0 0 7px #ffbd6349}
+html[data-theme=amber] #home-brief .h-btn{color:var(--ink);font:500 13px/1.2 var(--mono);text-transform:uppercase}
+html[data-theme=amber] #home-brief .h-btn::before{content:"["}
+html[data-theme=amber] #home-brief .h-btn::after{content:"]"}
+html[data-theme=amber] #home-brief .h-btn svg{display:none}
+html[data-theme=amber] #home-brief .h-tabs{gap:10px}
+html[data-theme=amber] #home-brief .h-tabs button{border:0;padding:3px 7px;min-height:24px;color:var(--ink);text-transform:uppercase;font:500 12px var(--mono)}
+html[data-theme=amber] #home-brief .h-tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);text-shadow:none}
+html[data-theme=amber] #home-brief .h-tabs button b{font:inherit;color:inherit}
+html[data-theme=amber] #home-brief .h-plot{border:1px solid var(--rule);padding:10px 16px 12px}
+html[data-theme=amber] #home-brief .h-period{font:400 12px/1.3 var(--mono);text-transform:uppercase}
+html[data-theme=amber] #home-brief .h-plot-controls{margin-bottom:8px}
+html[data-theme=amber] #home-brief .h-trace{stroke-width:2.2;stroke:var(--ink);stroke-dasharray:3.4 2.2;shape-rendering:crispEdges}
+html[data-theme=amber] #home-brief .h-point{border-radius:0;background:var(--ink);width:6px;height:5px;box-shadow:0 0 5px #ffd07360}
+html[data-theme=amber] #home-brief .h-point[data-last=yes],html[data-theme=amber] #home-brief .h-point.h-active{background:var(--h-state);width:9px;height:9px;box-shadow:0 0 5px #fff2}
+html[data-theme=amber] #home-brief .h-axis,html[data-theme=amber] #home-brief .h-gridline span{font:400 12px/20px var(--mono);text-transform:uppercase}
+html[data-theme=amber] #home-brief .h-gridline{background:repeating-linear-gradient(90deg,#684d25 0 2px,transparent 2px 1ch)}
+html[data-theme=amber] #home-brief .h-watch{border:none;padding-top:0}
+html[data-theme=amber] #home-brief .h-qtop h2{font:600 17px/1.2 var(--mono);letter-spacing:.05em}
+html[data-theme=amber] #home-brief .h-qtop h2:before{content:":: ";color:var(--sub)}
+html[data-theme=amber] #home-brief .h-line{font:400 14px var(--mono);border-bottom:1px dashed var(--rule);gap:12px}
+html[data-theme=amber] #home-brief .h-head{font:400 12px/1 var(--mono);text-transform:uppercase;margin-top:10px}
+html[data-theme=amber] #home-brief .h-line strong{font-weight:700}
+html[data-theme=amber] #home-brief .h-evidence{border:1px solid var(--rule);background:#100d06}
+html[data-theme=amber] #home-brief .h-foot{font-size:11px}
+html[data-theme=amber] #home-brief .h-keys kbd{border:0;border-radius:0;padding:0;font:inherit}
+@media(min-width:1180px){
+  html[data-theme=amber] #home-brief{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px}
+  html[data-theme=amber] #home-brief .h-hero{display:contents}
+  html[data-theme=amber] #home-brief .h-top,html[data-theme=amber] #home-brief .h-lead{grid-column:1/-1}
+  html[data-theme=amber] #home-brief .h-lead{display:grid;grid-template: auto auto / 182px minmax(0,1fr) 130px;align-items:center;gap:14px 22px;min-height:0;padding-block:8px 20px;border-top:none}
+  html[data-theme=amber] #home-brief .h-name{display:grid}
+  html[data-theme=amber] #home-brief .h-name .h-sep{display:none}
+  html[data-theme=amber] #home-brief .h-name b{justify-self:start;font-size:40px}
+  html[data-theme=amber] #home-brief .h-main{display:contents}
+  html[data-theme=amber] #home-brief #home-price{grid-column:2;grid-row:1;--h-price:clamp(52px,5.2vw,80px)}
+  html[data-theme=amber] #home-brief .h-day{grid-column:2;grid-row:1;justify-self:start;margin-left:clamp(270px,23vw,340px);font:500 16px var(--mono)}
+  html[data-theme=amber] #home-brief .h-story{grid-column:1/-1;grid-row:2;margin:0}
+  html[data-theme=amber] #home-brief .h-lead .h-btn{grid-column:3;grid-row:1;justify-self:end}
+  html[data-theme=amber] #home-brief .h-band{display:flex;grid-column:2/4;grid-row:2;justify-self:end;color:var(--ink);font-size:14px}
+  html[data-theme=amber] #home-brief .h-plot{grid-column:1;align-self:start}
+  html[data-theme=amber] #home-brief .h-watch{grid-column:2;align-self:start;min-width:0}
+  html[data-theme=amber] #home-brief .h-qtop{display:block}
+  html[data-theme=amber] #home-brief .h-summary{font:400 13px/1.4 var(--mono);margin:7px 0}
+  html[data-theme=amber] #home-brief .h-line{grid-template-columns:40px minmax(80px,1fr) 72px 78px 91px 65px;gap:10px;font-size:13px}
+  html[data-theme=amber] #home-brief .h-company{font-size:12px}
+  html[data-theme=amber] #home-brief .h-company::after,html[data-theme=amber] #home-brief .h-scale{display:none}
+  html[data-theme=amber] #home-brief .h-review{font-size:12px;gap:3px}
+  html[data-theme=amber] #home-brief .h-head{font-size:11px}
+  html[data-theme=amber] #home-brief .h-foot{display:block}
+  html[data-theme=amber] #home-brief .h-keys{margin-top:12px}
+  html[data-theme=amber] #home-brief .h-evidence{display:flex;flex-wrap:wrap;gap:8px}
+  html[data-theme=amber] #home-brief .h-evidence[hidden]{display:none}
+}
+@keyframes amber-caret{0%,50%{opacity:1}50.1%,100%{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  html[data-theme=amber]:not([data-quiet=true]) #home-brief .h-caret{animation:amber-caret 1150ms steps(1) infinite}
+}
+@media(max-width:1079px){
+  html[data-theme=absolute] #home-brief .h-line{grid-template-columns:72px minmax(100px,1fr) 104px 98px 185px 100px}
+  html[data-theme=absolute] #home-brief .h-line>*{padding-inline:7px}
+  html[data-theme=absolute] #home-brief .h-tabs button{padding-inline:10px;font-size:13px}
+  html[data-theme=absolute] #home-brief .h-company{font-size:13px}
+  html[data-theme=aurora] #home-brief .h-main{gap:18px}
+  html[data-theme=aurora] #home-brief .h-story{font-size:15px}
+  html[data-theme=aurora] #home-brief .h-lead{gap:16px}
+  html[data-theme=hud] #home-brief .h-period:before{display:none}
+  html[data-theme=hud] #home-brief .h-lead,html[data-theme=hud] #home-brief .h-plot{padding:12px}
+}
+@media(max-width:880px){
+  html[data-theme] #home-brief .h-hero{grid-template-columns:100%;gap:16px}
+  html[data-theme] #home-brief .h-plot,html[data-theme] #home-brief .h-lead{grid-column:1;grid-row:auto;margin:0}
+  html[data-theme=absolute] #home-brief .h-lead{grid-template-columns:1fr;padding:0;border-right:0}
+  html[data-theme=absolute] #home-brief .h-name{grid-column:1/-1}
+  html[data-theme=absolute] #home-brief .h-plot{border-top:3px solid var(--ink)}
+  html[data-theme=hud] #home-brief .h-qtop>div:first-child{display:block}
+  html[data-theme=hud] #home-brief .h-hero{display:flex;flex-direction:column}
+  html[data-theme=aurora] #home-brief .h-main,html[data-theme=aurora] #home-brief .h-lead{flex-wrap:wrap}
+  html[data-theme=aurora] #home-brief .h-main{flex-basis:100%}
+  html[data-theme=tape] #home-brief .h-top{grid-template-columns:1fr auto}
+  html[data-theme=tape] #home-brief .h-edition{grid-column:1/-1;grid-row:1}
+  html[data-theme=tape] #home-brief .h-lead{border:0;padding:0}
+  html[data-theme] #home-brief .h-line{grid-template-columns:53px 1fr 1fr 1.3fr 64px;gap:10px}
+  html[data-theme] #home-brief .h-line .h-company{display:none}
+  html[data-theme] #home-brief .h-plot-controls{flex-wrap:wrap}
+  html[data-theme] #home-brief .h-tabs{gap:6px}
+}
+@media(max-width:600px){
+  html[data-theme] #home-brief .h-top{flex-wrap:wrap;gap:6px}
+  html[data-theme] #home-brief .h-line{grid-template-columns:43px 1fr 1fr 1.15fr 25px;gap:4px}
+  html[data-theme] #home-brief .h-line>*{padding:0;font-size:12px;min-width:0}
+  html[data-theme] #home-brief .h-line .h-review{font-size:0}
+  html[data-theme] #home-brief .h-top,html[data-theme] #home-brief .h-source{font-size:11px}
+  html[data-theme] #home-brief .h-day{flex-wrap:wrap;gap:8px}
+  html[data-theme] #home-brief .h-summary{font-size:13px}
+  html[data-theme] #home-brief .h-plot-controls{gap:6px}
+  html[data-theme] #home-brief .h-period{font-size:11px}
+  html[data-theme] #home-brief .h-chart{padding-inline-start:40px}
+  html[data-theme=absolute] #home-brief .h-tabs button{padding:4px 6px;min-height:30px}
+  html[data-theme=absolute] #home-brief .h-filters{align-self:start}
+  html[data-theme=absolute] #home-brief .h-qtop{padding:8px}
+  html[data-theme=hud] #home-brief .h-watch .h-qtop>div:first-child{display:block}
+  html[data-theme=tape] #home-brief .h-name{font-size:10px}
+  html[data-theme=amber] #home-brief .h-tabs button{font-size:11px}
+}
+
+/* Thumbnail pass: make the rim a distinct optical edge and the field legible on black. */
+html[data-theme=cupertino] #home-brief .h-glass{
+  border-radius:30px;opacity:.88;
+  background:
+    radial-gradient(ellipse 80% 68% at 5% 3%,#9cbbdf26,transparent 92%),
+    radial-gradient(ellipse 88% 80% at 8% 116%,#659de22b,transparent 86%),
+    linear-gradient(133deg,#293440,#1b222d 54%,#131921);
+  border:1px solid #b4cee038;
+  box-shadow:inset 0 1px #e1eeff57,inset 1px 1px #e0ecff0a,inset 0 -1px #7398c64d}
+html[data-theme=cupertino] #home-brief .h-glass::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(126deg,#e4f1ff09 0%,#cbe2ff09 47%,#dceaff10 56%,transparent 56.5%,transparent)}
+/* One crisp underside instead of rasterizing two overlapping panel blurs. */
+html[data-theme=cupertino] #home-brief .h-depth-base{border-radius:30px;box-shadow:0 2px 0 #0006,0 5px 0 #0002}
+html[data-theme=cupertino] #home-brief .h-hero .h-name{color:#d3dbe5}
+html[data-theme=cupertino] #home-brief .h-day .h-hint{color:#c9d0da}
+html[data-theme=cupertino] #home-brief .h-day .h-delta{color:color-mix(in srgb,var(--h-state) 90%,white)}
+html[data-theme=hud] #home-brief{--rule:#38748a;--accent:#73dcff;--blue:#8ed6ff;--h-muted:#21526a}
+html[data-theme=hud] #home-brief .h-field{border-color:#275568}
+html[data-theme=hud] #home-brief .h-field::before{background:
+  repeating-linear-gradient(90deg,#65a9c2 0 1px,transparent 1px 2%) 0 100%/100% 5px,
+  repeating-linear-gradient(90deg,#65a9c2 0 1px,transparent 1px 2%) 0 0/100% 5px,
+  repeating-linear-gradient(0deg,#65a9c2 0 1px,transparent 1px 5%) 0 0/6px 100%;
+  background-repeat:no-repeat}
+html[data-theme=hud] #home-brief .h-trace{stroke-width:2.15}
+html[data-theme=hud] #home-brief .h-point:not([data-last=yes]):not(.h-active){width:5px;height:5px;opacity:1}
+html[data-theme=hud] #home-brief .h-point[data-last=yes]{width:7px;height:7px;box-shadow:0 0 0 6px #000,0 0 0 7px var(--accent)}
+html[data-theme=hud] #home-brief .h-point[data-last=yes]::before,
+html[data-theme=hud] #home-brief .h-point[data-last=yes]::after{inset:3px -12px}
+html[data-theme=hud] #home-brief .h-gridline{background:#3563778a}
+html[data-theme=hud] #home-brief .h-head{background:#0a2c39;color:#a1e7ff}
+html[data-theme=hud] #home-brief .h-qtop h2{font-size:16px}
+html[data-theme=hud] #home-brief .h-lead{background-color:#05141b}
+html[data-theme=hud] #home-brief .h-plot{background-color:#02090c}
+html[data-theme=hud] #home-brief .h-plot::before{
+  content:"";position:absolute;top:-1px;left:24px;width:48px;height:2px;background:var(--accent)}
+html[data-theme=amber] #home-brief .h-story>span{display:inline-block;overflow:hidden;vertical-align:bottom}
+html[data-theme=amber] #home-brief .h-story>span>span{display:block}
+

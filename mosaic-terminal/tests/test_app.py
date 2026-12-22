@@ -465,7 +465,7 @@ def test_forward_empty_ledger(srv):
     assert d["by_week"] == [] and d["by_symbol"] == [] and d["min_show"] == 10
 
 
-def test_forward_scored_hit_rates(isolated, srv):
+def test_forward_scored_hit_rates(isolated, srv, monkeypatch):
     d = isolated
     ents = []
     for i in range(20):  # 20 issue dates, h=5, all scorable
@@ -478,12 +478,8 @@ def test_forward_scored_hit_rates(isolated, srv):
     ents.append({"symbol": "SYN", "h": 5, "as_of": str(d["dates"][-1]), "price": 1.0, "q_logret": q, "base_q_logret": q, "p_up": 0.5, "base_p_up": 0.5})
     P.ledger_path().parent.mkdir(parents=True, exist_ok=True)
     P.ledger_path().write_text("\n".join(json.dumps(e) for e in ents) + "\n")
-    monkey = server.P.load_series
-    server.P.load_series = lambda s: d
-    try:
-        st, j = jget(srv, "/api/forward")
-    finally:
-        server.P.load_series = monkey
+    monkeypatch.setattr(P, "load_series", lambda s: d)
+    st, j = jget(srv, "/api/forward")
     r = j["data"]
     assert r["n_issued"] == 21 and r["n_scored"] == 20
     assert r["hit90"]["k"] == 18 and r["hit90"]["pct"] == 90.0 and r["hit90_word"]["word"] == "calibrated"
@@ -503,7 +499,7 @@ def test_cached_serves_last_good_with_warning_when_fn_raises():
     got = server.cached(key, boom, 0)
     assert got[0]["price"] == 1.5 and got[0]["stale"] and "stale: Yahoo unreachable, data saved" in got[0]["stale_warning"]
     assert server.envelope(got)["stale"] is True
-    k2 = ("s1",)
+    k2 = ("s1", "offline-test")     # its own slot: a background thread from another test may fill ("s1",)
     server.cached(k2, lambda: {"v": 1, "warnings": []}, 0)
     d = server.cached(k2, boom, 0)
     assert d["v"] == 1 and d["warnings"][0].startswith("stale: Yahoo unreachable, data saved")

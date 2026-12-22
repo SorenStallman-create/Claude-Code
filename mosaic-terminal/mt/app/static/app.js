@@ -4,7 +4,7 @@ import { lazy, preloadModules, idle, prefetch, ago, bust, capTransitions, FRESH_
 import { Chart, toMs, priceFmt, multFmt, ddFmt, col } from './charts.js';
 import { THEMES, theme, setTheme, cycleTheme, onTheme } from './theme.js';
 import { mountThemeGrid, toggleThemePicker } from './themepicker.js';
-import { COMPANIES as SEED } from './globe-data.js';
+import { searchCompanies } from './globe-data.js';
 import { play, toggleSound, soundOn, onSound } from './sounds.js';
 import { toast, initSliders, snap, flashChanged, transitionView, reduced } from './motion.js';
 import { esc, html, raw, num, pct, usd, int, delta, deltaPct, cls, qs, $, $$, MINUS, fmtDate, clamp, srcLine, notes } from './util.js';
@@ -745,7 +745,7 @@ const SH = (() => {
   let rows = [], sel = -1, seq = 0, t = 0, idx = null;
   const loadIdx = () => (idx ||= api('/api/globe/groups').then((r) => r.data).catch(() => ({ industries: [], hubs: [] })));
   inp.addEventListener('focus', loadIdx, { once: true });
-  const close = () => { ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); sel = -1; };
+  const close = () => { ++seq; clearTimeout(t); rows = []; ul.hidden = true; inp.setAttribute('aria-expanded', 'false'); sel = -1; };
   const paint = () => {
     ul.innerHTML = rows.length ? rows.map((r, i) => `<li role="option" id="gr${i}" aria-selected="${i === sel}" data-i="${i}"><b class="${r.kind ? 'k' : ''}">${esc(r.kind ? (r.kind === 'ind' ? 'Industry' : 'Place') : r.sym)}</b><span class="n">${esc(r.name)}</span><span class="t">${esc(r.tag)}</span></li>`).join('') + '<li class="hint" aria-hidden="true"><kbd>↵</kbd> open (industries and places add to the globe) <kbd>⇧↵</kbd> show on globe <kbd>Esc</kbd> close</li>' : '<li class="hint">No match</li>';
     ul.hidden = false; inp.setAttribute('aria-expanded', 'true');
@@ -756,19 +756,31 @@ const SH = (() => {
     const inds = gdata.industries.filter((x) => norm(x.name).includes(k)).slice(0, 3).map((x) => ({ kind: 'ind', key: x.name, name: x.name, tag: x.n + ' companies', sym: '' }));
     const hubs = gdata.hubs.filter((x) => x.q.includes(kk)).slice(0, 3).map((x) => ({ kind: 'hub', key: x.id, name: x.name, tag: x.n + ' companies', sym: '' }));
     return [...hubs, ...inds]; };
-  const local = (q) => { const k = q.toLowerCase(); return SEED.filter((c) => c.sym.toLowerCase().startsWith(k) || c.name.toLowerCase().includes(k)).sort((a, b) => (b.sym.toLowerCase() === k) - (a.sym.toLowerCase() === k) || b.cap - a.cap).slice(0, 6).map((c) => ({ sym: c.sym, name: c.name, tag: 'seed' })); };
-  const run = async () => {
-    const q = inp.value.trim(); if (!q) { close(); return; }
-    loadIdx().then((d) => { gdata = d; });
-    rows = [...groups(q), ...local(q)]; sel = rows.length ? 0 : -1; paint();
-    const my = ++seq;
-    try {
-      const r = await api('/api/search?' + qs({ q })); if (my !== seq) return;
-      const have = new Set(rows.map((x) => x.sym));
-      gdata = await loadIdx(); const gr = groups(q); if (gr.length && !rows.some((x) => x.kind)) { rows = [...gr, ...rows]; sel = 0; }
-      rows = rows.concat((r.data.results || []).filter((x) => !have.has(x.sym)).map((x) => ({ sym: x.sym, name: x.name, tag: x.exch || x.type || '' })));
-      if (sel < 0 && rows.length) sel = 0; paint();
-    } catch (e) { /* offline: seed matches only */ }
+  const run = () => {
+    clearTimeout(t);
+    const my = ++seq, q = inp.value.trim();
+    if (!q) return close();
+    const local = searchCompanies(q).map(c => ({ ...c, tag: 'seed' }));
+    let remote = [];
+    const show = () => {
+      if (my !== seq || q !== inp.value.trim()) return;
+      const prev = rows[sel];
+      const have = new Set(local.map(x => x.sym));
+      rows = [...groups(q), ...local, ...remote.filter(x => !have.has(x.sym))];
+      sel = prev ? rows.findIndex(x => x.kind === prev.kind && x.key === prev.key && x.sym === prev.sym) : -1;
+      if (sel < 0 && rows.length) sel = 0;
+      paint();
+    };
+    rows = []; sel = -1;
+    show();  // The debounce applies only to provider traffic.
+    loadIdx().then(d => { if (my === seq && d !== gdata) { gdata = d; show(); } });
+    t = setTimeout(async () => {
+      try {
+        const r = await api('/api/search?' + qs({ q }));
+        remote = (r.data.results || []).map(x => ({ sym: x.sym, name: x.name, tag: x.exch || x.type || '' }));
+        show();
+      } catch { /* Offline directory matches remain usable. */ }
+    }, 160);
   };
   const open = (r, globe) => {
     if (!r) return; close(); inp.value = ''; inp.blur();
@@ -776,7 +788,7 @@ const SH = (() => {
     if (S.view === 'globe' || globe) { if (S.view === 'globe') window.dispatchEvent(new CustomEvent('mosaic:globe', { detail: { sym: r.sym } })); else go('globe', r.sym); }
     else go('chart', r.sym);
   };
-  inp.addEventListener('input', () => { clearTimeout(t); t = setTimeout(run, 160); });
+  inp.addEventListener('input', run);
   inp.addEventListener('focus', () => { if (inp.value.trim()) run(); });
   inp.addEventListener('keydown', (e) => {
     e.stopPropagation();

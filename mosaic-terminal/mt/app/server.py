@@ -4,23 +4,21 @@ import hashlib
 import json
 import mimetypes
 import os
+import stat
 import subprocess
 import sys
 import threading
 import time
 import traceback
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from mt import __version__
-from mt import drops, predict as P
-from mt.core import MTError
+from mt import paths
+from mt.errors import MTError
 
-from . import lab, tracker
-
-STATIC = Path(__file__).resolve().parent / "static"
+STATIC = (Path(__file__).resolve().parent / "static").resolve()
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
         ".json": "application/json; charset=utf-8", ".png": "image/png", ".ico": "image/x-icon", ".txt": "text/plain; charset=utf-8"}
@@ -36,8 +34,7 @@ _tl = threading.local()
 
 
 def _disk_file(key):
-    import hashlib
-    return P.data_dir() / "app_cache" / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json")
+    return paths.data_dir() / "app_cache" / (hashlib.sha1(repr(key).encode()).hexdigest()[:24] + ".json")
 
 
 def _disk_save(key, val):
@@ -55,7 +52,7 @@ def _disk_load(key):
     try:
         d = json.loads(_disk_file(key).read_text())
         return d["saved"], d["val"]
-    except (OSError, ValueError, KeyError):
+    except (OSError, TypeError, ValueError, KeyError):
         return None
 
 
@@ -141,9 +138,10 @@ def builds_differ(a, b):
 
 
 def ep_health(q):
+    from . import lab
     disk = _build()
     return {"version": __version__, "build": started_build(), "build_on_disk": disk, "restart_required": builds_differ(started_build(), disk),
-            "static_dir": str(STATIC), "data_dir": str(P.data_dir()), "models_dir": str(lab.models_dir())}
+            "static_dir": str(STATIC), "data_dir": str(paths.data_dir()), "models_dir": str(lab.models_dir())}
 
 
 def ep_quote(q):
@@ -157,14 +155,36 @@ def ep_quote(q):
     return cached(("quote", tuple(syms)), lambda: [{**r, "query": s} for s, r in zip(syms, market.quotes(syms))], 10)
 
 
+def _saved_home_bars():
+    """Existing on-disk public QQQ snapshot only. Never access a provider or warm a cache."""
+    import calendar
+    saved = _disk_load(("bars", "QQQ", "3mo"))
+    if saved:
+        stamp, data = saved
+        try:
+            age = time.time() - calendar.timegm(time.strptime(stamp, "%Y-%m-%d %H:%M UTC"))
+        except (TypeError, ValueError, OverflowError):
+            age = -1
+        if (0 <= age <= 86400 and isinstance(data, dict) and data.get("sym") == "QQQ"
+                and not any(data.get(flag) for flag in ("stale", "fixture", "archive", "mock", "offline"))
+                and isinstance(data.get("warnings", []), list)):
+            return _mark_stale({**data, "stale": True}, f"Saved QQQ prices from {stamp}. Refresh pending.")
+    raise MTError("No recent saved QQQ bars.")
+
+
 def ep_bars(q):
-    from mt import market
     sym = (q.get("sym") or "QQQ").upper()
     rng = q.get("range", "1y")
     if rng not in BAR_RANGES:
         raise MTError(f"range must be one of {', '.join(BAR_RANGES)}")
 
+    if q.get("saved") == "1":
+        if sym != "QQQ" or rng != "3mo":
+            raise MTError("Saved preview is only available for QQQ on Home.")
+        return _saved_home_bars()
+
     def go():
+        from mt import market
         meta, b = market.bars(sym, rng, BAR_RANGES[rng], ttl=60)
         return {"sym": sym, "dates": [x["t"].strftime("%Y-%m-%d %H:%M" if rng in ("1d", "5d") else "%Y-%m-%d") for x in b], "close": [round(float(x["c"]), 4) for x in b],
                 "stale": bool(meta.get("mt_stale_as_of")), "source": meta.get("mt_source") or "Yahoo Finance chart API (unofficial; can be delayed ~15 min)",
@@ -184,6 +204,7 @@ def ep_s1(q):
 
 def _holdings():
     """-> (raw holdings for positions_view, origin, lots). Lots come from the file's "lots" or one lot per ticker; S1 default without a file."""
+    from . import tracker
     from mt import mosaic, positions as pos
     raw = mosaic.load_holdings()
     origin = str(mosaic.HOLDINGS_FILE) if raw is not None else None
@@ -204,6 +225,7 @@ def _pos_inputs():
 
 
 def ep_positions(q):
+    from . import tracker
     from mt import positions as pos
 
     def go():
@@ -221,6 +243,7 @@ def ep_positions(q):
 
 def ep_scorecard(q):
     """Monthly position replay since entry vs SPY and QQQ."""
+    from . import tracker
     import datetime as dt
     from mt import positions as pos
 
@@ -239,6 +262,7 @@ def ep_scorecard(q):
 
 def ep_scorecard_bt(q):
     """S1 backtest by month since 2000 (context only, not a forecast): vs QQQ and vs SPY."""
+    from . import lab, tracker
     def go():
         r = lab.run("s1", "QQQ", 2000, 5.0, "tbill", tax=False, record=False)
         m = r["monthly"]
@@ -257,6 +281,8 @@ def ep_scorecard_bt(q):
 
 
 def ep_forward(q):
+    from . import tracker
+    from mt import predict as P
     def go():
         entries = P.read_ledger()
         series = {}
@@ -321,6 +347,7 @@ def ep_next(q):
 
 
 def ep_calendar(q):
+    from . import tracker
     import datetime as dt
     from mt import macro
     today = dt.date.today()
@@ -393,6 +420,7 @@ def ep_movers(q):
 
 
 def ep_forecast(q):
+    from mt import predict as P
     from mt import track
     sym = (q.get("sym") or "QQQ").upper()
     h = int(q.get("h", 21))
@@ -427,6 +455,7 @@ def _account(d=None):
 
 
 def _scout_board():
+    from mt import predict as P
     from . import scout
     return cached(("scout",), lambda: P._py(scout.build(_account())), 1800)
 
@@ -441,6 +470,7 @@ def ep_scout(q):
 
 def ep_drops(q):
     """Best drops = mt.drops (ONE implementation): breadth panic state + ranked 1-day drops above the 200d average."""
+    from mt import drops
     top = max(1, min(int(q.get("top", drops.K)), drops.K))
     d = cached(("drops", top), lambda: drops.compute(top=top), 1800)
     return {"rows": d["rows"], "state": d["state"], "breadth_panic": d["breadth_panic"], "universe_n": d["universe_n"], "tag": "UNPROVEN",
@@ -507,11 +537,13 @@ def ep_tradecheck(q):
 
 
 def ep_picks(q):
+    from mt import predict as P
     from . import picks
     return cached(("picks",), lambda: P._py(picks.build()), 1800)
 
 
 def ep_risk(q):
+    from mt import predict as P
     from mt import risk
     sym = (q.get("sym") or "QQQ").upper()
     return cached(("risk", sym), lambda: P._py(risk.risk_report(sym)))
@@ -524,10 +556,12 @@ def ep_claude_sees(q):
 
 
 def ep_models(q):
+    from . import lab
     return lab.list_models()
 
 
 def ep_backtest(q):
+    from . import lab
     model = q.get("model")
     if not model:
         raise MTError("model required")
@@ -549,6 +583,7 @@ def ep_backtest(q):
 
 
 def ep_robust(q):
+    from . import lab
     from . import robust
     model = q.get("model")
     if not model:
@@ -609,7 +644,12 @@ def ep_globe_links(q):
             return _j.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {"supply": [], "peers": [], "named": {}, "filings": {}, "stats": {}, "note": "links file not built yet (python tools/globe/build_links.py)"}
-    return cached(("globelinks", f.stat().st_mtime_ns if f.exists() else 0), load, 3600)
+    try:
+        info = f.stat()
+        version = (info.st_mtime_ns, info.st_size, info.st_ino)
+    except OSError:
+        version = None
+    return cached(("globelinks", version), load, 3600)
 
 
 def ep_globe_batch(q):
@@ -656,7 +696,40 @@ _GZ_TYPES = {"text/html", "text/css", "application/javascript", "text/javascript
 _STATIC_CACHE = {}   # Path -> ((mtime_ns, size), raw bytes, gzip bytes|None, etag): static files are read and compressed once
 
 
+def _encode_json(obj):
+    # Bars and bundled data are already ordinary JSON. Only numerical endpoints
+    # may need the model engine's array and nonfinite value conversion.
+    try:
+        return json.dumps(obj, allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError):
+        from mt import predict as P
+        return json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
+
+
+def _wire_json(obj):
+    body = _encode_json(obj)
+    return body, '"' + hashlib.sha1(body).hexdigest()[:20] + '"'
+
+
+_links_lock = threading.Lock()
+_links_wire = None
+
+
+def _encoded_links(env):
+    """One immutable, bundled graph. File version/TTL changes replace the source object."""
+    global _links_wire
+    data = env["data"]
+    with _links_lock:
+        if _links_wire is None or _links_wire[0] is not data:
+            body, tag = _wire_json(env)
+            gz = gzip.compress(body, 5, mtime=0) if len(body) > 1024 else None
+            _links_wire = (data, (body, tag, gz))
+        return _links_wire[1]
+
+
 class Handler(BaseHTTPRequestHandler):
+    # Send small loopback responses without waiting for an ACK on the headers.
+    disable_nagle_algorithm = True
     server_version = "Mosaic"
     protocol_version = "HTTP/1.1"
 
@@ -686,13 +759,16 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def _json(self, obj, code=200):
-        body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
+        body = _encode_json(obj)
         self._send(code, body, "application/json; charset=utf-8")
 
-    def _json_etag(self, obj):
+    def _json_etag(self, obj, *, links=False):
         """API GET: ETag + 'no-cache' so the client revalidates each time and a 304 skips the body (the data is cached in-process anyway)."""
-        body = json.dumps(P._py(obj), default=str, allow_nan=False).encode("utf-8")
-        tag = '"' + hashlib.sha1(body).hexdigest()[:20] + '"'
+        if links:
+            body, tag, gz = _encoded_links(obj)
+        else:
+            body, tag = _wire_json(obj)
+            gz = None
         hdr = {"ETag": tag, "Cache-Control": "private, no-cache"}
         if tag in [t.strip() for t in (self.headers.get("If-None-Match") or "").split(",")]:
             self.send_response(304)
@@ -701,7 +777,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        self._send(200, body, "application/json; charset=utf-8", hdr)
+        self._send(200, body, "application/json; charset=utf-8", hdr, gz=gz)
 
     def _err(self, msg, code=200):
         self._json({"ok": False, "error": str(msg)}, code)
@@ -733,7 +809,7 @@ class Handler(BaseHTTPRequestHandler):
                 env = envelope(data)
                 if u.path in ("/api/update", "/api/health", "/api/tradecheck") or env.get("stale"):
                     return self._json(env)
-                return self._json_etag(env)
+                return self._json_etag(env, links=u.path == "/api/globe/links")
             return self._static(u.path)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -769,20 +845,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def _static(self, path):
         rel = unquote(path).lstrip("/") or "index.html"
-        f = (STATIC / rel).resolve()
+        # STATIC is already resolved. Resolve each requested path and check
+        # its boundary before consulting the cache, including directory indexes.
         try:
-            f.relative_to(STATIC.resolve())
-        except ValueError:
-            return self._err("not found", 404)
-        if f.is_dir():
-            f = f / "index.html"
-        if not f.is_file():
+            f = (STATIC / rel).resolve()
+            f.relative_to(STATIC)
+            st = f.stat()
+            if stat.S_ISDIR(st.st_mode):
+                f = (f / "index.html").resolve()
+                f.relative_to(STATIC)
+                st = f.stat()
+            if not stat.S_ISREG(st.st_mode):
+                return self._err("not found", 404)
+        except (OSError, ValueError):
             if rel == "index.html":
                 return self._send(404, b"Mosaic UI files are missing (mt/app/static/index.html)", "text/plain; charset=utf-8")
             return self._err("not found", 404)
         ext = f.suffix.lower()
         ctype = MIME.get(ext) or mimetypes.guess_type(str(f))[0] or "application/octet-stream"
-        st = f.stat()
         ent = _STATIC_CACHE.get(f)
         if not ent or ent[0] != (st.st_mtime_ns, st.st_size):
             raw = f.read_bytes()
@@ -812,12 +892,13 @@ def _msg(e):
 
 
 def make_server(port=8765, host="127.0.0.1"):
-    ThreadingHTTPServer.daemon_threads = True
-    if os.name == "nt":   # on Windows SO_REUSEADDR lets a second server share a live port, so an old Mosaic would keep answering
-        class _Srv(ThreadingHTTPServer):
+    class _Srv(ThreadingHTTPServer):
+        request_queue_size = 32
+        if os.name == "nt":
+            # Windows SO_REUSEADDR would let an older server keep answering.
             allow_reuse_address = False
-        return _Srv((host, port), Handler)
-    return ThreadingHTTPServer((host, port), Handler)
+
+    return _Srv((host, port), Handler)
 
 
 # ---------------------------------------------------------------- window launcher
@@ -839,7 +920,8 @@ def _browser_candidates():
 
 
 def launch_window(url):
-    profile = P.data_dir() / "app-profile"
+    import webbrowser
+    profile = paths.data_dir() / "app-profile"
     for exe in _browser_candidates():
         if os.path.exists(exe):
             try:
@@ -863,6 +945,21 @@ def _running_health(port):
         return None
 
 
+def _running_observatory(port):
+    """Confirm the existing local server has the actual Observatory document."""
+    from http.client import HTTPConnection, HTTPException
+
+    conn = HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.request("GET", "/vnext/")
+        response = conn.getresponse()
+        return response.status == 200 and b'id="vnext-content"' in response.read(32768)
+    except (HTTPException, OSError):
+        return False
+    finally:
+        conn.close()
+
+
 def _already_running(port):
     """True when a Mosaic app server already answers /api/health on this port."""
     return _running_health(port) is not None
@@ -875,6 +972,7 @@ AUTOLOG_STATUS = {"last_run_utc": None, "new": 0, "have": 0, "errors": []}
 def autolog_once(syms=None):
     """Append today's 21-day forecast for the tracked symbols to the forward ledger (idempotent per symbol/as_of/h).
     Runs inside the app so the forward record fills even when the daily scheduled job was never switched on."""
+    from mt import predict as P
     from mt import launcher
     syms = syms or list(dict.fromkeys([*launcher.sched_symbols(), "QQQ", "QLD", "SPY"]))
     new = have = 0
@@ -915,11 +1013,16 @@ def prewarm():
         list(ex.map(run, jobs))
 
 
-def serve(port=8765, open_window=True, browser=False, dry_run=False):
+def serve(port=8765, open_window=True, browser=False, dry_run=False, vnext=False):
+    """Open a local native window, falling back to a browser; Observatory remains opt-in."""
     started_build()   # pin the build this process loaded before any update can rewrite BUILD on disk
-    """Native window (pywebview) first; the Chrome/Edge --app path only when --browser is given or the native window cannot start."""
     from . import native
+    entry = "/vnext/" if vnext else "/"
+    if vnext and not (STATIC / "vnext" / "index.html").is_file():
+        raise MTError("Observatory is not installed in this checkout. Use mt app for the classic terminal.")
     if dry_run:
+        if vnext:
+            print("dry-run: Observatory preview (/vnext/); classic remains the default")
         try:
             name, detail = native.backend()
             print(f"dry-run: native window via pywebview/{name} ({detail}); no browser would be used")
@@ -939,30 +1042,32 @@ def serve(port=8765, open_window=True, browser=False, dry_run=False):
             else:
                 raise SystemExit(3)
         if other is not None:
-            url = f"http://127.0.0.1:{port}/"
+            if vnext and not _running_observatory(port):
+                raise MTError(f"The Mosaic server on port {port} has no Observatory preview. Quit that app or choose --port.")
+            url = f"http://127.0.0.1:{port}{entry}"
             print(f"Mosaic app already running at {url}; opening a window to it.", flush=True)
             if open_window:
                 if not browser:
                     try:
-                        native.open_window(url, P.data_dir() / "webview")
+                        native.open_window(url, paths.data_dir() / "webview")
                         return
                     except native.NativeUnavailable as ne:
                         print(f"Native window unavailable: {ne}", flush=True)
                 launch_window(url)
             return
         raise MTError(f"cannot bind 127.0.0.1:{port}: {e} (try --port)")
-    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    url = f"http://127.0.0.1:{srv.server_address[1]}{entry}"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-    if os.environ.get("MT_NO_PREWARM") != "1":
+    if not vnext and os.environ.get("MT_NO_PREWARM") != "1":
         threading.Thread(target=prewarm, daemon=True, name="mosaic-prewarm").start()
-    if os.environ.get("MT_NO_AUTOLOG") != "1":
+    if not vnext and os.environ.get("MT_NO_AUTOLOG") != "1":
         threading.Thread(target=_autolog_loop, daemon=True, name="mosaic-autolog").start()
     try:
         if open_window and not browser:
             try:
                 print("Mosaic starting (native window).", flush=True)
-                native.open_window(url, P.data_dir() / "webview")
+                native.open_window(url, paths.data_dir() / "webview")
                 return   # window closed -> quit
             except native.NativeUnavailable as e:
                 print(f"Native window unavailable: {e}. Falling back to the browser window.", flush=True)

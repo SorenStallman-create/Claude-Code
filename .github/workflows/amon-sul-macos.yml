@@ -1,0 +1,68 @@
+name: Amon Sûl native preview
+on:
+  push:
+    branches:
+      - preview/amon-sul-macos
+      - amon-sul/rebuilt
+    paths:
+      - "mosaic-terminal/mt/**"
+      - "mosaic-terminal/packaging/macos/**"
+      - "mosaic-terminal/tests/test_amon*.py"
+      - ".github/workflows/amon-sul-macos.yml"
+
+permissions:
+  contents: read
+concurrency:
+  group: amon-sul-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-native-preview:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: "3.12"
+      - name: Build an ad-hoc-signed app and test the read-only host
+        working-directory: mosaic-terminal
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          AMON_TEST=1 AMON_OUT="$RUNNER_TEMP/amon-sul" bash packaging/macos/build.sh
+      - name: Launch an actual WKWebView and verify the app view
+        id: native
+        continue-on-error: true
+        working-directory: mosaic-terminal
+        shell: bash
+        run: |
+          set -o pipefail
+          expanded="$(mktemp -d "$RUNNER_TEMP/amon-sul-unpacked.XXXXXXXX")"
+          ditto -x -k "$RUNNER_TEMP/amon-sul/Amon-Sul-macOS-${{ matrix.arch }}.zip" "$expanded"
+          codesign --verify --deep --strict "$expanded/Amon Sûl.app"
+          python3 packaging/macos/native_smoke.py "$expanded/Amon Sûl.app" \
+            2>&1 | tee "$RUNNER_TEMP/amon-sul/native-smoke.log"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Amon-Sul-preview-macOS-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/amon-sul/*.zip
+            ${{ runner.temp }}/amon-sul/*.sha256
+            ${{ runner.temp }}/amon-sul/*.txt
+            ${{ runner.temp }}/amon-sul/*.log
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Do not report a native pass if the smoke failed
+        if: steps.native.outcome != 'success'
+        run: exit 1

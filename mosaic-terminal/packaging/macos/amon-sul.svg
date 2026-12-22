@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8FAEBD"/><stop offset=".78" stop-color="#DCE7EA"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#F9C21B" stop-opacity=".75"/><stop offset="1" stop-color="#F9C21B" stop-opacity="0"/></radialGradient>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="186"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#sky)"/>
+    <path d="M100 640C240 560 330 610 470 540S780 480 924 590V924H100Z" fill="#B2C6D0"/>
+    <path d="M100 780C260 770 360 656 512 648S790 730 924 740V924H100Z" fill="#F3F6F6"/>
+    <path d="M100 780C260 770 360 656 512 648S790 730 924 740" fill="none" stroke="#13232D" stroke-width="11"/>
+    <circle cx="522" cy="292" r="150" fill="url(#glow)"/>
+    <path fill="#13232D" transform="translate(512 650) scale(11.5)" d="M-17 1L-16 -9L-12.500 -11L-11 1ZM-9.500 1L-9.500 -16L-6 -18.500L-4 -15L-3.500 1ZM-2 1L-2 -12L1.500 -13L2.500 1ZM4 1L4.500 -20L8 -17.500L10 -18L10 1ZM11.500 1L12 -7L15 -8.500L17 1Z"/>
+    <path fill="#F5B700" stroke="#13232D" stroke-width="1.150" stroke-linejoin="round" transform="translate(522 318) scale(10.5)" d="M0 -9C1 -5.6 5 -4 5 0.6A5 5 0 0 1 -5 0.6C-5 -1.6 -3.8 -2.8 -3 -4.4C-2.2 -3.4 -1.8 -3 -1.4 -2.4C-1.6 -5 -1.2 -7 0 -9Z"/>
+  </g>
+</svg>

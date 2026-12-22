@@ -1,0 +1,130 @@
+@font-face { font-family: Mosaic UI; src: url('../fonts/geist-latin-wght-normal.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Mosaic Mono; src: url('../fonts/geist-mono-latin-wght-normal.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: optional; }
+@font-face { font-family: Mosaic Display; src: url('../fonts/archivo-latin-wdth-normal.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: optional; }
+
+/* Cupertino turns the desk into a single instrument: a centered, floating control bar, relaxed spacing and rounded slate glass
+   over graphite. Soft spring response is saved for opening a view; utility controls stay physically still until clicked. */
+:root {
+  color-scheme: dark;
+  --bg:#0b0d10; --surface:#14181f; --raised:#1b212a; --ink:#f4f6fa; --sub:#b2b9c4; --rule:#343941;
+  --blue:#8bb9ff; --orange:#ffc083; --accent:#a3bcff; --focus:#c7dbff;
+  --ui:"Mosaic UI",system-ui,sans-serif; --mono:"Mosaic Mono",ui-monospace,monospace;
+  --display:"Mosaic UI",system-ui,sans-serif; --serif:Georgia,"Times New Roman",serif;
+  --radius:16px; --gutter:32px; --stage-width:1440px; --mast-height:61px; --sub-height:34px;
+  --duration:280ms; --ease:cubic-bezier(.23,1.14,.42,1); --ease-flat:cubic-bezier(.19,.82,.33,1);
+  --chrome:#0f1217; --nav-fill:#1b2533; --utilities-width:287px; --scrim:#080d1a8a; --shadow:0 20px 85px #070a1166;
+}
+
+/* Absolute is a print-ready technical drawing: controls are exposed as rectangular grid cells. Large mono weight, chalk rules,
+   zero rounding, zero shadow. Motion stays stepped, with no fake physical depth. */
+html[data-theme="absolute"] {
+  color-scheme:light;
+  --bg:#f3f1ea; --surface:#f8f6ef; --raised:#eeebe1; --ink:#070707; --sub:#494640; --rule:#070707;
+  --blue:#184f87; --orange:#903911; --accent:#141414; --focus:#265890;
+  --ui:"Mosaic Mono",monospace; --display:"Mosaic Mono",monospace; --radius:0px; --gutter:24px;
+  --mast-height:58px; --sub-height:39px; --duration:200ms; --ease:steps(3,end);
+  --chrome:#f3f1ea; --nav-fill:#e0ddd5; --shadow:5px 5px 0 #070707; --scrim:#24231f72;
+}
+[data-theme="absolute"] .deck { grid-template-columns: 136px minmax(0,1fr) auto; }
+[data-theme="absolute"] .primary-nav { justify-self:stretch; display:grid; grid-template-columns:repeat(5,1fr); gap:0; padding:0; border:2px solid var(--rule); }
+[data-theme="absolute"] .primary-nav a { border-radius:0; min-height:34px; justify-content:center; border-inline-end:1px solid var(--rule); }
+[data-theme="absolute"] .primary-nav a:last-child { border-inline-end:0; }
+[data-theme="absolute"] .mast b { font-weight:850; letter-spacing:-.075em; font-size:24px; }
+[data-theme="absolute"] .subdeck { border-top:3px solid var(--rule); }
+[data-theme="absolute"] .utility { border-radius:0; }
+[data-theme="absolute"] .command-scene { border-width:3px; }
+
+/* HUD Node uses a quiet, almost-black engineering console. Cyan-blue lines and bracketed mono navigation frame the work,
+   while warnings retain their own orange and text. The transition settles like a diagnostic pane, not a scanline flash. */
+html[data-theme="hud"] {
+  --bg:#060708; --surface:#0b1318; --raised:#14232b; --ink:#e8f6fb; --sub:#9bb4c3; --rule:#304955;
+  --blue:#93c6ff; --orange:#ffb77d; --accent:#7fe2fe; --focus:#9eeaff;
+  --ui:"Mosaic Mono",monospace; --display:"Mosaic Display",sans-serif; --radius:4px; --gutter:24px;
+  --mast-height:54px; --sub-height:33px; --duration:220ms; --ease:cubic-bezier(.2,.65,.3,1);
+  --chrome:#0b1116; --nav-fill:#142732; --shadow:none;
+}
+[data-theme="hud"] .deck { grid-template-columns: 145px minmax(0,1fr) auto; }
+[data-theme="hud"] .primary-nav { justify-self:start; border:none; border-radius:0; padding:0; background:transparent; }
+[data-theme="hud"] .primary-nav a { text-transform:uppercase; letter-spacing:.045em; border:1px solid transparent; }
+[data-theme="hud"] .primary-nav a[aria-current] { border-color:var(--rule); color:var(--accent); }
+[data-theme="hud"] .primary-nav a { border-radius:var(--radius); }
+[data-theme="hud"] .primary-nav a::before { content:"["; visibility:hidden; }
+[data-theme="hud"] .primary-nav a::after { content:"]"; visibility:hidden; }
+[data-theme="hud"] .primary-nav a[aria-current]::before,
+[data-theme="hud"] .primary-nav a[aria-current]::after { visibility:visible; }
+[data-theme="hud"] .utility { border-radius:4px; }
+[data-theme="hud"] .command-kicker::before { content:"// "; }
+[data-theme="hud"] .subdeck { border-top:1px dashed var(--rule); }
+
+/* Paper Tape is an editorial newspaper surface, not a white trading screen. Warm paper, ink-black serif identity, hairlines,
+   a centered masthead between section navigation and utilities, and a short page-settle cue. */
+html[data-theme="tape"] {
+  color-scheme:light;
+  --bg:#eee8dc; --surface:#f7f1e5; --raised:#fbf6e9; --ink:#2c2a26; --sub:#5d5347; --rule:#b1a592;
+  --blue:#285491; --orange:#98501a; --accent:#394c79; --focus:#284688;
+  --ui:Georgia,"Times New Roman",serif; --display:Georgia,"Times New Roman",serif; --radius:5px; --gutter:32px;
+  --mast-height:60px; --sub-height:37px; --duration:290ms; --ease:cubic-bezier(.2,.86,.31,1);
+  --chrome:#ece4d4; --nav-fill:#ddd2bc; --scrim:#3d302974; --shadow:0 15px 42px #55483428;
+}
+[data-theme="tape"] .deck { grid-template-columns: 1fr auto 1fr; }
+[data-theme="tape"] .mast { grid-column:2; grid-row:1; justify-self:center; }
+[data-theme="tape"] .primary-nav { grid-column:1; grid-row:1; justify-self:start; padding:0; border:0; border-radius:0; background:none; }
+[data-theme="tape"] .primary-nav a { font-size:13px; padding:0 7px; }
+[data-theme="tape"] .primary-nav svg { display:none; }
+[data-theme="tape"] .deck-actions { justify-self:end; }
+[data-theme="tape"] .mast b { font-size:27px; font-weight:700; }
+[data-theme="tape"] .mast small { font-size:8px; font-style:italic; font-family:var(--ui); }
+[data-theme="tape"] .subdeck { border-top:3px double var(--rule); }
+[data-theme="tape"] .command-scene h2 { font-weight:600; }
+
+/* Aurora uses deep-blue atmospheric chrome. Its offset control group and side-weighted list leave room for a muted horizon
+   glow; the gradient is decorative, not a state signal. Data only moves when it communicates a change. */
+html[data-theme="aurora"] {
+  --bg:#0d1226; --surface:#182440; --raised:#202e4c; --ink:#f3f3ff; --sub:#b4c3e5; --rule:#3d4f73;
+  --blue:#a4bdff; --orange:#ffc18f; --accent:#c0b2ff; --focus:#d0c5ff;
+  --radius:20px; --gutter:40px; --display:"Mosaic Display",sans-serif; --mast-height:66px; --sub-height:35px;
+  --duration:300ms; --ease:cubic-bezier(.24,.91,.42,1); --chrome:#151b34; --nav-fill:#242a50;
+  --shadow:0 24px 80px #0006;
+}
+[data-theme="aurora"] .deck { grid-template-columns: auto minmax(0,1fr) auto; }
+[data-theme="aurora"] .primary-nav { justify-self:end; border-radius:18px 18px 7px 7px; }
+[data-theme="aurora"] .secondary-nav { justify-content:flex-end; }
+[data-theme="aurora"] .observatory { background: radial-gradient(ellipse at 75% 0%,#454b751e 0%,transparent 62%),radial-gradient(ellipse at 15% 95%,#89533916 0%,transparent 56%),var(--bg); }
+
+/* Swiss uses an asymmetric grid and sans typography, without decorative depth. Small orange coordinate marks belong to the
+   interface only. Market values still carry signed blue/orange text, independent of the accent. */
+html[data-theme="swiss"] {
+  color-scheme:light;
+  --bg:#f5f4ee; --surface:#f9f8f1; --raised:#fff9ef; --ink:#262723; --sub:#52564d; --rule:#9ca397;
+  --blue:#21558e; --orange:#9a4115; --accent:#b24718; --focus:#244b75;
+  --ui:Arial,Helvetica,sans-serif; --display:Arial,Helvetica,sans-serif; --radius:2px; --gutter:32px;
+  --mast-height:54px; --sub-height:43px; --duration:210ms; --ease:cubic-bezier(.22,.72,.3,1);
+  --chrome:#efede4; --nav-fill:#e4e2d9; --scrim:#34362e74; --shadow:none;
+}
+[data-theme="swiss"] .deck { grid-template-columns: minmax(96px, 2fr) minmax(0,6fr) minmax(210px,4fr); }
+[data-theme="swiss"] .primary-nav { justify-self:start; padding:0; border:0; border-radius:0; background:transparent; }
+[data-theme="swiss"] .primary-nav a { font-weight:750; letter-spacing:-.015em; }
+[data-theme="swiss"] .deck-actions { justify-self:end; }
+[data-theme="swiss"] .deck-coordinate { color:var(--accent); font-weight:750; }
+[data-theme="swiss"] .subdeck { border-top:2px solid var(--ink); grid-template-columns:126px 1fr auto; }
+[data-theme="swiss"] .utility { border-radius:2px; }
+
+/* Terminal Amber uses a character grid and a quiet phosphor edge. High-contrast ivory amber is for the console furniture only,
+   not market direction. A brief stepped text reveal replaces fades on the console label; numbers never type out. */
+html[data-theme="amber"] {
+  --bg:#0b0a07; --surface:#161309; --raised:#242318; --ink:#f5eed9; --sub:#c0af8d; --rule:#554a32;
+  --blue:#a2c7ff; --orange:#ffa976; --accent:#f3d395; --focus:#ffe5a6;
+  --ui:"Mosaic Mono",monospace; --display:"Mosaic Mono",monospace; --radius:1px; --gutter:24px;
+  --mast-height:51px; --sub-height:33px; --duration:240ms; --ease:steps(5,end);
+  --chrome:#19170f; --nav-fill:#2a2519; --shadow:none;
+}
+[data-theme="amber"] .deck { grid-template-columns: 145px 1fr auto; }
+[data-theme="amber"] .primary-nav { justify-self:start; padding:0; border:0; border-radius:0; background:none; }
+[data-theme="amber"] .primary-nav a { text-transform:uppercase; font-size:11px; letter-spacing:.065em; }
+[data-theme="amber"] .primary-nav a::before { content:"["; opacity:.65; }
+[data-theme="amber"] .primary-nav a::after { content:"]"; opacity:.65; }
+[data-theme="amber"] .primary-nav a svg { display:none; }
+[data-theme="amber"] .mast small { color:var(--accent); }
+[data-theme="amber"] .command-kicker { animation: prompt-reveal 220ms steps(14,end) both; }
+@keyframes prompt-reveal { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+
