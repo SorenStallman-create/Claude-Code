@@ -140,14 +140,14 @@ def local_server(port=PORT, *, probe=lambda _: None):
         worker.join(timeout=2)
 
 
-def native_window(origin, *, smoke=False, probe=lambda _: None):
+def native_window(origin, *, smoke=False, probe=lambda _: None, entry=ENTRY, smoke_fragment="#about", smoke_script=None):
     """Launch Cocoa + WKWebView directly. No Chrome, browser fallback, or JS bridge."""
     probe("IMPORT_COCOA")
     try:
         import objc
         from AppKit import (
             NSApplication, NSApplicationActivationPolicyRegular, NSBackingStoreBuffered,
-            NSColor, NSMakeRect, NSMakeSize, NSMenu, NSMenuItem, NSWindow, NSWorkspace,
+            NSColor, NSMakeRect, NSMakeSize, NSMenu, NSMenuItem, NSOpenPanel, NSWindow, NSWorkspace,
             NSWindowStyleMaskClosable, NSWindowStyleMaskMiniaturizable,
             NSWindowStyleMaskResizable, NSWindowStyleMaskTitled,
         )
@@ -206,6 +206,15 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
         }}},
     )
 
+    # A web view ignores <input type="file"> unless its app shows the panel itself.
+    objc.registerMetaDataForSelector(
+        b"NSObject", b"webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:",
+        {"retval": {"type": b"v"}, "arguments": {5: {
+            "type": b"@?", "callable": {"retval": {"type": b"v"},
+                                      "arguments": {0: {"type": b"^v"}, 1: {"type": b"@"}}},
+        }}},
+    )
+
     class AmonSulDelegate(NSObject, protocols=[objc.protocolNamed("NSApplicationDelegate"),
                                                 objc.protocolNamed("NSWindowDelegate")]):
         def applicationDidFinishLaunching_(self, _notification):
@@ -231,7 +240,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             window.setDelegate_(self)
             view.setNavigationDelegate_(self)
             view.setUIDelegate_(self)
-            destination = origin + ENTRY + ("#about" if smoke else "")
+            destination = origin + entry + (smoke_fragment if smoke else "")
             view.loadRequest_(NSURLRequest.requestWithURL_(NSURL.URLWithString_(destination)))
             probe("NATIVE_LOAD_REQUESTED")
             window.makeKeyAndOrderFront_(None)
@@ -267,6 +276,17 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
                 except Exception as exc:
                     probe("NATIVE_EXTERNAL_LINK_ERROR " + type(exc).__name__)
 
+        @objc.typedSelector(b"v@:@@@@?")
+        def webView_runOpenPanelWithParameters_initiatedByFrame_completionHandler_(self, _view, _params, _frame, handler):
+            chosen = None
+            try:
+                panel = NSOpenPanel.openPanel()
+                panel.setCanChooseDirectories_(False)
+                panel.setAllowsMultipleSelection_(False)
+                chosen = panel.URLs() if panel.runModal() == 1 else None
+            finally:
+                handler(chosen)      # WebKit raises if this is never called
+
         def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _view, _config, action, _features):
             linked_external(action)
             return None
@@ -296,7 +316,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
             def inspect(_timer):
                 phase = "atlas" if outcome["content"] else "content"
                 view.evaluateJavaScript_completionHandler_(
-                    """((phase) => {
+                    smoke_script + "(" + repr(phase) + ")" if smoke_script else """((phase) => {
                         if (!document.title.includes("Amon Sûl") ||
                             !document.querySelector("#vnext-content h1")) return "waiting";
                         if (phase === "content") return location.hash === "#about" ? "content" : "waiting";
@@ -326,7 +346,7 @@ def native_window(origin, *, smoke=False, probe=lambda _: None):
     return outcome["ok"]
 
 
-def main(argv=None):
+def main(argv=None, *, host=None, window=None):
     parser = argparse.ArgumentParser(prog=NAME)
     parser.add_argument("--native-smoke", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--smoke-result", type=Path, help=argparse.SUPPRESS)
@@ -372,9 +392,9 @@ def main(argv=None):
             faulthandler.enable(file=crash_log, all_threads=True)
         watchdog.start()
     try:
-        with local_server(0 if args.native_smoke else PORT, probe=probe) as origin:
+        with (host or local_server)(0 if args.native_smoke else PORT, probe=probe) as origin:
             probe("LOOPBACK_READY")
-            native_window(origin, smoke=args.native_smoke, probe=probe)
+            native_window(origin, smoke=args.native_smoke, probe=probe, **(window or {}))
         return 0
     except Exception as exc:
         reason = str(exc) if isinstance(exc, NativeWindowError) else f"Native startup failed ({type(exc).__name__})."

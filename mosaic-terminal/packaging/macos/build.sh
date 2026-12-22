@@ -32,7 +32,7 @@ VENV="$WORK/venv/bin/python"
 "$VENV" -m pip install --disable-pip-version-check --only-binary=:all: -r "$HERE/requirements-build.txt"
 if [[ "${AMON_TEST:-0}" == 1 ]]; then
   "$VENV" -m pip install --disable-pip-version-check --only-binary=:all: pytest
-  (cd "$ROOT" && "$VENV" -m pytest -q tests/test_amon_sul.py)
+  (cd "$ROOT" && "$VENV" -m pytest -q tests/test_amon_sul.py tests/test_amon.py)
 fi
 "$VENV" -m pip freeze > "$OUT/build-dependencies-$ARCH.txt"
 "$VENV" -m PyInstaller --noconfirm --clean --workpath "$WORK/work" --distpath "$WORK/dist" "$HERE/amon-sul.spec"

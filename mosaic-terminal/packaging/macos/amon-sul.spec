@@ -3,29 +3,25 @@ import platform
 
 here = Path(SPECPATH).resolve()
 root = here.parents[1]
-static = root / "mt" / "app" / "static"
+amon = root / "mt" / "amon"
 assets = []
-for p in sorted((static / "vnext").iterdir()):
-    if p.is_file() and p.stem not in {"ideas", "track"} and (p.name == "index.html" or p.suffix in {".js", ".css", ".svg", ".png"}):
-        assets.append((str(p), "mt/app/static/vnext"))
-for name in ("util.js", "fan.js", "titlebar.js", "globe.js", "globe-data.js", "globe-world.js", "globe.css"):
-    p = static / name
-    if p.is_file():
-        assets.append((str(p), "mt/app/static"))
-for p in sorted((static / "fonts").glob("*.woff2")):
-    assets.append((str(p), "mt/app/static/fonts"))
-for name in ("globe_links.json", "globe_companies.csv"):
-    p = root / "mt" / "app" / "data" / name
-    if not p.is_file():
-        raise RuntimeError(f"Public Atlas reference is missing: {name}")
-    assets.append((str(p), "mt/app/data"))
+for folder in ("static", "data"):
+    for p in sorted((amon / folder).rglob("*")):
+        if p.is_file():
+            assets.append((str(p), str(p.parent.relative_to(root))))
+links = root / "mt" / "app" / "data" / "globe_links.json"
+if not links.is_file():
+    raise RuntimeError("The supply register is missing: globe_links.json")
+assets.append((str(links), "mt/app/data"))
 
 analysis = Analysis(
     [str(here / "main.py")],
     pathex=[str(root)],
     binaries=[],
     datas=assets,
-    hiddenimports=["objc", "Foundation", "AppKit", "WebKit", "PyObjCTools.AppHelper"],
+    hiddenimports=["objc", "Foundation", "AppKit", "WebKit", "PyObjCTools.AppHelper",
+                   "mt.amon.watch", "mt.amon.funds", "mt.amon.fineprint", "mt.amon.storms", "mt.amon.history",
+                   "mt.predict", "mt.sec", "mt.market", "mt.macro", "mt.read", "mt.app.server", "mt.app.company", "mt.app.tracker"],
     excludes=["webview", "tkinter", "PyQt5", "PyQt6", "PySide6"],
     noarchive=False,
 )
@@ -45,12 +41,12 @@ bundle = BUNDLE(
     name="Amon Sûl.app",
     icon=str(here / "amon-sul.icns"),
     bundle_identifier="app.mosaic.amon-sul",
-    version="0.1.0",
+    version="1.0.0",
     info_plist={
         "CFBundleDisplayName": "Amon Sûl",
         "CFBundleName": "Amon Sûl",
-        "CFBundleVersion": "1",
-        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "2",
+        "CFBundleShortVersionString": "1.0.0",
         "LSApplicationCategoryType": "public.app-category.finance",
         "LSMinimumSystemVersion": "14.0",
         "NSHighResolutionCapable": True,

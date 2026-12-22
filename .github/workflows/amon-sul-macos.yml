@@ -3,10 +3,11 @@ on:
   push:
     branches:
       - preview/amon-sul-macos
+      - amon-sul/rebuilt
     paths:
       - "mosaic-terminal/mt/**"
       - "mosaic-terminal/packaging/macos/**"
-      - "mosaic-terminal/tests/test_amon_sul.py"
+      - "mosaic-terminal/tests/test_amon*.py"
       - ".github/workflows/amon-sul-macos.yml"
 
 permissions:
