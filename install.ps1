@@ -263,12 +263,14 @@ if (-not $NoPath) {
     if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = $env:Path + ';' + $BinDir }
 }
 
-# Desktop + Start Menu shortcuts: run pythonw (no console window) with the Mosaic icon
+# Desktop + Start Menu shortcuts: Mosaic (pythonw, no console window) and Update Mosaic, both with the Mosaic icon
 try {
     $pyw = Join-Path $Root '.venv\Scripts\pythonw.exe'
     $ico = Get-ChildItem -Path (Join-Path $Root '.venv\Lib\site-packages\mt\app\static\icon\icon.ico'), (Join-Path $Root 'mosaic-terminal\mt\app\static\icon\icon.ico') -ErrorAction SilentlyContinue | Select-Object -First 1
     if (Test-Path -LiteralPath $pyw) {
         $sh = New-Object -ComObject WScript.Shell
+        $upd = Join-Path $Root 'update.ps1'
+        $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $dirs = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs'))
         foreach ($d in $dirs) {
             if ($d -and (Test-Path -LiteralPath $d)) {
@@ -279,13 +281,34 @@ try {
                 $lnk.Description = 'Mosaic'
                 if ($ico) { $lnk.IconLocation = $ico.FullName }
                 $lnk.Save()
-                Info "Put 'Mosaic' in $d"
+                $u = $sh.CreateShortcut((Join-Path $d 'Update Mosaic.lnk'))
+                $u.TargetPath = $psExe
+                $u.Arguments = "-NoProfile -ExecutionPolicy Bypass -Command `"& '$upd'; Read-Host 'Finished. Press Enter to close'`""
+                $u.WorkingDirectory = $Root
+                $u.Description = 'Update Mosaic to the latest version'
+                if ($ico) { $u.IconLocation = $ico.FullName }
+                $u.Save()
+                Info "Put 'Mosaic' and 'Update Mosaic' in $d"
             }
         }
         $old = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mosaic App.lnk'
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force }
     }
 } catch { Warn "Could not create the shortcuts: $($_.Exception.Message)" }
+
+# Native window needs Edge WebView2 (built into Windows 11 and current Windows 10; install the small per-user runtime if absent)
+try {
+    $wvKeys = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    $hasWv = $false
+    foreach ($k in $wvKeys) { $pv = (Get-ItemProperty -Path $k -Name pv -ErrorAction SilentlyContinue).pv; if ($pv -and $pv -ne '0.0.0.0') { $hasWv = $true } }
+    if (-not $hasWv -and -not $env:CI) {
+        Info 'Installing the Edge WebView2 runtime (for the app window) ...'
+        $wv = Join-Path ([IO.Path]::GetTempPath()) 'MicrosoftEdgeWebview2Setup.exe'
+        Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $wv -UseBasicParsing
+        Start-Process -FilePath $wv -ArgumentList '/silent', '/install' -Wait
+        Remove-Item -LiteralPath $wv -Force -ErrorAction SilentlyContinue
+    }
+} catch { Warn "Could not install WebView2 ($($_.Exception.Message)). The app will open in a browser window instead." }
 
 # ---------------------------------------------------------------- 6. finish
 Step 6 'Checking the result'
@@ -300,6 +323,19 @@ if ($pathChanged) { Write-Host '    Open a NEW Command Prompt / PowerShell / Win
 Write-Host '    Desktop app: open "Mosaic" from the Start Menu or your Desktop, or type  mosaic app'
 Write-Host '    Other commands: mosaic doctor | mosaic demo | mosaic claude | mosaic update | mosaic schedule'
 Write-Host '    Optional (off by default): log the forward forecast ledgers every weekday after the US close:  mosaic schedule on'
-Write-Host '    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add mosaic -- "%USERPROFILE%\Claude-Code\.venv\Scripts\mt.exe" mcp'
+# Connect Claude Code to Mosaic (MCP: data, backtests, journal) when Claude Code is installed
+$mtExe = Join-Path $Venv 'Scripts\mt.exe'
+$claude = Get-Command claude -ErrorAction SilentlyContinue
+if ($claude -and (Test-Path -LiteralPath $mtExe)) {
+    $ErrorActionPreference = 'Continue'
+    & $claude.Source mcp remove mosaic --scope user *> $null
+    & $claude.Source mcp add --scope user mosaic -- $mtExe mcp *> $null
+    $mcpOk = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = 'Stop'
+    if ($mcpOk) { Write-Host '    Claude Code is connected to Mosaic (MCP server "mosaic"). Restart Claude Code to use it.' -ForegroundColor Green }
+    else { Write-Host "    Connect Claude Code to Mosaic:  claude mcp add --scope user mosaic -- `"$mtExe`" mcp" }
+} else {
+    Write-Host "    Connect Claude Code to Mosaic (data, backtests, journal):  claude mcp add --scope user mosaic -- `"$mtExe`" mcp"
+}
 Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
 exit 0

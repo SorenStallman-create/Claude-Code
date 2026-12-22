@@ -124,6 +124,13 @@ jobs:
           call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" version
           call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" doctor
           call "%USERPROFILE%\.mosaic\bin\mosaic.cmd" ui --once --demo
+      - name: Shortcuts exist (Mosaic + Update Mosaic)
+        shell: pwsh
+        run: |
+          foreach ($n in 'Mosaic.lnk', 'Update Mosaic.lnk') {
+            $f = Join-Path ([Environment]::GetFolderPath('Desktop')) $n
+            if (-not (Test-Path $f)) { Write-Host "missing $f"; exit 1 }
+          }
       - name: User PATH contains the launcher folder exactly once
         shell: pwsh
         run: |
